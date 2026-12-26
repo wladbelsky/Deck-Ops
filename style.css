@@ -339,6 +339,9 @@ main {
   overflow: visible;
   font-size: 12px;
 }
+.c-tug {
+  color: #f2f2ee;
+}
 .c-fuel {
   color: var(--fuel);
 }

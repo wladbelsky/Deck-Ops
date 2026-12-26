@@ -2,7 +2,9 @@
 // It gives an order only when the order begins at once and its way meets nothing that is under way (SIM.check), so
 // it never needs to hold anybody and never leaves an order waiting.
 //  - whoever is not flying and stands on the landing area goes to a place at the edge, off it;
-//  - an aircraft listed for the launch the deck works for, once it is fuelled and armed, goes to a catapult;
+//  - an aircraft listed for the launch the deck works for, once it is fuelled and armed, goes to a catapult: out of
+//    the pack to a waist one while no landing is near, else to a bow one;
+//  - the spare goes to a catapult only while a listed aircraft is down for the hangar, and off it again otherwise;
 //  - aircraft listed for a later launch are brought up from the hangar to a place where the crews work;
 //  - a returning aircraft, once it has stopped: below if it is not flying again or needs the hangar, else to a place
 //    by the bow to be fuelled and armed (in the first shift, where nothing flies twice: as far up the bow as it gets).
@@ -31,13 +33,23 @@ module.exports = function bot(G, S) {
   };
   const firstOf = (a, list) => list.some(p => !promised.has(p) && go(a, p));
   const idle = a => a.state === 'parked' && !a.order && !a.below;
-  const needSpare = S.ac.some(a => a.event && a.down && a.down.kind === 'major');
+  /* a listed aircraft that will not make it: down for the hangar, or still not fit a minute into its window */
+  const flown = a => a.state === 'airborne' || a.state === 'stroke',
+    needSpare = S.ac.some(
+      a =>
+        a.event &&
+        !flown(a) &&
+        ((a.down && a.down.kind === 'major') ||
+          (a.event === S.plan.n && S.t > S.plan.open + 60 && !SIM.fit(a) && a.state !== 'ready'))
+    );
   const flies = a => a.event || a.spare;
   /* not wanted on deck: it does not fly again, or it needs the hangar */
   const below = a => !flies(a) || (a.down && a.down.kind === 'major');
-  /* no landing in the next minutes: the way to the port catapult runs along the landing area's edge */
+  /* no landing in the next minutes: the way to the port catapult runs along the landing area's edge, and the waist
+     catapults lie on it */
   const next = SIM.next(S),
-    quiet = !next || next.eta - S.t > 100;
+    quiet = !next || next.eta - S.t > 100,
+    calm = !next || next.eta - S.t > 170;
   /* is anybody parked on a catapult's own track, or going there */
   const onTrack = cat =>
     S.ac.some(o => {
@@ -46,6 +58,13 @@ module.exports = function bot(G, S) {
       return P && P.kind === 'bow' && (Number(P.id[1]) <= 4 ? 'C1' : 'C2') === cat;
     });
 
+  /* a spare nobody needs any more does not keep a catapult, or the place behind one */
+  for (const a of S.ac) {
+    if (!a.spare || a.event || a.order || !a.at) continue;
+    const kind = DECK.nodes[a.at].kind;
+    if ((kind === 'cat' && a.state === 'ready' && a.why) || (kind === 'hold' && a.state === 'parked' && !needSpare))
+      firstOf(a, SIDE);
+  }
   for (const a of S.ac) {
     if (!idle(a) || !a.at) continue;
     const P = DECK.nodes[a.at];
@@ -76,8 +95,14 @@ module.exports = function bot(G, S) {
       if (P.kind === 'bow') cat = Number(P.id[1]) <= 4 ? 'C1' : 'C2';
       else if (P.kind === 'hold') cat = P.id === 'H1' ? 'C1' : 'C2';
       else if (onTrack(cat)) cat = cat === 'C1' ? 'C2' : 'C1';
-      /* whoever stands on the track ahead of a catapult goes first: nothing launches past it */
-      if (P.kind === 'bow' || (quiet && !onTrack(cat))) go(a, cat);
+      /* out of the pack the waist catapults are next door */
+      if (calm && (P.kind === 'pack' || P.id[0] === 'P') && ['C3', 'C4'].some(c => !promised.has(c) && go(a, c)))
+        continue;
+      /* whoever stands on the track ahead of a catapult goes first: nothing launches past it; a spare does not
+         wait behind a catapult */
+      if (a.spare) {
+        if (quiet && !onTrack(cat) && SIM.check(S, a.id, cat).to === cat) go(a, cat);
+      } else if (P.kind === 'bow' || ((quiet || P.kind === 'hold') && !onTrack(cat))) go(a, cat);
     }
   }
   /* from below, once the first launch is away: those that fly, one elevator each */

@@ -10,7 +10,10 @@
    nobody keeps the way clear: two ways may cross, an aircraft may park in another's way, and then they collide unless
    one is held (js/sim.js). `meet` says beforehand whether a way would run into what is known now.
 
-   A **move** is { segs, total, to, t0 }: `segs` are waits, turns and runs with their durations. A run knows the nodes
+   An aircraft with nobody in it (`pilot` false) is towed all the way. `tug`: the move needs a tractor —
+   it is towed, or some of it is tail first.
+
+   A **move** is { segs, total, to, t0, tug }: `segs` are waits, turns and runs with their durations. A run knows the nodes
    it joins (`a`, `b`), a turn its node (`n`), so that an aircraft stopped half way knows where it is: its `off` is
    { from, to, rev } — on the way between two nodes (the same node twice: turning on it). */
 const ROUTE = (() => {
@@ -27,6 +30,9 @@ const ROUTE = (() => {
     NEAR = 12;
   /* the room an aircraft takes where a landing ends, its wings still spread */
   const TRAP = TYPES.foot('fa18e', DECK.nodes.T.x, DECK.nodes.T.y, DECK.nodes.T.h, 1);
+  /* m/s along a way: tail first behind a tractor, towed nose first, or under its own power */
+  const speed = (me, rev) =>
+    rev ? TYPES[me.type].tow : me.pilot === false ? TYPES[me.type].pull : TYPES[me.type].taxi;
   const DECKED = { parked: 1, moving: 1, hookup: 1, ready: 1, stroke: 1, rollout: 1, trapped: 1 };
   const onDeck = a => DECKED[a.state] === 1;
 
@@ -129,15 +135,14 @@ const ROUTE = (() => {
     const off = me.off;
     if (!off) return [];
     if (off.from === off.to) return [{ n: off.from, h: me.h, t, lead: null }];
-    const T = TYPES[me.type],
-      out = [];
+    const out = [];
     for (const [n, behind, rev] of [
       [off.to, off.from, off.rev ? 1 : 0],
       [off.from, off.to, off.rev ? 0 : 1],
     ]) {
       const N = DECK.nodes[n],
         len = Math.hypot(N.x - me.x, N.y - me.y),
-        v = rev ? T.tow : T.taxi,
+        v = speed(me, rev),
         steps = Math.max(1, Math.ceil(len / STEP));
       let ok = true;
       for (let i = 1; i <= steps && ok; i++) {
@@ -204,7 +209,7 @@ const ROUTE = (() => {
             t += dur;
           }
           if (!ok) continue;
-          const v = rev ? T.tow : T.taxi,
+          const v = speed(me, rev),
             n = Math.max(1, Math.ceil(e.len / STEP));
           for (let i = 1; i <= n && ok; i++) {
             const f = i / n;
@@ -271,21 +276,25 @@ const ROUTE = (() => {
         rev: s.rev,
         a: A.id,
         b: B.id,
-        dur: Math.hypot(B.x - A.x, B.y - A.y) / (s.rev ? T.tow : T.taxi),
+        dur: Math.hypot(B.x - A.x, B.y - A.y) / speed(me, s.rev),
       });
     }
     if (best.last)
       segs.push({ k: 'turn', x: P.x, y: P.y, h0: best.st.h, d: best.last, n: P.id, dur: Math.abs(best.last) / T.turn });
-    let total = 0;
-    for (const s of segs) total += s.dur;
-    return { segs, total, to, t0 };
+    let total = 0,
+      tug = me.pilot === false;
+    for (const s of segs) {
+      total += s.dur;
+      if (s.rev) tug = true;
+    }
+    return { segs, total, to, t0, tug };
   }
 
   /* s a move from one place to another takes on an empty deck (from half way between two: no saying) */
   const ideals = new Map();
   function ideal(S, me, to) {
     if (!me.at) return Infinity;
-    const key = me.type + '|' + me.at + '|' + to;
+    const key = me.type + '|' + me.at + '|' + to + (me.pilot === false ? '|towed' : '');
     if (!ideals.has(key)) {
       const mv = arrive(S, me, search(S, me, { free: true }), to, { free: true });
       ideals.set(key, mv ? mv.total : Infinity);

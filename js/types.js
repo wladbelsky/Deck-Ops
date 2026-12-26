@@ -12,9 +12,12 @@ const TYPES = {
     folded: 9.3,
     /* m: no part of it is farther from its middle (with PAD) */
     reach: 10.2,
-    /* m/s under its own power, m/s pushed back by a tractor, rad/s turning on the spot */
+    /* m/s under its own power, m/s pushed back by a tractor, m/s towed nose first (nobody in it), rad/s turning
+       on the spot. Towed nose first is as fast as taxiing on purpose: orders that wait begin by themselves, and
+       a slower aircraft ahead would be run into from behind by every one that follows it out of the pack. */
     taxi: 3,
     tow: 1.5,
+    pull: 3,
     turn: 20 * DEG,
     /* [cx, hx, hy folded, hy spread]: fuselage, wing, tailplane */
     boxes: [

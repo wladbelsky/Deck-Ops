@@ -4,6 +4,8 @@
    at the bow, a positive turn is toward starboard. 1 unit = 1 m.
    - `nodes`: every point of the graph of ways. A node with a `kind` other than 'lane' is a **place** an aircraft can
      stand at, with the heading `h` it stands at there. `pivot`: an aircraft may turn on the spot there.
+   - `cats[id]`: a catapult — its place, the place to wait behind it (the bow ones; `null` on the waist), its
+     heading, where its track ends (`ex`, `ey`) and how long it is.
    - `out[id]`: the ways that leave a node: { to, dir, len }.
    Kinds of place: 'spot' (parked at the deck's edge, tail over the water), 'pack' (in a column on the landing area),
    'hold' (behind a catapult), 'cat' (on a catapult), 'bow' (parked on a catapult's track: first in, last out),
@@ -136,6 +138,19 @@ const DECK = (() => {
   chainOf(['C1', 'B1', 'B2', 'B3', 'B4']);
   chainOf(['C2', 'B5', 'B6', 'B7', 'B8']);
 
+  /* --- the waist catapults: on the landing area and along it, one inboard and one outboard of its middle. An
+     aircraft on one fouls the landing area. No place to wait behind them: that is where a landing ends. --- */
+  const WAIST = { from: 153, at: 163, end: 208, inboard: 6.5, outboard: -8.5 };
+  const along = (id, x, off, kind, name) =>
+    node(id, x - Math.sin(LA.h) * off, LA.y(x) + Math.cos(LA.h) * off, kind, LA.h, name);
+  along('W3', WAIST.from, WAIST.inboard, 'lane');
+  along('C3', WAIST.at, WAIST.inboard, 'cat', 'Cat 3');
+  along('W4', WAIST.from, WAIST.outboard, 'lane');
+  along('C4', WAIST.at, WAIST.outboard, 'cat', 'Cat 4');
+  chainOf(['T', 'W3', 'C3']);
+  chainOf(['T', 'W4', 'C4']);
+  link('T168', 'W3');
+
   /* --- crossings between the lanes --- */
   link('K1', 'T128');
   link('T', 'T168');
@@ -179,11 +194,27 @@ const DECK = (() => {
   lift(3, 113, edge(STARBOARD, 113) - INBOARD, -Math.PI / 2, 'T113');
   lift(4, 66.5, -33, Math.PI / 2, 'K3');
 
-  /* a catapult: its place, the place to wait behind it, where its track ends */
-  const cats = {
-    C1: { id: 'C1', hold: 'H1', x: nodes.C1.x, y: nodes.C1.y, end: BOW - 3, n: 1 },
-    C2: { id: 'C2', hold: 'H2', x: nodes.C2.x, y: nodes.C2.y, end: BOW - 3, n: 2 },
+  /* a catapult: its place, the place to wait behind it, its heading, where its track ends */
+  const cats = {};
+  const cat = (n, hold, len) => {
+    const P = nodes['C' + n];
+    cats[P.id] = {
+      id: P.id,
+      n,
+      hold,
+      x: P.x,
+      y: P.y,
+      h: P.h,
+      len,
+      ex: P.x + Math.cos(P.h) * len,
+      ey: P.y + Math.sin(P.h) * len,
+      waist: !hold,
+    };
   };
+  cat(1, 'H1', BOW - 3 - nodes.C1.x);
+  cat(2, 'H2', BOW - 3 - nodes.C2.x);
+  cat(3, null, (WAIST.end - WAIST.at) / Math.cos(LA.h));
+  cat(4, null, (WAIST.end - WAIST.at) / Math.cos(LA.h));
 
   return {
     BOW,

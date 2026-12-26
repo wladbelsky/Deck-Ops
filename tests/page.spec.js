@@ -36,7 +36,8 @@ test('the page boots: the card, the board, the lists', async ({ page }) => {
   /* what stands below unfuelled says where it has to go, and so do the teams that have nothing to do */
   await expect(page.locator('#launch-list')).toContainText('in the hangar — bring it up to fuel and arm');
   await expect(page.locator('#crew-list')).toContainText('wait in the hangar');
-  await expect(page.locator('#crew-list li')).toHaveCount(7);
+  await expect(page.locator('#crew-list li')).toHaveCount(8);
+  await expect(page.locator('#crew-list')).toContainText('3 of 3 free');
   await expect(page.locator('#crew-list')).toContainText('EL 4 up');
   await expect(page.locator('#score')).toContainText('of 1800');
   /* the deck is drawn: the canvas is not one colour */
@@ -150,6 +151,45 @@ test('to the hangar and back: click the hangar to send one below, click one belo
   expect(await page.evaluate(id => __t.G.S.ac[id].call, h)).toBe('E2');
   await page.evaluate(() => (__t.step(45), __t.render()));
   expect(await page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].at], h)).toEqual(['parked', 'E2']);
+  expect(errors).toEqual([]);
+});
+
+test('Shift+click: several aircraft chosen together, and an order for after', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#card-go');
+  const a = await state(page, 'S98'),
+    b = await state(page, 'F56');
+  await page.mouse.click(...(await at(page, 'S98')));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(...(await at(page, 'F56')));
+  await page.keyboard.up('Shift');
+  expect(await page.evaluate(() => __t.G.group)).toEqual([a.id, b.id]);
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#info')).toContainText('2 aircraft');
+  /* the hangar takes them all */
+  await page.mouse.click(...(await page.evaluate(() => __t.at('HANGAR'))));
+  expect(await page.evaluate(ids => ids.map(id => __t.G.S.ac[id].below), [a.id, b.id])).toEqual([true, true]);
+  expect(await page.evaluate(() => [__t.G.sel, __t.G.group])).toEqual([null, []]);
+  /* nobody sits in them: each is towed, and the panel counts the tractors */
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#crew-list')).toContainText('of 3 free');
+  expect(await page.evaluate(() => SIM.tugsFree(__t.G.S))).toBeLessThan(3);
+  /* an order for after: the head of the pack to the edge, and then ahead of the catapult (once the one from the
+     street is below: their ways would meet) */
+  await page.evaluate(() => (__t.step(150), __t.render()));
+  expect(await page.evaluate(id => __t.G.S.ac[id].state, a.id)).toBe('hangar');
+  const k1 = (await state(page, 'K1')).id;
+  await page.mouse.click(...(await at(page, 'K1')));
+  await page.mouse.click(...(await at(page, 'S221')));
+  await page.evaluate(() => (__t.step(5), __t.render()));
+  await page.mouse.click(...(await page.evaluate(id => __t.ac(id), k1)));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(...(await at(page, 'B4')));
+  await page.keyboard.up('Shift');
+  expect(await page.evaluate(id => __t.G.S.ac[id].queue, k1)).toEqual(['B4']);
+  await expect(page.locator('#flash')).toContainText('then Bow 4');
+  await page.evaluate(() => (__t.step(260), __t.render()));
+  expect(await page.evaluate(id => [__t.G.S.ac[id].at, __t.G.S.ac[id].queue], k1)).toEqual(['B4', []]);
   expect(errors).toEqual([]);
 });
 

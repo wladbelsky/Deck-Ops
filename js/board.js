@@ -26,6 +26,8 @@ const BOARD = (() => {
     arm: '#e0655a',
     fix: '#58c06c',
     hangar: '#58c06c',
+    /* a tractor */
+    tug: '#f2f2ee',
   };
   let cv,
     g,
@@ -203,19 +205,32 @@ const BOARD = (() => {
     g.strokeRect(sx(I.x0), sy(I.y0), (I.x1 - I.x0) * k, (I.y1 - I.y0) * k);
     label('ISLAND', sx((I.x0 + I.x1) / 2), sy((I.y0 + I.y1) / 2), Math.max(8, k * 2.2), COL.dim);
 
-    /* the catapults: the track, red while it is made ready for the next one */
+    /* the catapults: the track, red while it is made ready for the next one; behind it the blast deflector, up
+       while an aircraft is on it */
     for (const id in DECK.cats) {
       const c = DECK.cats[id],
-        busy = S.cat[id] > S.t;
-      path([c.x - 8, c.y, c.end, c.y], true);
+        busy = S.cat[id] > S.t,
+        ux = Math.cos(c.h),
+        uy = Math.sin(c.h),
+        on = S.ac.some(a => a.at === id && (a.state === 'hookup' || a.state === 'ready' || a.state === 'stroke')),
+        /* the label: outboard of the bow tracks, between the waist ones and the deck's edge */
+        side = c.waist ? (c.n === 3 ? 1 : -1) : c.y > 0 ? 1 : -1,
+        off = c.waist ? 5 : 7.5;
+      path([c.x - 8 * ux, c.y - 8 * uy, c.ex, c.ey], true);
       g.lineWidth = Math.max(2, k * 0.7);
       g.strokeStyle = busy ? COL.bad : 'rgba(201,206,211,0.6)';
+      g.stroke();
+      const bx = c.x - 11.5 * ux,
+        by = c.y - 11.5 * uy;
+      path([bx - 5.5 * -uy, by - 5.5 * ux, bx + 5.5 * -uy, by + 5.5 * ux], true);
+      g.lineWidth = on ? Math.max(3, k * 1.1) : 1;
+      g.strokeStyle = on ? COL.wait : 'rgba(201,206,211,0.35)';
       g.stroke();
       g.lineWidth = 1;
       label(
         'CAT ' + c.n,
-        sx(c.x + 12),
-        sy(c.y + (c.y > 0 ? 7.5 : -7.5)),
+        sx(c.x + 14 * ux - side * off * uy),
+        sy(c.y + 14 * uy + side * off * ux),
         Math.max(8, k * 2.4),
         busy ? COL.bad : COL.dim
       );
@@ -306,6 +321,26 @@ const BOARD = (() => {
 
   function drawWays(S, V) {
     g.lineJoin = 'round';
+    /* the orders kept for later: a faint chain from where the aircraft will be to each place in turn */
+    for (const a of S.ac) {
+      if (!a.queue.length) continue;
+      const first = a.order ? a.order.to : a.move ? a.move.to : a.after,
+        F = first && first !== 'HANGAR' ? DECK.nodes[first] : null,
+        chain = F ? [F.x, F.y] : [a.x, a.y];
+      for (const to of a.queue) {
+        if (to === 'HANGAR') chain.push((HANGAR.x0 + HANGAR.x1) / 2, HANGAR.y0);
+        else chain.push(DECK.nodes[to].x, DECK.nodes[to].y);
+      }
+      if (a.state === 'hangar' && !F) continue;
+      path(chain, true);
+      g.strokeStyle = COL[SIM.role(a)];
+      g.globalAlpha = 0.5;
+      g.setLineDash([1, 5]);
+      g.lineWidth = 2;
+      g.stroke();
+      g.setLineDash([]);
+      g.globalAlpha = 1;
+    }
     for (const a of S.ac) {
       if (a.state === 'moving') {
         const tr = ROUTE.trace(a.move),
@@ -335,7 +370,7 @@ const BOARD = (() => {
     /* the way the chosen aircraft would take to the place under the pointer */
     const pv = V.preview;
     if (pv && pv.mv) {
-      const c = !pv.ok ? COL.bad : pv.meet ? COL.wait : COL.ok;
+      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug ? COL.wait : COL.ok;
       path(ROUTE.trace(pv.mv), true);
       g.strokeStyle = c;
       g.lineWidth = 2.5;
@@ -348,10 +383,12 @@ const BOARD = (() => {
         g.lineWidth = 2.5;
         g.stroke();
       }
-      if (pv.meet) {
+      if (pv.meet || pv.noTug) {
         const tr = ROUTE.trace(pv.mv),
           size = Math.max(11, k * 2.8),
-          text = `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`;
+          text = pv.meet
+            ? `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
+            : 'no tractor free: it would wait';
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
         const w = g.measureText(text).width + 12,
           x = sx(tr[tr.length - 2]),
@@ -378,13 +415,13 @@ const BOARD = (() => {
       warned = {},
       teams = {};
     for (const w of S.warn) warned[w.a] = warned[w.b] = 1;
-    for (const kind in S.crew)
-      for (const t of S.crew[kind]) if (t.ac !== null) (teams[t.ac] = teams[t.ac] || []).push(kind);
+    /* (the deck's teams are drawn as figures where they are; the hangar's as a dot at its aircraft) */
+    for (const t of S.crew.hangar) if (t.ac !== null) (teams[t.ac] = teams[t.ac] || []).push('hangar');
     for (const a of S.ac) {
       const at = pose(S, a, p);
       if (!at) continue;
       const air = shown(S, a),
-        sel = V.sel === a.id,
+        sel = V.sel === a.id || (V.group && V.group.includes(a.id)),
         role = SIM.role(a),
         foul = V.landing && V.foul.includes(a),
         hot = warned[a.id] && blink;
@@ -396,6 +433,27 @@ const BOARD = (() => {
       g.strokeStyle = sel ? '#ffffff' : foul || hot || a.down ? COL.bad : COL.ink;
       g.stroke();
       g.globalAlpha = 1;
+      const ch = Math.cos(at.h),
+        sh = Math.sin(at.h);
+      if (a.pilot && !air && a.state !== 'hangar') {
+        /* somebody sits in it */
+        g.beginPath();
+        g.arc(sx(at.x + 5.6 * ch), sy(at.y + 5.6 * sh), Math.max(1.6, k * 0.55), 0, TAU);
+        g.fillStyle = COL.text;
+        g.fill();
+        g.lineWidth = 1;
+        g.strokeStyle = COL.ink;
+        g.stroke();
+      }
+      if (a.tug) {
+        /* the tractor, on the nose wheel */
+        path(GEOM.box(11, 0, 1.7, 1.2, at.x, at.y, at.h));
+        g.fillStyle = COL.tug;
+        g.fill();
+        g.lineWidth = 1;
+        g.strokeStyle = COL.ink;
+        g.stroke();
+      }
       label(String(a.modex), sx(at.x), sy(at.y), size, COL.ink, 'center', true);
       const cx = sx(at.x),
         cy = sy(at.y) + size * 1.05,
@@ -409,7 +467,13 @@ const BOARD = (() => {
       else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
       else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
         label(
-          a.order.hold ? 'HELD' : a.order.why === 'occupied' ? 'WAITS' : 'BLOCKED',
+          a.order.hold
+            ? 'HELD'
+            : a.order.why === 'occupied'
+              ? 'WAITS'
+              : a.order.why === 'tractor'
+                ? 'NO TRACTOR'
+                : 'BLOCKED',
           cx,
           cy,
           small,
@@ -439,6 +503,25 @@ const BOARD = (() => {
           g.stroke();
         });
     }
+    /* the deck's teams: three figures in the colour of their shirts, where they stand, walk or work */
+    for (const kind in S.crew)
+      for (const t of S.crew[kind]) {
+        const at = SIM.teamAt(S, t, p);
+        if (!at) continue;
+        const r = Math.max(1.8, k * 0.5),
+          working = t.ac !== null && S.t >= t.t1;
+        for (let i = 0; i < 3; i++) {
+          g.beginPath();
+          g.arc(sx(at.x + (i - 1) * 1.5), sy(at.y + (i === 1 ? -0.9 : 0.6)), r, 0, TAU);
+          g.fillStyle = COL[kind];
+          g.globalAlpha = t.ac === null ? 0.55 : 1;
+          g.fill();
+          g.globalAlpha = 1;
+          g.lineWidth = working ? 1.5 : 1;
+          g.strokeStyle = working ? COL.text : COL.ink;
+          g.stroke();
+        }
+      }
     /* collisions seen coming: the two, tied by a red line, and the seconds left */
     for (const w of S.warn) {
       const a = S.ac[w.a],
@@ -490,9 +573,12 @@ const BOARD = (() => {
       ['fuel', 'fuel crew'],
       ['arm', 'weapons crew'],
       ['fix', 'repair crew'],
+      ['tug', 'tractor'],
+      ['text', 'pilot aboard'],
     ]) {
       g.fillStyle = COL[key];
-      if (key === 'fuel' || key === 'arm' || key === 'fix') {
+      if (key === 'tug') g.fillRect(x, y - size * 0.3, size, size * 0.6);
+      else if (key === 'fuel' || key === 'arm' || key === 'fix' || key === 'text') {
         g.beginPath();
         g.arc(x + size / 2, y, size * 0.36, 0, TAU);
         g.fill();
@@ -511,8 +597,8 @@ const BOARD = (() => {
       fit();
     },
     fit,
-    /* V: { sel, hover: { ac } | { place }, reach, preview, next, foul, landing, clock } — what the game has worked
-       out; `clock`: seconds of the page's own time, for what blinks */
+    /* V: { sel, group, hover: { ac } | { place }, reach, preview, next, foul, landing, clock } — what the game has
+       worked out; `group`: the ids chosen together; `clock`: seconds of the page's own time, for what blinks */
     draw(S, V) {
       drawDeck(S, V);
       drawHangar(S, V);

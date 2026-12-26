@@ -12,8 +12,10 @@ const GAME = (() => {
     seed: 1,
     speed: 1,
     paused: true,
-    /* the id of the chosen aircraft; what is under the pointer: { ac } | { place } */
+    /* the id of the chosen aircraft (of several: the last one); all that are chosen, in the order they were; what
+       is under the pointer: { ac } | { place } */
     sel: null,
+    group: [],
     hover: null,
     /* the launch the list shows: 0 — the one the deck works for */
     tab: 0,
@@ -22,7 +24,17 @@ const GAME = (() => {
     /* goes up with every order: what was worked out for the board is stale */
     rev: 0,
   };
-  const V = { sel: null, hover: null, reach: null, preview: null, next: null, foul: [], landing: false, clock: 0 };
+  const V = {
+    sel: null,
+    group: [],
+    hover: null,
+    reach: null,
+    preview: null,
+    next: null,
+    foul: [],
+    landing: false,
+    clock: 0,
+  };
   let key = '',
     canvas,
     crunches = 0;
@@ -32,6 +44,7 @@ const GAME = (() => {
     G.S = SIM.create(SCENARIO[KIND](seed));
     G.paused = true;
     G.sel = G.hover = null;
+    G.group = [];
     G.tab = 0;
     crunches = 0;
     G.rev++;
@@ -43,6 +56,7 @@ const GAME = (() => {
       place = G.hover && G.hover.place,
       k = [G.sel, place, Math.floor(S.t * 2), G.rev].join('|');
     V.sel = G.sel;
+    V.group = G.group;
     V.hover = G.hover;
     V.clock = performance.now() / 1000;
     if (k === key) return V;
@@ -57,7 +71,9 @@ const GAME = (() => {
 
   function render() {
     const S = G.S;
-    if (G.sel !== null && ['airborne', 'diverted', 'stroke'].includes(S.ac[G.sel].state)) G.sel = null;
+    const gone = id => ['airborne', 'diverted', 'stroke'].includes(S.ac[id].state);
+    if (G.group.some(gone)) G.group = G.group.filter(id => !gone(id));
+    if (G.sel !== null && gone(G.sel)) G.sel = G.group.length ? G.group[G.group.length - 1] : null;
     /* a collision stops the clock: look at what has happened */
     if (S.score.crunches > crunches) {
       crunches = S.score.crunches;
@@ -78,37 +94,82 @@ const GAME = (() => {
   }
 
   /* --- what the player does --- */
-  function choose(id) {
+  const none = () => {
+    G.sel = null;
+    G.group = [];
+  };
+  /* choose an aircraft; `add`: with those chosen already (again: no longer) */
+  function choose(id, add) {
     const a = G.S.ac[id];
     if (!a || a.state === 'airborne' || a.state === 'diverted' || a.state === 'lift') return;
-    G.sel = G.sel === id ? null : id;
+    if (!add) {
+      const again = G.sel === id && G.group.length < 2;
+      G.group = again ? [] : [id];
+      G.sel = again ? null : id;
+      return;
+    }
+    const i = G.group.indexOf(id);
+    if (i >= 0) G.group.splice(i, 1);
+    else G.group.push(id);
+    G.sel = G.group.length ? G.group[G.group.length - 1] : null;
   }
-  function send(place) {
-    const a = G.S.ac[G.sel],
-      r = SIM.order(G.S, G.sel, place);
+  /* Where each of several goes when one place is clicked: a catapult or the hangar takes them all, one after
+     another; of any other kind of place they take the clicked one and the free ones of its kind nearest to it. */
+  function share(ids, place) {
+    const P = DECK.nodes[place];
+    if (ids.length < 2 || !P || P.kind === 'cat') return ids.map(() => place);
+    const near = DECK.places
+      .filter(Q => Q.kind === P.kind && (Q === P || SIM.free(G.S, Q.id)))
+      .sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
+    return ids.map((_, i) => (near[i] ? near[i].id : null));
+  }
+  /* `then`: after what each is doing now */
+  function send(place, then) {
+    const S = G.S,
+      ids = G.group.length ? G.group.slice() : [G.sel],
+      to = share(ids, place),
+      said = [];
+    ids.forEach((id, i) => {
+      const a = S.ac[id];
+      if (!to[i]) return said.push(`${a.modex}: no place left`);
+      const r = SIM.order(S, id, to[i], then ? { then: true } : undefined);
+      if (!r.ok) said.push(`${a.modex}: ${r.why}`);
+      else if (r.queued) said.push(`${a.modex}: then ${to[i] === 'HANGAR' ? 'below' : DECK.nodes[to[i]].name}`);
+      else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
+        said.push(
+          `${a.modex} waits: ` +
+            (a.order.why === 'occupied'
+              ? 'the place is taken'
+              : a.order.why === 'tractor'
+                ? 'no tractor is free'
+                : 'the way is blocked')
+        );
+    });
     G.rev++;
-    if (!r.ok) return UI.flash('Not possible: ' + r.why);
-    if (a.order && a.state !== 'moving' && a.state !== 'hangar')
-      UI.flash(`${a.modex} waits: ` + (a.order.why === 'occupied' ? 'the place is taken' : 'the way is blocked'));
-    G.sel = null;
+    if (said.length) UI.flash(said.slice(0, 3).join(' · '));
+    none();
   }
-  function click(px, py) {
+  function click(px, py, shift) {
     const p = BOARD.pick(G.S, px, py);
-    if (p && p.ac !== undefined) choose(p.ac);
-    else if (p && G.sel !== null) send(p.place);
-    else G.sel = null;
+    if (p && p.ac !== undefined) choose(p.ac, shift);
+    else if (p && G.sel !== null) send(p.place, shift);
+    else none();
   }
   function setSpeed(v) {
     G.speed = v;
     G.paused = false;
   }
+  /* all that are chosen */
+  const chosen = () => (G.group.length ? G.group : G.sel === null ? [] : [G.sel]);
   function holdSel() {
-    const a = G.S.ac[G.sel],
-      held = SIM.hold(G.S, G.sel);
+    for (const id of chosen()) {
+      const a = G.S.ac[id],
+        held = SIM.hold(G.S, id);
+      if (held) UI.flash(`${a.modex} is held — H again lets it go`);
+      else if (a.state === 'moving') UI.flash(`${a.modex} goes on`);
+      else if (a.order) UI.flash(`${a.modex} goes on once its way is clear`);
+    }
     G.rev++;
-    if (held) UI.flash(`${a.modex} is held — H again lets it go`);
-    else if (a.state === 'moving') UI.flash(`${a.modex} goes on`);
-    else if (a.order) UI.flash(`${a.modex} goes on once its way is clear`);
   }
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
@@ -124,10 +185,10 @@ const GAME = (() => {
     };
     canvas.addEventListener('mousemove', e => (G.hover = BOARD.pick(G.S, ...local(e))));
     canvas.addEventListener('mouseleave', () => (G.hover = null));
-    canvas.addEventListener('click', e => click(...local(e)));
+    canvas.addEventListener('click', e => click(...local(e), e.shiftKey));
     canvas.addEventListener('contextmenu', e => {
       e.preventDefault();
-      G.sel = null;
+      none();
     });
     window.addEventListener('resize', BOARD.fit);
     window.addEventListener('keydown', e => {
@@ -139,14 +200,14 @@ const GAME = (() => {
         e.preventDefault();
         G.paused = !G.paused;
       } else if (/^Digit[1234]$/.test(e.code)) setSpeed(SPEEDS[Number(e.code[5]) - 1]);
-      else if (e.code === 'Escape') G.sel = null;
+      else if (e.code === 'Escape') none();
       else if (G.sel === null) return;
       else if (e.code === 'KeyX') {
-        SIM.cancel(G.S, G.sel);
+        for (const id of chosen()) SIM.cancel(G.S, id);
         G.rev++;
       } else if (e.code === 'KeyH') holdSel();
       else if (e.code === 'KeyP') {
-        SIM.prefer(G.S, G.sel);
+        for (const id of chosen()) SIM.prefer(G.S, id);
         G.rev++;
       }
     });
@@ -163,7 +224,7 @@ const GAME = (() => {
     for (const id of ['launch-list', 'recover-list', 'crew-list'])
       document.getElementById(id).addEventListener('click', e => {
         const li = e.target.closest('li[data-id]');
-        if (li) choose(Number(li.dataset.id));
+        if (li) choose(Number(li.dataset.id), e.shiftKey);
       });
     document.getElementById('card').addEventListener('click', e => {
       if (e.target.id === 'card-go') closeCard();

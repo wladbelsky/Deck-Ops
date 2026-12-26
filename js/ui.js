@@ -13,8 +13,15 @@ const UI = (() => {
   const name = id => (id === 'HANGAR' ? 'the hangar' : DECK.nodes[id].name);
   const left = s => clockText(Math.max(0, Math.ceil(s)));
 
-  /* what an aircraft is doing, in words: { text, tone: '' | 'ok' | 'warn' | 'bad' } */
+  /* why an order waits */
+  const WAITS = { occupied: 'waits, it is taken', tractor: 'waits for a tractor', held: 'held' };
+  /* what an aircraft is doing, in words: { text, tone: '' | 'ok' | 'warn' | 'bad' } — and what it is to do after */
   function status(S, a) {
+    const st = doing(S, a);
+    if (a.queue.length) st.text += ' · then ' + a.queue.map(name).join(', ');
+    return st;
+  }
+  function doing(S, a) {
     switch (a.state) {
       case 'airborne':
         return { text: 'airborne', tone: 'ok' };
@@ -57,9 +64,7 @@ const UI = (() => {
     const where = a.at ? name(a.at) : 'stopped on the way';
     if (a.order)
       return {
-        text:
-          `${where} → ${name(a.order.to)}: ` +
-          (a.order.hold ? 'held' : a.order.why === 'occupied' ? 'waits, it is taken' : 'the way is blocked'),
+        text: `${where} → ${name(a.order.to)}: ` + (WAITS[a.order.why] || 'the way is blocked'),
         tone: 'warn',
       };
     if (a.down) return { text: `${where}, down: ${a.down.what}`, tone: 'bad' };
@@ -72,6 +77,7 @@ const UI = (() => {
     if (a.down) out.push(a.down.kind === 'minor' ? 'down' : 'down (hangar)');
     if (a.fuel < SIM.K.FULL - 1e-6) out.push('fuel ' + a.fuel.toFixed(1));
     if (a.arm < 1 - 1e-6) out.push('wpn ' + Math.round(a.arm * 100) + '%');
+    if (!a.pilot) out.push('no pilot');
     return out.join(' · ');
   }
 
@@ -159,13 +165,15 @@ const UI = (() => {
               : '');
         if (a) {
           const doing =
-            S.t < t.until
-              ? 'setting up'
-              : kind === 'fuel'
-                ? `${a.fuel.toFixed(1)} of ${SIM.K.FULL}`
-                : kind === 'arm'
-                  ? Math.round(a.arm * 100) + '%'
-                  : left(a.down ? a.down.left : 0) + ' left';
+            S.t < t.t1
+              ? 'on the way'
+              : S.t < t.until
+                ? 'setting up'
+                : kind === 'fuel'
+                  ? `${a.fuel.toFixed(1)} of ${SIM.K.FULL}`
+                  : kind === 'arm'
+                    ? Math.round(a.arm * 100) + '%'
+                    : left(a.down ? a.down.left : 0) + ' left';
           what = `<span><u>${a.modex}</u> ${doing}</span>`;
         }
         rows.push(
@@ -179,6 +187,10 @@ const UI = (() => {
         return `<span class="${L.phase === 'idle' ? '' : 'warn'}">${DECK.lifts[L.id].name} ${text}</span>`;
       })
       .join(' · ');
+    const free = SIM.tugsFree(S);
+    rows.push(
+      `<li><b class="c-tug">Tractors</b><span class="${free ? '' : 'warn'}">${free} of ${S.tugs} free</span></li>`
+    );
     set($('crew-list'), rows.join('') + `<li class="lifts"><span>${lifts}</span></li>`);
   }
 
@@ -201,9 +213,21 @@ const UI = (() => {
 
   const KEYS =
     '<p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>H</kbd> hold / go · <kbd>P</kbd> serve first · ' +
-    '<kbd>X</kbd> take the order back · <kbd>Esc</kbd> let go</p>';
-  function info(S, sel) {
+    '<kbd>X</kbd> take the orders back · <kbd>Esc</kbd> let go · <kbd>Shift</kbd>+click: one more aircraft, or a ' +
+    'place to go to <i>after</i></p>';
+  function info(S, sel, group) {
     const a = sel === null ? null : S.ac[sel];
+    if (group && group.length > 1) {
+      set(
+        $('info'),
+        `<h2>${group.length} aircraft <em>${group.map(id => S.ac[id].modex).join(', ')}</em></h2>` +
+          '<p>Click a catapult: they queue for it in the order you chose them. Click the hangar: all go below. Click ' +
+          'any other place: they take it and the free places of its kind next to it.</p>' +
+          '<p class="warn">They all set off at once — nobody keeps them apart.</p>' +
+          KEYS
+      );
+      return;
+    }
     if (!a) {
       set(
         $('info'),
@@ -238,6 +262,14 @@ const UI = (() => {
     set(
       $('info'),
       `<h2>${a.modex} <em>${TYPES[a.type].name} · ${what}</em></h2><p class="${st.tone}">${st.text}</p>` +
+        (a.queue.length && DECK.nodes[a.queue[0]] && DECK.nodes[a.queue[0]].kind === 'cat' && !a.order
+          ? '<p>It goes on to the catapult by itself once it is fit to fly.</p>'
+          : '') +
+        (!a.pilot && SIM.onDeck(a)
+          ? `<p>Nobody is in it: it is towed, and every move needs a tractor.${
+              a.event ? ` Its pilot comes ${left(S.events[a.event - 1].open - SIM.K.MANUP - S.t)} from now.` : ''
+            }</p>`
+          : '') +
         (flies
           ? `<p>${need ? 'Lacks: ' + need + '.' : 'Fit to fly.'}${a.first ? ' <b>Served first.</b>' : ''}${where}</p>`
           : '') +
@@ -285,7 +317,13 @@ const UI = (() => {
           '<p><b class="c-launch">Launch 1</b> stands ready on deck. Then <b class="c-recover">six come back</b>, and ' +
           '<b class="c-launch">launch 2</b> is made of three of them and of three that stand in the hangar.</p>' +
           '<ul><li>Click an aircraft, then a place, an elevator or the hangar. A catapult launches whoever is on it, is listed ' +
-          'for the launch and is fit: <b class="c-fuel">fuelled</b>, <b class="c-arm">armed</b>, not down.</li>' +
+          'for the launch and is fit: <b class="c-fuel">fuelled</b>, <b class="c-arm">armed</b>, not down, its pilot in it.</li>' +
+          '<li><b>Four catapults</b>: two on the bow, two on the waist — those lie on the landing area, and an aircraft on ' +
+          'one fouls it.</li>' +
+          '<li>An aircraft with nobody in it is towed, and so is every push back into a place at the edge or onto an ' +
+          'elevator: there are <b>three tractors</b>. Pilots come five minutes before their window.</li>' +
+          '<li><kbd>Shift</kbd>+click a place gives an order for <i>after</i>: "park there, then the catapult" — it goes on ' +
+          'to the catapult once it is fit. <kbd>Shift</kbd>+click aircraft to choose several.</li>' +
           '<li>The crews work by themselves, two aircraft at a time each, on whatever is parked <b>on deck</b> — not on a ' +
           'catapult, an elevator or in the wires. <b>Nobody fuels or arms in the hangar</b>: it keeps aircraft out of ' +
           'the way and mends them. Bring up early what is to fly. <kbd>P</kbd> puts an aircraft first.</li>' +
@@ -334,7 +372,7 @@ const UI = (() => {
       timeline(S);
       lists(G);
       crews(S, G.sel);
-      info(S, G.sel);
+      info(S, G.sel, G.group);
       log(S);
     },
     /* show a card ('start' | 'end'), or none */

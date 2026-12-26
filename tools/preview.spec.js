@@ -44,6 +44,28 @@ test('a shift in pictures', async ({ page }) => {
   await play(900, '11-score');
 });
 
+test('several chosen together, an order for after, a tractor', async ({ page }) => {
+  await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1));
+  await page.click('#card-go');
+  await page.evaluate(() => {
+    const S = __t.G.S,
+      id = at => S.ac.find(a => a.at === at).id;
+    const k1 = id('K1'),
+      k3 = id('K3'),
+      k4 = id('K4');
+    SIM.order(S, k1, 'S221');
+    SIM.order(S, k1, 'B4', { then: true });
+    __t.step(16);
+    SIM.order(S, id('K2'), 'C3');
+    __t.step(22);
+    __t.G.group = [k3, k4];
+    __t.G.sel = k4;
+    __t.G.hover = { place: 'C4' };
+    __t.render();
+  });
+  await page.screenshot({ path: out('12-group-after-tractor') });
+});
+
 test('a collision in pictures', async ({ page }) => {
   await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1));
   await page.click('#card-go');
