@@ -31,10 +31,18 @@ module.exports = function bot(G, S) {
     promised.add(c.to);
     return c.to;
   };
-  const firstOf = (a, list) => list.some(p => !promised.has(p) && go(a, p));
+  /* (a place on a catapult's track is not taken while somebody is on that catapult, or bound for it or for the
+     place behind it: nothing launches past an aircraft parked ahead) */
+  const shut = p => {
+    const P = DECK.nodes[p];
+    if (!P || P.kind !== 'bow') return false;
+    const cat = Number(P.id[1]) <= 4 ? 'C1' : 'C2';
+    return promised.has(cat) || promised.has(DECK.cats[cat].hold);
+  };
+  const firstOf = (a, list) => list.some(p => !promised.has(p) && !shut(p) && go(a, p));
   const idle = a => a.state === 'parked' && !a.order && !a.below;
   /* a listed aircraft that will not make it: down for the hangar, or still not fit a minute into its window */
-  const flown = a => a.state === 'airborne' || a.state === 'stroke',
+  const flown = SIM.flown,
     needSpare = S.ac.some(
       a =>
         a.event &&
@@ -57,6 +65,32 @@ module.exports = function bot(G, S) {
         P = to && DECK.nodes[to];
       return P && P.kind === 'bow' && (Number(P.id[1]) <= 4 ? 'C1' : 'C2') === cat;
     });
+
+  /* The bridge: into the wind a minute before somebody is to go off a catapult, and two before a landing; off it
+     whenever neither is near — a leg on the flying course is only so long. When the sea room would not last the
+     landings that are due, the stack is told to wait and the ship wins its room back first; a launch can wait. */
+  if (S.ship) {
+    const sh = S.ship,
+      kind = id => (id && DECK.nodes[id] ? DECK.nodes[id].kind : ''),
+      going = S.ac.some(
+        a =>
+          a.event &&
+          !flown(a) &&
+          S.t >= S.events[a.event - 1].open - 70 &&
+          (a.state === 'hookup' ||
+            a.state === 'ready' ||
+            (a.move && /cat|hold/.test(kind(a.move.to))) ||
+            (SIM.fit(a) && a.pilot && a.state === 'parked'))
+      ),
+      stack = S.ac.filter(a => a.state === 'inbound' || a.state === 'final'),
+      soon = !!next && next.eta - S.t < 120,
+      short = sh.room < Math.min(sh.max - 60, stack.length * 60 + 150);
+    let want = going || soon;
+    if (!sh.fox && soon && short && next.eta - S.t > 60 && SIM.delta(S).ok) want = false;
+    /* short of room and no landing near: rest now, whoever waits on a catapult */
+    if (short && !(next && next.eta - S.t < 200)) want = false;
+    if (want !== sh.fox) SIM.steer(S, want);
+  }
 
   /* a spare nobody needs any more does not keep a catapult, or the place behind one */
   for (const a of S.ac) {
@@ -84,7 +118,7 @@ module.exports = function bot(G, S) {
     } else if (P.kind === 'lift') {
       /* just come up */
       firstOf(a, UP);
-    } else if ((a.event === S.plan.n || (a.spare && needSpare)) && SIM.fit(a)) {
+    } else if ((a.event === S.plan.n || (a.spare && needSpare)) && SIM.fit(a) && (a.pilot || !S.ship)) {
       /* to its catapult: the one of its own track, the one it waits behind, or the one with the shorter queue */
       const queue = c =>
         S.ac.filter(o => {

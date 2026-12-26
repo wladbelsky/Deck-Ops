@@ -423,3 +423,137 @@ main {
 .c-recover {
   color: var(--recover);
 }
+
+/* the air plan: a launch that is over, a recovery to come */
+#timeline .win.done {
+  background: #6d5a2a;
+  color: var(--text);
+}
+#timeline .rec {
+  position: absolute;
+  bottom: 2px;
+  height: 13px;
+  padding: 0 5px;
+  line-height: 13px;
+  border: 1px dashed var(--recover);
+  border-radius: 3px;
+  color: var(--recover);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* the bridge: the wind, the course, the sea room */
+#bridge {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(18, 27, 35, 0.92);
+  font-size: 12px;
+}
+#bridge[hidden] {
+  display: none;
+}
+#bridge div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#bridge span {
+  color: var(--dim);
+}
+#bridge b.ok {
+  color: var(--ok);
+}
+#bridge b.warn {
+  color: var(--warn);
+}
+#bridge .room u {
+  display: inline-block;
+  width: 90px;
+  height: 6px;
+  margin: 0 6px;
+  border-radius: 3px;
+  background: var(--line);
+  vertical-align: middle;
+  text-decoration: none;
+  overflow: hidden;
+}
+#bridge .room s {
+  display: block;
+  height: 100%;
+  background: var(--recover);
+}
+#bridge .room.bad {
+  color: var(--bad);
+}
+#bridge .room.bad s {
+  background: var(--bad);
+}
+#bridge p {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+#bridge button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#bridge button.go {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+#bridge button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#bridge .ring {
+  fill: #0d151c;
+  stroke: var(--line);
+}
+#bridge .n {
+  fill: var(--dim);
+  font-size: 8px;
+  text-anchor: middle;
+}
+#bridge .ship {
+  fill: #5d6b78;
+  stroke: var(--text);
+  stroke-width: 0.8;
+}
+#bridge .wind {
+  fill: none;
+  stroke: var(--recover);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#card .pick button {
+  padding: 4px 12px;
+  margin-right: 4px;
+}
+#card .pick button.on {
+  background: var(--text);
+  color: var(--bg);
+}
+#card .pick em {
+  color: var(--dim);
+  font-style: normal;
+  margin-left: 6px;
+}
+#card table.events td:first-child {
+  color: var(--launch);
+}
+#card table.events td:last-child {
+  text-align: left;
+}
+/* (a narrow window: under the line that says the clock is stopped, not over it) */
+@media (max-width: 1400px) {
+  #bridge {
+    top: 46px;
+  }
+}

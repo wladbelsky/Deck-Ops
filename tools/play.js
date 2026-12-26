@@ -1,17 +1,23 @@
-// The tests' bot plays a shift without a page and prints what happened: node tools/play.js [seed] [cycle|first] [verbose]
+// The tests' bot plays a shift without a page and prints what happened:
+// node tools/play.js [seed] [day|day3|day4|cycle|first] [verbose | q: the score only]
 const load = require('../tests/support/pure'),
   bot = require('../tests/support/bot');
 const G = load(),
   { SIM, SCENARIO } = G,
   seed = Number(process.argv[2] || 1),
   verbose = process.argv[4],
-  S = SIM.create(SCENARIO[process.argv[3] || 'cycle'](seed));
-let said = 0;
+  kind = process.argv[3] || 'day',
+  S = SIM.create(/^day/.test(kind) ? SCENARIO.day(seed, Number(kind[3]) || 2) : SCENARIO[kind](seed));
+let last = null;
 for (let i = 0; !S.over; i++) {
   if (i % 5 === 0) bot(G, S);
   SIM.tick(S);
-  for (; said < S.log.length; said++) console.log(G.clockText(S.log[said].t).padStart(5), S.log[said].text);
-  if (verbose && i % 300 === 0)
+  /* (the log keeps only its last lines) */
+  for (let k = S.log.indexOf(last) + 1; k < S.log.length; k++) {
+    last = S.log[k];
+    if (verbose !== 'q') console.log(G.clockText(last.t).padStart(5), last.text);
+  }
+  if (verbose === 'v' && i % 300 === 0)
     console.log(
       G.clockText(S.t).padStart(5),
       S.ac
@@ -22,4 +28,6 @@ for (let i = 0; !S.over; i++) {
         .join(' ')
     );
 }
-console.log(JSON.stringify(S.score));
+console.log(G.clockText(S.t), JSON.stringify(S.score));
+for (const ev of S.events) console.log('launch', ev.n, JSON.stringify(ev.score));
+for (const n in S.recs) console.log('recovery', n, JSON.stringify(S.recs[n]));

@@ -638,6 +638,50 @@ test('orders for after: park, be fuelled and armed, then to the catapult by itse
   expect(T.ac[0].queue, 'a plain order starts anew').toEqual([]);
 });
 
+test('a new order to one under way takes the place of the old: it turns from where it is', () => {
+  const S = deck(['K1'], null, { open: true }),
+    a = S.ac[0];
+  SIM.order(S, 0, 'B5');
+  run(S, 12);
+  expect([a.state, a.move.to]).toEqual(['moving', 'B5']);
+  const x = a.x;
+  /* where it could turn to now is what the board is told */
+  expect(SIM.reach(S, 0).H1).toMatchObject({ ok: true });
+  expect(SIM.preview(S, 0, 'H1')).toMatchObject({ ok: true });
+  expect(SIM.preview(S, 0, 'H1').later).toBeUndefined();
+  expect(SIM.order(S, 0, 'H1')).toMatchObject({ ok: true, turned: true });
+  expect([a.state, a.move.to, a.order], 'no order left to wait').toEqual(['moving', 'H1', null]);
+  expect(Math.abs(a.x - x), 'from where it is').toBeLessThan(0.01);
+  let b5 = false;
+  run(S, 60, () => {
+    if (a.at === 'B5') b5 = true;
+  });
+  expect(b5, 'it never went to the first place').toBe(false);
+  expect([a.state, a.at]).toEqual(['parked', 'H1']);
+  /* sent below while under way: straight to an elevator from where it is */
+  SIM.order(S, 0, 'B1');
+  run(S, 6);
+  SIM.order(S, 0, 'HANGAR');
+  expect([a.state, DECK.nodes[a.move.to].kind, a.below, a.order]).toEqual(['moving', 'lift', true, null]);
+  run(S, 120);
+  expect(a.state).toBe('hangar');
+  /* the new place is taken: it goes on to where it was going, and the order waits for it there */
+  const T = deck(['K1', 'H1'], null, { open: true }),
+    b = T.ac[0];
+  SIM.order(T, 0, 'B5');
+  run(T, 12);
+  expect(SIM.order(T, 0, 'H1')).toMatchObject({ ok: true, turned: false });
+  expect([b.state, b.move.to, b.order.to, b.order.why]).toEqual(['moving', 'B5', 'H1', 'occupied']);
+  run(T, 60);
+  expect([b.at, b.order.to]).toEqual(['B5', 'H1']);
+  /* an order for after is still an order for after */
+  SIM.cancel(T, 0);
+  SIM.order(T, 0, 'B6');
+  run(T, 3);
+  SIM.order(T, 0, 'B7', { then: true });
+  expect([b.move.to, b.queue]).toEqual(['B6', ['B7']]);
+});
+
 test('the spare takes the place of the listed aircraft that is least ready, and that one is the spare from then on', () => {
   const S = deck([
     { at: 'S200', event: 1 },
@@ -828,4 +872,281 @@ test('doing nothing loses the launch and the landings', () => {
   expect(S.over).toBe(true);
   expect(S.t, 'it runs to the end of the second window').toBeGreaterThan(SCENARIO.CLOSE2);
   expect([S.score.onTime, S.score.traps, S.score.missed]).toEqual([0, 0, 12]);
+});
+
+/* ------------------------------------------------------------------ the air plan and the sky: stage 4 */
+/* a deck with an air plan of its own: events as SIM.create takes them, aircraft with a pilot in each */
+const plan = (events, aircraft, more) =>
+  SIM.create({
+    seed: SEED,
+    open: true,
+    events,
+    ...more,
+    aircraft: aircraft.map((d, i) => ({ modex: 500 + i, group: d.eta ? 'recover' : 'stay', pilot: true, ...d })),
+  });
+
+test('the generator of a day: every launch comes back after the next one and flies again two launches later', () => {
+  expect(SCENARIO.day(3, 3)).toEqual(SCENARIO.day(3, 3));
+  expect(JSON.stringify(SCENARIO.day(3, 3))).not.toBe(JSON.stringify(SCENARIO.day(4, 3)));
+  expect([SCENARIO.day(1).events.length, SCENARIO.day(1, 9).events.length, SCENARIO.day(1, 1).events.length]).toEqual([
+    2, 4, 2,
+  ]);
+  for (const n of [2, 3, 4]) {
+    const sc = SCENARIO.day(SEED, n),
+      S = SIM.create(sc),
+      ev = sc.events;
+    expect(ev.length).toBe(n);
+    ev.forEach((e, i) => {
+      expect(e.close).toBeGreaterThan(e.open);
+      expect(e.end).toBeGreaterThan(e.close);
+      /* it comes back after the next launch's window has opened, and is all down before the launch after that */
+      if (i < n - 1) expect(e.back).toBeGreaterThan(ev[i + 1].open);
+      else expect(e.back).toBeUndefined();
+      if (i < n - 2) expect(e.back + 6 * 60).toBeLessThanOrEqual(ev[i + 2].open);
+      expect(sc.aircraft.filter(d => d.plan && d.plan.includes(i + 1)).length, 'six a launch').toBe(6);
+      expect(sc.aircraft.filter(d => (d.tanker || []).includes(i + 1)).length, 'one tanker a launch').toBe(1);
+      expect(S.ac[S.events[i].tanker].plan).toContain(i + 1);
+    });
+    /* nobody is listed for two launches in a row, and whoever comes back knows what it comes back with */
+    for (const d of sc.aircraft) {
+      const p = d.plan || [];
+      for (let k = 1; k < p.length; k++) expect(p[k] - p[k - 1]).toBeGreaterThanOrEqual(2);
+      for (const e of p) if (e < n && !d.eta) expect(d.sorties[e].fuel).toBeGreaterThan(SIM.K.BINGO + SIM.K.PASS);
+    }
+    expect(S.score.max, 'a launch for every listing, a landing for everybody who comes back').toBe(
+      100 * (6 * n + 6 + 6 * (n - 1))
+    );
+    expect(sc.wind.room).toBeGreaterThanOrEqual(780);
+    expect(S.ship.fox).toBe(false);
+    expect(SIM.wod(S).ok, 'off the wind when the day begins').toBe(false);
+  }
+});
+
+test('an aircraft comes back with its launch, least fuel first and the tanker last, and flies again', () => {
+  const S = plan(
+    [
+      { open: 0, close: 200, end: 300, back: 400 },
+      { open: 500, close: 1200, end: 1300 },
+    ],
+    [
+      { at: 'H1', plan: [1, 2], sorties: { 1: { fuel: 4.8, gripe: null } } },
+      { at: 'H2', plan: [1], sorties: { 1: { fuel: 3.9, gripe: { kind: 'minor', what: 'a soft tyre' } } } },
+      { at: 'B5', plan: [1], tanker: [1], sorties: { 1: { fuel: 3.2 } } },
+    ]
+  );
+  const [a, b, t] = S.ac;
+  expect(S.score.max).toBe(100 * (4 + 3));
+  expect(S.events[0].tanker).toBe(2);
+  SIM.order(S, 2, 'C2');
+  SIM.order(S, 0, 'C1');
+  run(S, 40);
+  SIM.order(S, 1, 'C1');
+  run(S, 90);
+  expect(S.ac.map(x => [x.state, x.flew, x.rec])).toEqual([
+    ['airborne', 1, 1],
+    ['airborne', 1, 1],
+    ['airborne', 1, 1],
+  ]);
+  expect(S.ac.every(x => SIM.away(S, x) && SIM.flown(x))).toBe(true);
+  expect(SIM.tanker(S), 'its own tanker is overhead').toBe(S.events[0]);
+  expect(S.events[0].score).toEqual({ onTime: 3, late: 0, missed: 0 });
+  /* called into the stack two and a half minutes before the event's time */
+  run(S, 400 - SIM.K.CALL - S.t - 1);
+  expect(a.state).toBe('airborne');
+  run(S, 2);
+  expect([b.state, a.state, t.state]).toEqual(['inbound', 'inbound', 'inbound']);
+  expect([b.eta, a.eta, t.eta], 'the least fuel first, the tanker last').toEqual([400, 460, 520]);
+  expect(b.fuel).toBeCloseTo(3.9, 1);
+  expect(a.arm, 'what it carried is gone').toBe(0);
+  expect(S.log.some(l => l.text.includes('Recovery 1: 3 in the stack'))).toBe(true);
+  expect(SIM.tanker(S), 'the tanker is in the stack itself now').toBe(null);
+  /* each is told where to go once it is down */
+  SIM.order(S, 1, 'S221');
+  SIM.order(S, 0, 'H1');
+  SIM.order(S, 2, 'S210');
+  /* (long enough for one that misses the wires to come round again) */
+  run(S, 500);
+  expect(S.ac.map(x => [x.state, x.at, x.event])).toEqual([
+    ['parked', 'H1', 2],
+    ['parked', 'S221', 0],
+    ['parked', 'S210', 0],
+  ]);
+  expect(b.pilot, 'it does not fly again: nobody stays in it').toBe(false);
+  expect(S.recs[1]).toMatchObject({ traps: 3, waveoffs: 0 });
+  /* the one that flies again is fuelled and armed where it stands, and goes with launch 2 */
+  expect(SIM.flown(a)).toBe(false);
+  run(S, 200);
+  expect(SIM.fit(a)).toBe(true);
+  SIM.order(S, 0, 'C1');
+  run(S, 60);
+  expect([a.state, a.flew, SIM.away(S, a)], 'launch 2 does not come back in this shift').toEqual([
+    'airborne',
+    2,
+    false,
+  ]);
+  expect(S.score).toMatchObject({ onTime: 4, traps: 3, missed: 0, points: 700 });
+});
+
+test('whoever has not flown a launch when it ends has missed it, and is listed for its next one', () => {
+  const S = plan(
+    [
+      { open: 0, close: 100, end: 150 },
+      { open: 300, close: 600, end: 700 },
+    ],
+    [
+      { at: 'S200', plan: [1, 2] },
+      { at: 'S210', plan: [1] },
+    ]
+  );
+  run(S, 149);
+  expect(S.score.missed).toBe(0);
+  run(S, 3);
+  expect(S.ac.map(a => a.event)).toEqual([2, 0]);
+  expect([S.score.missed, S.events[0].score.missed, S.score.points]).toEqual([2, 2, -200]);
+  expect(S.log.filter(l => l.text.includes('has missed launch 1')).length).toBe(2);
+  /* after the window but before the end it is late, not missed */
+  const T = plan([{ open: 0, close: 30, end: 150 }], [{ at: 'H1', plan: [1] }]);
+  run(T, 40);
+  SIM.order(T, 0, 'C1');
+  run(T, 60);
+  expect(T.score).toMatchObject({ late: 1, missed: 0 });
+});
+
+test('the tanker saves one that is out of fuel for another pass; without it, it goes ashore', () => {
+  const sky = up =>
+    plan(
+      [{ open: 0, close: 900 }],
+      [
+        { at: up ? 'H1' : 'S221', plan: [1], tanker: [1] },
+        { at: 'K1', pilot: false },
+        { eta: 60, fuel: 2.6 },
+        { eta: 120, fuel: 5 },
+      ]
+    );
+  /* the head of the pack fouls the landing area: the first landing is waved off with too little left */
+  let S = sky(true);
+  SIM.order(S, 0, 'C1');
+  run(S, 55);
+  expect(S.ac[0].state).toBe('airborne');
+  expect(SIM.tanker(S)).toBe(S.events[0]);
+  expect([S.ac[2].state, S.score.waveoffs, S.score.diverts, S.score.tanked]).toEqual(['inbound', 1, 0, 1]);
+  expect(S.ac[2].fuel).toBeCloseTo(2.6 - SIM.K.PASS + SIM.K.SIP - 50 * SIM.K.BURN, 1);
+  expect(S.ac[2].eta, 'it lands last').toBeGreaterThanOrEqual(120 + SIM.K.GAP);
+  expect(S.events[0].give).toBeCloseTo(SIM.K.GIVE - SIM.K.SIP, 5);
+  expect(S.log.some(l => l.text.includes('goes to the tanker'))).toBe(true);
+  /* sent there by hand: the tanker gives until it has no more */
+  expect(SIM.tank(S, 3)).toEqual({ ok: true });
+  expect(SIM.tank(S, 3), 'two sips and a bit is all it has').toMatchObject({ ok: false });
+  expect(SIM.tank(S, 0), 'only one that is in the stack').toMatchObject({ ok: false });
+  /* no tanker in the air */
+  S = sky(false);
+  run(S, 55);
+  expect(SIM.tanker(S)).toBe(null);
+  expect([S.ac[2].state, S.score.diverts, S.score.tanked]).toEqual(['diverted', 1, 0]);
+  expect(SIM.tank(S, 3)).toEqual({ ok: false, why: 'no tanker is overhead' });
+});
+
+test('the stack can be told to wait: everybody comes later and burns fuel for it', () => {
+  const S = plan(
+    [{ open: 0, close: 900 }],
+    [
+      { eta: 200, fuel: 4 },
+      { eta: 260, fuel: 2.3 },
+    ]
+  );
+  expect(SIM.delta(S), 'one of them has no fuel to wait with').toMatchObject({ ok: false });
+  S.ac[1].fuel = 3;
+  expect(SIM.delta(S)).toEqual({ ok: true });
+  expect(S.ac.map(a => a.eta)).toEqual([200 + SIM.K.DELTA, 260 + SIM.K.DELTA]);
+  expect(S.ac[0].fuel).toBeCloseTo(4 - SIM.K.HOLD, 5);
+  expect(S.score.deltas).toBe(1);
+  run(S, 200 + SIM.K.DELTA + 10);
+  expect(S.ac[0].state).toBe('parked');
+  const T = plan([{ open: 0, close: 900 }], [{ at: 'S200' }]);
+  expect(SIM.delta(T)).toEqual({ ok: false, why: 'nobody is in the stack' });
+});
+
+test('nothing launches and nothing lands without wind over the deck; the ship holds the flying course only so long', () => {
+  const wind = { from: 300, kt: 12, base: 30, room: 200 },
+    S = plan(
+      [{ open: 0, close: 900 }],
+      [
+        { at: 'H1', plan: [1] },
+        { eta: 130, fuel: 5 },
+        { eta: 420, fuel: 5 },
+      ],
+      { wind }
+    );
+  expect(SIM.wod(S)).toMatchObject({ ok: false });
+  expect(Math.abs(SIM.wod(S).cross), 'the wind is across the deck').toBeGreaterThan(SIM.K.CROSS);
+  SIM.order(S, 0, 'C1');
+  run(S, 40);
+  expect([S.ac[0].state, S.ac[0].why]).toEqual(['ready', 'no wind over the deck']);
+  /* the turn takes its time: 90° at two degrees a second */
+  expect(SIM.steer(S, true)).toEqual({ ok: true });
+  run(S, 20);
+  expect(S.ship.h).toBeCloseTo(350, 0);
+  expect(S.ac[0].state).toBe('ready');
+  run(S, 25);
+  expect(S.ac[0].state, 'into the wind: it goes').toBe('airborne');
+  expect(SIM.wod(S).head).toBeGreaterThan(SIM.K.WOD);
+  /* a landing with the ship into the wind; nobody turns the ship under it */
+  run(S, 122.5 - S.t);
+  expect(S.ac[1].state).toBe('final');
+  expect(SIM.steer(S, false)).toMatchObject({ ok: false });
+  run(S, 20);
+  expect(S.ac[1].state).toBe('parked');
+  SIM.order(S, 1, 'S221');
+  expect(SIM.steer(S, false)).toEqual({ ok: true });
+  expect(S.ship.room).toBeLessThan(200 - 95);
+  /* off the wind the room is won back fast, to the most there is */
+  run(S, 30);
+  expect(S.ship.room).toBe(200);
+  /* held too long: the bridge turns away by itself, and may not come back at once */
+  SIM.steer(S, true);
+  run(S, 205);
+  expect([S.ship.fox, S.ship.lock]).toEqual([false, true]);
+  expect(S.log.some(l => l.text.includes('Out of sea room'))).toBe(true);
+  expect(SIM.steer(S, true)).toEqual({ ok: false, why: 'no sea room yet' });
+  /* the landing that comes now finds no wind: waved off */
+  run(S, 420 - SIM.K.DECIDE - S.t + 1);
+  expect([S.ac[2].state, S.score.waveoffs]).toEqual(['inbound', 1]);
+  expect(S.log.some(l => l.text.includes('No wind over the deck: ' + S.ac[2].modex))).toBe(true);
+  run(S, 30);
+  expect(S.ship.lock).toBe(false);
+  expect(SIM.steer(S, true)).toEqual({ ok: true });
+  /* a shift without a bridge has the wind it needs */
+  expect(SIM.wod(deck(['K1'])).ok).toBe(true);
+  expect(SIM.steer(deck(['K1']), true)).toMatchObject({ ok: false });
+});
+
+test('a day can be played clean: every launch, every landing, the wind and the sea room minded', () => {
+  for (const [seed, n] of [
+    [SEED, 2],
+    [SEED + 1, 2],
+    [SEED + 2, 2],
+    [SEED + 3, 2],
+    [SEED, 3],
+    [SEED + 1, 3],
+  ]) {
+    const S = SIM.create(SCENARIO.day(seed, n)),
+      bad = [];
+    let nowind = 0;
+    run(S, S.limit, i => {
+      if (i % 5 === 0) bot(G, S);
+      if (i % 5 === 0 && bad.length < 3) bad.push(...told(S, touching(S)));
+    });
+    for (const l of S.log) if (l.text.includes('Out of sea room')) nowind++;
+    const c = S.score,
+      what = `seed ${seed}, ${n} launches, over at ${G.clockText(S.t)}`;
+    expect(bad, what).toEqual([]);
+    expect(
+      { onTime: c.onTime, late: c.late, landed: c.traps, waveoffs: c.waveoffs, diverts: c.diverts, missed: c.missed },
+      what
+    ).toEqual({ onTime: 6 * n, late: 0, landed: 6 * n, waveoffs: 0, diverts: 0, missed: 0 });
+    expect([c.crunches, c.points], what).toEqual([0, c.max]);
+    expect(S.t, 'it ends by itself when the last recovery is aboard').toBeLessThan(S.limit);
+    expect(S.events.map(e => e.score.onTime)).toEqual(Array(n).fill(6));
+    expect(Object.values(S.recs).map(r => r.traps)).toEqual(Array(n).fill(6));
+  }
 });

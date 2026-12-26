@@ -1,15 +1,17 @@
 'use strict';
 /* The game as it runs in the page: the clock that drives SIM, what is chosen and pointed at, the keys and the clicks.
-   ?seed=N picks the shift, ?shift=first the short one of stage 1; ?noloop leaves the clock to the tests
-   (window.__t). */
+   ?seed=N picks the day, ?events=2…4 its length; ?shift=cycle is stage 2's shift and ?shift=first the short one of
+   stage 1; ?noloop leaves the clock to the tests (window.__t). */
 const GAME = (() => {
   const query = new URLSearchParams(location.search),
     NOLOOP = query.has('noloop'),
-    KIND = query.get('shift') === 'first' ? 'first' : 'cycle',
+    KIND = ['first', 'cycle'].includes(query.get('shift')) ? query.get('shift') : 'day',
     SPEEDS = [1, 2, 4, 8];
   const G = {
     S: null,
     seed: 1,
+    /* launches in a day */
+    events: Math.max(2, Math.min(4, Number(query.get('events')) || 2)),
     speed: 1,
     paused: true,
     /* the id of the chosen aircraft (of several: the last one); all that are chosen, in the order they were; what
@@ -41,7 +43,7 @@ const GAME = (() => {
 
   function shift(seed) {
     G.seed = seed;
-    G.S = SIM.create(SCENARIO[KIND](seed));
+    G.S = SIM.create(SCENARIO[KIND](seed, G.events));
     G.paused = true;
     G.sel = G.hover = null;
     G.group = [];
@@ -82,7 +84,7 @@ const GAME = (() => {
     }
     if (S.over && !G.card) {
       G.card = 'end';
-      UI.card('end', S);
+      UI.card('end', S, G);
     }
     BOARD.draw(S, view());
     UI.update(G);
@@ -135,7 +137,10 @@ const GAME = (() => {
       const r = SIM.order(S, id, to[i], then ? { then: true } : undefined);
       if (!r.ok) said.push(`${a.modex}: ${r.why}`);
       else if (r.queued) said.push(`${a.modex}: then ${to[i] === 'HANGAR' ? 'below' : DECK.nodes[to[i]].name}`);
-      else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
+      else if (a.order && a.state === 'moving')
+        /* under way and no way to the new place from here: it goes on, and the order waits where it stops */
+        said.push(`${a.modex} goes on to ${DECK.nodes[a.move.to].name} first: no way from here now`);
+      else if (a.order && a.state !== 'hangar')
         said.push(
           `${a.modex} waits: ` +
             (a.order.why === 'occupied'
@@ -171,6 +176,18 @@ const GAME = (() => {
     }
     G.rev++;
   }
+  /* what is asked of the bridge and of the stack: said back in a line when it is refused */
+  function ask(r, done) {
+    G.rev++;
+    if (!r.ok) UI.flash(r.why[0].toUpperCase() + r.why.slice(1));
+    else if (done) UI.flash(done);
+  }
+  const steer = () => ask(SIM.steer(G.S, !(G.S.ship && G.S.ship.fox)));
+  const delta = () => ask(SIM.delta(G.S), `The stack waits ${clockText(SIM.K.DELTA)} more`);
+  const tank = () => {
+    if (G.sel === null) return UI.flash('Choose one that is in the stack first');
+    ask(SIM.tank(G.S, G.sel));
+  };
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
     G.card = null;
@@ -201,6 +218,9 @@ const GAME = (() => {
         G.paused = !G.paused;
       } else if (/^Digit[1234]$/.test(e.code)) setSpeed(SPEEDS[Number(e.code[5]) - 1]);
       else if (e.code === 'Escape') none();
+      else if (e.code === 'KeyW') steer();
+      else if (e.code === 'KeyD') delta();
+      else if (e.code === 'KeyT') tank();
       else if (G.sel === null) return;
       else if (e.code === 'KeyX') {
         for (const id of chosen()) SIM.cancel(G.S, id);
@@ -217,6 +237,10 @@ const GAME = (() => {
       if (b) setSpeed(Number(b.dataset.speed));
     });
     document.getElementById('end').addEventListener('click', () => SIM.end(G.S));
+    document.getElementById('bridge').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b && !b.disabled) ({ steer, delta, tank })[b.id]();
+    });
     document.getElementById('launch-head').addEventListener('click', e => {
       const b = e.target.closest('[data-ev]');
       if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n ? 0 : Number(b.dataset.ev);
@@ -227,7 +251,14 @@ const GAME = (() => {
         if (li) choose(Number(li.dataset.id), e.shiftKey);
       });
     document.getElementById('card').addEventListener('click', e => {
-      if (e.target.id === 'card-go') closeCard();
+      const n = e.target.dataset && Number(e.target.dataset.events);
+      if (n) {
+        /* another length of day: the same seed, dealt again */
+        G.events = n;
+        shift(G.seed);
+        UI.card('start', G.S, G);
+        render();
+      } else if (e.target.id === 'card-go') closeCard();
       else if (e.target.id === 'card-again') closeCard(G.seed);
       else if (e.target.id === 'card-next') closeCard(G.seed + 1);
     });
@@ -238,7 +269,7 @@ const GAME = (() => {
     BOARD.init(canvas);
     shift(Number(query.get('seed')) || 1);
     wire();
-    UI.card('start', G.S);
+    UI.card('start', G.S, G);
     render();
     if (NOLOOP) return;
     let last = performance.now(),

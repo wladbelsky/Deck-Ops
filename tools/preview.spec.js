@@ -41,7 +41,8 @@ test('a shift in pictures', async ({ page }) => {
   await play(120, '08-turnaround');
   await play(150, '09-before-the-second-launch');
   await play(120, '10-second-launch');
-  await play(900, '11-score');
+  await play(330, '11-recovery-of-the-first-launch');
+  await play(900, '12-score');
 });
 
 test('several chosen together, an order for after, a tractor', async ({ page }) => {
@@ -63,7 +64,7 @@ test('several chosen together, an order for after, a tractor', async ({ page }) 
     __t.G.hover = { place: 'C4' };
     __t.render();
   });
-  await page.screenshot({ path: out('12-group-after-tractor') });
+  await page.screenshot({ path: out('13-group-after-tractor') });
 });
 
 test('a collision in pictures', async ({ page }) => {

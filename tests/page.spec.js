@@ -6,7 +6,8 @@ const open = async (page, query) => {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/index.html?' + (query || 'noloop&seed=1'));
+  /* (stage 2's shift, where the wind is always right: what these tests are about is the deck) */
+  await page.goto('/index.html?' + (query || 'noloop&seed=1&shift=cycle'));
   await expect(page.locator('#card-go')).toBeVisible();
   return errors;
 };
@@ -233,5 +234,69 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
   await page.click('#end');
   await page.evaluate(() => __t.render());
   await expect(page.locator('#card-body')).toContainText('collisions on deck');
+  expect(errors).toEqual([]);
+});
+
+test('a day: the bridge is asked for the wind, the air plan is on the time line, the card tells every launch', async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&seed=1');
+  await expect(page.locator('#card-body')).toContainText('The air plan of a day');
+  await expect(page.locator('#bridge')).toBeHidden();
+  /* a longer day, dealt from the same seed */
+  await page.click('#card-body [data-events="3"]');
+  expect(await page.evaluate(() => [__t.G.S.events.length, __t.G.S.score.max])).toEqual([3, 3600]);
+  await page.click('#card-body [data-events="2"]');
+  await page.click('#card-go');
+  await expect(page.locator('#score')).toContainText('of 2400');
+  await expect(page.locator('#timeline .win')).toHaveCount(2);
+  await expect(page.locator('#timeline .rec')).toHaveText('recovery 1');
+  await expect(page.locator('#bridge')).toContainText('NO WIND OVER THE DECK');
+  await expect(page.locator('#bridge')).toContainText('off the wind');
+  await expect(page.locator('#launch-list')).toContainText('tanker');
+  await expect(page.locator('#recover-head')).toContainText('no tanker');
+  /* on the catapult, and it does not go */
+  const id = await page.evaluate(() => {
+    const S = __t.G.S;
+    for (const a of S.ac)
+      for (const cat of ['C1', 'C2', 'C3', 'C4'])
+        if (a.event === 1 && SIM.check(S, a.id, cat).to === cat) return (SIM.order(S, a.id, cat), a.id);
+  });
+  await page.evaluate(() => (__t.step(90), __t.render()));
+  expect(await page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].why], id)).toEqual([
+    'ready',
+    'no wind over the deck',
+  ]);
+  await expect(page.locator('#launch-list')).toContainText('no wind over the deck');
+  /* W asks the bridge; the turn takes a while, then it goes */
+  await page.keyboard.press('KeyW');
+  expect(await page.evaluate(() => __t.G.S.ship.fox)).toBe(true);
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#bridge')).toContainText('coming into the wind');
+  await expect(page.locator('#steer')).toContainText('Come off the wind');
+  await page.evaluate(() => (__t.step(80), __t.render()));
+  await expect(page.locator('#bridge')).toContainText('on the flying course');
+  expect(await page.evaluate(id => __t.G.S.ac[id].state, id)).toBe('airborne');
+  await page.click('#steer');
+  expect(await page.evaluate(() => __t.G.S.ship.fox)).toBe(false);
+  /* the event before is in the stack: D makes it wait; nobody is chosen for the tanker */
+  await page.keyboard.press('KeyD');
+  await expect(page.locator('#flash')).toContainText('The stack waits 2:00 more');
+  await page.keyboard.press('KeyT');
+  await expect(page.locator('#flash')).toContainText('Choose one that is in the stack first');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#tank')).toBeDisabled();
+  await page.evaluate(() => (__t.step(240), __t.render()));
+  await expect(page.locator('#recover-list li')).toHaveCount(6);
+  await page.click('#recover-list li >> nth=0');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#info')).toContainText('a pass costs');
+  await page.keyboard.press('KeyD');
+  expect(await page.evaluate(() => __t.G.S.score.deltas)).toBe(2);
+  await page.click('#end');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#card-body table.events tr')).toHaveCount(3);
+  await expect(page.locator('#card-body')).toContainText('launch: 1 on time');
+  await expect(page.locator('#bridge')).toBeHidden();
   expect(errors).toEqual([]);
 });
