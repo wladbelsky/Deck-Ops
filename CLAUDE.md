@@ -6,8 +6,10 @@ landing area clear for the recoveries. A management puzzle about space and time,
 Reply to the user in Russian; code, docs and commits stay English. Remote: `github.com/wladbelsky/Deck-Ops` (personal
 git identity, set locally). **Commit and push only when the user asks.**
 
-**Status (2026-12-26): stages 0 and 1 are built — a grey-box of the loop, waiting for the user to play it and say
-whether it is fun (the gate). Nothing after stage 1 is started.**
+**Status (2026-12-26): stages 0, 1 and 2 are built and pushed — a grey-box of a whole cycle (two launches and a
+recovery between them, the hangar and its elevators, fuel, weapons, repairs, collisions). The user played stage 1
+and asked for more depth and for collisions; stage 2 answers that and waits for the user to play it. Nothing after
+stage 2 is started.**
 
 **What this is:** a video game, entertainment — not a simulation, a model or a tool for anything real. **Original work
 in its genre**: our own ship, squadrons, names and callsigns; nothing copied from an existing game.
@@ -25,6 +27,10 @@ graph, a dispatcher), `../Motherbase` (figures, `SIM`, saves), `../pit-wall` (th
 - **Platform**: a browser game for now. **Language**: English only.
 - **Graphics: realistic, not Carrier Strike Group's stylised look** — see "The 3D deck" below. Stage 1's board is a
   grey-box and is not the game's look.
+- **Depth** (after playing stage 1): rearming, repair, hangars, elevators "and so on" — stage 2 was re-cut to that.
+- **Collisions must be possible**: "then it is not just queue every order and walk away, one has to watch
+  everything". So nobody keeps aircraft under way apart; the player holds them. Do not bring automatic separation
+  back.
 - Not yet answered, built on the proposal: the five rules of `CONCEPT.md` §2, shifts of 10–20 minutes, combat only as
   pressure from outside.
 
@@ -40,12 +46,12 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/core.js` | `DEG`, `clamp`, `lerp`, `wrap`, `chance(o)` (the seeded stream, kept as `o.rs`), `clockText` |
 | `js/geom.js` | `GEOM`: rotated boxes, convex overlap, point in polygon |
 | `js/types.js` | `TYPES`: sizes, speeds, the room an aircraft takes (`foot`), its outline to draw |
-| `js/deck.js` | `DECK`: the deck's edge, the landing area, the graph of nodes and ways, the places, the catapults |
-| `js/route.js` | `ROUTE`: ways over the graph with space-time reservation |
-| `js/sim.js` | `SIM`: the rules — `create`, `tick`, `order`, `cancel`, `reach`, `preview`, the score |
-| `js/scenario.js` | `SCENARIO.first(seed)`: the one shift of stage 1 |
-| `js/board.js` | `BOARD`: the deck from above on a 2D canvas, and what is under the pointer |
-| `js/ui.js` | `UI`: the top bar, the time line, the lists, the radio's log, the cards |
+| `js/deck.js` | `DECK`: the deck's edge, the landing area, the graph of nodes and ways, the places, the catapults, the elevators |
+| `js/route.js` | `ROUTE`: ways over the graph, checked when begun; `meet` — where a way would run into one under way |
+| `js/sim.js` | `SIM`: the rules — `create`, `tick`, `order`, `cancel`, `hold`, `prefer`, `reach`, `preview`, `check`, the score |
+| `js/scenario.js` | `SCENARIO.cycle(seed)`: the shift of stage 2; `SCENARIO.first(seed)`: the short one of stage 1 |
+| `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
+| `js/ui.js` | `UI`: the top bar, the time line, the lists, the crews, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection, keys and clicks; `window.__t` for the tests |
 
 The first seven are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
@@ -53,53 +59,87 @@ The first seven are **pure** (no DOM, no clock, no `Math.random`, no `Date` — 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=1`.
+change the user will look at. Current: `v=3`.
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
 
-## The rules as built (stage 1)
+## The rules as built (stages 1–2)
 - **Axes**: x from the stern (0) to the bow (333 m), y across (port negative, starboard positive), heading 0 looks at
-  the bow, a positive turn is toward starboard. 1 unit = 1 m. The board shows the bow to the right, starboard down.
+  the bow, a positive turn is toward starboard. 1 unit = 1 m. The board shows the bow to the right, starboard down,
+  the hangar as a strip of bays under the deck.
 - **The deck is a graph** drawn by hand (`js/deck.js`): lane nodes and **places** (kinds `spot` at the edge, `pack` on
-  the landing area's centre line, `hold` behind a catapult, `cat`, `bow` on a catapult's track, `trap` where a landing
-  ends). Two bow catapults; the waist ones, the elevators and the hangar are stage 2 (the elevators are only drawn).
-- **Moving**: an aircraft goes nose first (3 m/s) or tail first behind a tractor (1.5 m/s) along the ways, and turns
-  on the spot (20°/s) only at lane, pack and trap nodes; places at the edge are backed into. A way is good when the
-  aircraft's footprint (three rectangles + 0.5 m), tried every 2 m at the time it would be there, meets nobody:
-  standing aircraft where they stand, moving ones where *they* will be at that time ± 3 s. So aircraft taxi in trail
-  and a move, once begun, is never interrupted. Whoever plans later gives way.
-- **Orders** (`SIM.order(S, id, place)`): one that cannot be carried out now **waits** and is tried again twice a
-  second, oldest first (`order.why`: `blocked` | `occupied`); a way more than 1.25× + 15 s longer than over an empty
-  deck is not taken — the aircraft waits for the straight one. An order to a catapult that is taken goes to its hold
-  first. An order to an aircraft still in the air is where it taxis once it is down (`a.after`).
-- **Launch**: on the catapult 20 s to hook up, then it goes by itself if it belongs to the launch, the window has
-  opened and the track ahead is clear (aircraft parked on the bow foul it); 10 s before the catapult takes the next.
+  the landing area's centre line, `hold` behind a catapult, `cat`, `bow` on a catapult's track, `lift` on an
+  elevator — `E1`…`E4`, `trap` where a landing ends). Two bow catapults; the waist ones are stage 3.
+- **Moving**: an aircraft goes nose first (3 m/s) along the ways and turns on the spot (20°/s) only at lane, pack
+  and trap nodes. Tail first behind a tractor (1.5 m/s) only where it has to: backing straight out of where it
+  stands until it has turned or gone ahead, and backing into a place with no room to turn (the edge, an elevator).
+  Never along the lanes in the middle of a move — the search once took the slow tow as a way to wait for a gap, and
+  aircraft crossed the deck backwards.
+- **Nobody keeps aircraft under way apart** (the user's decision). A way is checked only when it is begun: against
+  aircraft that stand (footprint + 0.5 m, every 2 m), and for its first `ROUTE.NEAR` = 12 s against where aircraft
+  under way are *at that moment*. After that two ways may cross.
+  - `S.warn` — collisions that will happen within `K.WARN` = 12 s if nobody is held (`[{ a, b, in }]`, twice a
+    second): the board ties the two with a red line and counts down, the page shows an alarm.
+  - **Hold** (`SIM.hold`, key H): an aircraft under way stops where it is, between nodes (`a.at` null, `a.off` the
+    way it stands on), keeping its order as held; again — it goes on, or can be sent elsewhere. A waiting order can
+    be held too.
+  - **Collision**: the true shapes touch → both stop, their orders are dropped, both are **down** (major, 200 s of
+    work in the hangar), −200 points, the page stops the clock. Counted once per pair (`S.touch`) until they part.
+  - `SIM.check(S, id, to)` → `{ ok, safe, to, meet }` and `preview().meet`: what a careful handler looks at — would
+    this way, over its whole length, run into one that is under way. The board draws such a way amber, "would meet
+    N in 0:09". The tests' bot gives only safe orders, and so never has to hold anybody.
+- **Orders** (`SIM.order(S, id, place)`): one that cannot begin now **waits** and is tried again twice a second,
+  oldest first (`order.why`: `blocked` | `occupied` | `held`); a way more than 1.25× + 15 s longer than over an
+  empty deck is not taken. An order to a catapult that is taken goes to its hold first. An order to an aircraft
+  still in the air is where it taxis once it is down (`a.after`).
+- **The hangar and the elevators**: `order(S, id, 'HANGAR')` strikes an aircraft below — it goes to the elevator it
+  reaches soonest (`a.below`) and rides down by itself; or put it on an elevator and then send it below. An
+  elevator takes 15 s between the decks and 10 s to roll an aircraft off or on below; while it is away its place is
+  a hole nobody can be sent to. The hangar has ten bays. An aircraft below is ordered to an elevator, or straight to
+  a place on deck (it comes up by the elevator nearest to that place, then taxis on). One aircraft an elevator.
+- **Crews**: two fuel teams, two weapons teams, one repair team on deck, one in the hangar. They work by themselves
+  on aircraft that are **parked at the edge, in the pack, behind or ahead of a catapult** — not on a catapult, an
+  elevator or in the wires — and only on those listed for a launch or spare: nearest launch first; `SIM.prefer`
+  (key P) puts one before the others. 8 s to set up, then fuel 0.12 a second up to 12, weapons in 80 s.
+- **Down**: some aircraft come back with a fault. Minor: the deck's repair team mends it where it is parked (90 s).
+  Major (and collision damage): only the hangar's team, below (150 / 200 s). A **spare** that is fit and put on a
+  catapult flies in place of a listed aircraft that is down.
+- **Launch**: on the catapult 20 s to hook up, then it goes by itself if it is listed for a launch whose window has
+  opened, is fuelled, armed and not down, and the track ahead is clear (aircraft parked on the bow foul it); 10 s
+  before the catapult takes the next. `a.why` says what holds it.
 - **Recovery**: 10 s before the ramp the landing area must be clear — of whoever stands on it and of whoever's way
   still leads over it — or the landing is waved off: 0.8 of fuel, round again in 100 s, and under 2.0 it diverts
-  ashore. 8 % of landings miss the wires (seeded). From the decision until the landing has stopped no way may enter
-  the landing area. It stops at `T`, folds for 6 s, and has to be taxied clear before the next.
+  ashore. 8 % of landings miss the wires (seeded). From the decision until the landing has stopped no way may begin
+  that enters the landing area. It stops at `T`, folds for 6 s, and has to be taxied clear before the next.
 - **Score**: launched in the window +100, late +50, never −100; trapped +100; a wave-off for a foul deck −50; a
-  diversion −250. The shift ends when nothing is left to do, or at 20 minutes, or by the "End shift" button.
-- **The first shift** (`SCENARIO.first`): sixteen aircraft on deck, six of them to launch between 1:00 and 5:00 —
-  three in the pack behind an aircraft that is not flying (the cork), two on the port side, one at the fingers; six
-  come back from 6:30, a minute apart. A seed changes side numbers, fuel and bolters.
+  diversion −250; a collision −200. The shift ends when nothing is left to do, at its limit, or by "End shift".
+- **The shift** (`SCENARIO.cycle`, the page's default): launch 1 (six on deck, three of them in the pack behind an
+  aircraft that is not flying, window 1:00–5:00); six come back from 6:30, a minute apart — three of them are
+  listed for launch 2, one of those with a major fault, another aircraft with a minor one; launch 2 (window
+  13:30–19:00) is those three and three that stand in the hangar unfuelled and unarmed, with a spare beside them.
+  Limit 23 minutes; played clean it is over at about 16. `?shift=first` is stage 1's short shift (one launch, one
+  recovery, nothing to service). A seed changes side numbers, fuel, faults and bolters.
 
 ## Testing
 No local Node: everything runs in the Playwright Docker image.
 - `powershell -ExecutionPolicy Bypass -File tools/test.ps1` — the suite; `… tools/test.ps1 tests/sim.spec.js` — one
   file. `tools/format.ps1` — Prettier (the suite fails on an unformatted file).
-- `tests/sim.spec.js` — the rules without a page: geometry (no two places share room, every place reachable, the
-  lanes stay open with every edge place taken), the cork, trail-following, a fuzz of random orders (no two aircraft
-  ever touch), launch and recovery rules, determinism, and `tests/support/bot.js` — a plain handler that must play
-  the first shift clean on several seeds. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository.
-- Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the bot plays in the page).
-  `tools/play.js [seed] [v]` prints a shift played by the bot (run it with `node` inside the image).
+- `tests/sim.spec.js` — the rules without a page: geometry, the cork, no tows along the lanes, collisions (two ways
+  that meet collide and are counted; held in time they do not; stopping half way), a fuzz of random orders, holds
+  and strikes (every touch was counted as a collision, the state stays whole), launch, crews, faults and the spare,
+  elevators and the hangar, recovery, determinism, and `tests/support/bot.js` — a careful handler that must play
+  both shifts clean on several seeds. A test deck is made with `open: true` so that the shift does not end by
+  itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository.
+- Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the bot plays in the page; a
+  collision in three pictures). `tools/play.js [seed] [cycle|first] [v]` prints a shift played by the bot (run it
+  with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
   2026-12-26: coordinate with them). Look at `docker ps` before a run and wait while another Playwright container is
   up; one run at a time; hold runs when one of them announces a frame-time measurement.
 - Preview: `deck-ops` in `../.claude/launch.json` (`tools/serve.py`, port 8789). `?seed=N` picks the shift,
-  `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`, `render()`, `at(x, y)`).
+  `?shift=first` the short one, `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`,
+  `render()`, `at(x, y)` / `at('HANGAR')`, `ac(id)`).
 
 ## The 3D deck (stage 7) — what the user asked for
 - **Realistic, not stylised**: true proportions at 1 unit = 1 m; physically based materials (worn non-skid, painted
@@ -127,13 +167,16 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
 
 0. ~~**Skeleton**~~ — done 2026-12-26: the folder, git, the stack, the tests in Docker, a launch config, the pure
    `SIM` and the seeded stream.
-1. **Grey-box of the loop — the gate.** Built 2026-12-26: the board, aircraft as outlines, places and ways with
-   reservation, two catapults and the landing area, one launch and one recovery, active pause. **The user plays it
-   ten minutes and says whether it is fun; if not, the design changes here.**
-2. **The whole deck** — four catapults with their deflectors, the waist ones in the landing area, four elevators and
-   the hangar's board, folded and spread footprints, tractors, queued and group orders.
-3. **Service and crews** — fuel, weapons, repair, pilots; the teams by shirt colour as a limited resource that walks;
-   aircraft that are down.
+1. ~~**Grey-box of the loop — the gate**~~ — done 2026-12-26: the board, aircraft as outlines, places and ways, two
+   catapults and the landing area, one launch and one recovery, active pause. The user played it: wants more depth
+   (rearming, repair, hangars, elevators) and collisions.
+2. **Depth and collisions** — built 2026-12-26, re-cut to what the user asked for: four elevators and the hangar,
+   fuel and weapons teams, faults and repairs on deck and below, a spare, two launches in a shift; no automatic
+   separation — warnings, hold / go, collisions. **Waits for the user to play it.**
+3. **The whole deck and its people** — four catapults with their deflectors, the waist ones in the landing area,
+   folded and spread footprints, tractors as a resource, queued and group orders (and maybe a place kept for an
+   order that waits: a later order can still take it); the teams as figures by shirt colour that walk to their
+   work; pilots.
 4. **The air plan and the sky** — the generator of events, the time line, the returning stack with fuel states, the
    tanker, bolters and wave-offs, wind over the deck and the ship's course; the score of an event.
 5. **What goes wrong** — the list in `CONCEPT.md` §5, dealt in by a difficulty number; weather and night as rules.

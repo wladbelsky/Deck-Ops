@@ -9,6 +9,9 @@
   --ok: #5fd38a;
   --warn: #e9b13c;
   --bad: #ec5f55;
+  --fuel: #a884e0;
+  --arm: #e0655a;
+  --fix: #58c06c;
 }
 * {
   box-sizing: border-box;
@@ -166,6 +169,20 @@ main {
   letter-spacing: 0.04em;
   pointer-events: none;
 }
+#alarm {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 6px;
+  background: var(--bad);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  white-space: nowrap;
+}
 #flash {
   position: absolute;
   bottom: 14px;
@@ -194,7 +211,7 @@ main {
 
 #panels {
   display: grid;
-  grid-template-columns: 1.15fr 1.15fr 1fr 1.3fr;
+  grid-template-columns: 1.25fr 1.1fr 0.9fr 1.15fr 1.1fr;
   gap: 1px;
   height: 232px;
   background: var(--line);
@@ -216,6 +233,13 @@ main {
   margin-left: 6px;
   letter-spacing: 0;
   text-transform: none;
+}
+.panel h2 button {
+  margin-left: 4px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 16px;
+  border-radius: 4px;
 }
 .panel p {
   margin: 0 0 7px;
@@ -285,6 +309,42 @@ main {
 }
 #launch-list b {
   color: var(--launch);
+}
+#crew-list li {
+  padding: 2px 6px;
+}
+#crew-list li:not([data-id]) {
+  cursor: default;
+}
+#crew-list b {
+  min-width: 92px;
+}
+#crew-list u {
+  text-decoration: none;
+  color: var(--text);
+  font-weight: 600;
+}
+#crew-list li.lifts {
+  margin-top: 4px;
+  white-space: normal;
+  cursor: default;
+}
+#crew-list li.lifts:hover {
+  background: none;
+}
+#crew-list li.lifts span {
+  overflow: visible;
+  font-size: 12px;
+}
+.c-fuel {
+  color: var(--fuel);
+}
+.c-arm {
+  color: var(--arm);
+}
+.c-fix,
+.c-hangar {
+  color: var(--fix);
 }
 #recover-list b {
   color: var(--recover);

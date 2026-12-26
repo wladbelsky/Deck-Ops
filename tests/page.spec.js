@@ -1,5 +1,5 @@
-// The game in a page: it boots without an error, an order given with the mouse is carried out, the keys work, a
-// shift ends with its score.
+// The game in a page: it boots without an error, an order given with the mouse is carried out (to a place, to the
+// hangar and back up), an aircraft is held with a key, a collision stops the clock, a shift ends with its score.
 const { test, expect } = require('@playwright/test');
 
 const open = async (page, query) => {
@@ -28,6 +28,15 @@ test('the page boots: the card, the board, the lists', async ({ page }) => {
   await expect(page.locator('#recover-list li')).toHaveCount(6);
   await expect(page.locator('#timeline .land')).toHaveCount(6);
   await expect(page.locator('#clock')).toHaveText('0:00');
+  /* the whole cycle is the shift: two launches to look at, the crews, the elevators */
+  await expect(page.locator('#launch-head button')).toHaveCount(2);
+  await page.click('#launch-head button[data-ev="2"]');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#launch-list li')).toHaveCount(6);
+  await expect(page.locator('#launch-list')).toContainText('in the hangar');
+  await expect(page.locator('#crew-list li')).toHaveCount(7);
+  await expect(page.locator('#crew-list')).toContainText('EL 4 up');
+  await expect(page.locator('#score')).toContainText('of 1800');
   /* the deck is drawn: the canvas is not one colour */
   const colours = await page.evaluate(() => {
     const c = document.getElementById('board'),
@@ -49,7 +58,7 @@ test('click an aircraft, click a place: it goes there; a blocked order waits and
   expect(await page.evaluate(() => __t.G.sel)).toBe(k2.id);
   await page.mouse.move(...(await at(page, 'C1')));
   await page.evaluate(() => __t.render());
-  await expect(page.locator('#info')).toContainText('to launch');
+  await expect(page.locator('#info')).toContainText('launch 1');
   await page.mouse.click(...(await at(page, 'C1')));
   await page.evaluate(() => __t.render());
   expect(await state(page, 'K2')).toEqual({ id: k2.id, state: 'parked', order: 'C1' });
@@ -76,7 +85,7 @@ test('a returning aircraft is promised a place from the list, and goes there onc
   await page.evaluate(() => {
     const S = __t.G.S;
     for (const a of S.ac)
-      if (a.group !== 'recover' && DECK.onLA(TYPES.foot(a.type, a.x, a.y, a.h, 0, 0))) a.state = 'airborne';
+      if (a.state === 'parked' && DECK.onLA(TYPES.foot(a.type, a.x, a.y, a.h, 0, 0))) a.state = 'airborne';
   });
   await page.locator('#recover-list li').first().click();
   const id = await page.evaluate(() => __t.G.sel);
@@ -104,5 +113,83 @@ test('the clock runs with Space, at the speed chosen; the shift ends with its sc
   await expect(page.locator('#card-body')).toContainText('never launched');
   await page.click('#card-next');
   expect(await page.evaluate(() => [__t.G.seed, __t.G.S.t, __t.G.S.over])).toEqual([3, 0, false]);
+  expect(errors).toEqual([]);
+});
+
+test('the short shift of stage 1 is still there', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=1&shift=first');
+  await expect(page.locator('#card-body')).toContainText('First shift');
+  await page.click('#card-go');
+  await expect(page.locator('#launch-head button')).toHaveCount(0);
+  await expect(page.locator('#launch-list li')).toHaveCount(6);
+  await expect(page.locator('#score')).toContainText('of 1200');
+  expect(errors).toEqual([]);
+});
+
+test('to the hangar and back: click the hangar to send one below, click one below and an elevator to bring it up', async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await page.click('#card-go');
+  const p = await state(page, 'S98');
+  await page.mouse.click(...(await at(page, 'S98')));
+  await page.mouse.click(...(await page.evaluate(() => __t.at('HANGAR'))));
+  expect(await page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].below], p.id)).toEqual(['moving', true]);
+  await page.evaluate(() => (__t.step(120), __t.render()));
+  expect(await page.evaluate(id => __t.G.S.ac[id].state, p.id)).toBe('hangar');
+  await expect(page.locator('#log-list')).toContainText('is in the hangar');
+  /* one that stands below: chosen in its bay, sent to an elevator */
+  const h = await page.evaluate(() => __t.G.S.ac.find(a => a.state === 'hangar' && a.event).id);
+  await page.mouse.click(...(await page.evaluate(id => __t.ac(id), h)));
+  expect(await page.evaluate(() => __t.G.sel)).toBe(h);
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#info')).toContainText('bring it up');
+  await page.mouse.click(...(await at(page, 'E2')));
+  expect(await page.evaluate(id => __t.G.S.ac[id].call, h)).toBe('E2');
+  await page.evaluate(() => (__t.step(45), __t.render()));
+  expect(await page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].at], h)).toEqual(['parked', 'E2']);
+  expect(errors).toEqual([]);
+});
+
+test('H holds an aircraft where it is and lets it go again; a collision stops the clock', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#card-go');
+  const k1 = (await state(page, 'K1')).id,
+    of = id => page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].at], id);
+  await page.mouse.click(...(await at(page, 'K1')));
+  await page.mouse.click(...(await at(page, 'S221')));
+  await page.evaluate(() => (__t.step(12), __t.render()));
+  await page.mouse.click(...(await page.evaluate(id => __t.ac(id), k1)));
+  await page.keyboard.press('KeyH');
+  expect(await of(k1)).toEqual(['parked', null]);
+  await page.evaluate(() => (__t.step(5), __t.render()));
+  await expect(page.locator('#flash')).toContainText('is held');
+  await expect(page.locator('#info')).toContainText('held');
+  await page.keyboard.press('KeyH');
+  expect((await of(k1))[0]).toBe('moving');
+  await page.evaluate(() => (__t.step(60), __t.render()));
+  expect(await of(k1)).toEqual(['parked', 'S221']);
+
+  /* two ways that meet, and nobody held: the warning, then the collision — and the clock stops for it */
+  await page.evaluate(() => {
+    const S = __t.G.S,
+      id = at => S.ac.find(a => a.at === at).id;
+    SIM.order(S, id('K2'), 'C1');
+    SIM.order(S, id('P119'), 'C2');
+    __t.G.paused = false;
+    __t.step(4);
+    __t.render();
+  });
+  await expect(page.locator('#alarm')).toBeVisible();
+  await expect(page.locator('#alarm')).toContainText('COLLISION in');
+  await page.evaluate(() => (__t.step(40), __t.render()));
+  expect(await page.evaluate(() => [__t.G.S.score.crunches, __t.G.paused])).toEqual([1, true]);
+  await expect(page.locator('#alarm')).toBeHidden();
+  await expect(page.locator('#flash')).toContainText('Collision on deck');
+  await expect(page.locator('#launch-list li.bad')).toHaveCount(2);
+  await expect(page.locator('#log-list')).toContainText('COLLISION');
+  await page.click('#end');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#card-body')).toContainText('collisions on deck');
   expect(errors).toEqual([]);
 });

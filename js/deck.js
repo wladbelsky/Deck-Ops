@@ -7,7 +7,8 @@
    - `out[id]`: the ways that leave a node: { to, dir, len }.
    Kinds of place: 'spot' (parked at the deck's edge, tail over the water), 'pack' (in a column on the landing area),
    'hold' (behind a catapult), 'cat' (on a catapult), 'bow' (parked on a catapult's track: first in, last out),
-   'trap' (where a landing ends; never an order's goal). */
+   'lift' (on an elevator to the hangar: backed onto like a place at the edge), 'trap' (where a landing ends; never
+   an order's goal). */
 const DECK = (() => {
   /* the deck's edge, stern to bow */
   const STARBOARD = [
@@ -116,10 +117,10 @@ const DECK = (() => {
 
   /* --- the street: the lane along the starboard side, clear of the landing area --- */
   const STREET = 9;
-  for (const x of [98, 128.5, 168, 186, 200, 210.5, 221]) node('T' + Math.floor(x), x, STREET, 'lane');
+  for (const x of [98, 113, 128.5, 168, 186, 200, 210.5, 221, 233.5]) node('T' + Math.floor(x), x, STREET, 'lane');
   node('H1', 214, STREET, 'hold', 0, 'Hold 1');
   node('C1', 236, STREET, 'cat', 0, 'Cat 1');
-  chainOf(['T98', 'T128', 'T168', 'T186', 'T200', 'T210', 'H1', 'T221', 'C1']);
+  chainOf(['T98', 'T113', 'T128', 'T168', 'T186', 'T200', 'T210', 'H1', 'T221', 'T233', 'C1']);
 
   /* --- the way to the port bow catapult --- */
   node('J2', 200, -STREET, 'lane');
@@ -161,6 +162,23 @@ const DECK = (() => {
   side('P119', 119, PORT, -1, 'L119', 'Port 2');
   side('P129', 129.5, PORT, -1, 'L129', 'Port 3');
 
+  /* --- the elevators: three at the starboard edge, one outboard of the port side abeam the pack --- */
+  const lifts = {};
+  const lift = (n, x, y, h, access) => {
+    const id = 'E' + n,
+      P = node(id, x, y, 'lift', h, 'Elevator ' + n),
+      /* how far the platform reaches fore and aft of the aircraft's middle, and inboard of its nose */
+      out = h < 0 ? 1 : -1;
+    link(access, id);
+    lifts[id] = { id, n, name: 'EL ' + n, x0: x - 8, x1: x + 8, y0: Math.min(y - out * 12.5, y + out * 10), y1: 0 };
+    lifts[id].y1 = lifts[id].y0 + 22.5;
+    return P;
+  };
+  lift(1, 233.5, edge(STARBOARD, 233.5) - INBOARD, -Math.PI / 2, 'T233');
+  lift(2, 186, edge(STARBOARD, 186) - INBOARD, -Math.PI / 2, 'T186');
+  lift(3, 113, edge(STARBOARD, 113) - INBOARD, -Math.PI / 2, 'T113');
+  lift(4, 66.5, -33, Math.PI / 2, 'K3');
+
   /* a catapult: its place, the place to wait behind it, where its track ends */
   const cats = {
     C1: { id: 'C1', hold: 'H1', x: nodes.C1.x, y: nodes.C1.y, end: BOW - 3, n: 1 },
@@ -178,13 +196,8 @@ const DECK = (() => {
     edges,
     cats,
     places: Object.values(nodes).filter(n => n.place),
-    /* drawn only (stage 2 makes them work) */
-    lifts: [
-      { name: 'EL 1', x0: 228, x1: 246, y0: 16, y1: 33 },
-      { name: 'EL 2', x0: 176, x1: 194, y0: 16, y1: 33 },
-      { name: 'EL 3', x0: 104, x1: 122, y0: 16, y1: 33 },
-      { name: 'EL 4', x0: 60, x1: 78, y0: -44, y1: -28 },
-    ],
+    /* id → { id, n, name, x0, x1, y0, y1 }: the platform, to draw */
+    lifts,
     island: { x0: 138, x1: 160, y0: 21, y1: 33 },
     /* is any of a body (a list of polygons) on the landing area */
     onLA(body) {

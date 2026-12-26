@@ -1,11 +1,11 @@
-// The tests' bot plays a shift without a page and prints what happened: node tools/play.js [seed] [verbose]
+// The tests' bot plays a shift without a page and prints what happened: node tools/play.js [seed] [cycle|first] [verbose]
 const load = require('../tests/support/pure'),
   bot = require('../tests/support/bot');
 const G = load(),
   { SIM, SCENARIO } = G,
   seed = Number(process.argv[2] || 1),
-  verbose = process.argv[3],
-  S = SIM.create(SCENARIO.first(seed));
+  verbose = process.argv[4],
+  S = SIM.create(SCENARIO[process.argv[3] || 'cycle'](seed));
 let said = 0;
 for (let i = 0; !S.over; i++) {
   if (i % 5 === 0) bot(G, S);
@@ -17,7 +17,7 @@ for (let i = 0; !S.over; i++) {
       S.ac
         .map(
           a =>
-            `${a.modex}:${a.state[0]}${a.at || (a.move ? '>' + a.move.to : '')}${a.order ? '(' + a.order.to + ' ' + a.order.why + ')' : ''}`
+            `${a.modex}:${a.state[0]}${a.at || (a.move ? '>' + a.move.to : '')}${a.order ? '(' + a.order.to + ' ' + a.order.why + ')' : ''}${a.event ? ' f' + a.fuel.toFixed(0) + 'w' + Math.round(a.arm * 100) : ''}`
         )
         .join(' ')
     );

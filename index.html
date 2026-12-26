@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Deck Ops</title>
-    <link rel="stylesheet" href="style.css?v=1" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
     <header id="top">
@@ -15,6 +15,7 @@
         <button data-speed="1" title="1">1×</button>
         <button data-speed="2" title="2">2×</button>
         <button data-speed="4" title="3">4×</button>
+        <button data-speed="8" title="4">8×</button>
       </div>
       <div id="timeline"></div>
       <div id="score"></div>
@@ -23,6 +24,7 @@
     <main>
       <canvas id="board"></canvas>
       <div id="paused" hidden>PAUSED — give your orders, then press Space</div>
+      <div id="alarm" hidden></div>
       <div id="flash"></div>
     </main>
     <section id="panels">
@@ -34,6 +36,10 @@
         <h2 id="recover-head"></h2>
         <ul id="recover-list" class="rows"></ul>
       </div>
+      <div class="panel">
+        <h2>Crews</h2>
+        <ul id="crew-list" class="rows"></ul>
+      </div>
       <div class="panel" id="info"></div>
       <div class="panel">
         <h2>Radio</h2>
@@ -42,15 +48,15 @@
     </section>
     <div id="card" hidden><div id="card-body"></div></div>
 
-    <script src="js/core.js?v=1"></script>
-    <script src="js/geom.js?v=1"></script>
-    <script src="js/types.js?v=1"></script>
-    <script src="js/deck.js?v=1"></script>
-    <script src="js/route.js?v=1"></script>
-    <script src="js/sim.js?v=1"></script>
-    <script src="js/scenario.js?v=1"></script>
-    <script src="js/board.js?v=1"></script>
-    <script src="js/ui.js?v=1"></script>
-    <script src="js/main.js?v=1"></script>
+    <script src="js/core.js?v=3"></script>
+    <script src="js/geom.js?v=3"></script>
+    <script src="js/types.js?v=3"></script>
+    <script src="js/deck.js?v=3"></script>
+    <script src="js/route.js?v=3"></script>
+    <script src="js/sim.js?v=3"></script>
+    <script src="js/scenario.js?v=3"></script>
+    <script src="js/board.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script src="js/main.js?v=3"></script>
   </body>
 </html>

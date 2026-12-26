@@ -1,13 +1,19 @@
-// A plain handler that plays a shift by itself, for the tests: call it every half second of the game.
+// A careful handler that plays a shift by itself, for the tests: call it every half second of the game.
+// It gives an order only when the order begins at once and its way meets nothing that is under way (SIM.check), so
+// it never needs to hold anybody and never leaves an order waiting.
 //  - whoever is not flying and stands on the landing area goes to a place at the edge, off it;
-//  - every aircraft of the launch is sent to the catapult with the shorter queue;
-//  - every returning aircraft, once it has stopped, goes to the farthest place on the bow it can reach.
+//  - an aircraft listed for the launch the deck works for, once it is fuelled and armed, goes to a catapult;
+//  - aircraft listed for a later launch are brought up from the hangar to a place where the crews work;
+//  - a returning aircraft, once it has stopped: below if it is not flying again or needs the hangar, else to a place
+//    by the bow to be fuelled and armed (in the first shift, where nothing flies twice: as far up the bow as it gets).
 const BOW = ['B4', 'B8', 'B3', 'B7', 'B2', 'B6', 'B1', 'B5'],
-  SIDE = ['S221', 'F66', 'S210', 'S200', 'S168', 'S128', 'S98', 'F87', 'F77', 'F56', 'F45'];
+  SIDE = ['S221', 'S210', 'F66', 'S200', 'S168', 'S128', 'S98', 'F87', 'F77', 'F56', 'F45'],
+  UP = ['S200', 'S168', 'S128', 'S210'],
+  AGAIN = ['B1', 'B5', 'S210', 'S221', 'S200', 'S168', 'S128'];
 
 module.exports = function bot(G, S) {
   const { SIM, DECK } = G,
-    launch = S.ac.filter(a => a.group === 'launch'),
+    cycle = S.events.length > 1,
     promised = new Set();
   for (const a of S.ac) {
     if (a.order) promised.add(a.order.to);
@@ -15,34 +21,69 @@ module.exports = function bot(G, S) {
     if (a.move) promised.add(a.move.to);
     if (a.at) promised.add(a.at);
   }
+  /* give an order if it begins now and is safe → where it goes first, or null */
+  const go = (a, to) => {
+    const c = SIM.check(S, a.id, to);
+    if (!c.ok || !c.safe) return null;
+    SIM.order(S, a.id, to === 'HANGAR' ? to : c.to);
+    promised.add(c.to);
+    return c.to;
+  };
+  const firstOf = (a, list) => list.some(p => !promised.has(p) && go(a, p));
+  const idle = a => a.state === 'parked' && !a.order && !a.below;
+  const needSpare = S.ac.some(a => a.event && a.down && a.down.kind === 'major');
+  const flies = a => a.event || a.spare;
+  /* not wanted on deck: it does not fly again, or it needs the hangar */
+  const below = a => !flies(a) || (a.down && a.down.kind === 'major');
+  /* no landing in the next minutes: the way to the port catapult runs along the landing area's edge */
+  const next = SIM.next(S),
+    quiet = !next || next.eta - S.t > 100;
+  /* is anybody parked on a catapult's own track, or going there */
+  const onTrack = cat =>
+    S.ac.some(o => {
+      const to = (o.move && o.move.to) || o.at,
+        P = to && DECK.nodes[to];
+      return P && P.kind === 'bow' && (Number(P.id[1]) <= 4 ? 'C1' : 'C2') === cat;
+    });
+
   for (const a of S.ac) {
-    if (a.group !== 'stay' || a.state !== 'parked' || a.order) continue;
+    if (!idle(a) || !a.at) continue;
     const P = DECK.nodes[a.at];
-    if (P.kind !== 'pack' && P.id[0] !== 'P') continue;
-    const r = SIM.reach(S, a.id),
-      to = SIDE.find(p => r[p] && r[p].ok && !promised.has(p));
-    if (to) {
-      SIM.order(S, a.id, to);
-      promised.add(to);
+    if (a.at === 'T') {
+      /* just landed */
+      if (!cycle) firstOf(a, BOW);
+      else if (below(a)) firstOf(a, ['E2', 'E3', 'E1']) || firstOf(a, SIDE);
+      else firstOf(a, AGAIN);
+    } else if (cycle && P.kind === 'lift' && below(a)) {
+      /* on an elevator, and not wanted on deck */
+      go(a, 'HANGAR');
+    } else if (!flies(a)) {
+      /* not flying: off the landing area */
+      if (P.kind !== 'pack' && P.id[0] !== 'P') continue;
+      if (!cycle) firstOf(a, SIDE);
+      else firstOf(a, ['S221']) || firstOf(a, ['E3', 'E2', 'E1']) || firstOf(a, SIDE);
+    } else if (P.kind === 'lift') {
+      /* just come up */
+      firstOf(a, UP);
+    } else if ((a.event === S.plan.n || (a.spare && needSpare)) && SIM.fit(a)) {
+      /* to its catapult: the one of its own track, the one it waits behind, or the one with the shorter queue */
+      const queue = c =>
+        S.ac.filter(o => {
+          const to = (o.order && o.order.to) || (o.move && o.move.to) || o.at;
+          return to === c || to === DECK.cats[c].hold;
+        }).length;
+      let cat = queue('C1') <= queue('C2') ? 'C1' : 'C2';
+      if (P.kind === 'bow') cat = Number(P.id[1]) <= 4 ? 'C1' : 'C2';
+      else if (P.kind === 'hold') cat = P.id === 'H1' ? 'C1' : 'C2';
+      else if (onTrack(cat)) cat = cat === 'C1' ? 'C2' : 'C1';
+      /* whoever stands on the track ahead of a catapult goes first: nothing launches past it */
+      if (P.kind === 'bow' || (quiet && !onTrack(cat))) go(a, cat);
     }
   }
-  for (const a of launch) {
-    if (a.state !== 'parked' || a.order) continue;
-    const queue = c =>
-      S.ac.filter(o => {
-        const to = (o.order && o.order.to) || (o.move && o.move.to) || o.at;
-        return to === c || (to === DECK.cats[c].hold && o.order && o.order.to === c);
-      }).length;
-    SIM.order(S, a.id, queue('C1') <= queue('C2') ? 'C1' : 'C2');
-  }
-  for (const a of S.ac) {
-    if (a.group !== 'recover' || a.state !== 'parked' || a.at !== 'T') continue;
-    if (a.order && a.order.why !== 'blocked') continue;
-    const r = SIM.reach(S, a.id),
-      to = BOW.find(p => r[p] && r[p].ok && !promised.has(p));
-    if (to && !(a.order && a.order.to === to)) {
-      SIM.order(S, a.id, to);
-      promised.add(to);
+  /* from below, once the first launch is away: those that fly, one elevator each */
+  if (cycle && S.plan.n > 1)
+    for (const a of S.ac) {
+      if (a.state !== 'hangar' || a.order || a.call || !flies(a) || a.down) continue;
+      for (const id of ['E2', 'E3', 'E1']) if (!promised.has(id) && go(a, id)) break;
     }
-  }
 };

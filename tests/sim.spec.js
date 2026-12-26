@@ -1,4 +1,5 @@
-// The rules without a page: the deck's geometry, ways and their reservation, the launch, the landing, a whole shift.
+// The rules without a page: the deck's geometry, ways, collisions and holds, the elevators and the hangar, the crews,
+// the launch, the landing, whole shifts.
 const { test, expect } = require('@playwright/test');
 const load = require('./support/pure'),
   bot = require('./support/bot');
@@ -7,15 +8,20 @@ const G = load(),
   { SIM, DECK, ROUTE, TYPES, GEOM, SCENARIO } = G;
 const SEED = Number(process.env.SEED || 1);
 
-/* a state with these aircraft: 'K1' a parked one that is not flying, 'K1!' one of the launch, { eta, fuel } one in the air */
-const deck = (list, launch) =>
+/* a state with these aircraft: 'K1' a parked one that is not flying, 'K1!' one of the launch, { eta, fuel } one in the
+   air, any other object as SIM.create takes it ({ at | below, event, spare, fuel, arm, … }); `more` goes to the
+   scenario ({ bays, crew }) */
+const deck = (list, launch, more) =>
   SIM.create({
     seed: SEED,
     launch: launch || { open: 0, close: 9999 },
+    ...more,
     aircraft: list.map((d, i) =>
       typeof d === 'string'
         ? { modex: 100 + i, group: d.endsWith('!') ? 'launch' : 'stay', at: d.replace('!', '') }
-        : { modex: 300 + i, group: 'recover', eta: d.eta, fuel: d.fuel }
+        : d.eta !== undefined
+          ? { modex: 300 + i, group: 'recover', ...d }
+          : { modex: 400 + i, group: 'stay', ...d }
     ),
   });
 const run = (S, sec, each) => {
@@ -26,18 +32,18 @@ const run = (S, sec, each) => {
   }
 };
 const feet = a => TYPES.foot(a.type, a.x, a.y, a.h, a.spread, 0);
-/* the pairs of aircraft on deck that touch (true shapes, no margin) */
+/* the pairs of aircraft on deck that touch (true shapes, no margin): [[a, b]] */
 const touching = S => {
   const on = S.ac.filter(SIM.onDeck),
     bad = [];
   for (let i = 0; i < on.length; i++)
-    for (let j = i + 1; j < on.length; j++)
-      if (GEOM.touch(feet(on[i]), feet(on[j])))
-        bad.push(`${on[i].modex} (${on[i].state}) × ${on[j].modex} (${on[j].state}) at ${S.t}`);
+    for (let j = i + 1; j < on.length; j++) if (GEOM.touch(feet(on[i]), feet(on[j]))) bad.push([on[i], on[j]]);
   return bad;
 };
+const told = (S, pairs) => pairs.map(([a, b]) => `${a.modex} (${a.state}) × ${b.modex} (${b.state}) at ${S.t}`);
 const places = DECK.places.filter(p => p.kind !== 'trap').map(p => p.id);
 
+/* ------------------------------------------------------------------ the deck */
 test('no two places share room', () => {
   const bad = [],
     foot = p => TYPES.foot('fa18e', p.x, p.y, p.h, p.kind === 'cat');
@@ -48,6 +54,7 @@ test('no two places share room', () => {
       if (GEOM.touch(foot(a), foot(b))) bad.push(a.id + ' × ' + b.id);
     }
   expect(bad).toEqual([]);
+  expect(DECK.places.filter(p => p.kind === 'lift').map(p => p.id)).toEqual(['E1', 'E2', 'E3', 'E4']);
 });
 
 test('on an empty deck every place is reached from every other', () => {
@@ -66,12 +73,13 @@ test('with every place at the edge taken the lanes stay open', () => {
   for (const from of ['T', 'K1', 'H1', 'B4']) {
     const S = deck([from, ...edge]),
       seen = ROUTE.search(S, S.ac[0]);
-    for (const to of ['C1', 'C2', 'H1', 'H2', 'B1', 'B4', 'B5', 'B8', 'K1', 'K4'])
+    for (const to of ['C1', 'C2', 'H1', 'H2', 'B1', 'B4', 'B5', 'B8', 'K1', 'K4', 'E1', 'E2', 'E3'])
       if (to !== from && !ROUTE.arrive(S, S.ac[0], seen, to)) bad.push(from + ' → ' + to);
   }
   expect(bad).toEqual([]);
 });
 
+/* ------------------------------------------------------------------ ways */
 test('the head of the pack corks it, and says so', () => {
   const S = deck(['K1', 'K2!', 'K3!', 'F77!']);
   for (const id of [1, 2, 3]) {
@@ -88,40 +96,183 @@ test('the head of the pack corks it, and says so', () => {
   run(S, 200);
   expect(S.ac[0].at).toBe('S221');
   expect(S.ac[1].state, 'the order waited, then went by itself').toBe('airborne');
+  expect(S.score.crunches).toBe(0);
 });
 
-test('aircraft follow one another in trail, and none ever touches another', () => {
+test('nobody is towed tail first along the lanes: an aircraft waits for its way instead', () => {
+  const S = deck(['K1', 'K2!']),
+    tows = a => a.move.segs.filter(s => s.k === 'run' && s.rev);
+  SIM.order(S, 0, 'S221');
+  SIM.order(S, 1, 'B8');
+  run(S, 5);
+  expect(S.ac[0].state).toBe('moving');
+  /* backed into its place at the edge, and nowhere else */
+  const runs = S.ac[0].move.segs.filter(s => s.k === 'run');
+  expect(tows(S.ac[0])).toEqual([runs[runs.length - 1]]);
+  /* the one behind does not turn round to be towed slowly after it: it stands until the way is open */
+  expect(S.ac[1].state).toBe('parked');
+  let seen = false;
+  run(S, 120, () => {
+    if (S.ac[1].state !== 'moving') return;
+    seen = true;
+    expect(tows(S.ac[1])).toEqual([]);
+  });
+  expect(seen).toBe(true);
+  expect(S.ac[1].at).toBe('B8');
+});
+
+/* ------------------------------------------------------------------ collisions */
+test('nobody keeps two aircraft apart once they are under way: they collide, and both are down', () => {
+  /* one out of the pack, one off the port side: their ways meet where the second turns into the lane */
+  const S = deck(['K2!', 'P119!']);
+  expect(SIM.check(S, 0, 'C1')).toMatchObject({ ok: true, safe: true });
+  SIM.order(S, 0, 'C1');
+  const c = SIM.check(S, 1, 'C2');
+  expect(c.ok, 'the order would be taken').toBe(true);
+  expect(c.safe, 'but a careful handler sees it coming').toBe(false);
+  expect(c.meet.with).toBe(S.ac[0]);
+  expect(SIM.preview(S, 1, 'C2').meet.with).toBe(S.ac[0]);
+  SIM.order(S, 1, 'C2');
+  let warned = 0;
+  run(S, 60, () => {
+    if (!S.score.crunches && S.warn.length) warned++;
+  });
+  expect(warned, 'the warning stood for seconds before it happened').toBeGreaterThan(30);
+  expect(S.score.crunches).toBe(1);
+  expect(S.score.points).toBe(-200);
+  expect(S.warn, 'it has happened: the warning is gone').toEqual([]);
+  for (const a of S.ac) {
+    expect([a.state, a.order, a.move]).toEqual(['parked', null, null]);
+    expect(a.down.kind).toBe('major');
+  }
+  expect(S.log.some(l => l.text.includes('COLLISION'))).toBe(true);
+  /* counted once, however long they stand against each other */
+  run(S, 30);
+  expect(S.score.crunches).toBe(1);
+  /* and each can be pulled away from the other: to the hangar, where the damage is mended */
+  expect(SIM.order(S, 0, 'HANGAR').ok).toBe(true);
+  expect(SIM.order(S, 1, 'HANGAR').ok).toBe(true);
+  run(S, 400);
+  expect(S.ac.map(a => a.state)).toEqual(['hangar', 'hangar']);
+  expect(S.score.crunches).toBe(1);
+  run(S, 2 * SIM.K.FIX.crunch + 30);
+  expect(S.ac.map(a => a.down)).toEqual([null, null]);
+});
+
+test('held in time, they do not collide: one stops where it is, and goes on when it is let go', () => {
+  const S = deck(['K2!', 'P119!']);
+  SIM.order(S, 0, 'C1');
+  SIM.order(S, 1, 'C2');
+  let held = 0;
+  run(S, 40, () => {
+    if (held || !S.warn.length || S.warn[0].in > 5) return;
+    held = S.t;
+    expect(SIM.hold(S, 0)).toBe(true);
+  });
+  expect(held).toBeGreaterThan(0);
+  const a = S.ac[0],
+    at = [a.x, a.y, a.h];
+  expect([a.state, a.at, a.order.to, a.order.hold]).toEqual(['parked', null, 'C1', true]);
+  expect(a.off, 'it knows between which nodes it stands').toBeTruthy();
+  run(S, 20);
+  expect([a.x, a.y, a.h], 'it has not moved').toEqual(at);
+  expect(S.score.crunches).toBe(0);
+  /* let go: on to where it was going */
+  expect(SIM.hold(S, 0)).toBe(false);
+  run(S, 150);
+  expect(S.ac.map(a => a.state)).toEqual(['airborne', 'airborne']);
+  expect(S.score.crunches).toBe(0);
+});
+
+test('an aircraft stopped half way can be sent elsewhere; one held before it has begun stays where it is', () => {
+  const S = deck(['S98', 'K1'], null, { open: true });
+  SIM.order(S, 0, 'S221');
+  run(S, 20);
+  SIM.hold(S, 0);
+  const a = S.ac[0];
+  expect([a.state, a.at]).toEqual(['parked', null]);
+  expect(SIM.reach(S, 0).S168.ok).toBe(true);
+  SIM.order(S, 0, 'S168');
+  run(S, 80);
+  expect(a.at).toBe('S168');
+  /* a waiting order can be held as well: then it does not begin by itself */
+  SIM.order(S, 1, 'S128');
+  run(S, 1);
+  SIM.hold(S, 1);
+  expect(S.ac[1].at, 'stopped before it had rolled: back on its place').toBe('K1');
+  run(S, 30);
+  expect([S.ac[1].state, S.ac[1].at]).toEqual(['parked', 'K1']);
+  SIM.hold(S, 1);
+  run(S, 60);
+  expect(S.ac[1].at).toBe('S128');
+});
+
+test('a careful handler moves several at once and none touches another', () => {
   const S = deck(['K1!', 'K2!', 'K3!', 'K4!']);
-  for (const id of [0, 1, 2, 3]) SIM.order(S, id, id % 2 ? 'C2' : 'C1');
   let moving = 0;
   const bad = [];
-  run(S, 60, () => {
+  run(S, 240, i => {
+    if (i % 5 === 0) bot(G, S);
     moving = Math.max(moving, S.ac.filter(a => a.state === 'moving').length);
-    bad.push(...touching(S));
+    bad.push(...told(S, touching(S)));
   });
-  expect(moving, 'several under way at once').toBeGreaterThan(2);
+  expect(moving, 'several under way at once').toBeGreaterThan(1);
   expect(bad).toEqual([]);
+  expect(S.score.crunches).toBe(0);
+  expect(S.ac.map(a => a.state)).toEqual(['airborne', 'airborne', 'airborne', 'airborne']);
 });
 
-test('whatever is ordered, no two aircraft ever touch', () => {
+test('whatever is ordered, every touch is a collision that was counted, and the state stays whole', () => {
   for (let seed = SEED; seed < SEED + 2; seed++) {
-    const S = SIM.create(SCENARIO.first(seed)),
+    const S = SIM.create(SCENARIO.cycle(seed)),
       o = { rs: seed * 31 + 5 },
+      goals = [...places, 'HANGAR', 'HANGAR', 'HANGAR'],
       bad = [];
+    const rode = new Set();
     let moved = 0;
     run(S, 500, i => {
-      if (i % 40 === 0) {
-        const a = S.ac[Math.floor(G.chance(o) * S.ac.length)];
-        SIM.order(S, a.id, places[Math.floor(G.chance(o) * places.length)]);
+      if (i % 30 === 0) {
+        const a = S.ac[Math.floor(G.chance(o) * S.ac.length)],
+          r = G.chance(o);
+        if (r < 0.12) SIM.hold(S, a.id);
+        else if (r < 0.16) SIM.cancel(S, a.id);
+        else SIM.order(S, a.id, goals[Math.floor(G.chance(o) * goals.length)]);
       }
-      if (i % 2 === 0 && bad.length < 5) bad.push(...touching(S));
+      if (i % 2 === 0 && bad.length < 5) {
+        for (const [a, b] of touching(S))
+          if (!S.touch[Math.min(a.id, b.id) + '|' + Math.max(a.id, b.id)]) bad.push(told(S, [[a, b]])[0]);
+        for (const a of S.ac)
+          if (![a.x, a.y, a.h, a.fuel, a.arm].every(Number.isFinite)) bad.push(`${a.modex}: not a number at ${S.t}`);
+        const inHangar = S.ac.filter(a => a.state === 'hangar');
+        if (inHangar.length > S.bays) bad.push('too many below at ' + S.t);
+        if (new Set(inHangar.map(a => a.bay)).size !== inHangar.length) bad.push('two in a bay at ' + S.t);
+        for (const id in S.lift) {
+          const on = S.ac.filter(a => a.at === id && (a.state === 'lift' || a.state === 'parked'));
+          if (on.length > 1) bad.push('two on ' + id + ' at ' + S.t);
+        }
+        for (const a of S.ac) if (a.state === 'lift') rode.add(a.id);
+      }
       if (S.ac.some(a => a.state === 'moving')) moved++;
     });
     expect(bad, 'seed ' + seed).toEqual([]);
     expect(moved, 'things did move').toBeGreaterThan(500);
+    expect(rode.size, 'and rode the elevators').toBeGreaterThan(3);
+    const c = S.score;
+    expect(c.points).toBe(
+      100 * c.onTime +
+        50 * c.late +
+        100 * c.traps -
+        50 * c.waveoffs -
+        250 * c.diverts -
+        200 * c.crunches -
+        100 * c.missed
+    );
+    /* whoever has collided is down, or has been mended below since */
+    expect(c.crunches, 'careless orders do collide').toBeGreaterThan(0);
   }
 });
 
+/* ------------------------------------------------------------------ the launch */
 test('a launch: to the catapult, made ready, away — in the window on time, after it late', () => {
   const S = deck(['H1!', 'H2!'], { open: 40, close: 50 });
   SIM.order(S, 0, 'C1');
@@ -143,10 +294,143 @@ test('an aircraft that is not of the launch is not launched; one parked on the t
   SIM.order(S, 1, 'C2');
   run(S, 60);
   expect(S.ac[0].state).toBe('ready');
+  expect(S.ac[0].why).toContain('not on the air plan');
   expect(S.ac[1].state).toBe('ready');
   expect(S.ac[1].why).toContain('track fouled by ' + S.ac[2].modex);
 });
 
+/* ------------------------------------------------------------------ the crews */
+test('a launch needs fuel and weapons: the crews give them where an aircraft is parked, two at a time', () => {
+  const dry = at => ({ at, event: 1, fuel: 2, arm: 0 }),
+    S = deck([dry('H1'), dry('S200'), dry('S210')], null, { open: true });
+  expect(S.ac.map(SIM.fit)).toEqual([false, false, false]);
+  run(S, 4);
+  expect(S.crew.fuel.map(t => t.ac)).toEqual([0, 1]);
+  expect(S.crew.arm.map(t => t.ac)).toEqual([0, 1]);
+  expect(S.ac[0].fuel, 'a team takes a while to set up').toBe(2);
+  /* on the catapult nobody works on it, and it does not go */
+  SIM.order(S, 0, 'C1');
+  run(S, 40);
+  expect(S.ac[0].state).toBe('ready');
+  expect(S.ac[0].why).toBe('not fuelled');
+  expect(S.crew.fuel.map(t => t.ac).sort()).toEqual([1, 2]);
+  expect(S.ac[1].fuel).toBeGreaterThan(4);
+  expect(S.ac[1].arm).toBeGreaterThan(0.2);
+  expect(S.ac[0].fuel).toBe(2);
+  /* back behind the catapult it is served, then it goes */
+  SIM.order(S, 0, 'H1');
+  run(S, 160);
+  expect(S.ac.map(SIM.fit)).toEqual([true, true, true]);
+  expect(S.ac[1].fuel).toBe(SIM.K.FULL);
+  expect(S.crew.fuel.map(t => t.ac)).toEqual([null, null]);
+  SIM.order(S, 0, 'C1');
+  run(S, 40);
+  expect(S.ac[0].state).toBe('airborne');
+});
+
+test('the crews take the aircraft of the nearer launch first, and before all the one that was put first', () => {
+  const dry = (at, event) => ({ at, event, fuel: 2, arm: 0 }),
+    S = SIM.create({
+      seed: 1,
+      events: [
+        { open: 0, close: 900 },
+        { open: 600, close: 900 },
+      ],
+      crew: { fuel: 1, arm: 1 },
+      open: true,
+      aircraft: [dry('S200', 2), dry('S210', 1), dry('S168', 2)].map((d, i) => ({
+        modex: 100 + i,
+        group: 'stay',
+        ...d,
+      })),
+    });
+  run(S, 2);
+  expect(S.crew.fuel[0].ac, 'launch 1 before launch 2').toBe(1);
+  SIM.prefer(S, 2);
+  run(S, 120);
+  expect(SIM.fit(S.ac[1])).toBe(true);
+  expect(S.crew.fuel[0].ac, 'then the one put first').toBe(2);
+  expect(S.ac[0].fuel).toBe(2);
+});
+
+test('a small fault is mended on deck, a big one only below; a spare flies in place of one that is down', () => {
+  const open = { open: true };
+  let S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'minor', what: 'a soft tyre' } }], null, open);
+  SIM.order(S, 1, 'S200');
+  run(S, 60);
+  expect(S.ac[1].down).toMatchObject({ kind: 'minor', what: 'a soft tyre' });
+  expect(S.log.some(l => l.text.includes('is down: a soft tyre'))).toBe(true);
+  run(S, 160);
+  expect(S.ac[1].at).toBe('S200');
+  expect(S.ac[1].down, 'the deck crew has mended it').toBeNull();
+
+  S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'major', what: 'the radar' } }], null, open);
+  SIM.order(S, 1, 'S200');
+  run(S, 400);
+  expect(S.ac[1].down.left, 'nobody on deck can mend it').toBe(SIM.K.FIX.major);
+  SIM.order(S, 1, 'HANGAR');
+  run(S, 80);
+  expect(S.ac[1].state).toBe('hangar');
+  run(S, SIM.K.FIX.major + 5);
+  expect(S.ac[1].down).toBeNull();
+
+  /* the listed one is down; the spare, fit, is put on the catapult and takes its place in the launch */
+  S = deck([
+    { at: 'S200', event: 1 },
+    { at: 'H1', spare: true },
+    { at: 'H2', spare: true },
+  ]);
+  S.ac[0].down = { kind: 'major', left: 150, what: 'the radar' };
+  SIM.order(S, 1, 'C1');
+  SIM.order(S, 2, 'C2');
+  run(S, 60);
+  expect(S.ac[1].state).toBe('airborne');
+  expect([S.ac[0].event, S.ac[1].event]).toEqual([0, 1]);
+  expect(S.ac[2].state, 'one spare for one that is down').toBe('ready');
+  expect(S.ac[2].why).toBe('not on the air plan');
+  expect([S.score.onTime, S.score.max]).toEqual([1, 100]);
+});
+
+/* ------------------------------------------------------------------ the elevators */
+test('an elevator takes an aircraft below and brings one up; while it is away its place is a hole', () => {
+  const K = SIM.K,
+    S = deck(['S200', { below: true }, { below: true }], null, { open: true });
+  expect(S.ac[1].bay).toBe(0);
+  expect(SIM.reach(S, 0).HANGAR.ok).toBe(true);
+  expect(SIM.preview(S, 0, 'HANGAR').lift).toBe('E2');
+  SIM.order(S, 0, 'HANGAR');
+  expect(S.ac[0].move.to).toBe('E2');
+  run(S, 60);
+  expect(S.ac[0].state).toBe('lift');
+  expect(S.lift.E2.phase).not.toBe('idle');
+  expect(SIM.free(S, 'E2')).toBe(false);
+  expect(SIM.reach(S, 1).E2).toEqual({ ok: false, wait: true });
+  /* the one below asks for this elevator meanwhile: it rides it up as soon as the other is off */
+  SIM.order(S, 1, 'E2');
+  expect(S.ac[1].order.why).toBe('occupied');
+  run(S, K.LIFT + K.STOW);
+  expect([S.ac[0].state, S.ac[0].bay]).toEqual(['hangar', 2]);
+  expect(S.ac[1].state).toBe('lift');
+  run(S, K.LIFT + K.STOW + 2);
+  expect([S.ac[1].state, S.ac[1].at]).toEqual(['parked', 'E2']);
+  expect(S.lift.E2.phase).toBe('idle');
+  /* straight to a place on deck: by the elevator nearest to it, then on by itself */
+  SIM.order(S, 2, 'S98');
+  expect([S.ac[2].call, S.ac[2].after]).toEqual(['E3', 'S98']);
+  run(S, 2 * K.LIFT + K.STOW + 60);
+  expect(S.ac[2].at).toBe('S98');
+  expect(S.ac[0].state).toBe('hangar');
+});
+
+test('the hangar holds so many and no more', () => {
+  const S = deck(['E2', 'E3', { below: true }], null, { bays: 2, open: true });
+  expect(SIM.order(S, 0, 'HANGAR').ok).toBe(true);
+  expect(S.ac[0].state).toBe('lift');
+  expect(SIM.order(S, 1, 'HANGAR')).toEqual({ ok: false, why: 'the hangar is full' });
+  expect(SIM.reach(S, 1).HANGAR.ok).toBe(false);
+});
+
+/* ------------------------------------------------------------------ the recovery */
 test('a foul deck waves the landing off; a clear one traps it', () => {
   let S = deck(['K2', { eta: 30, fuel: 5 }]);
   run(S, 25);
@@ -193,11 +477,16 @@ test('out of fuel for another pass, it is sent ashore', () => {
   expect(S.score.points).toBe(-300);
 });
 
+/* ------------------------------------------------------------------ whole shifts */
 test('the same seed and the same orders give the same shift', () => {
   const play = () => {
-    const S = SIM.create(SCENARIO.first(SEED));
-    run(S, 300, i => i % 5 === 0 && bot(G, S));
-    return JSON.stringify([S.score, S.ac.map(a => [a.modex, a.state, a.at, a.x, a.y, a.h, a.fuel])]);
+    const S = SIM.create(SCENARIO.cycle(SEED));
+    run(S, 600, i => i % 5 === 0 && bot(G, S));
+    return JSON.stringify([
+      S.score,
+      S.lift,
+      S.ac.map(a => [a.modex, a.state, a.at, a.x, a.y, a.h, a.fuel, a.arm, a.bay]),
+    ]);
   };
   expect(play()).toBe(play());
 });
@@ -208,7 +497,7 @@ test('the first shift can be played clean: every launch on time, every landing o
       bad = [];
     run(S, SIM.K.LIMIT, i => {
       if (i % 5 === 0) bot(G, S);
-      if (i % 5 === 0 && bad.length < 3) bad.push(...touching(S));
+      if (i % 5 === 0 && bad.length < 3) bad.push(...told(S, touching(S)));
     });
     const c = S.score;
     expect(bad, 'seed ' + seed).toEqual([]);
@@ -221,12 +510,55 @@ test('the first shift can be played clean: every launch on time, every landing o
   }
 });
 
+test('the whole cycle can be played clean: both launches on time, every landing, nothing bent', () => {
+  for (let seed = SEED; seed < SEED + 4; seed++) {
+    const sc = SCENARIO.cycle(seed),
+      S = SIM.create(sc),
+      bad = [];
+    /* as the plan has it: six on deck for launch 1; three from below and three of the six that come back for
+       launch 2, a spare below; one that comes back needs the hangar, one the deck crew */
+    expect(S.ac.filter(a => a.event === 1).map(a => a.state)).toEqual(Array(6).fill('parked'));
+    expect(
+      S.ac
+        .filter(a => a.event === 2)
+        .map(a => a.state)
+        .sort()
+    ).toEqual(['hangar', 'hangar', 'hangar', 'inbound', 'inbound', 'inbound']);
+    expect(S.ac.filter(a => a.spare).map(a => a.state)).toEqual(['hangar']);
+    expect(
+      sc.aircraft
+        .filter(d => d.gripe)
+        .map(d => d.gripe.kind + (d.event ? '!' : ''))
+        .sort()[0]
+    ).toBe('major!');
+    expect(S.score.max).toBe(1800);
+    run(S, S.limit, i => {
+      if (i % 5 === 0) bot(G, S);
+      if (i % 5 === 0 && bad.length < 3) bad.push(...told(S, touching(S)));
+    });
+    const c = S.score;
+    expect(bad, 'seed ' + seed).toEqual([]);
+    expect(
+      { onTime: c.onTime, late: c.late, landed: c.traps, waveoffs: c.waveoffs, diverts: c.diverts, missed: c.missed },
+      'seed ' + seed + ', over at ' + G.clockText(S.t)
+    ).toEqual({ onTime: 12, late: 0, landed: 6, waveoffs: 0, diverts: 0, missed: 0 });
+    expect(c.crunches).toBe(0);
+    expect(c.points).toBe(c.max);
+  }
+});
+
 test('doing nothing loses the launch and the landings', () => {
-  const S = SIM.create(SCENARIO.first(SEED));
+  let S = SIM.create(SCENARIO.first(SEED));
   run(S, SIM.K.LIMIT);
   expect(S.over).toBe(true);
   expect(S.score.onTime + S.score.late).toBe(0);
   expect(S.score.traps).toBe(0);
   expect(S.score.missed).toBe(6);
   expect(S.score.points).toBeLessThan(0);
+
+  S = SIM.create(SCENARIO.cycle(SEED));
+  run(S, S.limit);
+  expect(S.over).toBe(true);
+  expect(S.t, 'it runs to the end of the second window').toBeGreaterThan(SCENARIO.CLOSE2);
+  expect([S.score.onTime, S.score.traps, S.score.missed]).toEqual([0, 0, 12]);
 });

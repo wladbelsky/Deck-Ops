@@ -35,8 +35,39 @@ test('a shift in pictures', async ({ page }) => {
   await play(25, '02-moving-off');
   await play(60, '03-first-on-the-catapults');
   await play(90, '04-launching');
-  await play(225, '05-first-on-final');
+  await play(215, '05-first-on-final');
   await play(8, '06-in-the-wires');
   await play(100, '07-recovery');
-  await play(900, '08-score');
+  await play(120, '08-turnaround');
+  await play(150, '09-before-the-second-launch');
+  await play(120, '10-second-launch');
+  await play(900, '11-score');
+});
+
+test('a collision in pictures', async ({ page }) => {
+  await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1));
+  await page.click('#card-go');
+  await page.evaluate(() => {
+    const S = __t.G.S,
+      id = at => S.ac.find(a => a.at === at).id;
+    SIM.order(S, id('K1'), 'S221');
+    __t.step(14);
+    SIM.order(S, id('K2'), 'C1');
+    /* the way that would meet it, as the player sees it before the order */
+    __t.G.sel = id('P119');
+    __t.G.hover = { place: 'C2' };
+    __t.render();
+  });
+  await page.screenshot({ path: out('20-would-meet') });
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    SIM.order(S, __t.G.sel, 'C2');
+    __t.G.sel = __t.G.hover = null;
+    __t.G.paused = false;
+    __t.step(5);
+    __t.render();
+  });
+  await page.screenshot({ path: out('21-warning') });
+  await page.evaluate(() => (__t.step(30), __t.render()));
+  await page.screenshot({ path: out('22-collision') });
 });
