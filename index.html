@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deck Ops</title>
+    <link rel="stylesheet" href="style.css?v=1" />
+  </head>
+  <body>
+    <header id="top">
+      <div class="brand">DECK OPS</div>
+      <div id="clock">0:00</div>
+      <div id="speeds">
+        <button id="pause" title="Pause (Space)">❚❚</button>
+        <button data-speed="1" title="1">1×</button>
+        <button data-speed="2" title="2">2×</button>
+        <button data-speed="4" title="3">4×</button>
+      </div>
+      <div id="timeline"></div>
+      <div id="score"></div>
+      <button id="end" title="End the shift now and see the score">End shift</button>
+    </header>
+    <main>
+      <canvas id="board"></canvas>
+      <div id="paused" hidden>PAUSED — give your orders, then press Space</div>
+      <div id="flash"></div>
+    </main>
+    <section id="panels">
+      <div class="panel">
+        <h2 id="launch-head"></h2>
+        <ul id="launch-list" class="rows"></ul>
+      </div>
+      <div class="panel">
+        <h2 id="recover-head"></h2>
+        <ul id="recover-list" class="rows"></ul>
+      </div>
+      <div class="panel" id="info"></div>
+      <div class="panel">
+        <h2>Radio</h2>
+        <ul id="log-list" class="rows log"></ul>
+      </div>
+    </section>
+    <div id="card" hidden><div id="card-body"></div></div>
+
+    <script src="js/core.js?v=1"></script>
+    <script src="js/geom.js?v=1"></script>
+    <script src="js/types.js?v=1"></script>
+    <script src="js/deck.js?v=1"></script>
+    <script src="js/route.js?v=1"></script>
+    <script src="js/sim.js?v=1"></script>
+    <script src="js/scenario.js?v=1"></script>
+    <script src="js/board.js?v=1"></script>
+    <script src="js/ui.js?v=1"></script>
+    <script src="js/main.js?v=1"></script>
+  </body>
+</html>

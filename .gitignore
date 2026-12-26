@@ -1,0 +1,20 @@
+# Machine-local notes: what is installed on *this* box, timings.
+CLAUDE_ENV.md
+.claude/settings.local.json
+
+# Node tooling (tests, formatting)
+node_modules/
+test-results/
+playwright-report/
+review/
+
+__pycache__/
+*.pyc
+*.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

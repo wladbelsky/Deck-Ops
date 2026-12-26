@@ -1,0 +1,42 @@
+// Pictures to look at: the tests' bot plays a shift in the page, and the page is photographed along the way.
+const path = require('path');
+const { test } = require('@playwright/test');
+const out = name => path.resolve(__dirname, '..', 'review', name + '.png');
+
+test('a shift in pictures', async ({ page }) => {
+  await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1));
+  await page.addScriptTag({ content: 'const module = {};' });
+  await page.addScriptTag({ path: path.resolve(__dirname, '..', 'tests', 'support', 'bot.js') });
+  await page.screenshot({ path: out('00-card') });
+  await page.click('#card-go');
+  /* a blocked order, with who is in the way */
+  await page.evaluate(() => {
+    __t.G.sel = __t.G.S.ac.find(a => a.at === 'K2').id;
+    __t.G.hover = { place: 'C1' };
+    __t.render();
+  });
+  await page.screenshot({ path: out('01-blocked') });
+  await page.evaluate(() => {
+    __t.G.sel = __t.G.hover = null;
+  });
+  const play = (sec, name) =>
+    page
+      .evaluate(sec => {
+        const S = __t.G.S,
+          n = Math.round(sec / SIM.DT);
+        for (let i = 0; i < n && !S.over; i++) {
+          if (i % 5 === 0) module.exports({ SIM, DECK }, S);
+          SIM.tick(S);
+        }
+        __t.G.paused = false;
+        __t.render();
+      }, sec)
+      .then(() => page.screenshot({ path: out(name) }));
+  await play(25, '02-moving-off');
+  await play(60, '03-first-on-the-catapults');
+  await play(90, '04-launching');
+  await play(225, '05-first-on-final');
+  await play(8, '06-in-the-wires');
+  await play(100, '07-recovery');
+  await play(900, '08-score');
+});
