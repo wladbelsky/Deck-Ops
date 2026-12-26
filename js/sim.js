@@ -258,6 +258,12 @@ const SIM = (() => {
     if (seg.k === 'wait') {
       a.at = seg.at;
       a.off = seg.off;
+      /* it had not left its catapult yet: it is hooked up again */
+      if (kindAt(a) === 'cat') {
+        a.state = 'hookup';
+        a.until = S.t + K.HOOKUP;
+        a.spread = 1;
+      }
     } else if (seg.k === 'turn') {
       a.at = null;
       a.off = { from: seg.n, to: seg.n, rev: 0 };
@@ -434,6 +440,11 @@ const SIM = (() => {
     if (!a.order || a.order.hold) return false;
     if (a.state === 'hangar') return call(S, a);
     if (a.state !== 'parked' && a.state !== 'hookup' && a.state !== 'ready') return false;
+    /* (it stands there already: nothing to do — and never by way of the place behind the catapult) */
+    if (a.at === a.order.to) {
+      a.order = null;
+      return false;
+    }
     const r = route(S, a, a.order.to);
     if (!r.mv) {
       a.order.why = r.why;
@@ -497,6 +508,12 @@ const SIM = (() => {
       a.order = null;
       return { ok: true };
     }
+    /* told again to go where it is going: one that has an order left over when it arrives would wait on its
+       catapult for a way to where it stands, or back off it to the place behind */
+    if (a.state === 'moving' && a.move.to === to) {
+      a.order = null;
+      return { ok: true };
+    }
     a.order = { to, n: S.seq++, why: '' };
     if (a.state !== 'moving') attempt(S, a);
     return { ok: true };
@@ -515,7 +532,8 @@ const SIM = (() => {
     const a = S.ac[id];
     if (!a) return false;
     if (a.state === 'moving') {
-      const to = a.move.to;
+      /* where it was going in the end: the catapult, not the place behind it where it would have waited */
+      const to = a.order ? a.order.to : a.move.to;
       stop(S, a);
       a.order = { to, n: S.seq++, why: 'held', hold: true };
       return true;
@@ -706,6 +724,7 @@ const SIM = (() => {
         const to = a.move.to;
         a.move = null;
         put(a, to);
+        if (a.order && a.order.to === to) a.order = null;
         if (DECK.nodes[to].kind === 'cat') {
           a.state = 'hookup';
           a.until = S.t + K.HOOKUP;
@@ -831,6 +850,19 @@ const SIM = (() => {
     return S.events[S.events.length - 1];
   }
 
+  /* the deck turns to another launch: who of it still stands below with nothing in it */
+  function brief(S) {
+    const below = S.ac.filter(a => a.event === S.plan.n && a.state === 'hangar' && !fit(a) && !a.down);
+    if (below.length)
+      say(
+        S,
+        `Launch ${S.plan.n} is next: ${below.map(a => a.modex).join(', ')} in the hangar ` +
+          `${below.length > 1 ? 'have' : 'has'} no fuel and no weapons — bring ${below.length > 1 ? 'them' : 'it'} up, ` +
+          'the crews work on deck only',
+        'warn'
+      );
+  }
+
   function finished(S) {
     if (S.t >= S.limit) return true;
     if (S.open) return false;
@@ -866,7 +898,11 @@ const SIM = (() => {
       for (const a of waiting) attempt(S, a);
       S.warn = conflicts(S);
     }
-    S.plan = current(S);
+    const plan = current(S);
+    if (plan !== S.plan) {
+      S.plan = plan;
+      brief(S);
+    }
     points(S);
     if (finished(S)) end(S);
   }

@@ -34,10 +34,13 @@ const UI = (() => {
       case 'moving':
         return { text: (a.below ? 'going below by ' : 'taxiing to ') + name(a.move.to), tone: '' };
       case 'hookup':
+        if (a.order) break;
         return { text: `on ${name(a.at)}, hooking up`, tone: '' };
       case 'stroke':
         return { text: 'launching', tone: 'ok' };
       case 'ready':
+        /* (told to leave the catapult: it does not launch, and says what it waits for) */
+        if (a.order) break;
         return a.why
           ? { text: `on ${name(a.at)}: ${a.why}`, tone: 'warn' }
           : { text: `ready on ${name(a.at)}`, tone: 'ok' };
@@ -47,6 +50,8 @@ const UI = (() => {
         if (a.down) return { text: 'in the hangar, down: ' + a.down.what, tone: 'bad' };
         if (a.call) return { text: `in the hangar: ${name(a.call)} is coming down for it`, tone: '' };
         if (a.order) return { text: `in the hangar: waits for ${name(a.order.to)}`, tone: 'warn' };
+        if ((a.event || a.spare) && !SIM.fit(a))
+          return { text: 'in the hangar — bring it up to fuel and arm', tone: 'warn' };
         return { text: 'in the hangar', tone: '' };
     }
     const where = a.at ? name(a.at) : 'stopped on the way';
@@ -112,8 +117,12 @@ const UI = (() => {
             S,
             a,
             sel,
-            (a.event && !flown(a) ? `ev ${a.event} · ` : '') +
-              (a.state === 'inbound' || a.state === 'final' ? `fuel ${a.fuel.toFixed(1)}` : '')
+            [
+              a.event && !flown(a) ? `ev ${a.event}` : '',
+              a.state === 'inbound' || a.state === 'final' ? `fuel ${a.fuel.toFixed(1)}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
           )
         )
         .join('')
@@ -122,12 +131,32 @@ const UI = (() => {
 
   function crews(S, sel) {
     const NAMES = { fuel: 'Fuel', arm: 'Weapons', fix: 'Repair', hangar: 'Hangar crew' },
-      rows = [];
+      rows = [],
+      /* work a team cannot get at: aircraft that are to fly and lack what it gives, but stand where nobody works */
+      lack = { fuel: a => a.fuel < SIM.K.FULL - 1e-6, arm: a => a.arm < 1 - 1e-6 },
+      away = kind => {
+        const out = { below: 0, deck: 0 };
+        if (!lack[kind]) return out;
+        for (const a of S.ac) {
+          if (!(a.event || a.spare) || !lack[kind](a) || (a.down && a.down.kind === 'major')) continue;
+          if (a.state === 'hangar') out.below++;
+          else if ((a.state === 'parked' || a.state === 'hookup' || a.state === 'ready') && !SIM.served(a)) out.deck++;
+        }
+        return out;
+      };
     for (const kind in S.crew)
       S.crew[kind].forEach((t, i) => {
         const a = t.ac === null ? null : S.ac[t.ac],
           n = S.crew[kind].length > 1 ? ' ' + (i + 1) : '';
-        let what = '<span>idle</span>';
+        const far = away(kind);
+        /* an idle team says what it cannot get at */
+        let what =
+          '<span>idle</span>' +
+          (far.below
+            ? `<i class="warn">${far.below} wait${far.below > 1 ? '' : 's'} in the hangar</i>`
+            : far.deck
+              ? `<i class="warn">${far.deck} not parked</i>`
+              : '');
         if (a) {
           const doing =
             S.t < t.until
@@ -200,9 +229,12 @@ const UI = (() => {
       need = flies ? lacks(a) : '',
       where = SIM.served(a)
         ? ''
-        : a.state === 'parked' && (need || a.down)
-          ? ' The crews do not work here: not on a catapult, an elevator or in the wires.'
-          : '';
+        : a.state === 'hangar' && need && !(a.down && a.down.kind === 'major')
+          ? ' <b>Nobody fuels or arms in the hangar</b> (it only mends): bring it up and park it at the edge, in the ' +
+            'pack or by a catapult.'
+          : (a.state === 'parked' || a.state === 'hookup' || a.state === 'ready') && (need || a.down)
+            ? ' The crews do not work here: not on a catapult, an elevator or in the wires.'
+            : '';
     set(
       $('info'),
       `<h2>${a.modex} <em>${TYPES[a.type].name} · ${what}</em></h2><p class="${st.tone}">${st.text}</p>` +
@@ -254,8 +286,9 @@ const UI = (() => {
           '<b class="c-launch">launch 2</b> is made of three of them and of three that stand in the hangar.</p>' +
           '<ul><li>Click an aircraft, then a place, an elevator or the hangar. A catapult launches whoever is on it, is listed ' +
           'for the launch and is fit: <b class="c-fuel">fuelled</b>, <b class="c-arm">armed</b>, not down.</li>' +
-          '<li>The crews work by themselves, two aircraft at a time each, on whatever is parked — not on a catapult, an ' +
-          'elevator or in the wires. <kbd>P</kbd> puts an aircraft first.</li>' +
+          '<li>The crews work by themselves, two aircraft at a time each, on whatever is parked <b>on deck</b> — not on a ' +
+          'catapult, an elevator or in the wires. <b>Nobody fuels or arms in the hangar</b>: it keeps aircraft out of ' +
+          'the way and mends them. Bring up early what is to fly. <kbd>P</kbd> puts an aircraft first.</li>' +
           '<li>Some come back <b class="bad">down</b>. A small fault is mended on deck; a big one only in the hangar — or the ' +
           'spare flies in its place: put it on a catapult.</li>' +
           '<li><b>Nobody stops two aircraft that are under way from running into each other.</b> A way is checked when it ' +

@@ -59,7 +59,7 @@ The first seven are **pure** (no DOM, no clock, no `Math.random`, no `Date` — 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=3`.
+change the user will look at. Current: `v=4`.
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -93,6 +93,12 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   oldest first (`order.why`: `blocked` | `occupied` | `held`); a way more than 1.25× + 15 s longer than over an
   empty deck is not taken. An order to a catapult that is taken goes to its hold first. An order to an aircraft
   still in the air is where it taxis once it is down (`a.after`).
+  - **No order is ever left over for the place an aircraft stands at or is going to** (`order` drops it, so do the
+    arrival and `attempt`). One left over on a catapult once made the aircraft back off to the hold, or — with the
+    hold taken — stand "READY" for ever: an aircraft with an order does not launch. The user met both.
+  - An aircraft that is told to leave its catapult and has to wait does not launch (the board says WAITS / BLOCKED /
+    HELD there, not READY); X takes the order back and it goes. Held before it has rolled off, it is hooked up
+    again. A hold keeps the order's last goal (the catapult, not the hold it was passing).
 - **The hangar and the elevators**: `order(S, id, 'HANGAR')` strikes an aircraft below — it goes to the elevator it
   reaches soonest (`a.below`) and rides down by itself; or put it on an elevator and then send it below. An
   elevator takes 15 s between the decks and 10 s to roll an aircraft off or on below; while it is away its place is
@@ -102,6 +108,10 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   on aircraft that are **parked at the edge, in the pack, behind or ahead of a catapult** — not on a catapult, an
   elevator or in the wires — and only on those listed for a launch or spare: nearest launch first; `SIM.prefer`
   (key P) puts one before the others. 8 s to set up, then fuel 0.12 a second up to 12, weapons in 80 s.
+  **Nobody fuels or arms in the hangar** (it only mends): the deck's room is what the turnaround costs. The user
+  first kept everything below and waited — so the page says it everywhere: the hangar's caption, "BRING UP" under
+  an unfit aircraft below, its line in the launch list, the idle teams ("3 wait in the hangar"), the radio when the
+  deck turns to a launch that stands below, the start card. Asked the user whether to keep the rule.
 - **Down**: some aircraft come back with a fault. Minor: the deck's repair team mends it where it is parked (90 s).
   Major (and collision damage): only the hangar's team, below (150 / 200 s). A **spare** that is fit and put on a
   catapult flies in place of a listed aircraft that is down.
@@ -125,6 +135,11 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
 No local Node: everything runs in the Playwright Docker image.
 - `powershell -ExecutionPolicy Bypass -File tools/test.ps1` — the suite; `… tools/test.ps1 tests/sim.spec.js` — one
   file. `tools/format.ps1` — Prettier (the suite fails on an unformatted file).
+- `tools/fuzz.js [runs]` (run it with `node` inside the image; written for the catapult bugs the user met) — a
+  careless player round the catapults (orders given twice, holds, cancels), then a calm one: nobody leaves a
+  catapult by itself, no order to where an aircraft stands, and in the runs without a collision everybody launches
+  in the end. It prints what it found; nothing printed but `crunched` and `never launched after a collision` is
+  a clean run.
 - `tests/sim.spec.js` — the rules without a page: geometry, the cork, no tows along the lanes, collisions (two ways
   that meet collide and are counted; held in time they do not; stopping half way), a fuzz of random orders, holds
   and strikes (every touch was counted as a collision, the state stays whole), launch, crews, faults and the spare,

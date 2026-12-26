@@ -33,7 +33,9 @@ test('the page boots: the card, the board, the lists', async ({ page }) => {
   await page.click('#launch-head button[data-ev="2"]');
   await page.evaluate(() => __t.render());
   await expect(page.locator('#launch-list li')).toHaveCount(6);
-  await expect(page.locator('#launch-list')).toContainText('in the hangar');
+  /* what stands below unfuelled says where it has to go, and so do the teams that have nothing to do */
+  await expect(page.locator('#launch-list')).toContainText('in the hangar — bring it up to fuel and arm');
+  await expect(page.locator('#crew-list')).toContainText('wait in the hangar');
   await expect(page.locator('#crew-list li')).toHaveCount(7);
   await expect(page.locator('#crew-list')).toContainText('EL 4 up');
   await expect(page.locator('#score')).toContainText('of 1800');

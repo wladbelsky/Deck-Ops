@@ -237,7 +237,8 @@ const BOARD = (() => {
     g.strokeStyle = r ? (r.ok ? COL.ok : COL.bad) : COL.edge;
     g.strokeRect(x, y, w, h);
     label(
-      `HANGAR  ${n} of ${S.bays}` + (r ? (r.ok ? ' — click to send it below' : ' — full') : ''),
+      `HANGAR  ${n} of ${S.bays}` +
+        (r ? (r.ok ? ' — click to send it below' : ' — full') : ' · repairs only: fuel and weapons are on deck'),
       x + 6,
       y - Math.max(7, k * 2.2),
       Math.max(10, k * 2.6),
@@ -400,8 +401,10 @@ const BOARD = (() => {
         cy = sy(at.y) + size * 1.05,
         w = k * 8,
         small = size * 0.75;
-      if (a.state === 'hookup') bar(cx, cy, w, 1 - (a.until - S.t) / SIM.K.HOOKUP, COL.text);
-      else if (a.state === 'ready') label(a.why ? 'HOLD' : 'READY', cx, cy, small, COL.ink, 'center', true);
+      /* an order that waits says so on a catapult too: one that is to leave it does not launch */
+      const cat = (a.state === 'hookup' || a.state === 'ready') && !a.order;
+      if (cat && a.state === 'hookup') bar(cx, cy, w, 1 - (a.until - S.t) / SIM.K.HOOKUP, COL.text);
+      else if (cat) label(a.why ? 'HOLD' : 'READY', cx, cy, small, COL.ink, 'center', true);
       else if (air) label(clockText(Math.ceil(at.left)), cx, sy(at.y) - k * 9, size, foul ? COL.bad : COL.text);
       else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
       else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
@@ -419,6 +422,9 @@ const BOARD = (() => {
         /* what it still lacks to fly: fuel above, weapons below */
         bar(cx, cy - 3, w, (a.fuel - 2) / (SIM.K.FULL - 2), COL.fuel);
         bar(cx, cy + 3, w, a.arm, COL.arm);
+        /* nobody fuels or arms below */
+        if (a.state === 'hangar' && !a.down && !a.order && !a.call)
+          label('BRING UP', cx, cy + 6 + small, small, COL.wait, 'center', true);
       }
       /* the teams that work on it, in the colours of their shirts */
       const ts = teams[a.id];

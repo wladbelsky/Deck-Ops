@@ -284,6 +284,9 @@ main {
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
+.rows i.warn {
+  color: var(--warn);
+}
 .rows.log li {
   cursor: default;
   padding: 1px 6px;

@@ -299,6 +299,90 @@ test('an aircraft that is not of the launch is not launched; one parked on the t
   expect(S.ac[1].why).toContain('track fouled by ' + S.ac[2].modex);
 });
 
+test('told twice to go to its catapult, an aircraft goes there once: it never backs off it, and it launches', () => {
+  /* the second order came while it was under way, and was left over when it arrived: with nobody behind it the
+     aircraft backed off to the place behind the catapult, with somebody there it stood ready for ever */
+  for (const behind of [false, true]) {
+    const S = deck(behind ? ['S200!', 'S168!'] : ['S200!']);
+    SIM.order(S, 0, 'C1');
+    run(S, 5);
+    expect(S.ac[0].state).toBe('moving');
+    expect(SIM.order(S, 0, 'C1').ok).toBe(true);
+    expect(S.ac[0].order, 'it is going there already').toBe(null);
+    if (behind) SIM.order(S, 1, 'C1');
+    let on = false;
+    const left = [];
+    run(S, 200, () => {
+      const a = S.ac[0];
+      if (a.at === 'C1') on = true;
+      else if (on && a.state === 'moving') left.push(S.t);
+    });
+    expect(left, 'it left the catapult only down the track').toEqual([]);
+    expect(S.ac.map(a => a.state)).toEqual(behind ? ['airborne', 'airborne'] : ['airborne']);
+  }
+  /* and an order that is still there when it arrives is done with */
+  const S = deck(['H1!'], { open: 500, close: 900 });
+  SIM.order(S, 0, 'C1');
+  run(S, 2);
+  S.ac[0].order = { to: 'C1', n: 99, why: '' };
+  run(S, 60);
+  expect([S.ac[0].state, S.ac[0].at, S.ac[0].order]).toEqual(['ready', 'C1', null]);
+});
+
+test('held on its way to the place behind a catapult, it still goes to the catapult in the end', () => {
+  const S = deck(['S128!', 'S200!']);
+  SIM.order(S, 1, 'C1');
+  run(S, 1);
+  SIM.order(S, 0, 'C1');
+  expect(S.ac[0].move.to, 'the catapult is promised: behind it first').toBe('H1');
+  run(S, 7);
+  expect(SIM.hold(S, 0)).toBe(true);
+  expect(S.ac[0].order).toMatchObject({ to: 'C1', hold: true });
+  run(S, 4);
+  expect(SIM.hold(S, 0)).toBe(false);
+  run(S, 200);
+  expect(S.ac.map(a => a.state)).toEqual(['airborne', 'airborne']);
+});
+
+test('one told to leave its catapult does not launch while it waits; with the order taken back it does', () => {
+  /* to a place that is taken: it waits on the catapult, and says so */
+  const S = deck(['H1!', 'S221']);
+  SIM.order(S, 0, 'C1');
+  run(S, 15);
+  SIM.order(S, 0, 'S221');
+  run(S, 60);
+  expect([S.ac[0].state, S.ac[0].order.to, S.ac[0].order.why]).toEqual(['ready', 'S221', 'occupied']);
+  SIM.cancel(S, 0);
+  run(S, 5);
+  expect(S.ac[0].state).toBe('airborne');
+  /* held in the seconds before it rolls off, then the order taken back: it is on the catapult still, hooked up
+     again, and goes when it may */
+  const T = deck(['H1!'], { open: 120, close: 900 });
+  SIM.order(T, 0, 'C1');
+  run(T, 40);
+  SIM.order(T, 0, 'B2');
+  run(T, 1);
+  expect(T.ac[0].state).toBe('moving');
+  expect(SIM.hold(T, 0)).toBe(true);
+  expect([T.ac[0].state, T.ac[0].at, T.ac[0].spread]).toEqual(['hookup', 'C1', 1]);
+  SIM.cancel(T, 0);
+  run(T, 100);
+  expect(T.ac[0].state).toBe('airborne');
+});
+
+test('the deck is told when the next launch stands below with nothing in it', () => {
+  const S = deck(['H1!', { below: true, event: 2, fuel: 2, arm: 0 }], null, {
+    events: [
+      { open: 0, close: 100 },
+      { open: 200, close: 900 },
+    ],
+  });
+  SIM.order(S, 0, 'C1');
+  run(S, 60);
+  expect(S.plan.n).toBe(2);
+  expect(S.log.some(l => l.text.includes(`${S.ac[1].modex} in the hangar has no fuel`))).toBe(true);
+});
+
 /* ------------------------------------------------------------------ the crews */
 test('a launch needs fuel and weapons: the crews give them where an aircraft is parked, two at a time', () => {
   const dry = at => ({ at, event: 1, fuel: 2, arm: 0 }),
