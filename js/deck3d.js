@@ -9,12 +9,15 @@
      belongs at once); `progress(done, of, what)` is told of every step as it is finished (the page's loading
      screen); `tags`: an element over the canvas, for the words (none: no words)
    DECK3D.draw(S, V) — a frame: S the state, V what the page has worked out ({ sel, group, hover, reach,
-     preview, hints, part }; `part`: how much of the rules' next step has gone by, 0 … 1); false: nothing drawn
+     preview, hints, part, below }; `part`: how much of the rules' next step has gone by, 0 … 1; `below`: the
+     hangar is looked into); false: nothing drawn
    DECK3D.pick(S, px, py) → { ac: id } | { place: id } | null — what is at a point of the canvas (CSS pixels
      from its corner), as BOARD.pick says it; DECK3D.dragged() — the last press of the mouse moved the camera
      (so it was no click); DECK3D.screen(x, y, z) → where a point of the scene is on the canvas, or null
    DECK3D.ready; DECK3D.C — the camera ({ az, el, d, tgt }); DECK3D.cam(az, el, d, x, z) sets it (degrees, m;
-     x, z: the point of the deck looked at); DECK3D.where(S, a) — where the rules have an aircraft, in the scene
+     x, z: the point of the deck looked at); DECK3D.where(S, a) — where the rules have an aircraft, in the scene;
+     DECK3D.at(id) → { x, y, z, h } — where it is drawn (null: it is not): the same, and what the rules do not
+     follow — the climb off a catapult, a pass that came to nothing
    The scene's frame is the ship's file's, which is the deck's: x from the stern to the bow, z the deck's y
    (starboard positive), y up with the flight deck on y = 0.
 
@@ -25,9 +28,18 @@
    - every aircraft on deck, on an elevator, in the hangar and on the last of the approach: wings folded or
      spread, the launch bar down on a catapult, flaps, wheels and hook down to land; its pilot when one sits in
      it, its side number, its stores once it is armed; the helicopter with its rotor turning;
-   - a tractor on the nose wheel of whatever is towed, by a bar that bends at both its ends as a lorry's does
-     (those nobody needs stand along the island);
-   - the deck's teams as three figures each in their shirts, walking to their work and at it;
+   - **what the rules do not follow, drawn by the clock** (stage 7.6): off the catapult under full power with
+     steam out of the track, then climbing away and turning clear with its wheels coming up; the wire a hook
+     has taken pulled out behind it and running back; one that was waved off or missed the wires going round
+     again; an aircraft rolled between an elevator and its bay below; the helicopter coming to a hover over
+     its place, down, and away; flames and smoke over one that burns;
+   - a tractor on the nose wheel of whatever is towed, by a bar that bends at both its ends as a lorry's does;
+     it drives to its work and back to its place along the island by itself (js/tow.js says how);
+   - **the hangar, when the page asks for it** (V.below): the deck over it is cut away, what stands on the deck
+     there is only an outline, and the aircraft below, their team and the hangar's furniture are seen;
+   - the deck's teams as three figures each in their shirts, walking to their work and at it — each at a place
+     of its own round the aircraft, the red shirts with their cart, the purple with a hose from the deck's
+     edge; a catapult's officer in yellow beside whoever is hooked up;
    - **between two steps of the rules** (ten a second) everything is drawn on its way from the one to the
      other (`glide`): a step late, and smoothly;
    - **what the board paints for the player**, flat on the deck (`ink`): a ring under what is chosen and under
@@ -47,6 +59,7 @@ const DECK3D = (() => {
     crew: 'assets/models/crew.glb?v=2',
     ordnance: 'assets/models/ordnance.glb?v=3',
   };
+  const DECOR = 'assets/models/hangar.glb?v=1';
   /* what a file is, said while it is read */
   const WHAT = {
     ship: 'the ship',
@@ -64,19 +77,40 @@ const DECK3D = (() => {
     day: { top: 0x3f6fa6, mid: 0xb9cfe0, low: 0x56626c, sun: 0xfff3df, power: 3.2, hemi: 1.53, env: 1 },
     night: { top: 0x04070d, mid: 0x0f1722, low: 0x04060a, sun: 0x93a8cc, power: 0.9, hemi: 0.5, env: 0.3 },
   };
-  /* the last of the approach: s before the wires from which an aircraft is seen, its speed (m/s), the slope it
-     comes down (3.5°) and how far its nose is up (rad) */
-  const APPROACH = { from: 45, speed: 68, slope: 0.061, nose: 0.14 };
+  /* the last of the approach: s before the wires from which an aircraft is seen, its speed over the deck (m/s:
+     what the rules' run-out begins with), the slope it comes down (3.5°) and how far its nose is up (rad) */
+  const APPROACH = { from: 45, speed: 53, slope: 0.061, nose: 0.14 };
+  /* flying away — off a catapult, or round again after a wave-off or a bolter: for how many s it is seen, the
+     climb (m/s) it comes to in about `ease` s, how it gathers way (m/s²), its nose (rad), the turn clear of the
+     ship's course (m/s² to the side) with its bank (rad), how long one that missed the wires runs on along the
+     deck, and when the wheels are up; `round`: the climb of one that goes round again (it passes low over the
+     deck) */
+  const FLY = { for: 15, climb: 10, round: 5, ease: 1.6, acc: 6, nose: 0.2, turn: 2.2, bank: 0.3, deck: 2.6, gear: 3 };
+  /* the helicopter with the supplies: `in` s on its way to a hover `hover` m over its place, where it is `over`
+     s before the rules have it down; it comes down `sink` m/s, gathers way `acc` m/s² and rises `rise` m a metre
+     flown; the courses it comes on and leaves on (rad), and for how long it is seen leaving */
+  const HELO = { in: 26, over: 4, hover: 12, sink: 2.5, acc: 2.5, rise: 0.06, from: 0.45, to: -0.5, for: 24 };
+  /* the engines' nozzles on the F/A-18 (aft, up, to a side): where the flames of full power stand */
+  const NOZZLE = [-8.45, 1.9, 0.62];
+  /* the wires: how far behind the aircraft's middle its hook takes one, how high it lies, how fast one that was
+     let go runs back (m/s), and the first of the three a hook can reach from where the rules put it down */
+  const WIRE = { hook: 6.9, y: 0.1, back: 34, first: 2, thick: 0.09 };
   /* flaps, wheels and hook down */
   const LANDING = { flap: 38, ail: 30, slat: 16, slat2: 16, stab: -6, hook: 52 };
-  /* the hangar: where the first bay is and how far apart they are, along the ship */
-  const HANGAR = { first: 64, step: 19 };
-  /* A tractor. `nose`: the nose wheel it holds, m ahead of the aircraft's middle; `bar`: the tow bar's length and
-     `hook` how far behind the tractor's own middle it is hinged; `wheel`: its wheels' radius; `bend`: how far
-     the tractor may be turned from the aircraft, degrees — the bar stands half way between them — and `rate`
-     how fast it comes round, degrees a second of the game. `home`: where those nobody needs stand, in a row
-     along the island's inboard wall, `step` m apart (clear of every parking place and of the street) */
-  const TUG = { nose: 4.4, bar: 4.5, hook: 1.74, wheel: 0.38, bend: 60, rate: 70, home: [159, 19.9], step: -7.7 };
+  /* The hangar (its bays along the ship are the rules': SIM.K.BAY). An aircraft stands slantwise in its bay, its
+     nose to port, `z` m off the middle line and turned by `h`; along the starboard side a lane is left, `lane` m
+     off it, and by it one is rolled between an elevator and its bay, `roll` m/s.
+     `cut`: what is taken off the ship to look inside — the deck over the hangar, from its walls up — and `y` how
+     far below the deck that ends (the hangar's ceiling) */
+  const HANGAR = {
+    z: -5.2,
+    h: -40 * DEG,
+    lane: 9,
+    roll: 3.5,
+    cut: { x0: 51.9, x1: 250.1, z0: -15.1, z1: 15.1, y: -3.6 },
+  };
+  /* a tractor's wheels' radius, m */
+  const WHEEL = 0.38;
   /* the sun as it stands when the ship heads into the wind; the point of her middle line she turns about */
   const SUN = [15, 54.6, -40],
     PIVOT = 100;
@@ -105,6 +139,41 @@ const DECK3D = (() => {
   /* how fast parts go to where they belong: degrees a second (a wing, a deflector, a figure's limbs), m/s (a
      shuttle coming back) */
   const RATE = { part: 40, jbd: 22, limb: 260, shuttle: 25 };
+  /* A team at its work, in the aircraft's own frame (m ahead of its middle, m to starboard — the rules send the
+     fuel to its right side, the weapons to its left, the repair to its nose): where each of the three stands,
+     and what each does there (a pose of the figure's file) */
+  const WORK = {
+    fuel: [
+      [3.2, 2.5],
+      [4.6, 3.2],
+      [1.5, 4.5],
+    ],
+    arm: [
+      [2.6, -2.6],
+      [3.9, -4],
+      [1.2, -5.4],
+    ],
+    fix: [
+      [7, 2.5],
+      [9.9, 0.5],
+      [6.2, -2.3],
+    ],
+  };
+  const JOB = { fuel: ['work', 'work', 'stand'], arm: ['work', 'work', 'point'], fix: ['work', 'work', 'work'] };
+  /* the weapons' cart beside the aircraft, how far behind its team it is pulled; where the fuel hose is put on
+     (ahead, up, to starboard) */
+  const CART = { at: [5.9, -4.7], behind: 2.4 },
+    HOSE = [3.2, 1.15, 1.72];
+  /* the catapult's officer in yellow: m ahead of where the aircraft is hooked up and to the side of the track,
+     and how long he stays after it has gone (s) */
+  const SHOOTER = { ahead: 14, side: 8, stay: 2.5, shirt: 0xe5b92a };
+  /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its colour, how thick
+     it is, for how long it lasts (s; set anew for each), and whether it gives light itself */
+  const PUFF = { max: 700 },
+    STEAM = { life: 3, hex: 0xf2f5f7, a: 0.4 },
+    TYRES = { life: 2, hex: 0x9ea6ae, a: 0.32 },
+    FIRE = { life: 1, hex: 0xff7a1a, a: 0.9, glow: 1 },
+    SMOKE = { life: 5, hex: 0x19191b, a: 0.6 };
   const C = { az: -2.3, el: 0.4, d: 330, tgt: null };
   const T = {},
     planes = new Map(),
@@ -147,6 +216,29 @@ const DECK3D = (() => {
     level = -19.5,
     deep = 10.5;
   const kind = name => name.replace(/[LR]$/, '');
+  const toward = (v, to, step) => (Math.abs(to - v) <= step ? to : v + Math.sign(to - v) * step);
+  const smooth = u => u * u * (3 - 2 * u);
+  /* (chance for what is only looked at: the game's own stream is the rules') */
+  let dice = 20261227;
+  const rnd = () => (dice = (dice * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const puffs = [],
+    arrest = {},
+    shooters = {},
+    edge = {};
+  let xray = false,
+    cut = null,
+    frame = null,
+    lamps = [],
+    decor = null,
+    aim = null,
+    fog = null,
+    cable = null,
+    flame = null,
+    rubber = null,
+    /* how light the smoke is: less on a night shift */
+    lit = 1,
+    burning = 0,
+    frameSec = 0;
 
   /* ---- the place: the sky, the sun, the sea ---- */
   function paint(sky) {
@@ -216,6 +308,7 @@ const DECK3D = (() => {
     scene.environmentIntensity = sky.env;
     SEA.sky(sky.top, sky.mid);
     SEA.light(sunDir, sky.sun, night ? 0.12 : 1);
+    lit = night ? 0.3 : 1;
     SEA.dusk(night ? 0.2 : 1);
   }
 
@@ -298,13 +391,13 @@ const DECK3D = (() => {
   function where(S, a, out, t) {
     out = out || {};
     if (t === undefined) t = S.t;
-    out.pitch = 0;
+    out.pitch = out.roll = 0;
     out.y = 0;
     if (a.state === 'hangar') {
-      out.x = HANGAR.first + a.bay * HANGAR.step;
+      out.x = SIM.K.BAY.first + a.bay * SIM.K.BAY.step;
       out.y = -deep;
-      out.z = 0;
-      out.h = -Math.PI / 2;
+      out.z = HANGAR.z;
+      out.h = HANGAR.h;
       return out;
     }
     if (a.state === 'inbound' || a.state === 'final') {
@@ -327,11 +420,214 @@ const DECK3D = (() => {
     }
     return out;
   }
-  /* … and where it is shown: the same, on its way between two steps of the rules */
+  /* flying away from (x, z) at the height y on the heading h, at v m/s over the deck and vy up, tau s on. side:
+     which way it turns clear (starboard 1, port −1, 0: straight on); wait: s it stays on the deck first; nose:
+     how its nose is up as it begins; rate: the climb it comes to, m/s */
+  function climb(out, x, z, y, h, v, vy, tau, side, wait, nose, rate) {
+    const k = FLY.ease,
+      tc = Math.max(0, tau - wait),
+      d = v * tau + 0.5 * FLY.acc * tau * tau,
+      ts = Math.max(0, tau - 1.2),
+      lat = side * FLY.turn * ts * ts;
+    out.x = x + Math.cos(h) * d - Math.sin(h) * lat;
+    out.z = z + Math.sin(h) * d + Math.cos(h) * lat;
+    out.y = Math.max(0, y + vy * k * (1 - Math.exp(-tau / k)) + rate * (tc - k * (1 - Math.exp(-tc / k))));
+    out.h = h + Math.atan2(2 * side * FLY.turn * ts, v + FLY.acc * tau);
+    out.pitch = lerp(nose, FLY.nose, 1 - Math.exp(-tc / 0.8));
+    out.roll = side * FLY.bank * clamp(ts / 2, 0, 1);
+    return out;
+  }
+  /* on the stroke and off the end of the track: by the clock, as the rules throw it — and then on its own wings,
+     which the rules do not follow (false: it is out of sight) */
+  function thrown(p, out) {
+    const c = DECK.cats[p.cat],
+      len = Math.hypot(c.ex - c.x, c.ey - c.y),
+      tau = now - p.shot - SIM.K.STROKE;
+    if (tau > FLY.for) return false;
+    if (tau <= 0) {
+      const f = clamp(1 + tau / SIM.K.STROKE, 0, 1);
+      out.x = lerp(c.x, c.ex, f * f);
+      out.z = lerp(c.y, c.ey, f * f);
+      out.y = out.pitch = out.roll = 0;
+      out.h = c.h;
+      return true;
+    }
+    /* (the bow catapults turn away from each other, the waist ones to port, off the ship's course) */
+    climb(out, c.ex, c.ey, 0, c.h, (2 * len) / SIM.K.STROKE, 0, tau, c.y > 0 ? 1 : -1, 0, 0, FLY.climb);
+    return true;
+  }
+  /* The helicopter with the supplies. The rules have it away, then down on its place, then away: it is shown
+     coming in over the port quarter to a hover over the place, coming down when the rules have it down (a few
+     seconds after them: until then it hangs over a place that is already taken by it), and leaving over the
+     port bow. */
+  function hover(S, a, p) {
+    const H = S.helo,
+      P = DECK.nodes[H.place],
+      at = p.at;
+    at.pitch = at.roll = 0;
+    if (a.state === 'parked') {
+      at.x = a.x;
+      at.z = a.y;
+      at.h = a.h;
+      p.alt = at.y = p.alt === undefined || still ? 0 : Math.max(0, p.alt - HELO.sink * gdt);
+      p.left = null;
+      return at;
+    }
+    if (H.state === 'due') {
+      /* s until it is over its place: there it waits, if the place is not clear */
+      const tau = H.at - HELO.over - now;
+      if (tau > HELO.in) return null;
+      const t = Math.max(0, tau),
+        d = (HELO.acc / 2) * t * t,
+        u = smooth(clamp(t / 6, 0, 1));
+      at.h = lerp(P.h, HELO.from, u);
+      at.x = P.x - Math.cos(HELO.from) * d;
+      at.z = P.y - Math.sin(HELO.from) * d;
+      p.alt = at.y = HELO.hover + d * HELO.rise + (tau < 0 ? Math.sin(now * 1.3) * 0.25 : 0);
+      at.pitch = 0.1 * u * clamp((HELO.in - t) / 6, 0, 1);
+      p.left = null;
+      return at;
+    }
+    /* it is off again (or was never let down): up, round to its course, and away */
+    if (!p.left) {
+      if (!p.seen) return null;
+      p.left = { t0: now, x: at.x, y: p.alt || 0, z: at.z, h: at.h };
+    }
+    const L = p.left,
+      tau = now - L.t0;
+    if (tau < 0 || tau > HELO.for) return null;
+    const t = Math.max(0, tau - 3),
+      d = (HELO.acc / 2) * t * t,
+      u = smooth(clamp(t / 5, 0, 1));
+    at.h = L.h + wrap(HELO.to - L.h) * u;
+    at.x = L.x + Math.cos(HELO.to) * d;
+    at.z = L.z + Math.sin(HELO.to) * d;
+    p.alt = at.y = L.y + Math.max(0, HELO.hover - L.y) * smooth(clamp(tau / 4, 0, 1)) + d * HELO.rise;
+    at.pitch = -0.1 * u;
+    return at;
+  }
+  /* The way below between the elevator `id` and a bay: over the lane along the starboard side, its corners
+     rounded → { len, at(f, out) }, f = 0 on the elevator, 1 in the bay */
+  const rolls = {};
+  function rollWay(id, bay) {
+    const key = id + '|' + bay;
+    if (rolls[key]) return rolls[key];
+    const E = DECK.nodes[id],
+      x = SIM.K.BAY.first + bay * SIM.K.BAY.step,
+      far = Math.abs(x - E.x) > 26,
+      back = x < E.x ? -1 : 1,
+      pts = [
+        [E.x, E.y, E.h],
+        [E.x, E.y > 0 ? HANGAR.lane + 4 : HANGAR.z - 3, E.h],
+      ];
+    if (far) pts.push([E.x + back * 8, HANGAR.lane, 0], [x - back * 9, HANGAR.lane, 0]);
+    pts.push([x, HANGAR.z, HANGAR.h]);
+    /* every half metre, then the mean of those near it: no corners */
+    let P = [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i],
+        n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2)),
+        turn = wrap(b[2] - a[2]);
+      for (let k = i > 1 ? 1 : 0; k <= n; k++)
+        P.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), a[2] + (turn * k) / n]);
+    }
+    for (let pass = 0; pass < 2; pass++)
+      P = P.map((_, i) => {
+        const k = Math.min(8, i, P.length - 1 - i),
+          m = [0, 0, 0];
+        for (let j = i - k; j <= i + k; j++) for (let c = 0; c < 3; c++) m[c] += P[j][c] / (2 * k + 1);
+        return m;
+      });
+    return (rolls[key] = {
+      len: P.length / 2,
+      at(f, out) {
+        const g = clamp(f, 0, 1) * (P.length - 1),
+          i = Math.min(P.length - 2, Math.floor(g));
+        out.x = lerp(P[i][0], P[i + 1][0], g - i);
+        out.z = lerp(P[i][1], P[i + 1][1], g - i);
+        out.h = lerp(P[i][2], P[i + 1][2], g - i);
+      },
+    });
+  }
+  /* One that is below: standing in its bay, or rolled to or from an elevator. The rules give it K.STOW to be off
+     the platform or on it; here it takes the time it needs, begun with the platform's coming down when it goes
+     up, and ended in its bay when the platform is long gone. */
+  function rolled(S, a, p, at) {
+    const K = SIM.K;
+    let L = null;
+    for (const id in S.lift) if (S.lift[id].ac === a.id) L = S.lift[id];
+    if (a.state === 'hangar') p.bay = a.bay;
+    let to = 0,
+      bay = p.bay,
+      end = 0;
+    if (a.state === 'lift' && L && L.phase === 'stow') {
+      to = 1;
+      if (!p.roll || p.roll.to !== 1) bay = SIM.freeBay(S, L.id);
+      else bay = p.roll.bay;
+    } else if (a.state === 'lift' && L && L.phase === 'load') {
+      to = -1;
+      end = L.until;
+    } else if (a.state === 'hangar' && a.call && L && L.phase === 'lower') {
+      to = -1;
+      end = L.until + K.STOW;
+    } else if (a.state === 'hangar' && p.roll && p.roll.to === 1) {
+      to = 1;
+      if (p.roll.bay !== a.bay) return (p.roll = null);
+    }
+    if (!to || bay === undefined || bay < 0) return (p.roll = null);
+    if (!p.roll || p.roll.to !== to) {
+      const way = rollWay(L.id, bay),
+        sec = Math.max(K.STOW, way.len / HANGAR.roll),
+        t0 = to > 0 ? L.until - K.STOW : Math.max(now, end - sec);
+      p.roll = { to, bay, way, t0, sec: to > 0 ? sec : Math.max(0.1, end - t0) };
+    }
+    const f = (now - p.roll.t0) / p.roll.sec;
+    if (to > 0 && f >= 1 && a.state === 'hangar') return (p.roll = null);
+    const u = smooth(clamp(f, 0, 1));
+    p.roll.way.at(to > 0 ? u : 1 - u, at);
+  }
+  /* … and where it is shown: the same, on its way between two steps of the rules — and what the rules do not
+     follow at all: the climb away from a catapult and from a pass that came to nothing, the run-out by the
+     clock, the way between an elevator and a bay below, the helicopter's flight */
   function shown(S, a, p) {
-    const at = where(S, a, p.at, now);
+    const K = SIM.K,
+      out = p.at;
+    if (p.helo && S.helo && S.helo.ac === a.id) return hover(S, a, p);
+    if (a.state === 'stroke' && DECK.cats[a.at]) {
+      p.cat = a.at;
+      p.shot = a.t0;
+    }
+    if (p.cat) {
+      if ((a.state === 'stroke' || a.state === 'airborne') && thrown(p, out)) return out;
+      p.cat = null;
+    }
+    if (p.away) {
+      const tau = now - p.away.t0,
+        W = p.away,
+        /* (one that had its wheels on the deck missed the wires: it runs on along the deck and off its end) */
+        low = W.y < 1.5,
+        v = APPROACH.speed,
+        vy = low ? 0 : -v * APPROACH.slope,
+        wait = low ? FLY.deck : 0;
+      if (tau >= 0 && tau < FLY.for && !p.air && !SIM.onDeck(a))
+        return climb(out, W.x, W.z, W.y, DECK.LA.h, v, vy, tau, 0, wait, low ? 0.03 : W.nose, FLY.round);
+      p.away = null;
+    }
+    if (a.state === 'rollout') {
+      /* the wire stops it: by the clock, as the rules do it */
+      const f = clamp((now - a.t0) / K.ROLL, 0, 1);
+      out.x = lerp(DECK.LA.touch, DECK.nodes.T.x, 1 - (1 - f) * (1 - f));
+      out.z = DECK.LA.y(out.x);
+      out.h = DECK.LA.h;
+      out.y = out.pitch = out.roll = 0;
+      p.tr.t1 = undefined;
+      return out;
+    }
+    const at = where(S, a, out, now);
     if (!at) return null;
-    if (!SIM.onDeck(a) && a.state !== 'stroke') {
+    if (a.state === 'lift' || a.state === 'hangar') rolled(S, a, p, at);
+    if (!SIM.onDeck(a)) {
       /* (in its bay, on an elevator, in the air: the time says where, and nothing is stepped) */
       p.tr.t1 = undefined;
       return at;
@@ -349,6 +645,9 @@ const DECK3D = (() => {
     if (p) return p;
     p = thing(a.type === 'mh60' ? T.mh60 : T.fa18e, { own: ['names'] });
     p.helo = a.type === 'mh60';
+    /* (it rolls about its own length, then lifts its nose, then is turned to its heading) */
+    p.g.root.rotation.order = 'YZX';
+    p.pitch = 0;
     p.load = null;
     p.spin = 0;
     p.at = {};
@@ -358,14 +657,66 @@ const DECK3D = (() => {
     planes.set(a.id, p);
     return p;
   }
+  /* the flames of full power in the two nozzles: on the stroke and flying away */
+  function burner(p, on) {
+    if (!p.flame) {
+      if (!on) return;
+      if (!flame) {
+        /* a cone that thins and fades aft, its mouth at x = 0 */
+        const g = new THREE.CylinderGeometry(0.05, 0.36, 5, 10, 5, true);
+        g.rotateZ(Math.PI / 2);
+        g.translate(-2.5, 0, 0);
+        const n = g.attributes.position.count,
+          col = new Float32Array(n * 4);
+        for (let i = 0; i < n; i++) {
+          const u = clamp(-g.attributes.position.getX(i) / 5, 0, 1);
+          col.set([1.7, lerp(1.4, 0.7, u), lerp(1, 0.25, u), 0.9 * (1 - u) ** 1.5], i * 4);
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+        const m = new THREE.MeshBasicNodeMaterial({
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+          }),
+          c = THREE.TSL.attribute('color', 'vec4');
+        m.colorNode = c.rgb;
+        m.opacityNode = c.a;
+        flame = { g, m };
+      }
+      p.flame = [-1, 1].map(side => {
+        const f = new THREE.Mesh(flame.g, flame.m);
+        f.position.set(NOZZLE[0], NOZZLE[1], side * NOZZLE[2]);
+        f.renderOrder = 3;
+        p.g.root.add(f);
+        return f;
+      });
+    }
+    for (const f of p.flame) {
+      f.visible = on;
+      if (on && gdt) f.scale.set(0.8 + 0.35 * rnd(), 1, 1);
+    }
+  }
   function aircraft(S, dt) {
+    const K = SIM.K;
+    /* (through the opening of an elevator that is down the hangar is seen) */
+    let inside = false;
+    for (const id in S.lift) if (S.lift[id].phase !== 'idle') inside = true;
     for (const a of S.ac) {
       /* (one that is nowhere to be seen and never was has no model yet) */
-      if (!planes.has(a.id) && !where(S, a, tmp, now)) continue;
+      const H = a.helo && S.helo && S.helo.ac === a.id ? S.helo : null,
+        due = H && H.state === 'due' && now > H.at - HELO.over - HELO.in;
+      if (!planes.has(a.id) && !due && !where(S, a, tmp, now)) continue;
       const p = plane(a),
-        at = shown(S, a, p),
         N = p.g.nodes,
-        poses = p.g.scene.poses;
+        poses = p.g.scene.poses,
+        air = (a.state === 'inbound' || a.state === 'final') && a.eta - now < APPROACH.from;
+      /* it was coming in, and now it is neither coming nor down: it was waved off or missed the wires, and goes
+         round — from where it was last seen */
+      if (p.seen && p.air && !air && !p.helo && !SIM.onDeck(a))
+        p.away = { t0: now, x: p.at.x, y: p.at.y, z: p.at.z, nose: p.pitch };
+      p.air = air;
+      const at = shown(S, a, p);
       if (!at) {
         p.g.root.visible = p.seen = false;
         p.tr.t1 = undefined;
@@ -375,30 +726,70 @@ const DECK3D = (() => {
       const seen = p.seen;
       put(p, at.x, at.y, at.z, at.h);
       p.seen = true;
-      p.g.root.rotation.z = at.pitch;
+      /* (over the hangar when it is looked into it would be in the way: its outline is painted instead; one
+         that is below is drawn only while somebody can see it) */
+      p.cut = overCut(at);
+      if (p.cut || (a.state === 'hangar' && !xray && !inside)) p.g.root.visible = false;
+      /* (its nose comes down as the wheels take the deck, not between two frames) */
+      p.pitch = seen && dt ? toward(p.pitch, at.pitch, 0.5 * dt) : at.pitch;
+      p.g.root.rotation.z = p.pitch;
+      p.g.root.rotation.x = at.roll;
       if (p.helo) {
-        pose(p, poses.parked, RATE.part, seen ? dt : 0);
+        pose(p, at.y > 0.5 && poses.flight ? poses.flight : poses.parked, RATE.part, seen ? dt : 0);
         /* the rotor turns while it is on deck: that is the room it takes */
         p.spin += dt * 21;
         N.rotor.quaternion.setFromAxisAngle(axis.fromArray(p.g.extras.rotor.axis), p.spin);
         N.tailRotor.quaternion.setFromAxisAngle(axis.fromArray(p.g.extras.tailRotor.axis), p.spin * 4.6);
         continue;
       }
-      const air = a.state === 'inbound' || a.state === 'final',
+      /* s since it left the catapult's track (−1: it has not) */
+      const up = p.cat && a.state === 'airborne' ? Math.max(0, now - p.shot - K.STROKE) : -1,
+        away = !!p.away,
         cat = a.state === 'hookup' || a.state === 'ready' || a.state === 'stroke',
-        P = air || a.state === 'rollout' ? LANDING : cat ? poses.launch : a.spread ? poses.spread : poses.parked;
+        clean = up > FLY.gear,
+        P =
+          air || away || a.state === 'rollout'
+            ? LANDING
+            : clean
+              ? poses.flight
+              : cat || up >= 0
+                ? poses.launch
+                : a.spread
+                  ? poses.spread
+                  : poses.parked;
       pose(p, P, RATE.part, seen ? dt : 0);
+      /* the wheels are up once it is well off the bow (the file says what a flying one does not show) */
+      if (clean !== p.clean) {
+        p.clean = clean;
+        for (const k of (p.g.scene.hidden && p.g.scene.hidden.flight) || []) if (N[k]) N[k].visible = !clean;
+      }
+      burner(p, a.state === 'stroke' || up >= 0 || away);
+      if (a.state === 'stroke' && gdt) {
+        /* steam out of the track behind the shuttle, blown aft */
+        const c = Math.cos(at.h),
+          s = Math.sin(at.h);
+        for (p.em = (p.em || 0) + 45 * gdt; p.em >= 1; p.em--) {
+          const d = 2 + 9 * rnd(),
+            z = at.z - s * d + rnd() - 0.5;
+          STEAM.life = 2 + 2 * rnd();
+          puff(at.x - c * d, 0.3, z, -3 - 3 * rnd(), 0.7 + rnd(), rnd() - 0.5, 0.6, 1.4, STEAM);
+        }
+      }
+      if (a.state === 'rollout' && p.down !== a.t0) {
+        /* the tyres' smoke where it came down */
+        p.down = a.t0;
+        for (let i = 0; i < 10; i++) {
+          const x = at.x - 2 + rnd() * 3,
+            z = at.z + (rnd() - 0.5) * 5;
+          TYRES.life = 1.5 + rnd();
+          puff(x, 0.4, z, -5 - 4 * rnd(), 0.5 + rnd(), rnd() - 0.5, 0.7, 1.8, TYRES);
+        }
+      }
       if (N.pilot) N.pilot.visible = !!a.pilot;
       /* what hangs under it: nothing until the red shirts have armed it; a tanker carries tanks and the pod */
       const ev = S.events && S.events[a.event - 1],
         load =
-          a.arm >= 1 || a.hung > 0
-            ? ev && ev.tanker === a.id
-              ? 'tanker'
-              : a.id % 3
-                ? 'strike'
-                : 'fighter'
-            : 'clean';
+          a.arm >= 1 || a.hung > 0 ? (ev && ev.tanker === a.id ? 'tanker' : a.id % 3 ? 'strike' : 'fighter') : 'clean';
       if (load !== p.load) {
         GLB.arm(p.g, T.ordnance, p.g.scene.loadouts[load] || {});
         p.load = load;
@@ -406,69 +797,406 @@ const DECK3D = (() => {
     }
   }
 
-  /* ---- tractors: one on the nose wheel of each aircraft that is towed, the others along the island ---- */
-  /* The rules move the aircraft; the tractor is drawn to fit. It holds the nose wheel by its bar, which is
-     hinged at both ends: the tractor turns the way the nose wheel goes — to the side when the aircraft is
-     turned on the spot — as far as the bar lets it, and the bar stands half way between the two. */
-  function tractors(S) {
-    const n = S.tugs || 0;
-    while (tugs.length < n) {
-      const t = thing(T.tractor, { own: ['names'] });
-      GLB.number(t.g, tugs.length + 1);
-      t.of = null;
-      tugs.push(t);
-    }
-    const tows = a => a && a.tug && planes.has(a.id) && planes.get(a.id).seen;
-    /* a tractor stays with the aircraft it has; a free one takes the next that needs one */
-    for (const t of tugs) if (t.of !== null && !tows(S.ac[t.of])) t.of = null;
-    for (const a of S.ac) {
-      if (!tows(a) || tugs.some(t => t.of === a.id)) continue;
-      const t = tugs.find((t, i) => i < n && t.of === null);
-      if (!t) break;
-      t.of = a.id;
-      t.bend = t.roll = 0;
-      t.px = undefined;
-    }
-    tugs.forEach((t, i) => {
-      if (i >= n) return (t.g.root.visible = false);
-      if (t.of === null) {
-        put(t, TUG.home[0] + i * TUG.step, 0, TUG.home[1], 0);
-        return ease(t, 'bar', 0);
+  /* ---- steam, smoke, flames: soft puffs that face the eye, one mesh written anew every frame ---- */
+  function fogMake() {
+    const g = new THREE.BufferGeometry(),
+      pos = new THREE.BufferAttribute(new Float32Array(PUFF.max * 18), 3),
+      col = new THREE.BufferAttribute(new Float32Array(PUFF.max * 24), 4),
+      uv = new Float32Array(PUFF.max * 12),
+      m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      c = THREE.TSL.attribute('color', 'vec4'),
+      /* (a puff is thick in its middle and nothing at its rim) */
+      k = THREE.TSL.uv().sub(0.5).length().mul(2).oneMinus().clamp(0, 1);
+    for (let i = 0; i < PUFF.max; i++) uv.set([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], i * 12);
+    pos.setUsage(THREE.DynamicDrawUsage);
+    col.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', pos);
+    g.setAttribute('color', col);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    m.colorNode = c.rgb;
+    m.opacityNode = c.a.mul(k.mul(k));
+    const mesh = new THREE.Mesh(g, m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 4;
+    mesh.visible = false;
+    scene.add(mesh);
+    fog = { mesh, pos, col };
+  }
+  /* one more puff at (x, y, z), going (vx, vy, vz) m/s, r m across and growing `grow` m/s; o: { life (s), hex,
+     a (how thick), glow (it gives light itself: a flame) } */
+  function puff(x, y, z, vx, vy, vz, r, grow, o) {
+    if (puffs.length >= PUFF.max) return;
+    hue.set(o.hex);
+    const k = o.glow ? 1.6 : lit,
+      q = { x, y, z, vx, vy, vz, r, grow, t: 0, life: o.life, a: o.a };
+    q.cr = hue.r * k;
+    q.cg = hue.g * k;
+    q.cb = hue.b * k;
+    puffs.push(q);
+  }
+  const CORNER = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
+  function fogDraw(dt) {
+    const e = camera.matrixWorld.elements,
+      P = fog.pos.array,
+      K = fog.col.array;
+    let n = 0;
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const q = puffs[i];
+      q.t += dt;
+      if (q.t >= q.life) {
+        puffs.splice(i, 1);
+        continue;
       }
-      const at = planes.get(t.of).at,
-        nx = at.x + Math.cos(at.h) * TUG.nose,
-        nz = at.z + Math.sin(at.h) * TUG.nose;
-      if (t.px !== undefined && gdt > 0) {
-        const way = Math.hypot(nx - t.px, nz - t.pz);
-        if (way > 0.3 * gdt) {
-          /* which way the nose wheel goes, seen from the aircraft: ahead, to a side, or astern (it is pushed
-             back, and the tractor backs with it) */
-          let to = wrap(Math.atan2(nz - t.pz, nx - t.px) - at.h);
-          const back = Math.abs(to) > Math.PI / 2;
-          if (back) to = wrap(to + Math.PI);
-          const want = clamp(to / DEG, -TUG.bend, TUG.bend),
-            step = TUG.rate * gdt;
-          t.bend = Math.abs(want - t.bend) <= step ? want : t.bend + Math.sign(want - t.bend) * step;
-          t.roll += ((back ? way : -way) / TUG.wheel / DEG) % 360;
-        }
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.z += q.vz * dt;
+      q.r += q.grow * dt;
+    }
+    for (const q of puffs) {
+      /* (it comes quickly and goes slowly) */
+      const f = q.t / q.life,
+        al = q.a * Math.min(1, f * 6) * (1 - f);
+      for (let c = 0; c < 6; c++) {
+        const sx = CORNER[c * 2] * q.r,
+          sy = CORNER[c * 2 + 1] * q.r,
+          i = n * 6 + c;
+        P[i * 3] = q.x + e[0] * sx + e[4] * sy;
+        P[i * 3 + 1] = q.y + e[1] * sx + e[5] * sy;
+        P[i * 3 + 2] = q.z + e[2] * sx + e[6] * sy;
+        K[i * 4] = q.cr;
+        K[i * 4 + 1] = q.cg;
+        K[i * 4 + 2] = q.cb;
+        K[i * 4 + 3] = al;
       }
-      t.px = nx;
-      t.pz = nz;
-      const h = at.h + t.bend * DEG,
-        b = at.h + (t.bend / 2) * DEG;
-      put(
-        t,
-        nx + Math.cos(b) * TUG.bar + Math.cos(h) * TUG.hook,
-        at.y,
-        nz + Math.sin(b) * TUG.bar + Math.sin(h) * TUG.hook,
-        h
-      );
-      ease(t, 'bar', t.bend / 2);
-      for (const w of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) if (t.g.nodes[w]) ease(t, w, t.roll);
+      n++;
+    }
+    fog.pos.needsUpdate = fog.col.needsUpdate = n > 0;
+    fog.mesh.geometry.setDrawRange(0, n * 6);
+    fog.mesh.visible = n > 0;
+  }
+  /* a fire: flames over the aircraft that burns, and its smoke blown aft */
+  function blaze(S) {
+    const F = S.fire,
+      p = F && planes.get(F.ac);
+    if (!p || !p.seen || !gdt) return;
+    for (burning += 60 * gdt; burning >= 1; burning--) {
+      const x = p.at.x + (rnd() - 0.5) * 9,
+        z = p.at.z + (rnd() - 0.5) * 5;
+      FIRE.life = 0.5 + 0.5 * rnd();
+      puff(x, 1.2 + rnd() * 2, z, -1.5, 3 + 2 * rnd(), 0, 0.9, 0.7, FIRE);
+      if (rnd() < 0.3) puff(x, 3.5, z, -5 - 2 * rnd(), 3 + rnd(), rnd() - 0.5, 1.6, 2.4, SMOKE);
+    }
+  }
+
+  /* ---- the wires: the one a hook has taken is pulled out after it, and runs back when it is let go ---- */
+  function gear() {
+    const h = DECK.LA.h,
+      box = new THREE.Box3();
+    let mat = null;
+    ship.g.root.updateMatrixWorld(true);
+    for (let n = 1; n <= 4; n++) {
+      const node = ship.g.nodes['wire' + n];
+      if (!node) continue;
+      /* (it lies across the landing area: its two ends are where it runs out of the deck) */
+      box.setFromObject(node);
+      const cx = (box.min.x + box.max.x) / 2,
+        cz = (box.min.z + box.max.z) / 2,
+        half = (box.max.z - box.min.z) / 2 / Math.cos(h),
+        px = -Math.sin(h) * half,
+        pz = Math.cos(h) * half;
+      arrest[n] = { node, cx, cz, ends: [cx - px, cz - pz, cx + px, cz + pz] };
+      node.traverse(m => {
+        if (m.isMesh) mat = m.material;
+      });
+    }
+    const g = new THREE.BoxGeometry(1, WIRE.thick, WIRE.thick);
+    g.translate(0.5, 0, 0);
+    arrest.run = [0, 1].map(() => {
+      const m = new THREE.Mesh(g, mat || new THREE.MeshStandardNodeMaterial({ color: 0x2a2a2c }));
+      m.visible = false;
+      scene.add(m);
+      return m;
+    });
+  }
+  function wires(S) {
+    const K = SIM.K,
+      a = S.ac.find(a => a.state === 'rollout' || (a.state === 'trapped' && now < a.until - K.FOLD + 1.5)),
+      p = a && planes.get(a.id);
+    let held = false;
+    if (p && p.seen) {
+      const n = WIRE.first + ((a.id + a.passes) % 3),
+        w = arrest[n],
+        hx = p.at.x - Math.cos(p.at.h) * WIRE.hook,
+        hz = p.at.z - Math.sin(p.at.h) * WIRE.hook;
+      /* (the hook has it once it is past where the wire lies) */
+      if (w && (hx - w.cx) * Math.cos(DECK.LA.h) + (hz - w.cz) * Math.sin(DECK.LA.h) > 0) {
+        cable = { n, x: hx, z: hz };
+        held = true;
+      }
+    }
+    if (cable && !held) {
+      const w = arrest[cable.n],
+        d = Math.hypot(w.cx - cable.x, w.cz - cable.z),
+        step = still ? Infinity : WIRE.back * gdt;
+      if (d <= step) cable = null;
+      else {
+        cable.x += ((w.cx - cable.x) / d) * step;
+        cable.z += ((w.cz - cable.z) / d) * step;
+      }
+    }
+    for (let n = 1; n <= 4; n++) if (arrest[n]) arrest[n].node.visible = !cable || cable.n !== n;
+    (arrest.run || []).forEach((m, i) => {
+      m.visible = !!cable;
+      if (!cable) return;
+      const e = arrest[cable.n].ends,
+        dx = cable.x - e[i * 2],
+        dz = cable.z - e[i * 2 + 1];
+      m.position.set(e[i * 2], WIRE.y, e[i * 2 + 1]);
+      m.rotation.y = -Math.atan2(dz, dx);
+      m.scale.x = Math.hypot(dx, dz);
     });
   }
 
+  /* ---- looking into the hangar ---- */
+  /* The deck over the hangar is cut away (the user: "an x-ray by the hangar's button: the deck is cut and the
+     aircraft inside are shown"): every material of the ship leaves out what lies in that box, a frame closes the
+     cut, and what stands on the deck there is not drawn. */
+  function cutMake() {
+    const { positionWorld: w, uniform } = THREE.TSL,
+      B = HANGAR.cut;
+    cut = uniform(0);
+    const keep = cut
+      .lessThan(0.5)
+      .or(w.y.lessThan(B.y))
+      .or(w.x.lessThan(B.x0))
+      .or(w.x.greaterThan(B.x1))
+      .or(w.z.lessThan(B.z0))
+      .or(w.z.greaterThan(B.z1));
+    for (const name in T.ship.materials) for (const m of T.ship.materials[name]) m.maskNode = keep;
+    const g = new THREE.BoxGeometry(B.x1 - B.x0, -B.y, B.z1 - B.z0),
+      steel = new THREE.MeshStandardNodeMaterial({ color: 0x7d3a22, roughness: 0.8, side: THREE.BackSide }),
+      none = new THREE.MeshBasicNodeMaterial({ visible: false });
+    frame = new THREE.Mesh(g, [steel, steel, none, none, steel, steel]);
+    frame.position.set((B.x0 + B.x1) / 2, B.y / 2, (B.z0 + B.z1) / 2);
+    frame.visible = false;
+    scene.add(frame);
+    /* the hangar's own lamps, lit only while it is open: elsewhere nobody pays for them */
+    for (let i = 0; i < 5; i++) {
+      const l = new THREE.PointLight(0xffedd0, 260, 46, 1.6);
+      l.position.set(B.x0 + 20 + i * 39.5, B.y - 0.6, 1);
+      l.visible = false;
+      scene.add(l);
+      lamps.push(l);
+    }
+  }
+  /* is this over the hangar, on the deck, while the hangar is looked into */
+  function overCut(at) {
+    const B = HANGAR.cut;
+    return xray && at.y > -2 && at.y < 12 && at.x > B.x0 && at.x < B.x1 && at.z > B.z0 && at.z < B.z1;
+  }
+  /* open it or close it. The eye goes up to where it sees in, unless it is there already */
+  function open(on) {
+    if (!ready || on === xray) return;
+    xray = on;
+    cut.value = on ? 1 : 0;
+    frame.visible = on;
+    if (decor) decor.root.visible = on;
+    for (const l of lamps) l.visible = on;
+    aim = on
+      ? { el: Math.max(C.el, 0.95), d: clamp(C.d, 90, 280), x: clamp(C.tgt.x, 85, 215), z: clamp(C.tgt.z, -4, 4) }
+      : null;
+    if (aim && still) steady(1);
+  }
+  function steady(k) {
+    C.el = lerp(C.el, aim.el, k);
+    C.d = lerp(C.d, aim.d, k);
+    C.tgt.x = lerp(C.tgt.x, aim.x, k);
+    C.tgt.z = lerp(C.tgt.z, aim.z, k);
+    if (k >= 1 || (Math.abs(C.el - aim.el) < 0.004 && Math.abs(C.d - aim.d) < 0.5)) aim = null;
+  }
+  /* the hangar's own team, seen only there: three green shirts round what they mend */
+  const menders = [];
+  function below(S, dt) {
+    (S.crew.hangar || []).forEach((team, i) => {
+      const a = team.ac === null ? null : S.ac[team.ac],
+        p = a && a.state === 'hangar' && xray ? planes.get(a.id) : null;
+      let trio = menders[i];
+      if (!trio) {
+        if (!p) return;
+        trio = menders[i] = TRIO.map(() => {
+          const f = thing(T.crew, { mats: ['shirt'] });
+          GLB.tint(f.g, 'shirt', SHIRT.fix);
+          return f;
+        });
+      }
+      trio.forEach((f, j) => {
+        f.g.root.visible = !!p;
+        if (!p) return;
+        const k = WORK.fix[j],
+          c = Math.cos(p.at.h),
+          s = Math.sin(p.at.h),
+          x = p.at.x + k[0] * c - k[1] * s,
+          z = p.at.z + k[0] * s + k[1] * c;
+        put(f, x, p.at.y, z, Math.atan2(p.at.z + 6 * s - z, p.at.x + 6 * c - x));
+        pose(f, f.g.scene.poses.work, RATE.limb, dt);
+      });
+    });
+  }
+
+  /* ---- tractors: one on the nose wheel of each aircraft that is towed, the others along the island ---- */
+  /* The rules say which tractor has which aircraft, when it has to be there (the aircraft waits for it) and where
+     it was let go; js/tow.js says what way it drives and how it stands before what it tows. Here it is put there. */
+  function tractors(S) {
+    const n = S.tugs || 0,
+      K = SIM.K.TUG;
+    while (tugs.length < n) {
+      const t = thing(T.tractor, { own: ['names'] });
+      GLB.number(t.g, tugs.length + 1);
+      t.roll = 0;
+      tugs.push(t);
+    }
+    tugs.forEach((t, i) => {
+      if (i >= n) return (t.g.root.visible = false);
+      const home = { x: K.home[0] + i * K.row, y: K.home[1], h: 0 },
+        a = S.ac.find(a => a.tug && a.tow === i && a.move && planes.has(a.id));
+      if (!t.at) {
+        const p = SIM.tugAt(S, i);
+        t.at = { x: p.x, y: p.y, h: a ? a.h : 0, bar: 0 };
+        t.mv = t.way = null;
+      }
+      const at = t.at,
+        x0 = at.x,
+        y0 = at.y;
+      let y = 0,
+        rolled = null;
+      if (a) {
+        const mv = a.move,
+          wait = mv.fetch ? mv.fetch.wait : 0,
+          tau = now - mv.t0,
+          q = planes.get(a.id).at;
+        if (t.mv !== mv) {
+          const tr = (t.track = TOW.track(mv)),
+            goal = TOW.pose(tr, wait, a.x, a.y, a.h);
+          t.way = null;
+          /* told to go elsewhere with its tractor on: it stays on, and comes round to the new way */
+          t.was = t.of === a.id && t.on ? { bar: at.h - at.bar - a.h, tug: at.h - a.h } : null;
+          if (!t.was && Math.hypot(goal.x - at.x, goal.y - at.y) > 0.5) {
+            t.way = TOW.drive({ x: at.x, y: at.y, h: at.h }, goal, { walls: walls(S, a), on: DECK.outline });
+            t.run = 0;
+          }
+          t.mv = mv;
+          t.of = a.id;
+          t.goal = goal;
+        }
+        t.on = !t.way || tau >= wait - K.hook;
+        if (!t.on) {
+          t.way.at(tau / Math.max(0.1, wait - K.hook), at);
+          at.bar = 0;
+          rolled = at.run - t.run;
+          t.run = at.run;
+        } else {
+          const e = smooth(clamp(tau / Math.max(0.1, wait), 0, 1));
+          TOW.pose(t.track, Math.max(tau, wait), q.x, q.z, q.h, at);
+          if (t.was && e < 1) {
+            const bar = at.h - at.bar - q.h,
+              tug = at.h - q.h;
+            TOW.stand(lerp(t.was.bar, bar, e), lerp(t.was.tug, tug, e), q.x, q.z, q.h, at);
+          } else if (t.way) at.bar *= clamp((tau - wait + K.hook) / (K.hook * 0.7), 0, 1);
+          y = q.y;
+        }
+      } else {
+        if (t.mv) {
+          /* let go: it stands there for a while, in case it is wanted again, and drives home */
+          t.mv = t.way = null;
+          t.on = false;
+          t.of = null;
+          t.go = S.pool[i].t + K.stay;
+        }
+        if (!t.way && now >= (t.go || 0) && Math.hypot(home.x - at.x, home.y - at.y) > 0.5) {
+          t.way = TOW.drive({ x: at.x, y: at.y, h: at.h }, home, { walls: walls(S, null), on: DECK.outline });
+          /* (as long as the rules have it on its way: they send it out again from where they think it is) */
+          t.t0 = now;
+          t.sec = Math.max(3, (Math.hypot(home.x - at.x, home.y - at.y) * K.round) / K.slow);
+          t.run = 0;
+        }
+        if (t.way) {
+          const f = (now - t.t0) / t.sec;
+          t.way.at(f, at);
+          rolled = at.run - t.run;
+          t.run = at.run;
+          if (f >= 1) t.way = null;
+        }
+        at.bar = toward(at.bar, 0, still ? 9 : gdt);
+      }
+      if (rolled === null) rolled = (at.x - x0) * Math.cos(at.h) + (at.y - y0) * Math.sin(at.h);
+      t.roll = (t.roll - rolled / WHEEL / DEG) % 360;
+      put(t, at.x, y, at.y, at.h);
+      if (overCut({ x: at.x, y, z: at.y })) t.g.root.visible = false;
+      ease(t, 'bar', at.bar / DEG);
+      for (const w of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) if (t.g.nodes[w]) ease(t, w, t.roll);
+    });
+  }
+  /* what a tractor drives round: whatever stands on deck (the aircraft it goes to it may come close to), the
+     island, an elevator that is not up */
+  function walls(S, own) {
+    const out = [],
+      I = DECK.island,
+      box = (b, d) => [b.x0 - d, b.y0 - d, b.x1 + d, b.y0 - d, b.x1 + d, b.y1 + d, b.x0 - d, b.y1 + d];
+    out.push(box(I, 0.6));
+    for (const id in S.lift) if (S.lift[id].phase !== 'idle') out.push(box(DECK.lifts[id], 1));
+    for (const a of S.ac)
+      if (SIM.onDeck(a)) out.push(...TYPES.foot(a.type, a.x, a.y, a.h, a.spread, a === own ? 0.5 : 1.2));
+    return out;
+  }
+
   /* ---- the deck's teams: three figures each, where the rules have the team ---- */
+  /* the point of the deck's edge nearest to (x, y) → out { x, y }: where a fuel hose comes up */
+  function edgeNear(x, y, out) {
+    const o = DECK.outline;
+    let bd = Infinity;
+    for (let i = 0, j = o.length - 2; i < o.length; j = i, i += 2) {
+      const dx = o[i] - o[j],
+        dy = o[i + 1] - o[j + 1],
+        u = clamp(((x - o[j]) * dx + (y - o[j + 1]) * dy) / (dx * dx + dy * dy || 1), 0, 1),
+        px = o[j] + dx * u,
+        py = o[j + 1] + dy * u,
+        d = Math.hypot(x - px, y - py);
+      if (d < bd) {
+        bd = d;
+        out.x = px;
+        out.y = py;
+      }
+    }
+    return out;
+  }
+  /* a fuel hose: from the deck's edge over the deck to the aircraft's side, and up to where it is put on */
+  function hoseTo(at, turn) {
+    const c = Math.cos(at.h),
+      s = Math.sin(at.h),
+      fx = at.x + HOSE[0] * c - HOSE[2] * s,
+      fz = at.z + HOSE[0] * s + HOSE[2] * c,
+      gx = fx - s * 0.5,
+      gz = fz + c * 0.5,
+      e = edgeNear(at.x, at.z, edge),
+      len = Math.hypot(gx - e.x, gz - e.y) || 1,
+      /* (it does not lie straight: it was dragged there) */
+      bow = len * 0.07 * turn,
+      nx = (-(gz - e.y) / len) * bow,
+      nz = ((gx - e.x) / len) * bow,
+      pts = [
+        [e.x, -0.4, e.y],
+        [lerp(e.x, gx, 0.04), 0.05, lerp(e.y, gz, 0.04)],
+        [lerp(e.x, gx, 0.35) + nx, 0.05, lerp(e.y, gz, 0.35) + nz],
+        [lerp(e.x, gx, 0.7) - nx, 0.05, lerp(e.y, gz, 0.7) - nz],
+        [gx, 0.05, gz],
+        [fx, HOSE[1], fz],
+      ].map(v => new THREE.Vector3(v[0], v[1], v[2]));
+    if (!rubber) rubber = new THREE.MeshStandardNodeMaterial({ color: 0x24211d, roughness: 0.85 });
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.05, 5), rubber);
+    m.castShadow = true;
+    scene.add(m);
+    return m;
+  }
   function crews(S, dt) {
     for (const trade of ['fuel', 'arm', 'fix']) {
       (S.crew[trade] || []).forEach((team, i) => {
@@ -477,7 +1205,11 @@ const DECK3D = (() => {
           at = SIM.teamAt(clock, team, tmp);
         let trio = teams.get(key);
         if (!at) {
-          if (trio) for (const f of trio) f.g.root.visible = false;
+          if (trio) {
+            for (const f of trio) f.g.root.visible = false;
+            if (trio.cart) trio.cart.g.root.visible = false;
+            if (trio.hose) trio.hose.visible = false;
+          }
           return;
         }
         if (!trio) {
@@ -486,27 +1218,90 @@ const DECK3D = (() => {
             GLB.tint(f.g, 'shirt', SHIRT[trade]);
             return f;
           });
-          trio.h = 0;
+          Object.assign(trio, { h: 0, w: 0, ax: 0, az: 0, ah: 0, job: null, load: 2, hose: null, tied: null });
+          if (trade === 'arm') {
+            /* the red shirts bring the weapons on a cart (the armoury's file: its skid with two bombs) */
+            trio.cart = thing(T.ordnance, {});
+            for (const k of ['rack', 'stand']) if (trio.cart.g.nodes[k]) trio.cart.g.nodes[k].visible = false;
+          }
           teams.set(key, trio);
         }
         const walks = now < team.t1,
           a = team.ac === null ? null : S.ac[team.ac],
+          p = a ? planes.get(a.id) : null,
+          on = p && p.seen ? p.at : null,
+          works = !!on && !walks,
           poses = trio[0].g.scene.poses,
           x = at.x,
           z = at.y;
         /* it looks where it goes, and at its aircraft once it is there */
         if (walks) trio.h = Math.atan2(team.y - team.fy, team.x - team.fx);
-        else if (a) trio.h = Math.atan2(a.y - z, a.x - x);
-        const c = Math.cos(trio.h),
+        else if (on) trio.h = Math.atan2(on.z - z, on.x - x);
+        /* at its aircraft the three go to their own places round it, and come together again when it is done */
+        trio.w = still ? +works : toward(trio.w, +works, dt / 1.2);
+        if (on) {
+          trio.ax = on.x;
+          trio.az = on.z;
+          trio.ah = on.h;
+        }
+        const w = smooth(trio.w),
+          busy = walks || (trio.w > 0 && trio.w < 1),
+          c = Math.cos(trio.h),
           s = Math.sin(trio.h),
-          stride = Math.floor(now / 0.42) % 2;
+          ca = Math.cos(trio.ah),
+          sa = Math.sin(trio.ah),
+          stride = Math.floor(now / 0.42) % 2,
+          hid = overCut({ x, y: 0, z });
         trio.forEach((f, j) => {
           const o = TRIO[j],
+            k = WORK[trade][j],
+            wx = trio.ax + k[0] * ca - k[1] * sa,
+            wz = trio.az + k[0] * sa + k[1] * ca,
+            /* (at its work it looks at the aircraft: across to its middle line, or back along it from ahead) */
+            lx = Math.min(k[0], 7),
+            fh = w > 0.5 ? Math.atan2(trio.az + lx * sa - wz, trio.ax + lx * ca - wx) : trio.h,
             /* (they do not walk in step) */
-            P = walks ? (stride ^ (j & 1) ? poses.walk : poses.walk2) : a ? poses.work : poses.stand;
-          put(f, x + o[0] * c - o[1] * s, 0, z + o[0] * s + o[1] * c, trio.h);
+            P = busy ? (stride ^ (j & 1) ? poses.walk : poses.walk2) : works ? poses[JOB[trade][j]] : poses.stand;
+          put(f, lerp(x + o[0] * c - o[1] * s, wx, w), 0, lerp(z + o[0] * s + o[1] * c, wz, w), fh);
+          if (hid) f.g.root.visible = false;
           pose(f, P, RATE.limb, dt);
         });
+        if (trio.cart) {
+          /* the cart is pulled behind them, and stands by the aircraft while they hang what was on it */
+          const N = trio.cart.g.nodes,
+            wx = trio.ax + CART.at[0] * ca - CART.at[1] * sa,
+            wz = trio.az + CART.at[0] * sa + CART.at[1] * ca;
+          put(
+            trio.cart,
+            lerp(x - c * CART.behind, wx, w),
+            0,
+            lerp(z - s * CART.behind, wz, w),
+            w > 0.5 ? trio.ah : trio.h
+          );
+          /* (it sets out with two; one that is made safe gives its weapon back) */
+          if (team.ac !== trio.job) {
+            trio.job = team.ac;
+            if (a) trio.load = a.hung > 0 ? 0 : 2;
+          }
+          if (works) trio.load = a.hung > 0 ? (a.hung < 0.5 ? 1 : 0) : a.arm < 0.5 ? 2 : a.arm < 1 ? 1 : 0;
+          if (hid) trio.cart.g.root.visible = false;
+          if (N.bomb1) N.bomb1.visible = trio.load > 1;
+          if (N.bomb2) N.bomb2.visible = trio.load > 0;
+        }
+        if (trade === 'fuel') {
+          /* the hose lies from the deck's edge to the aircraft while they pump (nobody fuels below: it is seen) */
+          const tied = works && !a.burn ? a.id + ':' + Math.round(on.x) + ':' + Math.round(on.z) : null;
+          if (tied !== trio.tied) {
+            trio.tied = tied;
+            if (trio.hose) {
+              scene.remove(trio.hose);
+              trio.hose.geometry.dispose();
+              trio.hose = null;
+            }
+            if (tied) trio.hose = hoseTo(on, i & 1 ? -1 : 1);
+          }
+          if (trio.hose) trio.hose.visible = trio.w > 0.7 && !hid;
+        }
       });
     }
   }
@@ -526,6 +1321,27 @@ const DECK3D = (() => {
         run = at ? Math.hypot(at.x - cat.x, at.z - cat.y) : -1;
       if (run >= 0) ease(ship, 'shuttle' + id, Math.min(far, run));
       else ease(ship, 'shuttle' + id, 0, RATE.shuttle, dt);
+    }
+    /* the catapult's officer in yellow, ahead of the aircraft and clear of its wing: an arm up while they hook
+       it up and it waits, down the track when it goes */
+    for (const id in DECK.cats) {
+      const cat = DECK.cats[id],
+        on = S.ac.find(a => a.at === id && (a.state === 'hookup' || a.state === 'ready' || a.state === 'stroke'));
+      let m = shooters[id];
+      if (!m) {
+        if (!on) continue;
+        const side = cat.y > 0 || cat.waist ? 1 : -1,
+          x = cat.x + Math.cos(cat.h) * SHOOTER.ahead - Math.sin(cat.h) * side * SHOOTER.side,
+          z = cat.y + Math.sin(cat.h) * SHOOTER.ahead + Math.cos(cat.h) * side * SHOOTER.side;
+        m = shooters[id] = thing(T.crew, { mats: ['shirt'] });
+        GLB.tint(m.g, 'shirt', SHOOTER.shirt);
+        put(m, x, 0, z, Math.atan2(cat.y - z, cat.x - x));
+        m.until = -1;
+      }
+      if (on) m.until = now + SHOOTER.stay;
+      m.g.root.visible = !!on || (now < m.until && now > m.until - SHOOTER.stay);
+      const P = m.g.scene.poses;
+      if (m.g.root.visible) pose(m, on && on.state !== 'stroke' ? P.signal : P.point, RATE.limb, dt);
     }
     turned += dt;
     ease(ship, 'radar', (turned * 36) % 360);
@@ -686,6 +1502,15 @@ const DECK3D = (() => {
       left = t => clockText(Math.ceil(t - S.t));
     if (a.helo) return [S.helo ? left(S.helo.until) : '', ''];
     if (a.burn) return ['ON FIRE', 'bad'];
+    if (a.state === 'hangar') {
+      const EL = id => DECK.lifts[id].name;
+      if (a.down && S.crew.hangar.some(m => m.ac === a.id)) return ['MENDED IN ' + clockText(a.down.left), 'bad'];
+      if (a.down) return ['DOWN', 'bad'];
+      if (a.call) return [EL(a.call) + ' IS COMING', ''];
+      if (a.order) return ['WAITS FOR ' + EL(a.order.to), 'wait'];
+      return (a.event || a.spare) && !SIM.fit(a) ? ['BRING UP', 'wait'] : ['', ''];
+    }
+    if (SIM.fetching(S, a) > 1) return ['TRACTOR ' + clockText(Math.ceil(SIM.fetching(S, a))), ''];
     if (a.state === 'trapped' && a.dead) return ['TYRE ' + left(a.until), 'bad'];
     if (cat && a.dead) return ['NO START', 'bad'];
     if (a.hung > 0 && !air) return ['HUNG WEAPON', 'bad'];
@@ -728,7 +1553,7 @@ const DECK3D = (() => {
       const sh = outline('fa18e', 0, P.x, P.y, P.h),
         c = !r ? COL.white : r.ok ? COL.ok : r.wait ? COL.wait : COL.bad;
       /* (with nothing chosen the place under the pointer is only hinted at) */
-      tint(c, !r ? 0.12 : hot ? 0.5 : r.ok ? 0.2 : 0.08);
+      tint(c, !r ? 0.12 : hot ? 0.5 : xray && P.kind !== 'lift' ? 0.03 : r.ok ? 0.2 : 0.08);
       fill(sh);
       tint(c, !r ? 0.6 : hot ? 1 : r.ok ? 0.85 : 0.5);
       line(sh.pts, hot ? 0.5 : 0.3, true, r && !r.ok ? [1.4, 1] : null);
@@ -837,7 +1662,14 @@ const DECK3D = (() => {
        and — near by, or when it matters — what it is doing or lacks */
     for (const a of S.ac) {
       const p = at(a.id);
-      if (!p || a.state === 'hangar') continue;
+      /* (one that is leaving — off the bow, or round again — has nothing to say) */
+      if (!p || a.state === 'airborne' || planes.get(a.id).away) continue;
+      /* (nor one that has gone below, unless the hangar is looked into: its label hung over the deck) */
+      if (p.y < -1.5 && !xray) continue;
+      if (planes.get(a.id).cut) {
+        tint(COL[SIM.role(a)] || COL.stay, 0.8);
+        line(outline(a.type, a.spread, p.x, p.z, p.h).pts, 0.25, true);
+      }
       const air = a.state === 'inbound' || a.state === 'final',
         sel = chosen.includes(a.id),
         hot = red.has(a.id),
@@ -876,7 +1708,8 @@ const DECK3D = (() => {
       bd = Infinity;
     for (const a of S.ac) {
       const p = planes.get(a.id);
-      if (!p || !p.seen || a.state === 'lift' || a.state === 'hangar') continue;
+      if (!p || !p.seen || p.away || a.state === 'lift' || a.state === 'airborne') continue;
+      if (p.cut || (a.state === 'hangar' && !xray)) continue;
       /* (first whether the ray comes anywhere near it: its triangles are asked only then) */
       if (ray.distanceSqToPoint(spot.set(p.at.x, p.at.y + 2.4, p.at.z)) > 144) continue;
       const hit = caster.intersectObject(p.g.root, true)[0];
@@ -914,7 +1747,15 @@ const DECK3D = (() => {
     state = S;
     for (const p of planes.values()) gone(p);
     planes.clear();
-    for (const t of tugs) t.of = null;
+    for (const t of tugs) {
+      t.at = null;
+      t.of = null;
+      t.on = false;
+      t.go = 0;
+    }
+    for (const id in shooters) shooters[id].until = -1;
+    puffs.length = 0;
+    cable = null;
     helm.t1 = undefined;
     mood(!!(S.wx && S.wx.night));
     course(S, true);
@@ -930,6 +1771,7 @@ const DECK3D = (() => {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
+    if (aim) steady(1 - Math.exp(-7 * Math.min(0.1, frameSec)));
     C.el = clamp(C.el, 0.03, 1.55);
     C.d = clamp(C.d, 8, 1400);
     C.tgt.x = clamp(C.tgt.x, -250, 580);
@@ -964,6 +1806,7 @@ const DECK3D = (() => {
       drag.far += Math.abs(dx) + Math.abs(dy);
       if (drag.far < 5 && !moved) return;
       moved = true;
+      aim = null;
       drag.x = e.clientX;
       drag.y = e.clientY;
       if (!drag.pan) {
@@ -986,6 +1829,7 @@ const DECK3D = (() => {
       'wheel',
       e => {
         e.preventDefault();
+        aim = null;
         C.d *= Math.exp(e.deltaY * 0.001);
       },
       { passive: false }
@@ -1029,11 +1873,23 @@ const DECK3D = (() => {
         ocean();
         /* (there is one ship: her file's own tree stands in the scene) */
         ship = thing(T.ship, null);
+        cutMake();
+        gear();
         inkMake();
+        fogMake();
         mood(false);
         mouse();
         ready = true;
         tell('the sea');
+        /* what stands about in the hangar: read when all else is there, and shown only when it is looked into */
+        GLB.load(DECOR).then(
+          g => {
+            decor = g;
+            g.root.visible = xray;
+            scene.add(g.root);
+          },
+          e => console.warn('no hangar', e)
+        );
       });
     return starting;
   }
@@ -1042,6 +1898,7 @@ const DECK3D = (() => {
     if (!ready) return false;
     const real = performance.now() / 1000,
       idle = still || last === undefined ? 0 : Math.min(0.1, real - last);
+    frameSec = idle;
     last = real;
     /* the time shown: a step of the rules behind, and on by as much of the next as has gone by */
     const part = still || !V || V.part === undefined ? 1 : clamp(V.part, 0, 1),
@@ -1054,14 +1911,19 @@ const DECK3D = (() => {
     const dt = still ? 0 : gdt > 0 ? gdt : idle;
     if (S !== state) fresh(S);
     else course(S);
+    open(!!(V && V.below));
     aircraft(S, dt);
     vessel(S, dt);
+    wires(S);
     tractors(S);
     crews(S, dt);
+    below(S, dt);
+    blaze(S);
     if (dt) SEA.step(dt);
     if (!look()) return false;
     camera.updateMatrixWorld();
     marks(S, V);
+    fogDraw(gdt);
     renderer.render(scene, camera);
     return true;
   }
@@ -1070,6 +1932,10 @@ const DECK3D = (() => {
     start,
     draw,
     where,
+    at(id) {
+      const p = planes.get(id);
+      return p && p.seen ? { x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h } : null;
+    },
     pick,
     screen,
     dragged: () => moved,
@@ -1081,6 +1947,7 @@ const DECK3D = (() => {
       return scene;
     },
     cam(az, el, d, x, z) {
+      aim = null;
       Object.assign(C, { az: az * DEG, el: el * DEG, d });
       if (x !== undefined) C.tgt.x = x;
       if (z !== undefined) C.tgt.z = z;

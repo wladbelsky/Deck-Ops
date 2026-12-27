@@ -60,6 +60,12 @@ const SIM = (() => {
     /* tractors: one for every aircraft that is towed or pushed back; s before a window opens the pilots man up */
     TUGS: 3,
     MANUP: 300,
+    /* a tractor drives to its aircraft, which waits for it: m/s, how much longer its way is than the straight one,
+       s to put the bar on, and to be `off` an elevator before that goes down; let go, it stands there for a while and then drives home, m/s. Where the first of
+       them stands at home, the others `row` m from one another, along the island */
+    TUG: { fast: 11, round: 1.15, hook: 1.2, stay: 6, slow: 5, ahead: 10.6, off: 4, home: [159, 19.9], row: -7.7 },
+    /* the hangar's bays along the ship: where the first is, and how far apart they are, m */
+    BAY: { first: 84, step: 17 },
     /* the most orders an aircraft keeps for later */
     QUEUE: 4,
     /* s before a recovery's time its aircraft are called into the stack */
@@ -174,8 +180,9 @@ const SIM = (() => {
       ac: [],
       /* when each catapult takes the next one */
       cat: {},
-      /* tractors in all; the launches whose pilots have been told to man up */
+      /* tractors in all, and where each was let go; the launches whose pilots have been told to man up */
       tugs: sc.tugs !== undefined ? sc.tugs : K.TUGS,
+      pool: [],
       manned: {},
       events,
       /* the recoveries, by the number of the launch that comes back (0: the one that was in the air already) */
@@ -280,6 +287,8 @@ const SIM = (() => {
         /* somebody sits in it: it moves under its own power, and it can be launched; a tractor is on it */
         pilot: d.pilot !== undefined ? !!d.pilot : !d.at && !d.below,
         tug: false,
+        /* … and which of them it has (−1: none) */
+        tow: -1,
         /* it is to go below once it stands on an elevator; the elevator that is coming down for it; its bay */
         below: false,
         call: null,
@@ -315,6 +324,7 @@ const SIM = (() => {
       S.ac.push(a);
       for (const n of d.tanker || []) events[n - 1].tanker = i;
     });
+    for (let i = 0; i < S.tugs; i++) S.pool.push({ x: K.TUG.home[0] + i * K.TUG.row, y: K.TUG.home[1], t: 0 });
     const sup = S.troubles.find(T => T.kind === 'helo');
     if (sup) {
       const h = { ...S.ac[0], id: S.ac.length, modex: 610 + (S.rs & 7), type: 'mh60', group: 'helo', helo: true };
@@ -339,12 +349,20 @@ const SIM = (() => {
 
   /* is there a bay for one more below */
   const room = S => S.ac.filter(a => a.state === 'hangar' || a.state === 'lift').length < S.bays;
-  function freeBay(S) {
-    const used = {};
+  /* … the one nearest to the elevator `id` */
+  function freeBay(S, id) {
+    const used = {},
+      x = DECK.nodes[id].x;
     for (const a of S.ac) if (a.state === 'hangar') used[a.bay] = 1;
-    let i = 0;
-    while (used[i]) i++;
-    return i;
+    let best = 0,
+      bd = Infinity;
+    for (let i = 0; i < S.bays; i++) {
+      const d = Math.abs(K.BAY.first + i * K.BAY.step - x);
+      if (used[i] || d >= bd) continue;
+      bd = d;
+      best = i;
+    }
+    return best;
   }
 
   /* can `me` be sent to a place: nobody stands there, nobody is on the way there, a catapult is not being reset, an
@@ -374,6 +392,78 @@ const SIM = (() => {
     return null;
   }
   const tugsFree = S => S.tugs - S.ac.filter(a => a.tug).length;
+
+  /* --- the tractors --- */
+  /* Each has a place on deck: at home by the island, on its way to an aircraft (which waits for it), on its nose
+     wheel, where it was let go, or on its way home. They are drawn from this and are in nobody's way: a tractor is
+     low and goes round. S.pool[i] = { x, y, t }: where the i-th was let go, and when. */
+  const nose = (a, out) => {
+    out.x = a.x + Math.cos(a.h) * K.TUG.ahead;
+    out.y = a.y + Math.sin(a.h) * K.TUG.ahead;
+    return out;
+  };
+  /* s until the tractor `a` waits for is on its nose wheel; 0: it is there, or none is coming */
+  function fetching(S, a) {
+    return a.move && a.tug && a.move.fetch ? Math.max(0, a.move.t0 + a.move.fetch.wait - S.t) : 0;
+  }
+  /* where the i-th tractor is now → out { x, y } */
+  function tugAt(S, i, out) {
+    out = out || {};
+    const T = K.TUG,
+      a = S.ac.find(a => a.tug && a.tow === i);
+    if (a) {
+      const f = a.move && a.move.fetch;
+      nose(a, out);
+      if (f && fetching(S, a) > 0) {
+        const u = clamp((S.t - a.move.t0) / Math.max(0.1, f.wait - T.hook), 0, 1);
+        out.x = lerp(f.x, out.x, u);
+        out.y = lerp(f.y, out.y, u);
+      }
+      return out;
+    }
+    const p = S.pool[i],
+      hx = T.home[0] + i * T.row,
+      hy = T.home[1],
+      d = Math.hypot(hx - p.x, hy - p.y),
+      u = d > 0 ? clamp(((S.t - p.t - T.stay) * T.slow) / (d * T.round), 0, 1) : 1;
+    out.x = lerp(p.x, hx, u);
+    out.y = lerp(p.y, hy, u);
+    return out;
+  }
+  /* a move that needs a tractor gets the nearest free one, and does not begin before it is there */
+  const at1 = {},
+    at2 = {};
+  function fetch(S, a, mv) {
+    if (!mv || !mv.tug || tugsFree(S) < 1) return mv;
+    let best = -1,
+      bd = Infinity;
+    nose(a, at1);
+    for (let i = 0; i < S.tugs; i++) {
+      if (S.ac.some(o => o.tug && o.tow === i)) continue;
+      tugAt(S, i, at2);
+      const d = Math.hypot(at2.x - at1.x, at2.y - at1.y);
+      if (d >= bd) continue;
+      bd = d;
+      best = i;
+      mv.fetch = { i, x: at2.x, y: at2.y, wait: 0 };
+    }
+    if (best < 0) return mv;
+    const T = K.TUG,
+      wait = Math.max(ROUTE.START, bd < 2 ? 0 : T.hook + (bd * T.round) / T.fast);
+    mv.total += wait - mv.segs[0].dur;
+    mv.segs[0].dur = mv.fetch.wait = wait;
+    return mv;
+  }
+  /* it is let go where it is */
+  function unhook(S, a) {
+    if (a.tug && a.tow >= 0) {
+      /* (off an elevator at once: it is wanted) */
+      const p = tugAt(S, a.tow, {});
+      S.pool[a.tow] = { x: p.x, y: p.y, t: S.t - (kindAt(a) === 'lift' ? K.TUG.stay : 0) };
+    }
+    a.tug = false;
+    a.tow = -1;
+  }
 
   /* Who fouls the landing area: whoever stands on it now, and whoever's way leads over it before that way ends —
      an aircraft that has landed stands in the wires for a while, and a way planned before it came down knows
@@ -430,13 +520,14 @@ const SIM = (() => {
     a.spread = 0;
     a.why = '';
     a.tug = !!mv.tug;
+    a.tow = mv.tug && mv.fetch ? mv.fetch.i : -1;
     if (a.order && a.order.to === goal) a.order = null;
   }
   /* stop an aircraft under way where it is: it stands there, half way, until it is told to go on */
   function stop(S, a) {
     const seg = ROUTE.segAt(a.move, S.t - a.move.t0);
+    unhook(S, a);
     a.move = null;
-    a.tug = false;
     a.state = 'parked';
     if (seg.k === 'wait') {
       a.at = seg.at;
@@ -456,11 +547,14 @@ const SIM = (() => {
     }
   }
 
-  /* where an order would take `a` now, and how: { goal, mv } or { why } — the place itself, or, for a catapult that
-     is taken, the place to wait behind it */
+  /* what `stop` takes from one under way, to give it back */
+  function under(a) {
+    const { move, tug, tow, state, at, off, until, spread } = a;
+    return { move, tug, tow, state, at, off, until, spread };
+  }
   /* What `fn` finds with `a` stopped where it is at this moment; `a` is under way again after it. */
   function halted(S, a, fn) {
-    const was = { move: a.move, tug: a.tug, state: a.state, at: a.at, off: a.off, until: a.until, spread: a.spread };
+    const was = under(a);
     stop(S, a);
     const r = fn();
     Object.assign(a, was);
@@ -471,13 +565,15 @@ const SIM = (() => {
      Only when no way there can begin now does it go on to where it was going, and the order waits for it there —
      better than an aircraft left standing in a lane or on the landing area. → has it turned. */
   function turnTo(S, a, to) {
-    const was = { move: a.move, tug: a.tug, state: a.state, at: a.at, off: a.off, until: a.until, spread: a.spread };
+    const was = under(a);
     stop(S, a);
     a.order = { to, n: S.seq++, why: '' };
     if (attempt(S, a)) return true;
     Object.assign(a, was);
     return false;
   }
+  /* where an order would take `a` now, and how: { goal, mv } or { why } — the place itself, or, for a catapult that
+     is taken, the place to wait behind it */
   function route(S, a, to) {
     const P = DECK.nodes[to],
       hold = P.kind === 'cat' ? DECK.cats[to].hold : null;
@@ -498,7 +594,7 @@ const SIM = (() => {
     if (!mv) return { why: 'blocked' };
     /* towed, or pushed back some of the way: a tractor has to be free */
     if (mv.tug && tugsFree(S) < 1) return { why: 'tractor' };
-    return { goal, mv };
+    return { goal, mv: fetch(S, a, mv) };
   }
 
   /* --- the elevators --- */
@@ -613,7 +709,7 @@ const SIM = (() => {
       } else if (L.phase === 'stow') {
         a.state = 'hangar';
         a.at = null;
-        a.bay = freeBay(S);
+        a.bay = freeBay(S, id);
         say(S, `${a.modex} is in the hangar`);
         L.ac = null;
         L.phase = 'raise';
@@ -1116,7 +1212,7 @@ const SIM = (() => {
   function advance(S, a) {
     switch (a.state) {
       case 'parked':
-        if (a.below && !a.order && kindAt(a) === 'lift') lower(S, a);
+        if (a.below && !a.order && kindAt(a) === 'lift' && S.t >= a.until) lower(S, a);
         break;
       case 'moving': {
         const tau = S.t - a.move.t0;
@@ -1125,9 +1221,9 @@ const SIM = (() => {
           break;
         }
         const to = a.move.to;
-        a.move = null;
         put(a, to);
-        a.tug = false;
+        unhook(S, a);
+        a.move = null;
         if (a.order && a.order.to === to) a.order = null;
         /* one that has landed and does not fly again: its pilot gets out where it first stops */
         if (a.pilot && a.rec >= 0 && !a.event && !a.spare) a.pilot = false;
@@ -1135,7 +1231,10 @@ const SIM = (() => {
           a.state = 'hookup';
           a.until = S.t + K.HOOKUP / weather(S).work;
           a.spread = 1;
-        } else a.state = 'parked';
+        } else {
+          a.state = 'parked';
+          if (DECK.nodes[to].kind === 'lift') a.until = S.t + K.TUG.off;
+        }
         break;
       }
       case 'hookup':
@@ -1780,7 +1879,7 @@ const SIM = (() => {
       /* it would turn there from where it is, if a way can begin now */
       if (a.move.to === to) return null;
       const r = halted(S, a, () => {
-        const mv = free(S, to, a) ? ROUTE.plan(S, a, to) : null;
+        const mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
         return mv && { mv, ok: true, by: [], meet: ROUTE.meet(S, a, mv), lift, noTug: mv.tug && tugsFree(S) < 1 };
       });
       if (r && !r.noTug) return r;
@@ -1794,7 +1893,7 @@ const SIM = (() => {
       return mv ? { mv, ok: true, by: [], meet: null, later: true, lift } : null;
     }
     if (a.at === to) return null;
-    let mv = free(S, to, a) ? ROUTE.plan(S, a, to) : null;
+    let mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
     if (mv) return { mv, ok: true, by: [], meet: ROUTE.meet(S, a, mv), lift, noTug: mv.tug && tugsFree(S) < 1 };
     if (!a.at) return null;
     mv = ROUTE.plan(S, a, to, { free: true });
@@ -1849,6 +1948,9 @@ const SIM = (() => {
     room,
     teamAt,
     tugsFree,
+    tugAt,
+    fetching,
+    freeBay,
     keptFor,
     flown,
     away,

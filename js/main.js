@@ -37,6 +37,8 @@ const GAME = (() => {
     three: false,
     /* how much of the rules' next step has gone by, 0 … 1: the 3D deck draws what moves that far on its way */
     part: 1,
+    /* the deck is cut away in 3D: the hangar is looked into */
+    below: false,
   };
   const V = {
     sel: null,
@@ -50,6 +52,7 @@ const GAME = (() => {
     hints: null,
     clock: 0,
     part: 1,
+    below: false,
   };
   let key = '',
     canvas,
@@ -87,6 +90,7 @@ const GAME = (() => {
     V.hover = G.hover;
     V.clock = performance.now() / 1000;
     V.part = G.part;
+    V.below = G.below;
     if (k === key) return V;
     key = k;
     V.reach = G.sel === null ? null : SIM.reach(S, G.sel);
@@ -128,17 +132,26 @@ const GAME = (() => {
     below(S, v);
     UI.update(G, v);
   }
-  /* the hangar in 3D, where it is under the deck: a button says how many stand below, and takes the click that
-     sends the chosen aircraft down (on the board the hangar is a strip to click) */
+  /* The hangar in 3D, where it is under the deck: one button says how many stand below and cuts the deck away
+     to look at them (key G; one is chosen there by a click, then a place on deck or an elevator is clicked), the
+     other sends what is chosen down — or says how what is chosen below comes up */
   function below(S, v) {
-    const b = document.getElementById('below'),
-      r = v.reach && v.reach.HANGAR,
+    const r = v.reach && v.reach.HANGAR,
       n = S.ac.filter(a => a.state === 'hangar').length,
-      text = `HANGAR  ${n} of ${S.bays}` + (r ? (r.ok ? ' — click to send it below' : ' — full') : ''),
-      cls = r ? (r.ok ? 'ok' : 'full') : '';
-    b.hidden = !(G.three && DECK3D.ready) || !!G.card;
-    if (b.textContent !== text) b.textContent = text;
-    if (b.className !== cls) b.className = cls;
+      three = G.three && DECK3D.ready && !G.card,
+      a = G.sel === null ? null : S.ac[G.sel],
+      put = (id, text, cls, on) => {
+        const b = document.getElementById(id);
+        b.hidden = !on;
+        if (b.innerHTML !== text) b.innerHTML = text;
+        if (b.className !== cls) b.className = cls;
+      },
+      who = G.group.length > 1 ? 'them' : a ? a.modex : '';
+    const look = G.below ? 'close the deck' : 'look inside';
+    put('below', `HANGAR ${n} of ${S.bays} · ${look} <kbd>G</kbd>`, G.below ? 'on' : '', three);
+    if (a && a.state === 'hangar') put('strike', `${who}: click an elevator or a place on deck for it`, 'note', three);
+    else if (r && r.ok) put('strike', `Send ${who} below`, 'ok', three);
+    else put('strike', 'No way below for it now', 'full', three && !!r);
   }
   /* the deck in 3D, or the board again. The 3D deck is made when it is first asked for (its files are some
      8 MB); until it is ready the board is drawn with the loading screen over it, and it stays the view if the
@@ -149,6 +162,7 @@ const GAME = (() => {
     document.getElementById('tags').hidden = !three;
     canvas.hidden = three;
     document.getElementById('view').classList.toggle('on', G.three);
+    document.body.classList.toggle('three', three);
     document.getElementById('loading').hidden = !G.three || DECK3D.ready;
     if (!three) BOARD.fit();
   }
@@ -344,11 +358,12 @@ const GAME = (() => {
       e.preventDefault();
       if (!DECK3D.dragged()) none();
     });
-    const hangar = document.getElementById('below');
-    hangar.addEventListener('mouseenter', () => (G.hover = { place: 'HANGAR' }));
-    hangar.addEventListener('mouseleave', () => (G.hover = null));
-    hangar.addEventListener('click', e => {
-      if (G.sel !== null) send('HANGAR', e.shiftKey);
+    document.getElementById('below').addEventListener('click', () => (G.below = !G.below));
+    const strike = document.getElementById('strike');
+    strike.addEventListener('mouseenter', () => (G.hover = { place: 'HANGAR' }));
+    strike.addEventListener('mouseleave', () => (G.hover = null));
+    strike.addEventListener('click', e => {
+      if (G.sel !== null && G.S.ac[G.sel].state !== 'hangar') send('HANGAR', e.shiftKey);
     });
     window.addEventListener('resize', BOARD.fit);
     window.addEventListener('keydown', e => {
@@ -366,7 +381,9 @@ const GAME = (() => {
         G.rev++;
       } else if (e.code === 'KeyE') doHints();
       else if (e.code === 'KeyV') view3d(!G.three);
-      else if (e.code === 'KeyW') steer();
+      else if (e.code === 'KeyG') {
+        if (G.three) G.below = !G.below;
+      } else if (e.code === 'KeyW') steer();
       else if (e.code === 'KeyD') delta();
       else if (e.code === 'KeyT') tank();
       else if (G.sel === null) return;

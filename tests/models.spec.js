@@ -529,6 +529,20 @@ test('the MH-60S: the mast where the rules have it, rotors that turn, doors that
   expect(words(F).shown('number')).toBe('61');
 });
 
+test('what stands about in the hangar: inside it, clear of the bays, the lane and the doors', () => {
+  const F = file('hangar.glb'),
+    N = F.nodes;
+  expect(F.bytes).toBeLessThan(4e6);
+  expect(Object.keys(N).sort()).toEqual(['marks', 'stores', 'truck', 'walls', 'works']);
+  /* the hangar is x 52 … 250, z −15 … 15, its deck at −10.5 (tools/blender/ship.py) */
+  expect(F.lo[0]).toBeGreaterThan(51.8);
+  expect(F.hi[0]).toBeLessThan(250.2);
+  expect(F.lo[1]).toBeGreaterThan(-10.6);
+  expect(F.hi[1]).toBeLessThan(-3.6);
+  expect(F.lo[2]).toBeGreaterThan(-15.1);
+  expect(F.hi[2]).toBeLessThan(15.1);
+});
+
 test('the tractor, the deck crew, the weapons: their sizes, their parts, their colours', () => {
   const tractor = file('tractor.glb'),
     crew = file('crew.glb'),

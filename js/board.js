@@ -489,15 +489,6 @@ const BOARD = (() => {
         g.strokeStyle = COL.ink;
         g.stroke();
       }
-      if (a.tug) {
-        /* the tractor, on the nose wheel */
-        path(GEOM.box(11, 0, 1.7, 1.2, at.x, at.y, at.h));
-        g.fillStyle = COL.tug;
-        g.fill();
-        g.lineWidth = 1;
-        g.strokeStyle = COL.ink;
-        g.stroke();
-      }
       label(a.helo ? 'HELO' : String(a.modex), sx(at.x), sy(at.y), size, COL.ink, 'center', true);
       const cx = sx(at.x),
         cy = sy(at.y) + size * 1.05,
@@ -519,7 +510,9 @@ const BOARD = (() => {
       else if (air) {
         label(clockText(Math.ceil(at.left)), cx, sy(at.y) - k * 9, size, foul || a.emerg ? COL.bad : COL.text);
         if (a.emerg) label('EMERGENCY FUEL', cx, sy(at.y) + k * 9, small, COL.bad, 'center', true);
-      } else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
+      } else if (SIM.fetching(S, a) > 1)
+        label('TRACTOR ' + clockText(Math.ceil(SIM.fetching(S, a))), cx, cy, small, COL.ink, 'center', true);
+      else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
       else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
         label(
           a.order.hold
@@ -557,6 +550,17 @@ const BOARD = (() => {
           g.strokeStyle = COL.ink;
           g.stroke();
         });
+    }
+    /* the tractors: on a nose wheel, on their way, or at home by the island */
+    for (let i = 0; i < S.tugs; i++) {
+      const on = S.ac.find(a => a.tug && a.tow === i),
+        at = SIM.tugAt(S, i, p);
+      path(GEOM.box(0, 0, 1.7, 1.2, at.x, at.y, on ? on.h : 0));
+      g.fillStyle = COL.tug;
+      g.fill();
+      g.lineWidth = 1;
+      g.strokeStyle = COL.ink;
+      g.stroke();
     }
     /* the deck's teams: three figures in the colour of their shirts, where they stand, walk or work */
     for (const kind in S.crew)

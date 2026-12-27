@@ -460,12 +460,33 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
   /* every aircraft on deck has its number written over it */
   await page.evaluate(() => __t.render());
   expect(await page.locator('#tags .tag:not(.off) b').allTextContents()).toContain('202');
-  /* the hangar is under the deck: a button stands for it, and takes the click that sends one below */
+  /* the hangar is under the deck: a button sends the chosen one below … */
   await page.mouse.click(...k2.at);
   await page.evaluate(() => __t.render());
-  await expect(page.locator('#below')).toHaveClass('ok');
-  await page.click('#below');
+  await expect(page.locator('#strike')).toHaveClass('ok');
+  await page.click('#strike');
   expect(await page.evaluate(id => __t.G.S.ac[id].below, k2.id)).toBe(true);
+  /* … and another cuts the deck away: one that stands there is chosen by a click, and an elevator brings it up */
+  await page.evaluate(() => __t.render());
+  await page.click('#below');
+  const h = await page.evaluate(() => {
+    __t.render();
+    DECK3D.cam(90, 60, 130, 113, 5);
+    __t.render();
+    const r = document.getElementById('deck3d').getBoundingClientRect(),
+      a = __t.G.S.ac.find(a => a.state === 'hangar'),
+      p = DECK3D.at(a.id),
+      s = DECK3D.screen(p.x, p.y + 1.5, p.z);
+    return { id: a.id, at: [r.left + s[0], r.top + s[1]], to: __t.at3(DECK.nodes.E3.x, DECK.nodes.E3.y) };
+  });
+  await page.mouse.click(...h.at);
+  expect(await page.evaluate(() => __t.G.sel)).toBe(h.id);
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#strike')).toHaveClass('note');
+  await page.mouse.click(...h.to);
+  expect(await page.evaluate(id => (o => o.call || o.order.to)(__t.G.S.ac[id]), h.id)).toBe('E3');
+  await page.keyboard.press('g');
+  expect(await page.evaluate(() => (DECK3D.cam(-90, 60, 120, 87, 5), __t.render(), __t.G.below))).toBe(false);
   /* a press that turns the camera is no click: nothing is chosen by it */
   const m = await page.evaluate(() => __t.at3(DECK.nodes.K1.x, DECK.nodes.K1.y));
   await page.mouse.move(...m);
@@ -484,6 +505,28 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
     return Math.max(...S.ac.map(gone));
   });
   expect(moved).toBeGreaterThan(5);
+  /* what the rules do not follow is drawn all the same: one that has left its catapult is seen climbing away */
+  const off = await page.evaluate(() => {
+    const S = __t.G.S;
+    let a = null;
+    for (let i = 0; i < 6000 && !a; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      a = S.ac.find(a => a.state === 'stroke');
+    }
+    if (!a) return null;
+    const seen = [];
+    for (let i = 0; i < 60; i++) {
+      SIM.tick(S);
+      if (i % 5 === 4) {
+        __t.render();
+        seen.push(DECK3D.at(a.id));
+      }
+    }
+    return { state: a.state, seen };
+  });
+  expect(off.state).toBe('airborne');
+  expect(off.seen[off.seen.length - 1].y).toBeGreaterThan(3);
   await page.keyboard.press('v');
   await expect(page.locator('#board')).toBeVisible();
   await expect(page.locator('#deck3d')).toBeHidden();

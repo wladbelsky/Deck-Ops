@@ -269,7 +269,8 @@ main {
   outline: none;
 }
 /* the hangar, in 3D: how many stand below, and where to click to send the chosen one down */
-#below {
+#below,
+#strike {
   position: absolute;
   left: 12px;
   bottom: 54px;
@@ -277,23 +278,35 @@ main {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: rgba(16, 24, 32, 0.9);
-  color: var(--dim);
+  color: var(--text);
   font: inherit;
-  cursor: default;
+  cursor: pointer;
 }
-#below[hidden] {
+#strike {
+  bottom: 94px;
+}
+#below[hidden],
+#strike[hidden] {
   display: none;
 }
-#below.ok {
+#below.on {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+#strike.note {
+  border-color: var(--warn);
+  cursor: default;
+}
+#strike.ok {
   border-color: var(--ok);
   color: var(--ok);
   cursor: pointer;
 }
-#below.full {
+#strike.full {
   border-color: var(--bad);
   color: var(--bad);
 }
-#below.ok:hover {
+#strike.ok:hover {
   background: rgba(95, 211, 138, 0.16);
 }
 /* while the 3D deck's files are read: over the board, which is drawn until then */
@@ -780,6 +793,10 @@ main {
 }
 #trouble li.next.ok b {
   color: var(--ok);
+}
+/* (over the sea of the 3D view these lines want something dark behind them) */
+.three #trouble li.next {
+  background: rgba(16, 24, 32, 0.78);
 }
 #trouble li.warn {
   border-color: var(--warn);

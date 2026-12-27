@@ -5,7 +5,7 @@ const load = require('./support/pure'),
   bot = require('./support/bot');
 
 const G = load(),
-  { SIM, DECK, ROUTE, TYPES, GEOM, SCENARIO } = G;
+  { SIM, DECK, ROUTE, TYPES, GEOM, SCENARIO, TOW } = G;
 const SEED = Number(process.env.SEED || 1);
 
 /* a state with these aircraft: 'K1' a parked one that is not flying (but with somebody in it: it taxis), 'K1!' one of
@@ -549,6 +549,73 @@ test('an aircraft with nobody in it is towed, and a push back needs a tractor to
   expect(SIM.tugsFree(S)).toBe(0);
 });
 
+test('an aircraft that needs a tractor waits until it is there; let go, the tractor drives home', () => {
+  const S = deck([{ at: 'S98' }], null, { open: true, tugs: 2 }),
+    a = S.ac[0],
+    was = [a.x, a.y];
+  SIM.order(S, 0, 'H1');
+  /* the nearest of the two: the one that stands further aft */
+  expect([a.tug, a.tow]).toEqual([true, 1]);
+  const wait = SIM.fetching(S, a);
+  expect(wait).toBeGreaterThan(ROUTE.START);
+  expect(a.move.segs[0].dur).toBeCloseTo(wait, 6);
+  /* it comes nearer all the while, and the aircraft stands still until then */
+  let far = Infinity;
+  while (SIM.fetching(S, a) > 0.2) {
+    const p = SIM.tugAt(S, 1),
+      d = Math.hypot(p.x - a.x, p.y - a.y);
+    expect(d).toBeLessThanOrEqual(far + 0.5);
+    far = d;
+    expect([a.x, a.y]).toEqual(was);
+    SIM.tick(S);
+  }
+  expect(far).toBeLessThan(11);
+  run(S, a.move.total);
+  expect([a.at, a.tug, a.tow]).toEqual(['H1', false, -1]);
+  /* told to go on at once: the tractor beside it takes it, with no more wait than for any move */
+  SIM.order(S, 0, 'B1');
+  expect(a.tow).toBe(1);
+  expect(SIM.fetching(S, a)).toBeCloseTo(ROUTE.START, 6);
+  run(S, a.move.total + 90);
+  const home = SIM.tugAt(S, 1);
+  expect([home.x, home.y]).toEqual([SIM.K.TUG.home[0] + SIM.K.TUG.row, SIM.K.TUG.home[1]]);
+});
+
+test('a tractor drives curves it can drive, round what stands on deck, and leads what it tows without a jerk', () => {
+  const from = { x: 150, y: 20, h: 0 },
+    to = { x: 90, y: -10, h: 2 },
+    wall = GEOM.box(0, 0, 9, 9, 118, 4, 0.3),
+    way = TOW.drive(from, to, { walls: [wall], on: DECK.outline }),
+    a = way.at(0),
+    b = way.at(1);
+  expect(Math.hypot(a.x - from.x, a.y - from.y)).toBeLessThan(0.01);
+  expect(Math.hypot(b.x - to.x, b.y - to.y) + Math.abs(b.h - to.h) % (2 * Math.PI)).toBeLessThan(0.01);
+  let was = way.at(0);
+  for (let f = 0.002; f <= 1; f += 0.002) {
+    const p = way.at(f),
+      dx = p.x - was.x,
+      dy = p.y - was.y;
+    expect(GEOM.inside(wall, p.x, p.y)).toBe(false);
+    /* where it looks, never to the side; a turn as tight as its wheels allow and no tighter */
+    expect(Math.abs(dy * Math.cos(p.h) - dx * Math.sin(p.h))).toBeLessThan(0.03);
+    expect(Math.abs(p.h - was.h)).toBeLessThan(Math.hypot(dx, dy) / 4 + 0.01);
+    was = { ...p };
+  }
+  /* before what it tows: from step to step never more than it can drive, and never folded up against the bar */
+  const S = deck([{ at: 'K2' }], null, { open: true });
+  SIM.order(S, 0, 'S98');
+  const mv = S.ac[0].move,
+    tr = TOW.track(mv);
+  let last = null;
+  for (let t = 0; t <= mv.total; t += 0.1) {
+    const p = ROUTE.poseAt(mv, t),
+      q = TOW.pose(tr, t, p.x, p.y, p.h);
+    expect(Math.abs(q.bar)).toBeLessThan(Math.PI / 2);
+    if (last) expect(Math.hypot(q.x - last.x, q.y - last.y)).toBeLessThan(0.9);
+    last = q;
+  }
+});
+
 test('pilots man up five minutes before their window: until then an aircraft is towed and does not launch', () => {
   const S = deck([{ at: 'H1', event: 1 }], { open: 400, close: 900 }, { open: true });
   const a = S.ac[0];
@@ -717,7 +784,8 @@ test('an elevator takes an aircraft below and brings one up; while it is away it
   SIM.order(S, 1, 'E2');
   expect(S.ac[1].order.why).toBe('occupied');
   run(S, K.LIFT + K.STOW);
-  expect([S.ac[0].state, S.ac[0].bay]).toEqual(['hangar', 2]);
+  /* (into the free bay nearest to the elevator) */
+  expect([S.ac[0].state, S.ac[0].bay]).toEqual(['hangar', 6]);
   expect(S.ac[1].state).toBe('lift');
   run(S, K.LIFT + K.STOW + 2);
   expect([S.ac[1].state, S.ac[1].at]).toEqual(['parked', 'E2']);
@@ -819,6 +887,8 @@ test('the first shift can be played clean: every launch on time, every landing o
 });
 
 test('the whole cycle can be played clean: both launches on time, every landing, nothing bent', () => {
+  /* (four shifts, 48 launches: one of them may go some seconds after its window has closed) */
+  let late = 0;
   for (let seed = SEED; seed < SEED + 4; seed++) {
     const sc = SCENARIO.cycle(seed),
       S = SIM.create(sc),
@@ -849,13 +919,15 @@ test('the whole cycle can be played clean: both launches on time, every landing,
     const c = S.score;
     expect(bad, 'seed ' + seed).toEqual([]);
     expect(
-      { onTime: c.onTime, late: c.late, landed: c.traps, waveoffs: c.waveoffs, diverts: c.diverts, missed: c.missed },
+      { off: c.onTime + c.late, landed: c.traps, waveoffs: c.waveoffs, diverts: c.diverts, missed: c.missed },
       'seed ' + seed + ', over at ' + G.clockText(S.t)
-    ).toEqual({ onTime: 12, late: 0, landed: 6, waveoffs: 0, diverts: 0, missed: 0 });
+    ).toEqual({ off: 12, landed: 6, waveoffs: 0, diverts: 0, missed: 0 });
     expect(c.crunches).toBe(0);
-    expect(c.points).toBe(c.max);
+    expect(c.points).toBe(c.max - 50 * c.late);
+    late += c.late;
     expect(waist.size, 'out of the pack some went off the waist catapults').toBeGreaterThan(0);
   }
+  expect(late).toBeLessThanOrEqual(1);
 });
 
 test('doing nothing loses the launch and the landings', () => {

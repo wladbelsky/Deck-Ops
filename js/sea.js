@@ -506,7 +506,11 @@ const SEA = {
       /* astern of her everything is written about her track, not about her middle line run on: the track's
          offset there, read between the values the shader is given (a row of tents) */
       T = this.TRAIL,
-      tk = x0.sub(x).max(0).div(T.step).min(T.n - 1);
+      tk = x0
+        .sub(x)
+        .max(0)
+        .div(T.step)
+        .min(T.n - 1);
     let bent = float(0);
     for (let i = 1; i < T.n; i++) bent = bent.add(U.off[i >> 2]['xyzw'[i & 3]].mul(one(abs(tk.sub(i))).max(0)));
     const z = p.y.sub(bent),
@@ -756,7 +760,9 @@ const SEA = {
         // (from afar those crest lines are a hatching, a static of dashes: there a whitecap is the heart of its
         // patch, whole, with a torn edge)
         // (… thick in its middle, thinner to its rim)
-        rim = ss(at.add(K.heart[1]), at.add(K.heart[1] * 2.5), tip).mul(0.4).add(0.6),
+        rim = ss(at.add(K.heart[1]), at.add(K.heart[1] * 2.5), tip)
+          .mul(0.4)
+          .add(0.6),
         heart = ss(at.add(K.heart[0]), at.add(K.heart[1]), tip.add(lace.sub(0.5).mul(0.07))).mul(rim),
         cap = mix(breaking.mul(hatch), heart, ss(0.22, 0.9, px)),
         oldAt = at.mul(0.75),
@@ -782,7 +788,9 @@ const SEA = {
           // (… which from afar is only a paler white)
           frayed = mix(ss(0.3, 0.5, wk.foam.mul(churn.add(0.45))), float(1), ss(0.1, 0.45, pn)),
           // (… and not one flat white: whole only where it is thick, a film over the pale water where it thins)
-          film = ss(0.45, 1.15, wk.foam.mul(rough2.add(0.55))).mul(1 - K.film).add(K.film);
+          film = ss(0.45, 1.15, wk.foam.mul(rough2.add(0.55)))
+            .mul(1 - K.film)
+            .add(K.film);
         white = max(sea, thick.mul(frayed).mul(film));
         // under it the water is milky with air, and mirrors little
         c.assign(mix(c, U.milk.mul(relief.mul(0.3).add(1)).mul(shade), wk.air.mul(K.milk)));

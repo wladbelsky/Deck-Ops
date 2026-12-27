@@ -168,6 +168,8 @@ test('the handler: a hint, and its score on the end card', async ({ page }) => {
 });
 
 test('the models, in the showroom', async ({ page }) => {
+  /* (some forty pictures, the ship's four seconds each: more than the two minutes a test has) */
+  test.setTimeout(8 * 60 * 1000);
   const shot = async (name, pose, az, el, d, y = 2.2, x = null, z = null) => {
     await page.evaluate(
       ([pose, az, el, d, y, x, z]) => {
@@ -314,4 +316,76 @@ test('the deck in 3D: the same day, drawn by js/deck3d.js', async ({ page }) => 
   /* the ship has come into the wind since the day began: the sun and the sea's run stand otherwise (her wake
      bends only by the page's own clock, which these pictures do not run) */
   await shot('100-deck3d-wake', -150, 38, 900, 0, 0);
+});
+
+test('the deck in 3D: what moves — a launch, a landing, the teams at their work', async ({ page }) => {
+  test.setTimeout(5 * 60 * 1000);
+  /* a picture of the point (x, z) of the deck — given as the text of an expression of S, the state */
+  const shot = async (name, az, el, d, at) => {
+    await page.evaluate(
+      ([az, el, d, at]) => {
+        const p = new Function('S', 'return ' + at)(__t.G.S);
+        DECK3D.cam(az, el, d, p[0], p[1]);
+        __t.render();
+      },
+      [az, el, d, at]
+    );
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: out(name) });
+  };
+  /* the handler plays until `until` says so (at most `limit` s), with nothing drawn … */
+  const play = (until, limit) =>
+    page.evaluate(
+      ([until, limit]) => {
+        const S = __t.G.S,
+          done = new Function('S', 'return ' + until),
+          end = S.t + limit;
+        for (let i = 0; S.t < end && !S.over && !done(S); i++) {
+          if (i % 5 === 0) HANDLER.play(S);
+          SIM.tick(S);
+        }
+        __t.G.paused = false;
+      },
+      [until, limit]
+    );
+  /* … and for `sec` s frame by frame: what flies away is drawn from where it was last seen */
+  const roll = sec =>
+    page.evaluate(sec => {
+      const S = __t.G.S;
+      for (let i = 0; i < sec * 10; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+        if (i % 2) __t.render();
+      }
+    }, sec);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/index.html?noloop&gl=webgl2&seed=' + (process.env.SEED || 1));
+  await page.click('#card-go');
+  await page.evaluate(() => __t.view(true));
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+  await page.waitForTimeout(3200);
+  /* on the stroke — full power, steam out of the track — and off the bow */
+  await play("S.ac.some(a => a.state === 'stroke' && a.at === 'C1')", 600);
+  await roll(1.6);
+  await shot('101-deck3d-stroke', -65, 9, 70, "[S.ac.find(a => a.state === 'stroke').x - 8, 9]");
+  await roll(2.6);
+  await shot('102-deck3d-airborne', -25, 6, 150, '[380, 9]');
+  /* in the wires: the one its hook took is pulled out behind it */
+  await play("S.ac.some(a => a.state === 'final' && a.eta - S.t < 0.5)", 900);
+  await roll(2.6);
+  await shot('103-deck3d-wire', 175, 16, 75, '[105, -14]');
+  /* the purple shirts with their hose and the red ones with their cart, each at a place round the aircraft */
+  const busy = k => `S.crew.${k}.some(m => m.ac !== null && S.t > m.until + 3)`;
+  await play(busy('fuel') + ' && ' + busy('arm'), 900);
+  await roll(1);
+  const of = k => `(a => [a.x, a.y])(S.ac[S.crew.${k}.find(m => m.ac !== null && S.t > m.until).ac])`;
+  await shot('104-deck3d-fuel', -40, 22, 34, of('fuel'));
+  await shot('105-deck3d-weapons', 140, 20, 34, of('arm'));
+  /* the deck cut away over the hangar; one that needs a tractor, waiting for it */
+  await page.evaluate(() => ((__t.G.below = true), __t.render()));
+  await shot('106-deck3d-hangar', 75, 40, 90, '[100, 2]');
+  await page.evaluate(() => ((__t.G.below = false), __t.render()));
+  await play('S.ac.some(a => SIM.fetching(S, a) > 1.5 && SIM.fetching(S, a) < 3)', 900);
+  await roll(1);
+  await shot('107-deck3d-tractor', -100, 55, 60, '(a => [a.x, a.y])(S.ac.find(a => a.tug))');
 });

@@ -33,8 +33,16 @@ passed in the browser's console, through `review/standin.js` — a stand-in for 
 `tests/repo.spec.js` was not run and may want `js/sea.js` named somewhere). **7.5 is built the same day, in two parts (read "The game in 3D" below): the game's state drawn in 3D (key V),
 with a loading screen the user asked for; the user looked ("otherwise fine"), named four faults — the tow
 bar, ragged movement at 1×, where the tractors stand, the ship not turning — which are mended, and said to
-go on: picking and orders in the 3D view. It waits for the user. Not committed. Nothing of it was run in
-Docker either: the suite (a new page test), Prettier, the preview (`93`–`100`).** The user plays
+go on: picking and orders in the 3D view. Pushed 2026-12-27 (`f905a2f`) when the user said so; the first PC's
+session ran it: 86 passed, the 3D page test steady on WebGL 2 (12–26 s), Prettier moved four chains (made
+here by hand). 7.6 — what moves — is built the same day (read "What moves" in "The game in 3D"): it waits
+for the user. The user looked and named four things, made the same day: tractors still drove crookedly and
+came after their aircraft had set off (now the aircraft waits for its tractor — a rule — and `js/tow.js` says
+how one drives), the label of an aircraft gone below stayed, how one is brought up from the hangar was not
+plain ("an x-ray by the hangar's button, the deck cut away": built, key G), a few decorations in the hangar.
+Pushed 2026-12-28 when the user said so, with the next stage put off ("without the next stage for now"); none
+of 7.6 had been run in Docker then: the suite, Prettier, the preview (`101`–`107`) — the first PC's session was
+asked to.** The user plays
 from a checkout: nothing
 reaches them without a push, and a push only when asked.**
 
@@ -71,7 +79,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → scenario → handler → board → ui → glb → sea → deck3d → main`
+`core → geom → types → deck → route → sim → scenario → handler → board → ui → glb → sea → tow → deck3d → main`
 (`lib/three.min.js` before them all; `glb`, `sea` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -99,14 +107,15 @@ copied; never edited, outside `js/` so Prettier leaves it) `→ core → types �
 | `js/glb.js` | `GLB.load(url)` → `{ root, nodes, extras, materials, scene, tris, lo, hi }`: our own small reader of a `.glb` (the bundle has no glTF loader and the second PC has no Node to rebuild it — the user may still prefer three.js's own). It reads what Blender's exporter writes for us and no more: one buffer, meshes, named nodes, metallic-roughness materials with their pictures, `extras`. `GLB.write(g, word, text)` writes a word a model shows anew (`number`, `squadron`, `ship`; `GLB.number(g, n)` is the side number), `GLB.hang(g, point, armoury, store)` hangs a store out of the weapons' file on a hard point and `GLB.arm(g, armoury, set)` a whole set, `GLB.tint(g, name, hex)` sets the colour of a material by its name (a shirt), `GLB.skin(g, url)` puts another livery on the material `paint` (a promise; nothing given — the file's own again), `GLB.copy(g, { own, mats })` is another of the same model for a scene that shows many — it shares the geometry and the materials but for the parts named in `own` (`names`: `GLB.write` moves their uv) and the materials named in `mats` (a shirt, a skin), and has nodes and `extras` of its own; a material worn by a picture may have no livery under it and uv of its own for the wear (`TEXCOORD_1` → `uv1`, `occlusionTexture.texCoord`): the deck's paint |
 | `js/sea.js` | `SEA`: the sea, for the showroom now and the game later — fishy's sea (`../fishy/js/water.js`, `wake.js`) taken as the basis (the user, 2026-12-27). `SEA.ship({ outline, stern, stem, speed })` first (the ship that steams through it: her waterline as [x, half breadth] points), then `SEA.mesh({ sky: { top, mid }, sun, light })` → a flat mesh, level at its own y = 0; `SEA.step(dt)` runs its clock and moves the sea past the ship; `SEA.turn(head, pivot, anew)` turns the scene in the sea's frame — the ship on another heading — about a point of her middle line; `SEA.height(x, z)` the same sea asked from JS (its three longest waves); `SEA.sky`, `SEA.light`, `SEA.dusk(k)` (how much light is on the water: its own colours and its foam, 0.2 at night), `SEA.amp` (the sea's state). One seeded table of a dozen waves for JS and TSL (`WAVES`), each fading as a pixel outgrows it; the water's colour modelled by the waves' slope against a lowered sun, the sky mirrored by Fresnel, the sun's path, haze to the horizon; foam where crests pile up (`FOAM`), torn by a lace, older foam trailing — and **from afar** (the user found it a static of dashes there) only the waves a pixel can show say where it breaks, a whitecap is the whole heart of its patch and old foam a veil (`LOOK.heart`, `unseen`, `veil`). **The ship's water is analytic in her frame** (`WAKE`), and astern it is written about her track, which bends when she turns (`trail`: where her stern has been; `track` → `off`, 24 offsets 50 m apart, and `live`, how far astern it runs before it comes back alongside): the wash along her waterline, the bow wave's ridge, the churned band astern that thins into lace and a slick, her foam graded by its thickness over water milky with air (`wk.air`, `COL.milk`, `LOOK.film`, `milk` — it was one flat white), the Kelvin waves from stem and stern. Her shadow lies on it (a lighting model that gives out the shadow alone; the colour is made in `outputNode` — a uniform met only inside the lighting model is written once in r187, and the sea stood still). Noise is three seeded 256² tiles (`chance`), no files |
 | `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colours, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship=`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
-| `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null, `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
+| `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
+| `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
 
 The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
 `tests/support/pure.js` loads them into a bare `vm` context. `board`, `ui` and `main` only read the state and hand
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=13` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=16` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -143,7 +152,13 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     this way, over its whole length, run into one that is under way. The board draws such a way amber, "would meet
     N in 0:09". The tests' bot gives only safe orders, and so never has to hold anybody.
 - **Tractors**: three (`K.TUGS`, `S.tugs`). A move needs one if any part of it is tail first or nobody sits in the
-  aircraft (`move.tug`; `a.tug` while it has it). None free → the order waits (`why: 'tractor'`, "NO TRACTOR").
+  aircraft (`move.tug`; `a.tug` while it has it, `a.tow` which one). None free → the order waits
+  (`why: 'tractor'`, "NO TRACTOR"). **The aircraft waits until its tractor is there** (the user, 2026-12-27: "the
+  aircraft sets off and only then the tractor comes"): each has a place on deck (`S.pool`, `SIM.tugAt`), the nearest
+  free one comes at 11 m/s (`K.TUG`; `mv.fetch.wait`, in place of the 3 s every move begins with, if longer;
+  `SIM.fetching` — s left, "TRACTOR 0:05"). Let go, it stands there 6 s — an order given at once finds it — and
+  drives home to the island at 5 m/s. It is in nobody's way: no way is checked against it. An elevator goes down
+  4 s after an aircraft has come onto it, so that the tractor is off.
 - **Pilots** (`a.pilot`): they man up five minutes (`K.MANUP`) before their launch's window — the radio says so —
   and a spare with the first launch. Until then an aircraft is towed and does not launch (`why: 'no pilot'`). One
   that has landed and does not fly again loses its pilot where it first stops.
@@ -176,7 +191,8 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
 - **The hangar and the elevators**: `order(S, id, 'HANGAR')` strikes an aircraft below — it goes to the elevator it
   reaches soonest (`a.below`) and rides down by itself; or put it on an elevator and then send it below. An
   elevator takes 15 s between the decks and 10 s to roll an aircraft off or on below; while it is away its place is
-  a hole nobody can be sent to. The hangar has ten bays. An aircraft below is ordered to an elevator, or straight to
+  a hole nobody can be sent to. The hangar has ten bays (`K.BAY`; one struck below gets the free bay nearest to its
+  elevator, `SIM.freeBay`). An aircraft below is ordered to an elevator, or straight to
   a place on deck (it comes up by the elevator nearest to that place, then taxis on). One aircraft an elevator.
 - **Crews**: two fuel teams, two weapons teams, one repair team on deck, one in the hangar. They work by themselves
   on aircraft that are **parked at the edge, in the pack, behind or ahead of a catapult** — not on a catapult, an
@@ -335,7 +351,7 @@ No local Node: everything runs in the Playwright Docker image.
   two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; for the whole picture see
   `tools/balance.js` below). In `deck([...])` a place given as a
   string is an aircraft with its pilot in it; one given as an object has nobody in it unless it says so. A test deck is made with `open: true` so that the shift does not end by
-  itself. `tests/page.spec.js` — the page (its last test: V shows the deck in 3D and V again the board, an aircraft stands in the scene where the rules have it, one below is under the deck, a click on an aircraft and on a place gives the order, the hangar's button sends one below, a press that turns the camera chooses nothing, the day goes on under it — on WebGL 2, never run yet); `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses; every file made in Blender: its parts by name, an axis for whatever a pose turns, the two sides mirrored, what it offers to take off or to paint, the words it shows — written anew and read back off the plates' uv — its hard points and that every set of stores names stores the weapons' file has; the E-2D and the F-35C by sizes written in the test — the rules have no such types yet — with their wings folded each its own way; the skin in layers: a livery and a wear that are two pictures, a template of every livery in `assets/skins/`, every skin the showroom offers of the same size; the words of every model out of the baked shadows; the ship: `tools/blender/deck.json` is the deck as it is now, the flight deck flat on y = 0 from the stern to the bow and as wide as `DECK` has it, every elevator the platform the rules have and sliding down to the hangar, every catapult's deflector on a hinge across its track and its shuttle on the track, the island on its place, the worn paint, the number and the name written anew).
+  itself. `tests/page.spec.js` — the page (its last test: V shows the deck in 3D and V again the board, an aircraft stands in the scene where the rules have it, one below is under the deck, a click on an aircraft and on a place gives the order, the hangar's button sends one below, a press that turns the camera chooses nothing, the day goes on under it, one that has left its catapult is seen climbing away — on WebGL 2); `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses; every file made in Blender: its parts by name, an axis for whatever a pose turns, the two sides mirrored, what it offers to take off or to paint, the words it shows — written anew and read back off the plates' uv — its hard points and that every set of stores names stores the weapons' file has; the E-2D and the F-35C by sizes written in the test — the rules have no such types yet — with their wings folded each its own way; the skin in layers: a livery and a wear that are two pictures, a template of every livery in `assets/skins/`, every skin the showroom offers of the same size; the words of every model out of the baked shadows; the ship: `tools/blender/deck.json` is the deck as it is now, the flight deck flat on y = 0 from the stern to the bow and as wide as `DECK` has it, every elevator the platform the rules have and sliding down to the hangar, every catapult's deflector on a hinge across its track and its shuttle on the track, the island on its place, the worn paint, the number and the name written anew).
 - `tools/balance.js [days a cell] [first seed] [launches] [difficulties] [bad]` (run it with `node` inside the
   image; it shares the days out between the processors and loads the rules with `load({ fast: true })` — in
   Node's own context, several times faster than the bare one the tests use): the handler plays every length of
@@ -346,15 +362,17 @@ No local Node: everything runs in the Playwright Docker image.
 
   | launches | nothing | a little | a lot | everything |
   |---|---|---|---|---|
-  | 2 | 100 / 100 / 90 | 98 / 96 / 85 | 96 / 88 / 52 | 91 / 81 / 48 |
-  | 3 | 100 / 100 / 74 | 98 / 94 / 88 | 96 / 90 / 64 | 91 / 79 / 61 |
-  | 4 | 97 / 94 / 78 | 94 / 88 / 49 | 91 / 80 / 41 | 86 / 72 / 37 |
+  | 2 | 100 / 100 / 90 | 98 / 96 / 88 | 95 / 88 / 52 | 91 / 79 / 48 |
+  | 3 | 100 / 100 / 90 | 98 / 96 / 83 | 96 / 90 / 71 | 90 / 79 / 63 |
+  | 4 | 97 / 93 / 78 | 94 / 86 / 49 | 90 / 76 / 42 | 83 / 65 / 2 |
 
+  (taken again after the aircraft began to wait for their tractors, in the browser with the same code: as before
+  but for four launches with a lot going wrong, some 1–3 % harder; the day at 2 % is seed 20.)
   Before the handler's mistakes were mended the same table had whole days lost (down to −46 %); what is left in
   the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
   handler or to the rules, and look at the days it names.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -413,6 +431,7 @@ to last, the next build makes everything anew.
 | Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colours and baked shadows, no atlas |
 | Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colours (`TINTS`) |
 | Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armoury: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
+| Hangar | `ordnance`, `hangar`; 2.8 MB | 34 782 | 5 | what stands about in the hangar, in the ship's own frame: `marks`, `walls`, `stores`, `works`, `truck`; clear of the bays, the lane and the elevators' doors |
 | Ship | `ship`, `ship_island`, `ship_paint`; 2.9 MB | 18 503 | 23 | 333 × 81.5 m, the deck 19.5 m above the sea; in the deck's own frame (see "The ship"): `hull`, `deck`, `island` with `radar` and `radar2`, `liftE1`…`liftE4` that slide, `jbdC1`…`jbdC4` on hinges, `shuttleC1`…`shuttleC4` that slide, `wire1`…`wire4`, `rails` (rails, ladders and nets: flat faces with a see-through picture), `names` (`number` 2 places, `ship` 10) |
 
 - **The ship** (7.4, built 2026-12-27: a first cut, waits for the user):
@@ -551,7 +570,7 @@ to last, the next build makes everything anew.
 - On the second PC: Blender must be open for the MCP tools; the preview is `deck-ops` in the repository's own
   `.claude/launch.json` there (not committed). Details of that machine are in the session's memory, not here.
 
-## The game in 3D (7.5: built 2026-12-27 in two parts, waits for the user; not committed)
+## The game in 3D (7.5 pushed 2026-12-27, 7.6 on 2026-12-28)
 `js/deck3d.js` draws what `SIM` has and says what is under the pointer; it changes nothing — the rules, the
 orders and every panel stay the page's. **V** (or the button "3D", `?view=3d`) shows it in the board's place; V
 again is the board. **The user looked at the first part (the state drawn, view only) and found four faults, all
@@ -582,13 +601,16 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   to their pose at `RATE.part` °/s. The helicopter's rotor spins when it is not parked.
 - **The deck's people**: three figures a team in the shirt's colour (`SHIRT`: fuel purple, weapons red, repair
   green), where `SIM.teamAt` has them — walking, at work round their aircraft, or standing by the island.
-- **Tractors** (`TUG`; the user: the bar "does not bend, as a lorry's does", and they "stand where an aircraft
-  stands"): the rules move the aircraft and the tractor is drawn to fit. It holds the nose wheel (4.4 m ahead
-  of the aircraft's middle) by its bar, hinged at both ends: the tractor turns the way the nose wheel goes —
-  to the side when the aircraft is turned on the spot, astern when it is pushed back — as far as `bend` = 60°
-  from the aircraft, the bar half way between the two, its wheels rolling. A tractor stays with its aircraft
-  (`t.of`). Those nobody needs stand in a row along the island's inboard wall (`home`: they stood on the
-  parking place Street 2 before); they still jump to and from their work (7.6).
+- **Tractors** (`tractors`, `js/tow.js`; the user, twice: the bar "does not bend, as a lorry's does"; it "still
+  drives crookedly"): the rules move the aircraft and say which tractor has it and when it has to be there; the
+  tractor is drawn to fit. **Towing** (`TOW.track`, worked out for the whole move when it begins): a wheel goes
+  where its bar points, so the bar lies along the nose wheel's path, and a tractor goes where it looks, so its
+  heading lies along the path of its hook — each smoothed over some seconds before and after, so that it swings
+  out before a turn. **By itself** (`TOW.drive`): arcs of 4.2 m and straights round the aircraft that stand, the
+  island and an elevator that is down, the last metres astern to the nose wheel; where no such way is found in
+  a short search, straight through. It is there when the rules say so: a way much longer than the straight one
+  is driven fast (some 16 m/s, rarely). Those nobody needs stand in a row along the island's inboard wall
+  (`SIM.K.TUG.home`).
 - **The ship's course** (`course`; the user: "when she turns into the wind she does not turn in 3D"): the
   scene is her frame, so a ship that turns is a world turned about her. The sea runs from where the wind
   blows and the sun stands where it stands: on the flying course both are as the scene was made, on another
@@ -604,9 +626,17 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   it), or its room on the deck there — else the place nearest to the point of the deck, within 11 m. The
   page's clicks are the board's (`act`): an aircraft is chosen, a place sends what is chosen there,
   Shift+click adds one or queues, the right button lets go. **A press that moved the camera is no click**
-  (`dragged()`: 5 px). **The hangar is under the deck**, so a button stands for it (`#below`, bottom left):
-  how many stand below, and — with one chosen — the click that sends it down; one that stands below is
-  chosen in the lists, then a place on deck is clicked.
+  (`dragged()`: 5 px). The hangar is under the deck, so two buttons stand for it, bottom left: `#strike`
+  sends what is chosen below (or says how one that is below comes up), `#below` looks inside.
+- **Looking into the hangar** (`#below`, key **G**, `G.below` → `V.below`, `open`; the user's idea): the deck over
+  the hangar is cut away — every material of the ship leaves out the box `HANGAR.cut` (`maskNode`: it casts no
+  shadow either), a rust-red frame closes the cut, five lamps are lit (only then: elsewhere nobody pays for
+  them) and the eye rises to where it sees in. Whatever stands on the deck there is not drawn: its outline is
+  painted with its number over it. One below is chosen by a click, then an elevator or a place on deck; over
+  each: BRING UP, MENDED IN 1:20, EL 3 IS COMING. The hangar's own team is seen at its work (`below`).
+  The furniture is a file of its own (`assets/models/hangar.glb`, `tools/blender/hangar.py`: lines, frames and
+  pipes, racks of tanks, engines on stands, benches, crates, a fork lift; 35 000 triangles), read after all
+  else and shown only while the hangar is open.
 - **What the board paints for the player**, flat on the deck (`ink`: one mesh of coloured triangles written
   anew every frame — `tint`, `line` with dashes, `circle`, `outline`, `fill`): a ring under what is chosen,
   pointed at, or about to collide; the places the chosen aircraft can be sent to (green: now; amber: it
@@ -623,17 +653,46 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   point over the deck, the wheel comes nearer (8 m … 1.4 km). The near plane moves out with the eye, as in
   the showroom. A night shift has a dark sky, a moon for the sun and a dark sea (`mood`, `SEA.dusk`) — no
   lamps yet (7.7).
-- **Not done**: the hangar is not seen (only through the elevators' openings), so one below cannot be clicked
-  in 3D; the teams' work is not said over an aircraft (the board has dots for the hangar's team); a fire has
-  its ring but no flames, and rain, a squall and the wind are not shown; the people walk without turning to
-  where they go and all of a team stand alike; tractors jump to their aircraft; a launch is the aircraft
-  sliding along the track and vanishing at its end, a landing ends in a stop with no wire seen to take it
-  (7.6); in a turn of more than a right angle the wake is cut short; every aircraft is its own 26 000
+- **What moves** (7.6: what the rules do not follow is drawn by the clock — `shown`, not `where`; `at(id)`
+  says it):
+  - **A launch**: the stroke by the rules' own formula at the time shown, with flames in the nozzles
+    (`burner`, `NOZZLE`) and steam out of the track; then `FLY.for` = 15 s of flight the rules know nothing
+    of (`thrown`, `climb`) — up at 10 m/s, turning clear (the bow catapults away from each other, the waist
+    ones to port), the wheels up after 3 s. The rules' `a.t0` is kept as `p.shot` with `p.cat`. **A
+    catapult's officer** in yellow stands ahead of whoever is hooked up, an arm up, and points down the
+    track as it goes (`SHOOTER`).
+  - **A landing**: the approach at the speed the rules' run-out begins with (`APPROACH.speed` 53 m/s: it was
+    68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tyre smoke,
+    the run-out by the clock. **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
+    id) is hidden where it lay and drawn as two runs from its ends to the hook, and runs back when the
+    aircraft folds. **One that was waved off or missed the wires goes round** (`p.away`: it was seen coming
+    in, and now is neither coming nor down): from where it was, low over the deck and away — one that
+    missed the wires runs on along the deck first.
+  - **The helicopter** (`hover`, `HELO`): in over the port quarter to a hover 12 m over its place 4 s before
+    the rules have it down, down at 2.5 m/s once they do (a few seconds after them), away over the port bow.
+  - **Below** (`rolled`, `rollWay`): the aircraft stand slantwise to port and are rolled along a lane to
+    starboard, nose first where they can, between an elevator and a bay; one going up sets off while its
+    elevator is still coming down, one put away goes on to its bay after the elevator has left. Its label goes
+    with it: none is written over one that is below the deck unless the hangar is open.
+  - **The teams at their work** (`WORK`, `JOB`): each of the three at a place of its own round the aircraft
+    — on the side the rules send the trade to — and together again when it is done. The red shirts pull
+    their cart (the armoury's `skid`: two bombs that go as the arming does, one that comes back off a hung
+    weapon); the purple have **a hose from the nearest point of the deck's edge** (`hoseTo`) while they
+    pump — the rule "fuel and weapons on deck only" seen.
+  - **Smoke** (`puff`, `fogDraw`: soft squares that face the eye, one mesh written every frame): the
+    catapults' steam, the tyres, and **a fire's flames and smoke** over the aircraft that burns.
+- **Not done**: the teams' work is not said over an aircraft; rain, a squall and the wind are not shown;
+  a tractor does not go round one that is under way, nor round a deflector that is up; below nothing is
+  towed (the aircraft roll by themselves) and two that are rolled at once may pass through each other;
+  the pilots are in their aircraft or not, nobody walks to one; no wire is seen to lie
+  slack, no barricade; the hose runs straight over whatever stands between the edge and the aircraft (and
+  through the island for a place behind it); a figure at its work is one pose; the helicopter unloads
+  nothing; in a turn of more than a right angle the wake is cut short; every aircraft is its own 26 000
   triangles and some 34 nodes with nothing merged or simplified by distance, and **nothing was measured** —
   not here (RTX 5080) and not on the UHD 770; a tablet has no way to pan (two fingers).
 
 **Not done, in the order it would be worth doing**
-- The game draws the ship, the F/A-18E, the helicopter, the tractors, the people and the stores (7.5, part 1);
+- The game draws the ship, the F/A-18E, the helicopter, the tractors, the people and the stores (7.5);
   the F/A-18F, the EA-18G, the F-35C and the E-2D are still only in the showroom. `GLB.copy` gives each aircraft
   its own `names` and each team its own shirt; aircraft that wear different skins would need `mats: ['paint']`.
 - The E-2D and the F-35C are models only: no `TYPES` entry (their room on deck, their speeds), no place in the
@@ -736,8 +795,13 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
        user looked: the tow bar, ragged movement, where tractors stand, the ship not turning — mended.
      - ~~picking and orders in the 3D view~~ — built 2026-12-27: the board's clicks, the places, a way's
        preview, the warnings' lines, words over every aircraft, a button for the hangar.
-       **Waits for the user.**
-   - 7.6 What moves: the launch and the landing animated, folding wings, crews and tractors at work, elevators.
+       Pushed 2026-12-27 when the user said to go on.
+   - 7.6 **What moves** — built 2026-12-27: the launch (flames, steam, the climb away), the landing (the
+     wire, going round again), the helicopter's flight, tractors that drive, the teams round their aircraft
+     with a cart and a hose, the roll between an elevator and a bay, a fire's flames. The user looked: tractors
+     that drive and tow along true curves with the aircraft waiting for them, no label over one gone below, the
+     hangar opened by a button with its furniture — made the same day, pushed 2026-12-28. **The user put the
+     next stage off: 7.7 only when they say so.**
    - 7.7 Night and weather: the lights (clustered lighting — the user's word; the UHD 770 as a check), rain,
      the wet deck.
    **Assets may be files** (the user: this is not a wallpaper and will not be run without a web server): models,

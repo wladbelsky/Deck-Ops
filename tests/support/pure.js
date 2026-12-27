@@ -4,8 +4,8 @@ const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
 const root = path.resolve(__dirname, '..', '..', 'js'),
-  FILES = ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario', 'handler'],
-  NAMES = ['DEG', 'wrap', 'chance', 'clockText', 'GEOM', 'TYPES', 'DECK', 'ROUTE', 'SIM', 'SCENARIO', 'HANDLER'];
+  FILES = ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario', 'handler', 'tow'],
+  NAMES = ['DEG', 'wrap', 'chance', 'clockText', 'GEOM', 'TYPES', 'DECK', 'ROUTE', 'SIM', 'SCENARIO', 'HANDLER', 'TOW'];
 
 /* load({ fast: true }): in Node's own context, with its own Math and Date — several times faster (in a bare context
    every `Math.…` is looked up through the context's global), for the tools that play thousands of days */

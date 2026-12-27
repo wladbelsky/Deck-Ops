@@ -46,6 +46,8 @@ const UI = (() => {
           ? { text: `in the wires with a burst tyre: a tractor can take it in ${left(a.until - S.t)}`, tone: 'bad' }
           : { text: 'trapped, folding its wings', tone: 'ok' };
       case 'moving':
+        if (SIM.fetching(S, a) > 1)
+          return { text: `waits for its tractor: ${left(SIM.fetching(S, a))} — then ${name(a.move.to)}`, tone: '' };
         return { text: (a.below ? 'going below by ' : 'taxiing to ') + name(a.move.to), tone: '' };
       case 'hookup':
         if (a.order) break;
@@ -461,7 +463,8 @@ const UI = (() => {
     '<p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>H</kbd> hold / go · <kbd>P</kbd> serve first · ' +
     '<kbd>X</kbd> take the orders back · <kbd>Esc</kbd> let go · <kbd>Shift</kbd>+click: one more aircraft, or a ' +
     'place to go to <i>after</i> · <kbd>W</kbd> the wind · <kbd>D</kbd> hold the stack / call it in · <kbd>T</kbd> to the tanker · ' +
-    '<kbd>Q</kbd> what would the handler do · <kbd>E</kbd> do it</p>';
+    '<kbd>Q</kbd> what would the handler do · <kbd>E</kbd> do it · <kbd>V</kbd> the deck in 3D · ' +
+    '<kbd>G</kbd> there: look into the hangar</p>';
   function info(S, sel, group) {
     const a = sel === null ? null : S.ac[sel];
     if (group && group.length > 1) {
