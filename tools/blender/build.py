@@ -28,6 +28,7 @@ MODELS = {
     "tractor": ["figure", "tractor"],
     "crew": ["figure", "crew"],
     "ordnance": ["ordnance"],
+    "ship": ["ship", "ship_island", "ship_paint"],
 }
 
 

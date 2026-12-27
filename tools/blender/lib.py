@@ -541,6 +541,10 @@ def stage():
         g = bpy.data.objects.new("Ground", me)
         me.materials.append(mat("stage_ground", 0x4A4D50, 0.9))
         c.objects.link(g)
+    # the ground every model stands on but the ship, which has the sea (ship.py)
+    bpy.data.objects["Ground"].hide_render = bpy.data.objects["Ground"].hide_viewport = False
+    if "Sea" in bpy.data.objects:
+        bpy.data.objects["Sea"].hide_render = bpy.data.objects["Sea"].hide_viewport = True
     if "ShotCam" not in bpy.data.objects:
         cam = bpy.data.objects.new("ShotCam", bpy.data.cameras.new("ShotCam"))
         cam.data.lens = 70
@@ -865,6 +869,10 @@ POSES = {"rest": {}}
 HIDDEN = {}
 # parts that must not shade what is under them: glass, decals
 GHOSTS = ()
+# parts the baked shadows leave alone
+UNSHADED = ()
+# whatever else a model wants the game to read from the file, as the scene's own properties
+EXTRA = {}
 # parts the showroom can hide; material → { name: sRGB hex } the game may paint it in
 SHOW = ()
 TINTS = {}
@@ -952,6 +960,8 @@ def save():
     sc["tints"] = {m: {k: "%06x" % v for k, v in t.items()} for m, t in TINTS.items()}
     sc["hard"] = sorted(ob.name for ob in coll(COLL).objects if ob.get("hard"))
     sc["loadouts"] = {k: dict(v) for k, v in LOADOUTS.items()}
+    for k, v in EXTRA.items():
+        sc[k] = v
     for ob in bpy.context.view_layer.objects:
         ob.select_set(ob.name in coll(COLL).objects)
     import logging
@@ -1008,6 +1018,17 @@ def shade(samples=64, keep=0.8, tint=False):
         me.color_attributes.active_color = ca
         me.color_attributes.render_color_index = me.color_attributes.find("Col")
     for ob in obs:
+        # a plate of letters lies a few millimetres off the skin and the bake found it in the skin's shadow
+        # (nearly black letters); so does whatever a model says to leave as it is (`UNSHADED`: a deck of long
+        # thin faces, on which a shadow kept in the corners is only blotches)
+        if "words" in ob or ob.name in UNSHADED:
+            ca = ob.data.color_attributes["Col"]
+            a = np.ones(len(ca.data) * 4, np.float32).reshape(-1, 4)
+            if ob.name in old:
+                a[:, :3] = old[ob.name][:, :3]
+            ca.data.foreach_set("color", a.ravel())
+            ob.data.update()
+            continue
         for o in bpy.context.view_layer.objects:
             o.select_set(o is ob)
         bpy.context.view_layer.objects.active = ob

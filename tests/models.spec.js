@@ -113,7 +113,7 @@ function file(name) {
       at = g.bin.slice((v.byteOffset || 0) + (a.byteOffset || 0)).slice(0, n * 4);
     return new Float32Array(at);
   };
-  return { GLB, J, bytes: raw.length, nodes, lo, hi, tris, scene, poses: scene.poses, floats };
+  return { GLB, J, bin: g.bin, bytes: raw.length, nodes, lo, hi, tris, scene, poses: scene.poses, floats };
 }
 
 /* the part `names` as GLB.write takes it — the uv of its plates, read out of the file — and what a word shows:
@@ -423,7 +423,10 @@ function whole(F, name, ord) {
   for (const n of S.show || []) expect(N[n], name + ' ' + n).toBeTruthy();
   /* a colour to choose is six hex digits, for a material the file has */
   for (const m in S.tints || {}) {
-    expect(F.J.materials.some(q => q.name === m), name + ' ' + m).toBe(true);
+    expect(
+      F.J.materials.some(q => q.name === m),
+      name + ' ' + m
+    ).toBe(true);
     for (const c in S.tints[m]) expect(S.tints[m][c], c).toMatch(/^[0-9a-f]{6}$/);
   }
   /* the two sides mirror each other */
@@ -598,4 +601,171 @@ test('the tractor, the deck crew, the weapons: their sizes, their parts, their c
     expect(H[1], k).toBeGreaterThan(0.05);
     expect(H[1], k).toBeLessThan(0.4);
   }
+});
+
+/* COLOR_0 of a part, as numbers 0…1: the shadows baked into its corners */
+function shades(F, name) {
+  const out = [];
+  for (const p of F.nodes[name].prims) {
+    const a = F.J.accessors[p.attributes.COLOR_0],
+      v = F.J.bufferViews[a.bufferView],
+      at = (v.byteOffset || 0) + (a.byteOffset || 0),
+      n = a.count * 4,
+      T = { 5121: Uint8Array, 5123: Uint16Array, 5126: Float32Array }[a.componentType],
+      raw = new T(F.bin.slice(at, at + n * T.BYTES_PER_ELEMENT)),
+      k = a.componentType === 5126 ? 1 : a.componentType === 5123 ? 65535 : 255;
+    for (let i = 0; i < n; i += 4) out.push(raw[i] / k, raw[i + 1] / k, raw[i + 2] / k);
+  }
+  return out;
+}
+
+test('the words a model shows are not in the baked shadows', () => {
+  /* a plate lies a few millimetres off the skin, and the bake once found every one of them in the dark: the
+     F-35C's light number read as nearly black */
+  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s', 'tractor', 'ship']) {
+    const c = shades(file(name + '.glb'), 'names');
+    expect(c.length, name).toBeGreaterThan(0);
+    expect(c.reduce((a, b) => a + b, 0) / c.length, name).toBeGreaterThan(0.6);
+  }
+});
+
+test('the ship: the deck as the rules have it, elevators that go below, deflectors that rise', () => {
+  const { DECK } = require('./support/pure.js')(),
+    deckJson = require('../tools/deck_json.js'),
+    F = file('ship.glb'),
+    N = F.nodes,
+    S = F.scene,
+    near = (a, b, eps, what) => expect(Math.abs(a - b), what).toBeLessThan(eps),
+    box = k => {
+      const lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of N[k].prims) {
+        const a = F.J.accessors[p.attributes.POSITION];
+        for (let i = 0; i < 3; i++) {
+          lo[i] = Math.min(lo[i], a.min[i] + N[k].at[i]);
+          hi[i] = Math.max(hi[i], a.max[i] + N[k].at[i]);
+        }
+      }
+      return { lo, hi };
+    };
+  /* the model is built from the deck as a file of numbers: that file is the deck as it is now */
+  const made = JSON.parse(JSON.stringify(deckJson.make({ DECK })));
+  expect(JSON.parse(fs.readFileSync(deckJson.file, 'utf8'))).toEqual(made);
+
+  expect(F.bytes).toBeLessThan(4e6);
+  expect(F.J.buffers.length).toBe(1);
+  expect(F.tris).toBeLessThan(40000);
+  for (const k in N) {
+    expect(N[k].node.rotation, k).toBeUndefined();
+    expect(N[k].node.scale, k).toBeUndefined();
+    if (N[k].extras.axis) near(Math.hypot(...N[k].extras.axis), 1, 1e-4, k);
+  }
+  for (const k in S.poses) for (const part in S.poses[k]) expect(N[part] && N[part].extras.axis, part).toBeTruthy();
+
+  /* she lies in the deck's own frame: the stern at x = 0, the bow at 333, the flight deck on y = 0, the sea
+     well below it and the keel below the sea */
+  const deck = box('deck');
+  near(deck.lo[0], 0, 0.01, 'stern');
+  near(deck.hi[0], DECK.BOW, 0.01, 'bow');
+  near(deck.lo[1], 0, 1e-4, 'flat');
+  near(deck.hi[1], 0, 1e-4, 'flat');
+  near(deck.lo[2], Math.min(...DECK.PORT.map(p => p[1])), 0.01, 'port');
+  near(deck.hi[2], Math.max(...DECK.STARBOARD.map(p => p[1])), 0.01, 'starboard');
+  expect(S.sea).toBeLessThan(-15);
+  expect(S.hangar).toBeGreaterThan(S.sea);
+  expect(S.hangar).toBeLessThan(-8);
+  expect(F.lo[1]).toBeLessThan(S.sea - 5);
+  /* … but for the nets at her two ends, which reach out past the deck */
+  near(F.lo[0], 0, 2, 'her length');
+  near(F.hi[0], DECK.BOW, 2, 'her length');
+
+  /* the deck is one layer worn by one picture: uv of its own for the wear, and paint that is a colour times it */
+  for (const p of N.deck.prims) expect(p.attributes.TEXCOORD_1, 'deck').toBeDefined();
+  const M = name => F.J.materials.find(q => q.name === name);
+  expect(M('deck').occlusionTexture.texCoord).toBe(1);
+  expect(M('deck').extras.wear).toBeGreaterThan(1);
+  expect(M('deck').pbrMetallicRoughness.baseColorTexture).toBeDefined();
+  for (const k of ['white', 'yellow', 'red', 'track']) {
+    expect(M(k).extras.wear, k).toBeGreaterThan(1);
+    expect(M(k).occlusionTexture.texCoord, k).toBe(1);
+    expect(M(k).pbrMetallicRoughness.baseColorTexture, k).toBeUndefined();
+  }
+
+  /* her sides and the island are skins in layers, as an aircraft's paint is: the paint, the wear it is multiplied
+     by, the relief of the plates. What is too thin to model — rails, ladders, the nets along the deck's edge —
+     is one part of flat faces with a see-through picture, seen from both sides */
+  for (const k of ['hull', 'island']) {
+    expect(M(k).extras.wear, k).toBeGreaterThan(1);
+    expect(M(k).pbrMetallicRoughness.baseColorTexture, k).toBeDefined();
+    expect(M(k).occlusionTexture, k).toBeDefined();
+    expect(M(k).normalTexture, k).toBeDefined();
+  }
+  expect(M('rails').alphaMode).toBe('BLEND');
+  expect(M('rails').doubleSided).toBe(true);
+  for (const p of N.rails.prims) expect(p.attributes.TEXCOORD_0, 'rails').toBeDefined();
+  const lace = F.J.textures[M('rails').pbrMetallicRoughness.baseColorTexture.index];
+  expect(F.J.images[lace.source].mimeType).toBe('image/png');
+
+  /* an elevator is the platform the rules have, flush with the deck, and slides straight down to the hangar */
+  for (const id in DECK.lifts) {
+    const L = DECK.lifts[id],
+      k = 'lift' + id,
+      b = box(k);
+    expect(N[k], k).toBeTruthy();
+    expect(N[k].extras.slide, k).toBe(true);
+    expect(N[k].extras.axis, k).toEqual([0, -1, 0]);
+    near(b.lo[0], L.x0, 0.2, k);
+    near(b.hi[0], L.x1, 0.2, k);
+    near(b.lo[2], L.y0, 0.2, k);
+    near(b.hi[2], L.y1, 0.2, k);
+    near(b.hi[1], 0, 1e-3, k);
+    near(S.poses.below[k], -S.hangar, 1e-6, k);
+  }
+
+  /* a catapult: its deflector lies behind its point across the track and rises on a hinge, its shuttle slides
+     along the track and stays on it */
+  for (const id in DECK.cats) {
+    const c = DECK.cats[id],
+      u = [Math.cos(c.h), 0, Math.sin(c.h)],
+      J = N['jbd' + id],
+      Sh = N['shuttle' + id];
+    expect(J && Sh, id).toBeTruthy();
+    near(J.extras.axis[1], 0, 1e-6, id);
+    near(J.extras.axis[0] * u[0] + J.extras.axis[2] * u[2], 0, 1e-4, id);
+    const back = (J.at[0] - c.x) * u[0] + (J.at[2] - c.y) * u[2],
+      side = -(J.at[0] - c.x) * u[2] + (J.at[2] - c.y) * u[0];
+    expect(back, id).toBeLessThan(-9);
+    expect(back, id).toBeGreaterThan(-11);
+    near(side, 0, 0.01, id);
+    /* its far edge, 4 m behind the hinge, is well off the deck when it is up */
+    const far = turned([J.at[0] - 4 * u[0], 0, J.at[2] - 4 * u[2]], J.at, J.extras.axis, S.poses.launch['jbd' + id]);
+    expect(far[1], id).toBeGreaterThan(2.5);
+    expect(Sh.extras.slide, id).toBe(true);
+    for (let i = 0; i < 3; i++) near(Sh.extras.axis[i], u[i], 1e-4, id);
+    const ahead = (Sh.at[0] - c.x) * u[0] + (Sh.at[2] - c.y) * u[2];
+    expect(ahead, id).toBeGreaterThan(0);
+    expect(ahead + S.poses.stroke['shuttle' + id], id).toBeLessThan(c.len);
+  }
+
+  /* the island stands on the place the deck keeps for it; its aerials turn about the mast's line */
+  const I = DECK.island;
+  expect(N.island.at[0]).toBeGreaterThan(I.x0);
+  expect(N.island.at[0]).toBeLessThan(I.x1);
+  expect(N.island.at[2]).toBeGreaterThan(I.y0);
+  expect(N.island.at[2]).toBeLessThan(I.y1);
+  expect(box('island').hi[1]).toBeGreaterThan(30);
+  for (const k of ['radar', 'radar2']) {
+    expect(N[k].parent, k).toBe('island');
+    expect(N[k].extras.axis, k).toEqual([0, 1, 0]);
+  }
+  for (let i = 1; i <= DECK.LA.wires.length; i++) near(N['wire' + i].at[0], DECK.LA.wires[i - 1], 0.01, 'wire ' + i);
+
+  /* her number and her name are words the game writes */
+  const W = words(F);
+  expect(W.shown('number')).toBe('97');
+  expect(W.shown('ship').trim()).toBe('MERIDIAN');
+  expect(F.GLB.write(W.g, 'ship', 'albatross')).toBe(true);
+  expect(W.shown('ship').trim()).toBe('ALBATROSS');
+  expect(F.GLB.number(W.g, 12)).toBe(true);
+  expect(W.shown('number')).toBe('12');
 });

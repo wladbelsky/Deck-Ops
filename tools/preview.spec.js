@@ -168,14 +168,14 @@ test('the handler: a hint, and its score on the end card', async ({ page }) => {
 });
 
 test('the models, in the showroom', async ({ page }) => {
-  const shot = async (name, pose, az, el, d, y = 2.2) => {
+  const shot = async (name, pose, az, el, d, y = 2.2, x = null, z = null) => {
     await page.evaluate(
-      ([pose, az, el, d, y]) => {
+      ([pose, az, el, d, y, x, z]) => {
         __show.set(pose);
-        __show.cam(az, el, d, y);
+        __show.cam(az, el, d, y, x === null ? undefined : x, z === null ? undefined : z);
         __show.frame();
       },
-      [pose, az, el, d, y]
+      [pose, az, el, d, y, x, z]
     );
     await page.waitForTimeout(300);
     await page.screenshot({ path: out(name) });
@@ -240,4 +240,18 @@ test('the models, in the showroom', async ({ page }) => {
   await page.evaluate(() => __show.skin('cag'));
   await shot('80-fa18e-skin', 'parked', -140, 14, 24);
   await shot('81-fa18e-skin-above', 'spread', -90, 70, 30);
+  /* the ship in the sea: the whole of her, her bows, the island, a catapult made ready, an elevator below */
+  await next('ship');
+  await shot('82-ship', 'ready', -142, 17, 400, 0, 150, 0);
+  await shot('83-ship-bows', 'ready', 30, 6, 300, 4, 200, 0);
+  await shot('84-ship-above', 'ready', -90, 88, 560, 0, 166, -5);
+  await shot('85-ship-island', 'turn', -120, 16, 70, 2, 150, 8);
+  await shot('86-ship-catapults', 'launch', -155, 14, 75, 1, 222, 0);
+  await shot('87-ship-elevator', 'below', 62, 10, 95, -5, 186, 28);
+  await shot('88-ship-landing-area', 'ready', -172, 9, 110, 1, 60, -6);
+  /* her paint and what is a picture: the island's rails, the nets at the deck's edge, her side, her wake */
+  await shot('89-ship-rails', 'ready', 40, 12, 26, 14, 152, 27);
+  await shot('90-ship-nets', 'ready', -100, 30, 9, -0.6, 44, -27);
+  await shot('91-ship-side', 'ready', 35, 5, 120, -8, 250, 10);
+  await shot('92-ship-wake', 'ready', 175, 8, 160, -10, -40, 0);
 });

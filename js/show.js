@@ -1,8 +1,8 @@
 'use strict';
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
-   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|mh60s|tractor|crew|ordnance &pose=parked|spread|launch|flight|… &az= &el=
-   &d= &y= &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's colour) &load=strike (what hangs under it)
+   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|mh60s|tractor|crew|ordnance|ship &pose=parked|spread|launch|flight|…
+   &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's colour) &load=strike (what hangs under it)
    &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
    &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
    A model is written as formulas (MODELS) or kept as a file made in Blender (FILES, read by GLB). A file says of
@@ -10,8 +10,9 @@
    that slides), what a pose hides, what can be taken off, which materials can be painted anew, the words it
    shows, and the sets of stores for its hard points — the stores themselves are parts of the weapons' file.
    `window.__show` for the tests: { S, model, set(pose), show(name), tint(group, name), arm(set), write(word, text),
-   skin(name) → a promise, frame(), cam(az, el, d, y) };
-   `S.shown` is the model that stands there now (a file takes a moment to come). */
+   skin(name) → a promise, frame(), scene, cam(az, el, d, y, x, z) };
+   `S.shown` is the model that stands there now (a file takes a moment to come).
+   The ship stands in the sea, not on the piece of deck: her file says how far below her deck the sea is. */
 (() => {
   const QS = new URLSearchParams(location.search),
     num = (k, d) => (QS.has(k) ? Number(QS.get(k)) : d),
@@ -29,22 +30,26 @@
       skin: null,
       ready: false,
       shown: null,
+      /* how far the camera may go, how low it may come and the heights the point looked at keeps to: set anew
+         with every model (a ship is not looked at as an aircraft is) */
+      lim: { d: 200, floor: 0.15, y0: 0, y1: 8 },
     };
   /* the models that are files */
   const FILES = {
     fa18e_b: {
       name: 'F/A-18E (Blender)',
-      url: 'assets/models/fa18e.glb?v=6',
+      url: 'assets/models/fa18e.glb?v=7',
       skins: { cag: 'assets/skins/fa18e_cag.png?v=2' },
     },
-    fa18f: { name: 'F/A-18F', url: 'assets/models/fa18f.glb?v=3', skins: { cag: 'assets/skins/fa18f_cag.png?v=2' } },
-    ea18g: { name: 'EA-18G', url: 'assets/models/ea18g.glb?v=3', skins: { cag: 'assets/skins/ea18g_cag.png?v=2' } },
-    f35c: { name: 'F-35C', url: 'assets/models/f35c.glb?v=3' },
-    e2d: { name: 'E-2D', url: 'assets/models/e2d.glb?v=1' },
-    mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=3' },
-    tractor: { name: 'Tractor', url: 'assets/models/tractor.glb?v=3' },
+    fa18f: { name: 'F/A-18F', url: 'assets/models/fa18f.glb?v=4', skins: { cag: 'assets/skins/fa18f_cag.png?v=2' } },
+    ea18g: { name: 'EA-18G', url: 'assets/models/ea18g.glb?v=4', skins: { cag: 'assets/skins/ea18g_cag.png?v=2' } },
+    f35c: { name: 'F-35C', url: 'assets/models/f35c.glb?v=4' },
+    e2d: { name: 'E-2D', url: 'assets/models/e2d.glb?v=2' },
+    mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=4' },
+    tractor: { name: 'Tractor', url: 'assets/models/tractor.glb?v=4' },
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
     ordnance: { name: 'Weapons', url: 'assets/models/ordnance.glb?v=3' },
+    ship: { name: 'Ship', url: 'assets/models/ship.glb?v=4' },
   };
   /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
   let armoury = null,
@@ -53,7 +58,8 @@
   /* what a model written as formulas does not say of itself */
   const TAKEN_OFF = ['pilot', 'tank', 'canopy'];
   const title = k => (FILES[k] ? FILES[k].name : TYPES[k].name);
-  let renderer, scene, camera, sun, root, model, groups;
+  let renderer, scene, camera, sun, root, model, groups, dome, ground, sea, hemi;
+  const sunDir = new THREE.Vector3();
   let first = true;
 
   /* sRGB → linear, as the renderer wants its vertex colours */
@@ -188,7 +194,7 @@
       c.set([t.r, t.g, t.b], i * 3);
     }
     sky.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    const dome = new THREE.Mesh(sky, new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide }));
+    dome = new THREE.Mesh(sky, new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide }));
     scene.add(dome);
     try {
       const env = new THREE.Scene();
@@ -198,12 +204,16 @@
     } catch (e) {
       console.warn('no environment map', e);
     }
-    scene.add(new THREE.HemisphereLight(0xc7d9ea, 0x3a3d40, scene.environment ? 0.9 : 1.8));
+    hemi = new THREE.HemisphereLight(0xc7d9ea, 0x3a3d40, scene.environment ? 0.9 : 1.8);
+    hemi.userData.power = hemi.intensity;
+    scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff3df, 3.2);
     const hour = num('hour', 10),
       a = ((hour - 12) / 12) * Math.PI,
       h = Math.max(0.15, Math.cos(a) * 0.9);
     sun.position.set(Math.sin(a) * 60 + 45, h * 70, -40);
+    sunDir.copy(sun.position).normalize();
+    scene.add(sun.target);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 220 });
@@ -211,22 +221,48 @@
     sun.shadow.normalBias = 0.03;
     scene.add(sun);
     /* the deck: dark non-skid, a few painted lines to give the size (they are 10 m apart) */
+    ground = new THREE.Group();
+    scene.add(ground);
     const deck = new THREE.Mesh(
       new THREE.PlaneGeometry(400, 400),
       new THREE.MeshStandardNodeMaterial({ color: 0x33373b, roughness: 0.93, metalness: 0 })
     );
     deck.rotation.x = -Math.PI / 2;
     deck.receiveShadow = true;
-    scene.add(deck);
+    ground.add(deck);
     const line = new THREE.MeshStandardNodeMaterial({ color: 0xb9b7ad, roughness: 0.85 });
     for (const z of [-10, 10]) {
       const l = new THREE.Mesh(new THREE.PlaneGeometry(120, 0.3), line);
       l.rotation.x = -Math.PI / 2;
       l.position.set(0, 0.004, z);
       l.receiveShadow = true;
-      scene.add(l);
+      ground.add(l);
     }
+    sea = ocean(top, mid);
+    scene.add(sea);
   }
+  /* the sea a ship stands in (js/sea.js): she steams through it at 20 knots, so it runs past her with her wash
+     along her side and her wake astern; it mirrors this sky and takes this sun. It runs with the clock
+     (`frame`), and stands still where the page leaves the clock to the tests */
+  function ocean(top, mid) {
+    SEA.ship({ outline: WATERLINE, stern: 5, stem: 322, speed: 20 * 0.5144 });
+    const mesh = SEA.mesh({ sky: { top, mid }, sun: sunDir, light: sun.color });
+    mesh.visible = false;
+    return mesh;
+  }
+  /* the ship's waterline, [x, half breadth] from her stern to her stem: `HB` of tools/blender/ship.py */
+  const WATERLINE = [
+    [4, 15.5],
+    [12, 17.6],
+    [30, 19.6],
+    [70, 20.4],
+    [205, 20.4],
+    [250, 18.2],
+    [285, 11.5],
+    [308, 4.6],
+    [318, 1.2],
+    [322, 0.25],
+  ];
   /* a model from a file: its nodes are the parts, each keeps the axis it turns about */
   function fromFile(name, g) {
     const by = {};
@@ -250,14 +286,39 @@
       hi: g.hi,
     };
   }
-  /* the camera stands off by the model's size, unless the address said where */
+  /* the camera stands off by the model's size, unless the address said where; the sun's shadows and the sky
+     reach as far as the model does, and a ship has the sea under her in place of the piece of deck */
   function fit() {
     const mid = model.lo.map((v, i) => (v + model.hi[i]) / 2),
-      size = Math.max(...model.lo.map((v, i) => model.hi[i] - v));
+      size = Math.max(...model.lo.map((v, i) => model.hi[i] - v)),
+      level = model.file ? model.file.scene.sea : undefined,
+      big = size > 100;
+    S.lim = big
+      ? { d: size * 4, floor: (level === undefined ? 0 : level) + 1.5, y0: model.lo[1], y1: model.hi[1], big }
+      : { d: 200, floor: 0.15, y0: 0, y1: 8 };
     /* far enough for its length, and for its height when it is a thing that stands */
-    if (!first || !QS.has('d')) S.d = clamp(Math.max(size * 1.65, model.hi[1] * 3.4), 3, 80);
-    S.tgt.set(mid[0], !first || !QS.has('y') ? model.hi[1] * 0.45 : S.tgt.y, mid[2]);
+    if (!first || !QS.has('d')) S.d = clamp(Math.max(size * 1.65, model.hi[1] * 3.4), 3, big ? S.lim.d : 80);
+    S.tgt.set(mid[0], !first || !QS.has('y') ? (big ? 0 : model.hi[1] * 0.45) : S.tgt.y, mid[2]);
     first = false;
+    ground.visible = level === undefined;
+    sea.visible = level !== undefined;
+    sea.position.set(mid[0], level || 0, mid[2]);
+    /* the sea throws more light back up a ship's side than a dark deck does under an aircraft */
+    hemi.groundColor.set(level === undefined ? 0x3a3d40 : 0x6f8ea3);
+    hemi.intensity = hemi.userData.power * (level === undefined ? 1 : 1.7);
+    dome.scale.setScalar(big ? 7 : 1);
+    dome.position.set(mid[0], 0, mid[2]);
+    Object.assign(camera, { near: big ? 2 : 0.3, far: big ? 9000 : 2000 });
+    camera.updateProjectionMatrix();
+    const r = Math.max(16, size * 0.62),
+      c = sun.shadow.camera;
+    sun.target.position.set(mid[0], 0, mid[2]);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, big ? size * 2 : 115);
+    Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: big ? size * 4 : 220 });
+    c.updateProjectionMatrix();
+    sun.shadow.normalBias = big ? 0.25 : 0.03;
+    /* (the renderer sizes the map to this before it draws it: one thrown away by hand was still in use) */
+    sun.shadow.mapSize.setScalar(big ? 4096 : 2048);
   }
   function put(name, made, g) {
     if (root) scene.remove(root);
@@ -291,7 +352,13 @@
         e => (document.getElementById('i').textContent = String(e))
       );
   }
-  function frame() {
+  let was;
+  function frame(ms) {
+    /* the sea runs with the loop's own clock; a frame asked for by hand (the tests) leaves it where it is */
+    if (ms !== undefined) {
+      if (was !== undefined && sea.visible) SEA.step(Math.min(0.1, (ms - was) / 1000));
+      was = ms;
+    }
     look();
     renderer.render(scene, camera);
     S.ready = true;
@@ -367,13 +434,24 @@
       camera.updateProjectionMatrix();
     }
     S.el = clamp(S.el, -0.25, 1.55);
-    S.d = clamp(S.d, 2, 200);
+    S.d = clamp(S.d, 2, S.lim.d);
     camera.position.set(
       S.tgt.x + S.d * Math.cos(S.el) * Math.cos(S.az),
-      Math.max(0.15, S.tgt.y + S.d * Math.sin(S.el)),
+      Math.max(S.lim.floor, S.tgt.y + S.d * Math.sin(S.el)),
       S.tgt.z + S.d * Math.cos(S.el) * Math.sin(S.az)
     );
     camera.lookAt(S.tgt);
+    /* A great thing seen from afar: the near plane goes out with the eye. Left at 2 m, the depth 1.3 km off was
+       told apart only by 5 cm, and faces nearer than that to one another (a deflector in its pit, a word on a
+       wall) flickered through each other. Never further than the water under the eye is. */
+    if (S.lim.big) {
+      const over = camera.position.y - S.lim.floor,
+        near = clamp(Math.min((S.d - 150) * 0.05, over * 0.5), 2, 80);
+      if (Math.abs(near - camera.near) > 0.01) {
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
+    }
   }
   let drag = null;
   canvas.addEventListener('pointerdown', e => {
@@ -390,7 +468,7 @@
       const k = S.d * 0.0012;
       S.tgt.x += (Math.sin(S.az) * dx + Math.cos(S.az) * Math.sin(S.el) * dy) * -k * -1;
       S.tgt.z += (-Math.cos(S.az) * dx + Math.sin(S.az) * Math.sin(S.el) * dy) * -k * -1;
-      S.tgt.y = clamp(S.tgt.y + dy * k * Math.cos(S.el), 0, 8);
+      S.tgt.y = clamp(S.tgt.y + dy * k * Math.cos(S.el), S.lim.y0, S.lim.y1);
     } else {
       S.az += dx * 0.006;
       S.el += dy * 0.005;
@@ -426,9 +504,14 @@
       write,
       skin,
       frame,
-      cam(az, el, d, y) {
+      get scene() {
+        return scene;
+      },
+      cam(az, el, d, y, x, z) {
         Object.assign(S, { az: az * DEG, el: el * DEG, d });
         if (y !== undefined) S.tgt.y = y;
+        if (x !== undefined) S.tgt.x = x;
+        if (z !== undefined) S.tgt.z = z;
       },
     };
   });

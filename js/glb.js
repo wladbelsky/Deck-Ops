@@ -99,8 +99,10 @@ const GLB = (() => {
       o.normalScale = new THREE.Vector2(k, k);
     }
     /* a skin in layers (tools/blender/lib.py, `skin_material`): the base colour's picture is the livery, the
-       paint alone, and the occlusion's picture is the wear it is multiplied by — `wear` times as strong */
-    const worn = m.extras && m.extras.wear && m.occlusionTexture && o.map;
+       paint alone, and the occlusion's picture is the wear it is multiplied by — `wear` times as strong. A deck's
+       paint is worn the same way with no picture of its own, and its wear has uv of its own (one picture over
+       the whole deck: tools/blender/ship.py) */
+    const worn = m.extras && m.extras.wear && m.occlusionTexture;
     if (m.occlusionTexture && !worn) o.aoMap = texture(g, m.occlusionTexture.index, false);
     if (m.emissiveFactor) {
       const e = m.emissiveFactor;
@@ -112,11 +114,14 @@ const GLB = (() => {
     const made = clear ? new THREE.MeshPhysicalNodeMaterial(o) : new THREE.MeshStandardNodeMaterial(o);
     if (worn) {
       const T = THREE.TSL;
-      const livery = T.texture(o.map);
-      const wear = T.texture(texture(g, m.occlusionTexture.index, false)).r.mul(m.extras.wear);
-      made.colorNode = T.vec4(livery.rgb.mul(wear), 1);
-      made.userData.livery = livery;
-      made.userData.own = o.map;
+      const livery = o.map ? T.texture(o.map) : null;
+      const wear = T.texture(texture(g, m.occlusionTexture.index, false), T.uv(m.occlusionTexture.texCoord || 0));
+      const paint = livery ? livery.rgb : T.vec3(o.color.r, o.color.g, o.color.b);
+      made.colorNode = T.vec4(paint.mul(wear.r.mul(m.extras.wear)), 1);
+      if (livery) {
+        made.userData.livery = livery;
+        made.userData.own = o.map;
+      }
     }
     return (g.mat[key] = made);
   }
@@ -132,6 +137,7 @@ const GLB = (() => {
     put('position', 'POSITION');
     put('normal', 'NORMAL');
     put('uv', 'TEXCOORD_0');
+    put('uv1', 'TEXCOORD_1');
     put('color', 'COLOR_0');
     put('tangent', 'TANGENT');
     if (prim.indices !== undefined) {
