@@ -41,8 +41,9 @@ came after their aircraft had set off (now the aircraft waits for its tractor �
 how one drives), the label of an aircraft gone below stayed, how one is brought up from the hangar was not
 plain ("an x-ray by the hangar's button, the deck cut away": built, key G), a few decorations in the hangar.
 Pushed 2026-12-28 when the user said so, with the next stage put off ("without the next stage for now"); none
-of 7.6 had been run in Docker then: the suite, Prettier, the preview (`101`–`107`) — the first PC's session was
-asked to.** The user plays
+of 7.6 had been run in Docker then. The first PC's session ran it on 2026-12-28: 88 of 89 passed (one test's
+own minute was 0.8 s short with the wait for the tractor), Prettier moved one line, the pictures all made; its
+findings are mended and pushed the same day.** The user plays
 from a checkout: nothing
 reaches them without a push, and a push only when asked.**
 
@@ -115,7 +116,7 @@ The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=16` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=17` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.

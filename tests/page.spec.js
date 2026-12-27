@@ -210,7 +210,8 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
   await expect(page.locator('#info')).toContainText('held');
   await page.keyboard.press('KeyH');
   expect((await of(k1))[0]).toBe('moving');
-  await page.evaluate(() => (__t.step(60), __t.render()));
+  /* (a minute and a little: it waited for its tractor before it first set off) */
+  await page.evaluate(() => (__t.step(90), __t.render()));
   expect(await of(k1)).toEqual(['parked', 'S221']);
 
   /* two ways that meet, and nobody held: the warning, then the collision — and the clock stops for it */
@@ -426,6 +427,8 @@ test("the handler: Q shows what it would do, E does it, and the end card sets it
 });
 
 test('V shows the deck in 3D — the same state and the same clicks — and V again the board', async ({ page }) => {
+  /* (drawn without a graphics card: over a minute when the other tests run beside it) */
+  test.setTimeout(4 * 60 * 1000);
   await open(page, 'noloop&seed=1&gl=webgl2');
   await page.click('#card-go');
   await expect(page.locator('#deck3d')).toBeHidden();

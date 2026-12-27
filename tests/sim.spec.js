@@ -589,7 +589,7 @@ test('a tractor drives curves it can drive, round what stands on deck, and leads
     a = way.at(0),
     b = way.at(1);
   expect(Math.hypot(a.x - from.x, a.y - from.y)).toBeLessThan(0.01);
-  expect(Math.hypot(b.x - to.x, b.y - to.y) + Math.abs(b.h - to.h) % (2 * Math.PI)).toBeLessThan(0.01);
+  expect(Math.hypot(b.x - to.x, b.y - to.y) + (Math.abs(b.h - to.h) % (2 * Math.PI))).toBeLessThan(0.01);
   let was = way.at(0);
   for (let f = 0.002; f <= 1; f += 0.002) {
     const p = way.at(f),

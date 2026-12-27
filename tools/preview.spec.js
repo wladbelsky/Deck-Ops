@@ -380,7 +380,7 @@ test('the deck in 3D: what moves — a launch, a landing, the teams at their wor
   await roll(1);
   const of = k => `(a => [a.x, a.y])(S.ac[S.crew.${k}.find(m => m.ac !== null && S.t > m.until).ac])`;
   await shot('104-deck3d-fuel', -40, 22, 34, of('fuel'));
-  await shot('105-deck3d-weapons', 140, 20, 34, of('arm'));
+  await shot('105-deck3d-weapons', -125, 24, 34, of('arm'));
   /* the deck cut away over the hangar; one that needs a tractor, waiting for it */
   await page.evaluate(() => ((__t.G.below = true), __t.render()));
   await shot('106-deck3d-hangar', 75, 40, 90, '[100, 2]');

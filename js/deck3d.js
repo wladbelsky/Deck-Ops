@@ -170,7 +170,7 @@ const DECK3D = (() => {
   /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its colour, how thick
      it is, for how long it lasts (s; set anew for each), and whether it gives light itself */
   const PUFF = { max: 700 },
-    STEAM = { life: 3, hex: 0xf2f5f7, a: 0.4 },
+    STEAM = { life: 3, hex: 0xf2f5f7, a: 0.27 },
     TYRES = { life: 2, hex: 0x9ea6ae, a: 0.32 },
     FIRE = { life: 1, hex: 0xff7a1a, a: 0.9, glow: 1 },
     SMOKE = { life: 5, hex: 0x19191b, a: 0.6 };
@@ -765,14 +765,18 @@ const DECK3D = (() => {
       }
       burner(p, a.state === 'stroke' || up >= 0 || away);
       if (a.state === 'stroke' && gdt) {
-        /* steam out of the track behind the shuttle, blown aft */
+        /* steam out of the track behind the shuttle, blown aft: all along what it has run since the last frame,
+           in puffs of every size (it read as a row of round balls) */
         const c = Math.cos(at.h),
-          s = Math.sin(at.h);
-        for (p.em = (p.em || 0) + 45 * gdt; p.em >= 1; p.em--) {
-          const d = 2 + 9 * rnd(),
-            z = at.z - s * d + rnd() - 0.5;
-          STEAM.life = 2 + 2 * rnd();
-          puff(at.x - c * d, 0.3, z, -3 - 3 * rnd(), 0.7 + rnd(), rnd() - 0.5, 0.6, 1.4, STEAM);
+          s = Math.sin(at.h),
+          ran = ((2 * DECK.cats[a.at].len * (now - a.t0)) / K.STROKE ** 2) * gdt;
+        for (p.em = (p.em || 0) + 90 * gdt; p.em >= 1; p.em--) {
+          const d = 1 + (6 + ran) * rnd(),
+            z = at.z - s * d + 1.6 * (rnd() - 0.5);
+          STEAM.life = 1.4 + 2.6 * rnd();
+          const up = 0.4 + 1.6 * rnd(),
+            r = 0.4 + 0.9 * rnd();
+          puff(at.x - c * d, 0.3, z, -1 - 6 * rnd(), up, rnd() - 0.5, r, 1 + 1.4 * rnd(), STEAM);
         }
       }
       if (a.state === 'rollout' && p.down !== a.t0) {
@@ -1190,9 +1194,17 @@ const DECK3D = (() => {
         [lerp(e.x, gx, 0.7) - nx, 0.05, lerp(e.y, gz, 0.7) - nz],
         [gx, 0.05, gz],
         [fx, HOSE[1], fz],
-      ].map(v => new THREE.Vector3(v[0], v[1], v[2]));
+      ].map(v => new THREE.Vector3(v[0], v[1], v[2])),
+      way = new THREE.CatmullRomCurve3(pts),
+      point = way.getPoint;
+    /* (a curve through these points dips under the deck before it rises: there it lies on it) */
+    way.getPoint = function (u, out) {
+      const v = point.call(this, u, out);
+      if (u > 1 / (pts.length - 1)) v.y = Math.max(v.y, 0.05);
+      return v;
+    };
     if (!rubber) rubber = new THREE.MeshStandardNodeMaterial({ color: 0x24211d, roughness: 0.85 });
-    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.05, 5), rubber);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(way, 48, 0.05, 5), rubber);
     m.castShadow = true;
     scene.add(m);
     return m;
@@ -1903,6 +1915,8 @@ const DECK3D = (() => {
     /* the time shown: a step of the rules behind, and on by as much of the next as has gone by */
     const part = still || !V || V.part === undefined ? 1 : clamp(V.part, 0, 1),
       t = S.t - SIM.DT * (1 - part);
+    /* (the clock has jumped with nothing drawn: the tractors are where the rules have them, not on their way) */
+    if (S === state && t - now > 2) for (const q of tugs) q.at = null;
     gdt = S === state ? clamp(t - now, 0, 1) : 0;
     now = clock.t = t;
     /* What moves by itself — the sea past the ship, wings, radars, limbs — goes by the game's clock while that
