@@ -6,11 +6,11 @@ landing area clear for the recoveries. A management puzzle about space and time,
 Reply to the user in Russian; code, docs and commits stay English. Remote: `github.com/wladbelsky/Deck-Ops` (personal
 git identity, set locally). **Commit and push only when the user asks.**
 
-**Status (2026-12-27): stages 0–3 are built and pushed. The user played stage 3, asked for one change (a plain
-order must replace the current one, not queue behind it — done) and for the next stage. Stage 4 — the air plan of
-a day: launches that come back and fly again, the stack, the tanker, the wind and the ship's course — is built in
-the working tree together with that change and waits for the user to play it (the user plays from a checkout on
-another PC: nothing reaches them without a push, and a push only when asked). Nothing after stage 4 is started.**
+**Status (2026-12-27): stages 0–4 are built and pushed (stage 4 and the order that replaces the current one:
+`d4516d5`). The user said "push, and start the next stage at once". Stage 5 — what goes wrong, dealt in by a
+difficulty number, with weather and night as rules — is built in the working tree and waits for the user to play
+it (the user plays from a checkout on another PC: nothing reaches them without a push, and a push only when
+asked). Nothing after stage 5 is started.**
 
 **What this is:** a video game, entertainment — not a simulation, a model or a tool for anything real. **Original work
 in its genre**: our own ship, squadrons, names and callsigns; nothing copied from an existing game.
@@ -51,8 +51,8 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/types.js` | `TYPES`: sizes, speeds, the room an aircraft takes (`foot`), its outline to draw |
 | `js/deck.js` | `DECK`: the deck's edge, the landing area, the graph of nodes and ways, the places, the catapults, the elevators |
 | `js/route.js` | `ROUTE`: ways over the graph, checked when begun; `meet` — where a way would run into one under way |
-| `js/sim.js` | `SIM`: the rules — `create`, `tick`, `order`, `cancel`, `hold`, `prefer`, `reach`, `preview`, `check`, `teamAt`, `tugsFree`, `keptFor`, `flown`, `away`, `wod`, `steer`, `delta`, `tank`, `tanker`, the score |
-| `js/scenario.js` | `SCENARIO.day(seed, n)`: the air plan of a day with 2–4 launches (the page's default); `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
+| `js/sim.js` | `SIM`: the rules — `create`, `tick`, `order`, `cancel`, `hold`, `prefer`, `reach`, `preview`, `check`, `teamAt`, `tugsFree`, `keptFor`, `flown`, `away`, `wod`, `steer`, `delta`, `tank`, `tanker`, `weather`, `nearFire`, the score |
+| `js/scenario.js` | `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; `window.__t` for the tests |
@@ -62,12 +62,12 @@ The first seven are **pure** (no DOM, no clock, no `Math.random`, no `Date` — 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=7`.
+change the user will look at. Current: `v=8`.
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
 
-## The rules as built (stages 1–4)
+## The rules as built (stages 1–5)
 - **Axes**: x from the stern (0) to the bow (333 m), y across (port negative, starboard positive), heading 0 looks at
   the bow, a positive turn is toward starboard. 1 unit = 1 m. The board shows the bow to the right, starboard down,
   the hangar as a strip of bays under the deck.
@@ -194,6 +194,47 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     away by itself and may not come back before 300 s are won back. The plan is dense — something flies most of
     the time — so it had to be the length of a leg, not a sum for the day (a sum was tried: it ran out in the
     middle of every recovery). On a 2-launch day it is rarely felt; on 3–4 a rest has to be planned.
+- **What goes wrong** (stage 5; `S.troubles = [{ kind, t, …, done }]`, looked at twice a second by `troubles(S)`;
+  none in the old shifts and at `hard` 0, where a day is exactly stage 4's). Every one is said on the radio, drawn
+  on the board and listed at the board's top left (`#trouble`) while it lasts:
+  - `cat { cat, for }` — **a catapult down** (`S.catDown[id]` = until): whoever is ready on it waits (`why: 'the
+    catapult is down'`) or is sent to another.
+  - `lift { lift, for }` — **an elevator out of order** (`S.lift[id].down`): it stays up; nobody is lowered or
+    brought up by it, and orders through it take another (`order.why: 'out of order'`).
+  - `dud { event, nth }` — **will not start**: the nth aircraft made ready for that launch is `dead` and down
+    (minor, 60 s, 'it will not start'). It blocks its catapult until a tractor has towed it to a parking place,
+    where the deck's repair team mends it.
+  - **A burst tyre** (a mark on a returning aircraft, `tyre`): it stops in the wires `dead`, cannot be moved for
+    `K.TYRE` = 40 s, then only by a tractor; down, minor. The landing area is foul meanwhile: the stack's wait (D)
+    is what saves the next landing.
+  - **A weapon that did not release** (`hung`, a mark too; 1 → 0): not below, and nobody works on it until a
+    weapons team has made it safe (`K.SAFE` = 45 s) — which it does only at an edge place (`spot`), not in the pack
+    or by a catapult.
+  - `fuel { ac }` — **emergency fuel**: one that is away comes in at once (150 s) with fuel for one pass
+    (`emerg`, fuel 2.5).
+  - `mob { for }` — **man overboard** (`S.mob` = until): no launch (`why: 'man overboard: no flying'`), and the
+    whole stack is pushed past the search, at the cost of the fuel it burns.
+  - `fire {}` — **a fire** starts at an aircraft that is being fuelled (`S.fire { ac, t0, left, spread }`, `burn`):
+    it is down (major). The deck's repair team is the crash crew: 30 s of work puts it out; with nobody coming it
+    burns out in 150 s. At `t0 + K.SPREAD` (40 s) whatever stands within `K.NEAR` = 16 m and is not already down
+    is scorched (down, minor) — so the neighbours are moved away. No team fuels, arms or mends inside the ring
+    (`SIM.nearFire`).
+  - `alert { ac, n, for }` — **an alert launch** in the middle of the plan: an event of its own (`alert: true`,
+    `back: null`, tab "A"), pilots at once, +100 each (`score.max` grows), missed 90 s after its window.
+  - `helo { place, for }` — **supplies by helicopter** (`S.helo`, an aircraft of its own: `TYPES.mh60`, `helo`,
+    not the player's to move): the deck is told 180 s before; it lands if its place (one on a bow catapult's
+    track) is free, stays `for` s, waits up to 180 s for it, else goes back ashore (`score.lost`, −100).
+  - **Weather** (`S.wx { night, sea, squalls: [{ from, to }] }`; `SIM.weather(S)` → `{ rain, night, sea, bolter,
+    work }`): rain, night and a pitching deck make more landings miss the wires (8 % + 6 + 4 + 4 a sea state) and
+    the deck's work slower (pumping, arming, repairs, walking, hooking up: −25 % rain, −20 % night). The bridge
+    panel says both numbers; the time line shows the squalls.
+  - `S.alarm` counts those that cannot wait (emergency fuel, man overboard, fire, alert): the page stops the clock
+    for each, as for a collision.
+  - **Dealing** (`SCENARIO.deal`): from a stream of its own, so the day is the same at every difficulty. `hard` 1:
+    catapult, elevator, no start, tyre, hung weapon; 2: + emergency fuel, helicopter, man overboard; 3: + fire,
+    alert. Each kind at most once a day, `hard + launches − 1` of them (one more at 3); squalls, night and the sea
+    by chance that grows with `hard`. The start card picks it ("nothing / a little / a lot / everything"; the page
+    opens with "a little"), `?hard=0…3`; `?night` makes any day a night shift, to look at.
 - **The shift of stage 2** (`SCENARIO.cycle`, `?shift=cycle`; the page tests about the deck use it): launch 1 (six on deck, three of them in the pack behind an
   aircraft that is not flying, window 1:00–5:00); six come back from 6:30, a minute apart — three of them are
   listed for launch 2, one of those with a major fault, another aircraft with a minor one; launch 2 (window
@@ -220,18 +261,21 @@ No local Node: everything runs in the Playwright Docker image.
   stack to wait for it; checked with `tools/play.js` on seeds 1–8: `first`, `cycle`, `day` and `day3` all clean,
   `day4` 86–100 % — a four-launch day is hard, and the balance is stage 6's work). Stage 4's own tests: the
   generator, an aircraft that comes back and flies again, a missed launch, the tanker, the stack's wait, the
-  wind and the sea room. In `deck([...])` a place given as a
+  wind and the sea room. Stage 5's: one test for every trouble, the weather, the dealing, and the bot on days of
+  two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; with `tools/play.js`,
+  seeds 1–6: `day` 85–100 %, `day3` 53–100 %, `day4` 42–99 % at `hard` 3 — the bot is not a good crisis
+  manager, and the balance is stage 6's work). In `deck([...])` a place given as a
   string is an aircraft with its pilot in it; one given as an object has nobody in it unless it says so. A test deck is made with `open: true` so that the shift does not end by
   itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the bot plays in the page; a
-  collision in three pictures). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q]` prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
   2026-12-26: coordinate with them). Look at `docker ps` before a run and wait while another Playwright container is
   up; one run at a time; hold runs when one of them announces a frame-time measurement.
 - Preview: `deck-ops` in `../.claude/launch.json` (`tools/serve.py`, port 8789). `?seed=N` picks the shift,
-  `?shift=first` the short one, `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`,
+  `?shift=first` the short one, `?events=2…4` the day's length, `?hard=0…3` how much goes wrong, `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`,
   `render()`, `at(x, y)` / `at('HANGAR')`, `ac(id)`).
 
 ## The 3D deck (stage 7) — what the user asked for
@@ -277,9 +321,13 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
    catapult) — it belongs with "What goes wrong".
 4. **The air plan and the sky** — built 2026-12-27: the generator of a day (2–4 launches that come back and fly
    again), the time line as the air plan, the stack by fuel state, the tanker, the stack's wait, wind over the
-   deck and the ship's course with its sea room, every event's own score. **Waits for the user to play it.**
+   deck and the ship's course with its sea room, every event's own score. Pushed 2026-12-27; the user asked for the next stage without a word on this one.
    Not done: the wind does not change during a day, and the landing order cannot be set by hand.
-5. **What goes wrong** — the list in `CONCEPT.md` §5, dealt in by a difficulty number; weather and night as rules.
+5. **What goes wrong** — built 2026-12-27: the ten of `CONCEPT.md` §5 (a catapult down, an elevator out, will
+   not start, a burst tyre, a hung weapon, emergency fuel, man overboard, a fire, an alert launch, supplies by
+   helicopter), dealt in by a difficulty number 0…3 chosen on the start card; rain, night and the sea as rules
+   (more bolters, slower work). **Waits for the user to play it.** Not done: the wind still does not change during
+   a day; jet blast behind a catapult (dropped: it could not be shown on this board — it belongs to the 3D deck).
 6. **The handler that plays by itself** — used for hints, for "Watch", and for the balance: thousands of seeded shifts
    without graphics, the difficulty curve tuned from them.
 7. **The deck in 3D, realistic** (see above) — the new ship at 1 unit = 1 m, the airframes, the launch and the
@@ -290,7 +338,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
 9. **The campaign** — the deployment's shifts, the debrief and the score, experience and delegation, saves.
 10. **Lessons** — the five lessons, hints from the handler.
 11. **Sound** — the deck, the catapult, the wire, the radio; music.
-12. **More to play** — helicopters and supplies by air, alert launches and surge days, more types in the air wing,
+12. **More to play** — helicopters as aircraft of the player's own, surge days, more types in the air wing,
     a second ship with another puzzle (a smaller deck with vertical landings).
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
 14. **The finish** — performance on both PCs, the app (PWA), a telephone, the README and a trailer; then, if wanted,

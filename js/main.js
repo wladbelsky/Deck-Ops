@@ -1,6 +1,7 @@
 'use strict';
 /* The game as it runs in the page: the clock that drives SIM, what is chosen and pointed at, the keys and the clicks.
-   ?seed=N picks the day, ?events=2…4 its length; ?shift=cycle is stage 2's shift and ?shift=first the short one of
+   ?seed=N picks the day, ?events=2…4 its length, ?hard=0…3 how much goes wrong (?night: a night shift whatever
+   the day has dealt); ?shift=cycle is stage 2's shift and ?shift=first the short one of
    stage 1; ?noloop leaves the clock to the tests (window.__t). */
 const GAME = (() => {
   const query = new URLSearchParams(location.search),
@@ -12,6 +13,8 @@ const GAME = (() => {
     seed: 1,
     /* launches in a day */
     events: Math.max(2, Math.min(4, Number(query.get('events')) || 2)),
+    /* how much goes wrong: 0 nothing … 3 everything */
+    hard: query.has('hard') ? clamp(Number(query.get('hard')) | 0, 0, 3) : 1,
     speed: 1,
     paused: true,
     /* the id of the chosen aircraft (of several: the last one); all that are chosen, in the order they were; what
@@ -39,11 +42,15 @@ const GAME = (() => {
   };
   let key = '',
     canvas,
-    crunches = 0;
+    crunches = 0,
+    alarms = 0;
 
   function shift(seed) {
     G.seed = seed;
-    G.S = SIM.create(SCENARIO[KIND](seed, G.events));
+    const sc = SCENARIO[KIND](seed, G.events, G.hard);
+    if (query.has('night') && sc.wind) sc.wx = { sea: 0, squalls: [], ...sc.wx, night: true };
+    G.S = SIM.create(sc);
+    alarms = 0;
     G.paused = true;
     G.sel = G.hover = null;
     G.group = [];
@@ -82,12 +89,20 @@ const GAME = (() => {
       G.paused = true;
       UI.flash('Collision on deck — the clock is stopped');
     }
+    /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
+    if (S.alarm > alarms) {
+      alarms = S.alarm;
+      G.paused = true;
+      const said = S.log.filter(l => l.tone === 'bad').pop();
+      UI.flash((said ? said.text.split(':')[0] : 'Trouble') + ' — the clock is stopped');
+    }
     if (S.over && !G.card) {
       G.card = 'end';
       UI.card('end', S, G);
     }
-    BOARD.draw(S, view());
-    UI.update(G);
+    const v = view();
+    BOARD.draw(S, v);
+    UI.update(G, v);
   }
 
   function step(sec) {
@@ -251,10 +266,12 @@ const GAME = (() => {
         if (li) choose(Number(li.dataset.id), e.shiftKey);
       });
     document.getElementById('card').addEventListener('click', e => {
-      const n = e.target.dataset && Number(e.target.dataset.events);
-      if (n) {
-        /* another length of day: the same seed, dealt again */
-        G.events = n;
+      const n = e.target.dataset && Number(e.target.dataset.events),
+        hard = e.target.dataset && e.target.dataset.hard;
+      if (n || hard !== undefined) {
+        /* another length of day, or more that goes wrong: the same seed, dealt again */
+        if (n) G.events = n;
+        else G.hard = Number(hard);
         shift(G.seed);
         UI.card('start', G.S, G);
         render();
@@ -283,7 +300,7 @@ const GAME = (() => {
           SIM.tick(G.S);
           owed -= SIM.DT;
           /* (a collision stops the clock at once, not a frame later) */
-          if (G.S.score.crunches > crunches) owed = 0;
+          if (G.S.score.crunches > crunches || G.S.alarm > alarms) owed = 0;
         }
       }
       render();

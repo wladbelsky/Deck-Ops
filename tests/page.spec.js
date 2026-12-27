@@ -240,7 +240,7 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
 test('a day: the bridge is asked for the wind, the air plan is on the time line, the card tells every launch', async ({
   page,
 }) => {
-  const errors = await open(page, 'noloop&seed=1');
+  const errors = await open(page, 'noloop&seed=1&hard=0');
   await expect(page.locator('#card-body')).toContainText('The air plan of a day');
   await expect(page.locator('#bridge')).toBeHidden();
   /* a longer day, dealt from the same seed */
@@ -298,5 +298,71 @@ test('a day: the bridge is asked for the wind, the air plan is on the time line,
   await expect(page.locator('#card-body table.events tr')).toHaveCount(3);
   await expect(page.locator('#card-body')).toContainText('launch: 1 on time');
   await expect(page.locator('#bridge')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('what goes wrong is chosen on the card, listed while it lasts, and stops the clock when it cannot wait', async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&seed=2');
+  /* "a little" is the day the page opens with; the same day is dealt again with more, or with nothing */
+  expect(await page.evaluate(() => [__t.G.hard, __t.G.S.troubles.length > 0 || !!__t.G.S.wx])).toEqual([1, true]);
+  await expect(page.locator('#card-body')).toContainText('will not start');
+  await page.click('#card-body [data-hard="0"]');
+  expect(await page.evaluate(() => [__t.G.S.troubles.length, __t.G.S.wx])).toEqual([0, null]);
+  await expect(page.locator('#card-body')).not.toContainText('will not start');
+  await page.click('#card-body [data-hard="3"]');
+  const dealt = await page.evaluate(() => __t.G.S.troubles.map(T => T.kind));
+  expect(dealt.length).toBeGreaterThan(2);
+  await expect(page.locator('#card-body')).toContainText('a fire, an alert launch');
+  await page.click('#card-body [data-hard="0"]');
+  await page.click('#card-go');
+  await expect(page.locator('#trouble')).toContainText('Next at the ramp');
+  /* a quiet day, with what goes wrong put in by hand: a catapult, an elevator, rain at night */
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    S.troubles.push(
+      { kind: 'cat', t: 2, cat: 'C2', for: 100, done: false },
+      { kind: 'lift', t: 2, lift: 'E3', for: 100, done: false }
+    );
+    S.wx = { night: true, sea: 1, squalls: [{ from: 0, to: 200 }] };
+    __t.G.paused = false;
+    __t.step(4);
+    __t.render();
+  });
+  await expect(page.locator('#trouble')).toContainText('CAT 2 DOWN');
+  await expect(page.locator('#trouble')).toContainText('ELEVATOR 3 OUT');
+  await expect(page.locator('#trouble')).toContainText('RAIN');
+  await expect(page.locator('#crew-list .lifts')).toContainText('EL 3 out');
+  await expect(page.locator('#bridge')).toContainText('Night · the deck moves · rain · the deck works at 55%');
+  await expect(page.locator('body')).toHaveClass(/night/);
+  expect(await page.evaluate(() => __t.G.paused), 'none of these stops the clock').toBe(false);
+  /* a man overboard does */
+  await page.evaluate(() => {
+    __t.G.S.troubles.push({ kind: 'mob', t: 5, for: 60, done: false });
+    __t.step(2);
+    __t.render();
+  });
+  expect(await page.evaluate(() => __t.G.paused)).toBe(true);
+  await expect(page.locator('#flash')).toContainText('MAN OVERBOARD — the clock is stopped');
+  await expect(page.locator('#trouble li.bad')).toContainText('no launch and no landing');
+  /* one that will not start says so in its line and when it is chosen */
+  const id = await page.evaluate(() => {
+    const S = __t.G.S;
+    S.troubles.push({ kind: 'dud', t: 0, event: 1, nth: 1, done: false });
+    for (const a of S.ac)
+      for (const cat of ['C1', 'C3', 'C4'])
+        if (a.event === 1 && SIM.check(S, a.id, cat).to === cat) {
+          SIM.order(S, a.id, cat);
+          __t.step(120);
+          __t.render();
+          return a.id;
+        }
+  });
+  expect(await page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].dead], id)).toEqual(['ready', true]);
+  await expect(page.locator('#trouble')).toContainText('NO START');
+  await page.click(`#launch-list li[data-id="${id}"]`);
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#info')).toContainText('It does not run: a tractor tows it');
   expect(errors).toEqual([]);
 });

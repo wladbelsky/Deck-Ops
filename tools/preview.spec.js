@@ -94,3 +94,60 @@ test('a collision in pictures', async ({ page }) => {
   await page.evaluate(() => (__t.step(30), __t.render()));
   await page.screenshot({ path: out('22-collision') });
 });
+
+test('what goes wrong, in pictures', async ({ page }) => {
+  await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1) + '&hard=3&events=3');
+  await page.addScriptTag({ content: 'const module = {};' });
+  await page.addScriptTag({ path: path.resolve(__dirname, '..', 'tests', 'support', 'bot.js') });
+  await page.screenshot({ path: out('30-card-everything') });
+  /* a day of its own: one of everything, at times that suit the pictures */
+  await page.evaluate(
+    seed => {
+      const sc = SCENARIO.day(seed, 2, 0),
+        back = sc.aircraft.filter(d => d.eta).sort((a, b) => a.eta - b.eta);
+      back[0].tyre = true;
+      back[2].hung = true;
+      sc.troubles = [
+        { kind: 'cat', t: 20, cat: 'C2', for: 200 },
+        { kind: 'dud', t: 0, event: 1, nth: 2 },
+        { kind: 'lift', t: 30, lift: 'E3', for: 240 },
+        { kind: 'fire', t: 560 },
+        { kind: 'helo', t: 700, place: 'B6', for: 150 },
+        { kind: 'mob', t: 760, for: 100 },
+        { kind: 'alert', t: 420, ac: [sc.aircraft.findIndex(d => d.at === 'S98')], n: 1, for: 300 },
+      ];
+      sc.wx = { night: true, sea: 1, squalls: [{ from: 380, to: 620 }] };
+      __t.G.S = SIM.create(sc);
+      __t.G.rev++;
+    },
+    Number(process.env.SEED || 1)
+  );
+  await page.click('#card-go');
+  const play = (sec, name) =>
+    page
+      .evaluate(sec => {
+        const S = __t.G.S,
+          n = Math.round(sec / SIM.DT);
+        for (let i = 0; i < n && !S.over; i++) {
+          if (i % 5 === 0) module.exports({ SIM, DECK }, S);
+          SIM.tick(S);
+        }
+        __t.G.paused = false;
+        __t.render();
+      }, sec)
+      .then(() => page.screenshot({ path: out(name) }));
+  await play(110, '31-catapult-down-no-start');
+  await play(296, '32-burst-tyre');
+  await play(34, '33-alert');
+  await play(120, '34-hung-weapon-rain');
+  for (let i = 0; i < 12; i++) {
+    /* (the fire starts when somebody is being fuelled: look for it) */
+    await play(10, '35-fire');
+    if (await page.evaluate(() => !!__t.G.S.fire)) break;
+  }
+  await play(12, '35-fire');
+  const t = await page.evaluate(() => __t.G.S.t);
+  await play(Math.max(5, 640 - t), '36-helicopter-due');
+  await play(75, '37-helicopter-down');
+  await play(60, '38-man-overboard');
+});

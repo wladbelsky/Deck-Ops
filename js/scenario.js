@@ -109,7 +109,96 @@ const SCENARIO = {
      after it; every launch comes back after the launch that follows it, is turned round and flies again two
      launches later. The last launch does not come back in this shift. One aircraft of every launch is the tanker
      for the recovery that follows that launch. The wind and the ship's course are the day's own. */
-  day(seed, n) {
+  /* What goes wrong on a day (stage 5), dealt by its difficulty `hard` (1…3) from a stream of its own — so that
+     the day itself is the same at every difficulty. → sc.troubles, sc.wx; tyres and weapons that did not release
+     are marked on the aircraft that bring them back. `lists[i]`: the aircraft of launch i + 1; `before`: those
+     in the air when the day begins. */
+  deal(sc, lists, before, hard) {
+    const o = { rs: (sc.seed | 0) * 104729 + hard * 31 + 7 },
+      r = n => Math.floor(chance(o) * n),
+      ev = sc.events,
+      E = ev.length,
+      index = d => sc.aircraft.indexOf(d),
+      /* recovery i: who comes back in it, and when it begins */
+      backs = [before].concat(lists.slice(0, E - 1)),
+      backAt = i => (i ? ev[i - 1].back : SCENARIO.FIRST),
+      kinds = ['cat', 'lift', 'dud', 'tyre', 'hung'].concat(
+        hard > 1 ? ['fuel', 'helo', 'mob'] : [],
+        hard > 2 ? ['fire', 'alert'] : []
+      ),
+      count = Math.min(kinds.length, hard + E - 1 + (hard > 2 ? 1 : 0)),
+      marked = [],
+      /* one that comes back, to bring something with it: → [aircraft, recovery] */
+      comer = () => {
+        for (;;) {
+          const i = r(E),
+            d = backs[i][r(backs[i].length)];
+          if (marked.includes(d)) continue;
+          marked.push(d);
+          return [d, i];
+        }
+      },
+      mark = (what, [d, i]) => {
+        if (i) d.sorties[i][what] = true;
+        else d[what] = true;
+      },
+      troubles = [];
+    for (let k = 0; k < count; k++) {
+      const kind = kinds.splice(r(kinds.length), 1)[0];
+      if (kind === 'cat')
+        troubles.push({
+          kind,
+          t: ev[r(E)].open - 30 + r(16) * 10,
+          cat: ['C1', 'C2', 'C1', 'C2', 'C3', 'C4'][r(6)],
+          for: 150 + r(4) * 30,
+        });
+      else if (kind === 'lift')
+        troubles.push({
+          kind,
+          t: 200 + r(Math.floor(ev[E - 2].back / 10)) * 10,
+          lift: 'E' + (1 + r(4)),
+          for: 180 + r(5) * 30,
+        });
+      else if (kind === 'dud') troubles.push({ kind, t: 0, event: 1 + r(E), nth: 1 + r(4) });
+      else if (kind === 'tyre') mark('tyre', comer());
+      else if (kind === 'hung') mark('hung', comer());
+      else if (kind === 'fuel') {
+        /* one of launch i, while launch i + 1 is going: not its tanker */
+        const i = 1 + r(E - 1),
+          pool = lists[i - 1].filter(d => !(d.tanker || []).includes(i));
+        troubles.push({ kind, t: ev[i].open + 20 + r(9) * 10, ac: index(pool[r(pool.length)]) });
+      } else if (kind === 'helo')
+        troubles.push({ kind, t: ev[1 + r(E - 1)].open - 60, place: ['B2', 'B6', 'B3', 'B7'][r(4)], for: 150 });
+      else if (kind === 'mob') troubles.push({ kind, t: ev[r(E)].open + 20 + r(7) * 10, for: 120 });
+      /* (while those who have come back are fuelled for their next launch) */
+      else if (kind === 'fire') troubles.push({ kind, t: backAt(r(E - 1)) + 200 + r(10) * 10 });
+      else if (kind === 'alert')
+        troubles.push({
+          kind,
+          t: backAt(r(E)) + 30 + r(10) * 10,
+          ac: sc.aircraft.filter(d => d.at === 'K1' || d.at === 'P108').map(index),
+          n: 2,
+          for: 300,
+        });
+    }
+    sc.troubles = troubles.sort((a, b) => a.t - b.t);
+    /* the weather: squalls of rain, the sea's state, a night shift */
+    const squalls = [],
+      wet = [0, 0.35, 0.6, 0.85][hard];
+    for (let k = 0; k < (hard > 2 ? 2 : 1); k++)
+      if (chance(o) < wet) {
+        const from = 120 + r(Math.floor((sc.limit - 600) / 30)) * 30;
+        squalls.push({ from, to: from + 180 + r(5) * 30 });
+      }
+    sc.wx = {
+      night: chance(o) < [0, 0, 0.35, 0.5][hard],
+      sea: hard > 2 ? 1 + r(2) : hard > 1 ? r(2) : 0,
+      squalls,
+    };
+    return sc;
+  },
+
+  day(seed, n, hard) {
     const E = Math.max(2, Math.min(4, n | 0 || 2)),
       o = { rs: (seed | 0) * 7919 + 43 },
       pickFrom = pool => pool.splice(Math.floor(chance(o) * pool.length), 1)[0],
@@ -195,9 +284,11 @@ const SCENARIO = {
       (d.tanker = d.tanker || []).push(ev);
     }
     const from = Math.floor(chance(o) * 36) * 10,
-      side = chance(o) < 0.5 ? -1 : 1;
-    return {
+      side = chance(o) < 0.5 ? -1 : 1,
+      H = Math.max(0, Math.min(3, hard | 0));
+    const sc = {
       seed: seed | 0,
+      hard: H,
       events,
       limit: (E > 1 ? events[E - 2].back : events[0].close) + 12 * 60,
       wind: {
@@ -210,5 +301,6 @@ const SCENARIO = {
       },
       aircraft,
     };
+    return H ? SCENARIO.deal(sc, lists, before, H) : sc;
   },
 };

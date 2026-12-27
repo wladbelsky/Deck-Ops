@@ -28,6 +28,11 @@ const BOARD = (() => {
     hangar: '#58c06c',
     /* a tractor */
     tug: '#f2f2ee',
+    /* the helicopter with supplies; the deck and the sea at night */
+    helo: '#d3dae1',
+    fire: '#ff9a3c',
+    nightDeck: '#272c32',
+    nightSea: '#060b11',
   };
   let cv,
     g,
@@ -119,16 +124,18 @@ const BOARD = (() => {
   }
 
   function drawDeck(S, V) {
-    g.fillStyle = COL.sea;
+    const night = SIM.weather(S).night,
+      deck = night ? COL.nightDeck : COL.deck;
+    g.fillStyle = night ? COL.nightSea : COL.sea;
     g.fillRect(0, 0, W, H);
     /* the elevators' platforms: those at the edge reach out over the water */
     for (const id in DECK.lifts) {
       const l = DECK.lifts[id];
-      g.fillStyle = COL.deck;
+      g.fillStyle = deck;
       g.fillRect(sx(l.x0), sy(l.y0), (l.x1 - l.x0) * k, (l.y1 - l.y0) * k);
     }
     path(DECK.outline);
-    g.fillStyle = COL.deck;
+    g.fillStyle = deck;
     g.fill();
     g.lineWidth = 1.5;
     g.strokeStyle = COL.edge;
@@ -177,9 +184,15 @@ const BOARD = (() => {
         g.fillStyle = '#141a20';
         g.fillRect(x, y, w, h);
       }
-      g.setLineDash(away ? [] : [3, 3]);
-      g.lineWidth = away ? 1.5 : 1;
-      g.strokeStyle = away ? COL.wait : 'rgba(201,206,211,0.4)';
+      /* out of order: it stays up, and takes nobody below */
+      const out = L.down > S.t;
+      if (out) {
+        g.fillStyle = 'rgba(236,95,85,0.16)';
+        g.fillRect(x, y, w, h);
+      }
+      g.setLineDash(away || out ? [] : [3, 3]);
+      g.lineWidth = away || out ? 1.5 : 1;
+      g.strokeStyle = out ? COL.bad : away ? COL.wait : 'rgba(201,206,211,0.4)';
       g.strokeRect(x, y, w, h);
       g.setLineDash([]);
       const text = {
@@ -190,11 +203,13 @@ const BOARD = (() => {
         load: l.name + ' below',
       };
       label(
-        text[L.phase],
+        out ? `${l.name} OUT ${clockText(Math.ceil(L.down - S.t))}` : text[L.phase],
         x + w / 2,
         l.y0 < 0 ? y + Math.max(7, k * 2) : y + h - Math.max(7, k * 2),
         Math.max(8, k * 2.2),
-        away ? COL.wait : COL.dim
+        out ? COL.bad : away ? COL.wait : COL.dim,
+        'center',
+        out
       );
     }
     const I = DECK.island;
@@ -209,7 +224,8 @@ const BOARD = (() => {
        while an aircraft is on it */
     for (const id in DECK.cats) {
       const c = DECK.cats[id],
-        busy = S.cat[id] > S.t,
+        down = S.catDown[id] > S.t,
+        busy = S.cat[id] > S.t || down,
         ux = Math.cos(c.h),
         uy = Math.sin(c.h),
         on = S.ac.some(a => a.at === id && (a.state === 'hookup' || a.state === 'ready' || a.state === 'stroke')),
@@ -219,7 +235,9 @@ const BOARD = (() => {
       path([c.x - 8 * ux, c.y - 8 * uy, c.ex, c.ey], true);
       g.lineWidth = Math.max(2, k * 0.7);
       g.strokeStyle = busy ? COL.bad : 'rgba(201,206,211,0.6)';
+      if (down) g.setLineDash([k * 2.5, k * 2]);
       g.stroke();
+      g.setLineDash([]);
       const bx = c.x - 11.5 * ux,
         by = c.y - 11.5 * uy;
       path([bx - 5.5 * -uy, by - 5.5 * ux, bx + 5.5 * -uy, by + 5.5 * ux], true);
@@ -228,11 +246,13 @@ const BOARD = (() => {
       g.stroke();
       g.lineWidth = 1;
       label(
-        'CAT ' + c.n,
-        sx(c.x + 14 * ux - side * off * uy),
-        sy(c.y + 14 * uy + side * off * ux),
+        'CAT ' + c.n + (down ? ' DOWN ' + clockText(Math.ceil(S.catDown[id] - S.t)) : ''),
+        sx(c.x + (down ? 20 : 14) * ux - side * off * uy),
+        sy(c.y + (down ? 20 : 14) * uy + side * off * ux),
         Math.max(8, k * 2.4),
-        busy ? COL.bad : COL.dim
+        busy ? COL.bad : COL.dim,
+        'center',
+        down
       );
     }
     label('LANDING AREA', sx(22), sy(DECK.LA.y(22) - 9), Math.max(8, k * 2.3), 'rgba(201,206,211,0.5)');
@@ -411,6 +431,7 @@ const BOARD = (() => {
   function drawAircraft(S, V) {
     const size = Math.max(9, k * 2.9),
       p = {},
+      work = SIM.weather(S).work,
       blink = Math.floor(V.clock * 3) % 2 === 0,
       warned = {},
       teams = {};
@@ -425,17 +446,38 @@ const BOARD = (() => {
         role = SIM.role(a),
         foul = V.landing && V.foul.includes(a),
         hot = warned[a.id] && blink;
+      /* by the fire: it blinks until it is taken away */
+      const scorch = !!S.fire && !a.burn && !air && a.state !== 'hangar' && SIM.nearFire(S, a) && blink,
+        red = foul || hot || a.down || a.hung > 0 || scorch;
+      if (a.helo) {
+        /* the rotor turns while it is on deck: that is the room it takes */
+        g.beginPath();
+        g.arc(sx(at.x), sy(at.y), TYPES.mh60.rotor * k, 0, TAU);
+        g.fillStyle = 'rgba(211,218,225,0.10)';
+        g.fill();
+        g.setLineDash([3, 3]);
+        g.lineWidth = 1;
+        g.strokeStyle = COL.helo;
+        g.stroke();
+        g.setLineDash([]);
+        for (let i = 0; i < 4; i++) {
+          const b = V.clock * 5 + (i * Math.PI) / 2;
+          path([at.x, at.y, at.x + Math.cos(b) * TYPES.mh60.rotor, at.y + Math.sin(b) * TYPES.mh60.rotor], true);
+          g.strokeStyle = 'rgba(211,218,225,0.55)';
+          g.stroke();
+        }
+      }
       shape(a.type, at.x, at.y, at.h, at.spread);
       g.globalAlpha = air ? 0.75 : a.state === 'lift' ? 0.45 : 1;
       g.fillStyle = COL[role];
       g.fill();
-      g.lineWidth = sel ? 3 : foul || hot || a.down ? 2.5 : 1;
-      g.strokeStyle = sel ? '#ffffff' : foul || hot || a.down ? COL.bad : COL.ink;
+      g.lineWidth = sel ? 3 : red ? 2.5 : 1;
+      g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : COL.ink;
       g.stroke();
       g.globalAlpha = 1;
       const ch = Math.cos(at.h),
         sh = Math.sin(at.h);
-      if (a.pilot && !air && a.state !== 'hangar') {
+      if (a.pilot && !air && a.state !== 'hangar' && !a.helo) {
         /* somebody sits in it */
         g.beginPath();
         g.arc(sx(at.x + 5.6 * ch), sy(at.y + 5.6 * sh), Math.max(1.6, k * 0.55), 0, TAU);
@@ -454,17 +496,28 @@ const BOARD = (() => {
         g.strokeStyle = COL.ink;
         g.stroke();
       }
-      label(String(a.modex), sx(at.x), sy(at.y), size, COL.ink, 'center', true);
+      label(a.helo ? 'HELO' : String(a.modex), sx(at.x), sy(at.y), size, COL.ink, 'center', true);
       const cx = sx(at.x),
         cy = sy(at.y) + size * 1.05,
         w = k * 8,
         small = size * 0.75;
       /* an order that waits says so on a catapult too: one that is to leave it does not launch */
       const cat = (a.state === 'hookup' || a.state === 'ready') && !a.order;
-      if (cat && a.state === 'hookup') bar(cx, cy, w, 1 - (a.until - S.t) / SIM.K.HOOKUP, COL.text);
+      if (a.helo) label(clockText(Math.ceil(S.helo.until - S.t)), cx, cy, small, COL.ink, 'center', true);
+      else if (a.burn) label('ON FIRE', cx, cy, small, COL.bad, 'center', true);
+      else if (a.state === 'trapped' && a.dead)
+        label('TYRE ' + clockText(Math.ceil(a.until - S.t)), cx, cy, small, COL.bad, 'center', true);
+      else if (cat && a.dead) label('NO START', cx, cy, small, COL.bad, 'center', true);
+      else if (a.hung > 0 && !air) {
+        /* a weapon that did not release: red until the red shirts have made it safe */
+        label('HUNG WEAPON', cx, cy, small, COL.bad, 'center', true);
+        if (a.hung < 1) bar(cx, cy + small, w, 1 - a.hung, COL.arm);
+      } else if (cat && a.state === 'hookup') bar(cx, cy, w, 1 - ((a.until - S.t) * work) / SIM.K.HOOKUP, COL.text);
       else if (cat) label(a.why ? 'HOLD' : 'READY', cx, cy, small, COL.ink, 'center', true);
-      else if (air) label(clockText(Math.ceil(at.left)), cx, sy(at.y) - k * 9, size, foul ? COL.bad : COL.text);
-      else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
+      else if (air) {
+        label(clockText(Math.ceil(at.left)), cx, sy(at.y) - k * 9, size, foul || a.emerg ? COL.bad : COL.text);
+        if (a.emerg) label('EMERGENCY FUEL', cx, sy(at.y) + k * 9, small, COL.bad, 'center', true);
+      } else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
       else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
         label(
           a.order.hold
@@ -522,6 +575,64 @@ const BOARD = (() => {
           g.stroke();
         }
       }
+    /* the fire: flames on the aircraft, and the ring inside which whatever stands is scorched */
+    if (S.fire) {
+      const f = S.ac[S.fire.ac],
+        x = sx(f.x),
+        y = sy(f.y),
+        left = S.fire.t0 + SIM.K.SPREAD - S.t,
+        r = (5 + Math.sin(V.clock * 9) * 0.8) * k,
+        glow = g.createRadialGradient(x, y, 0, x, y, r * 1.7);
+      glow.addColorStop(0, 'rgba(255,214,120,0.95)');
+      glow.addColorStop(0.45, 'rgba(255,140,50,0.7)');
+      glow.addColorStop(1, 'rgba(236,95,85,0)');
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(x, y, r * 1.7, 0, TAU);
+      g.fill();
+      g.beginPath();
+      g.arc(x, y, SIM.K.NEAR * k, 0, TAU);
+      g.setLineDash([5, 4]);
+      g.lineWidth = 1.5;
+      g.strokeStyle = COL.bad;
+      g.stroke();
+      g.setLineDash([]);
+      label(
+        left > 0 ? 'FIRE — clear this ring: ' + clockText(Math.ceil(left)) : 'FIRE',
+        x,
+        y - (SIM.K.NEAR + 2.5) * k,
+        size,
+        COL.bad,
+        'center',
+        true
+      );
+    }
+    /* where the helicopter is coming down, and when */
+    const Hc = S.helo;
+    if (Hc && Hc.told && Hc.state === 'due') {
+      const P = DECK.nodes[Hc.place],
+        late = S.t >= Hc.at;
+      g.beginPath();
+      g.arc(sx(P.x), sy(P.y), TYPES.mh60.rotor * k, 0, TAU);
+      g.fillStyle = late ? 'rgba(236,95,85,0.14)' : 'rgba(233,177,60,0.10)';
+      g.fill();
+      g.setLineDash([5, 4]);
+      g.lineWidth = 1.5;
+      g.strokeStyle = late ? COL.bad : COL.wait;
+      g.stroke();
+      g.setLineDash([]);
+      label(
+        late
+          ? 'HELO WAITS ' + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
+          : 'HELO ' + clockText(Math.ceil(Hc.at - S.t)),
+        sx(P.x),
+        sy(P.y) - (TYPES.mh60.rotor + 2) * k,
+        size * 0.85,
+        late ? COL.bad : COL.wait,
+        'center',
+        true
+      );
+    }
     /* collisions seen coming: the two, tied by a red line, and the seconds left */
     for (const w of S.warn) {
       const a = S.ac[w.a],
@@ -543,25 +654,24 @@ const BOARD = (() => {
     }
   }
 
-  function drawNotes(S, V) {
-    const n = V.next;
-    if (n) {
-      const left = n.eta - S.t,
-        x = sx(VIEW.x0 + 3),
-        y = sy(VIEW.y0 + 5),
-        size = Math.max(11, k * 3.2);
-      label(`Next at the ramp: ${n.modex} in ${clockText(Math.ceil(left))}`, x, y, size, COL.text, 'left');
-      if (V.landing)
-        label(
-          V.foul.length ? 'FOUL DECK — ' + V.foul.map(a => a.modex).join(', ') : 'CLEAR DECK',
-          x,
-          y + size * 1.5,
-          size,
-          V.foul.length ? COL.bad : COL.ok,
-          'left',
-          true
-        );
+  /* rain: streaks across the whole board */
+  function drawRain(V) {
+    g.beginPath();
+    for (let i = 0; i < 150; i++) {
+      const u = (i * 0.6180339887) % 1,
+        v = (i * 0.7548776662 + V.clock * (0.9 + (i % 5) * 0.09)) % 1,
+        x = u * (W + 80) - 20 - v * 46,
+        y = v * (H + 40) - 20;
+      g.moveTo(x, y);
+      g.lineTo(x - 5, y + 15);
     }
+    g.lineWidth = 1;
+    g.strokeStyle = 'rgba(170,200,230,0.25)';
+    g.stroke();
+  }
+
+  /* (the next landing and what is wrong right now are written by the page, at the board's top left) */
+  function drawNotes(S) {
     const size = Math.max(10, k * 2.6),
       x = sx(VIEW.x0 + 3);
     let y = sy(28);
@@ -570,6 +680,7 @@ const BOARD = (() => {
       ['recover', 'coming back'],
       ['spare', 'spare'],
       ['stay', 'not flying'],
+      ...(S.helo ? [['helo', 'helicopter']] : []),
       ['fuel', 'fuel crew'],
       ['arm', 'weapons crew'],
       ['fix', 'repair crew'],
@@ -605,7 +716,8 @@ const BOARD = (() => {
       drawPlaces(S, V);
       drawWays(S, V);
       drawAircraft(S, V);
-      drawNotes(S, V);
+      if (SIM.weather(S).rain) drawRain(V);
+      drawNotes(S);
     },
     /* what is at a point of the canvas (CSS pixels from its corner): { ac: id }, { place: id | 'HANGAR' } or null */
     pick(S, px, py) {

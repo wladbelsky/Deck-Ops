@@ -1,5 +1,5 @@
 // The tests' bot plays a shift without a page and prints what happened:
-// node tools/play.js [seed] [day|day3|day4|cycle|first] [verbose | q: the score only]
+// node tools/play.js [seed] [day|day3|day4|cycle|first] [v: verbose | q: the score only | -] [difficulty 0…3]
 const load = require('../tests/support/pure'),
   bot = require('../tests/support/bot');
 const G = load(),
@@ -7,7 +7,9 @@ const G = load(),
   seed = Number(process.argv[2] || 1),
   verbose = process.argv[4],
   kind = process.argv[3] || 'day',
-  S = SIM.create(/^day/.test(kind) ? SCENARIO.day(seed, Number(kind[3]) || 2) : SCENARIO[kind](seed));
+  S = SIM.create(
+    /^day/.test(kind) ? SCENARIO.day(seed, Number(kind[3]) || 2, Number(process.argv[5] || 0)) : SCENARIO[kind](seed)
+  );
 let last = null;
 for (let i = 0; !S.over; i++) {
   if (i % 5 === 0) bot(G, S);
@@ -28,6 +30,13 @@ for (let i = 0; !S.over; i++) {
         .join(' ')
     );
 }
+if (S.troubles.length || S.wx)
+  console.log(
+    'dealt:',
+    S.troubles.map(T => T.kind + (T.t ? '@' + G.clockText(T.t) : '')).join(' '),
+    S.ac.filter(a => a.hung || a.dead).length,
+    JSON.stringify(S.wx)
+  );
 console.log(G.clockText(S.t), JSON.stringify(S.score));
 for (const ev of S.events) console.log('launch', ev.n, JSON.stringify(ev.score));
 for (const n in S.recs) console.log('recovery', n, JSON.stringify(S.recs[n]));

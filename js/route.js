@@ -32,7 +32,7 @@ const ROUTE = (() => {
   const TRAP = TYPES.foot('fa18e', DECK.nodes.T.x, DECK.nodes.T.y, DECK.nodes.T.h, 1);
   /* m/s along a way: tail first behind a tractor, towed nose first, or under its own power */
   const speed = (me, rev) =>
-    rev ? TYPES[me.type].tow : me.pilot === false ? TYPES[me.type].pull : TYPES[me.type].taxi;
+    rev ? TYPES[me.type].tow : me.pilot === false || me.dead ? TYPES[me.type].pull : TYPES[me.type].taxi;
   const DECKED = { parked: 1, moving: 1, hookup: 1, ready: 1, stroke: 1, rollout: 1, trapped: 1 };
   const onDeck = a => DECKED[a.state] === 1;
 
@@ -282,7 +282,7 @@ const ROUTE = (() => {
     if (best.last)
       segs.push({ k: 'turn', x: P.x, y: P.y, h0: best.st.h, d: best.last, n: P.id, dur: Math.abs(best.last) / T.turn });
     let total = 0,
-      tug = me.pilot === false;
+      tug = me.pilot === false || !!me.dead;
     for (const s of segs) {
       total += s.dur;
       if (s.rev) tug = true;
@@ -294,7 +294,7 @@ const ROUTE = (() => {
   const ideals = new Map();
   function ideal(S, me, to) {
     if (!me.at) return Infinity;
-    const key = me.type + '|' + me.at + '|' + to + (me.pilot === false ? '|towed' : '');
+    const key = me.type + '|' + me.at + '|' + to + (me.pilot === false || me.dead ? '|towed' : '');
     if (!ideals.has(key)) {
       const mv = arrive(S, me, search(S, me, { free: true }), to, { free: true });
       ideals.set(key, mv ? mv.total : Infinity);

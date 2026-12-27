@@ -56,7 +56,7 @@ const SIM = (() => {
     /* m/s a team walks across the deck */
     WALK: 3,
     /* s of work: a fault the deck crew can mend, one that needs the hangar, a collision's damage (the hangar too) */
-    FIX: { minor: 90, major: 150, crunch: 200 },
+    FIX: { minor: 90, major: 150, crunch: 200, start: 60 },
     /* tractors: one for every aircraft that is towed or pushed back; s before a window opens the pilots man up */
     TUGS: 3,
     MANUP: 300,
@@ -81,6 +81,27 @@ const SIM = (() => {
     CROSS: 8,
     REGAIN: 8,
     ROOM: 300,
+    /* what goes wrong (stage 5). s the red shirts need to make safe a weapon that did not release; s before an
+       aircraft with a burst tyre can be towed out of the wires; from the call to the ramp for one with emergency
+       fuel, and the fuel it has */
+    SAFE: 45,
+    TYRE: 40,
+    EMERG: 150,
+    LOW: 2.5,
+    /* a fire: s of work to put it out; s after which whatever stands within NEAR m of it is scorched; s it burns
+       if nobody comes */
+    FIRE: 30,
+    SPREAD: 40,
+    NEAR: 16,
+    BURNOUT: 150,
+    /* the helicopter with supplies: s before it comes that the deck is told; s it waits for its place */
+    HELOWARN: 180,
+    HELOWAIT: 180,
+    /* s after an alert launch's time in which it is late but not missed */
+    ALERT: 90,
+    /* the weather: what rain, night and each step of the sea's state add to the share of landings that miss the
+       wires, and what rain and night take off the speed of all work on deck */
+    WX: { rain: [0.06, 0.25], night: [0.04, 0.2], sea: 0.04 },
     /* the teams: purple shirts (fuel), red (weapons), green (repairs on deck), and the hangar's own */
     CREW: { fuel: 2, arm: 2, fix: 1, hangar: 1 },
   };
@@ -94,7 +115,17 @@ const SIM = (() => {
   /* what an aircraft is to the plan right now: 'recover' (coming back), 'launch' (listed for a launch), 'spare',
      'stay' */
   const role = a =>
-    AIR[a.state] ? 'recover' : a.event ? 'launch' : a.spare ? 'spare' : a.rec >= 0 ? 'recover' : 'stay';
+    a.helo
+      ? 'helo'
+      : AIR[a.state]
+        ? 'recover'
+        : a.event
+          ? 'launch'
+          : a.spare
+            ? 'spare'
+            : a.rec >= 0
+              ? 'recover'
+              : 'stay';
   const fit = a => !a.down && a.fuel >= K.FULL - 1e-6 && a.arm >= 1 - 1e-6;
   const kindAt = a => (a.at ? DECK.nodes[a.at].kind : null);
 
@@ -156,6 +187,19 @@ const SIM = (() => {
         ? { h: sc.wind.base, base: sc.wind.base, fox: false, room: sc.wind.room, max: sc.wind.room, lock: false }
         : null,
       wind: sc.wind ? { from: sc.wind.from, kt: sc.wind.kt } : null,
+      /* what goes wrong, in the order it is dealt: [{ kind, t, … , done }] (see `troubles`); the weather: { night,
+         sea: 0…2, squalls: [{ from, to }] } or null; catapults that are down: id → until; the fire: { ac, t0, left,
+         spread } or null; man overboard: no flying until; the helicopter with supplies: { ac, place, at, until,
+         state: 'due' | 'down' | 'gone', told, late } or null; `alarm` counts what the page stops the clock for */
+      troubles: (sc.troubles || []).map(d => ({ ...d, done: false })),
+      wx: sc.wx
+        ? { night: !!sc.wx.night, sea: sc.wx.sea | 0, squalls: (sc.wx.squalls || []).map(q => ({ ...q })) }
+        : null,
+      catDown: {},
+      fire: null,
+      mob: 0,
+      helo: null,
+      alarm: 0,
       /* the event the deck works for now */
       plan: events[0],
       limit: sc.limit || K.LIMIT,
@@ -182,13 +226,17 @@ const SIM = (() => {
         scrub: 0,
         tanked: 0,
         deltas: 0,
+        /* supplies that went back ashore; aircraft scorched by a fire */
+        lost: 0,
+        scorched: 0,
         points: 0,
         max: 0,
       },
       over: false,
     };
     for (const id in DECK.cats) S.cat[id] = 0;
-    for (const id in DECK.lifts) S.lift[id] = { id, phase: 'idle', until: 0, ac: null };
+    /* (`down`: out of order until then) */
+    for (const id in DECK.lifts) S.lift[id] = { id, phase: 'idle', until: 0, ac: null, down: 0 };
     /* a team: the aircraft it works on (or walks to), when the work begins, and where it is — on its way from
        (fx, fy) to (x, y) between t0 and t1; the hangar's team has no place on deck */
     for (const kind in K.CREW) {
@@ -239,6 +287,16 @@ const SIM = (() => {
         /* null, or { kind: 'minor' | 'major', left: s of work, what } */
         down: null,
         gripe: d.gripe || null,
+        /* what else it comes back with: a tyre that bursts in the wires, a weapon that did not release; `hung`: 1 →
+           0 as that weapon is made safe; `dead`: it does not run and is towed; `emerg`: it came in on emergency
+           fuel; `burn`: it is on fire; `helo`: the helicopter, not ours to move */
+        tyre: !!d.tyre,
+        hang: !!d.hung,
+        hung: 0,
+        dead: false,
+        emerg: false,
+        burn: false,
+        helo: false,
         /* served before the others */
         first: false,
         eta: d.eta || 0,
@@ -253,6 +311,15 @@ const SIM = (() => {
       S.ac.push(a);
       for (const n of d.tanker || []) events[n - 1].tanker = i;
     });
+    const sup = S.troubles.find(T => T.kind === 'helo');
+    if (sup) {
+      const h = { ...S.ac[0], id: S.ac.length, modex: 610 + (S.rs & 7), type: 'mh60', group: 'helo', helo: true };
+      Object.assign(h, { event: 0, plan: null, rec: -1, sorties: null, spare: false, state: 'airborne', at: null });
+      Object.assign(h, { pilot: true, bay: -1, fuel: K.TANK, arm: 1, gripe: null, tyre: false, hang: false, eta: 0 });
+      h.queue = [];
+      S.ac.push(h);
+      S.helo = { ac: h.id, place: sup.place, at: sup.t, until: 0, state: 'due', told: false, late: false };
+    }
     /* a launch for every listing, a landing for everybody who comes back */
     let all = 0;
     for (const a of S.ac) {
@@ -373,7 +440,7 @@ const SIM = (() => {
       /* it had not left its catapult yet: it is hooked up again */
       if (kindAt(a) === 'cat') {
         a.state = 'hookup';
-        a.until = S.t + K.HOOKUP;
+        a.until = S.t + K.HOOKUP / weather(S).work;
         a.spread = 1;
       }
     } else if (seg.k === 'turn') {
@@ -438,7 +505,7 @@ const SIM = (() => {
     if (a.state !== 'moving') {
       const seen = ROUTE.search(S, a);
       for (const id in S.lift) {
-        if (!free(S, id, a)) continue;
+        if (!free(S, id, a) || S.lift[id].down) continue;
         const mv = ROUTE.arrive(S, a, seen, id);
         if (mv && mv.total < bt) {
           bt = mv.total;
@@ -450,7 +517,8 @@ const SIM = (() => {
     const from = a.state === 'moving' ? DECK.nodes[a.move.to] : a;
     for (const id in S.lift) {
       const N = DECK.nodes[id],
-        d = Math.hypot(N.x - from.x, N.y - from.y) + (S.lift[id].phase !== 'idle' ? 60 : 0);
+        d =
+          Math.hypot(N.x - from.x, N.y - from.y) + (S.lift[id].phase !== 'idle' ? 60 : 0) + (S.lift[id].down ? 500 : 0);
       if (d < bt) {
         bt = d;
         best = id;
@@ -465,7 +533,8 @@ const SIM = (() => {
     for (const id in S.lift) {
       const t =
         ROUTE.ideal(S, { type: a.type, at: id, h: DECK.nodes[id].h, pilot: a.pilot }, to) +
-        (free(S, id, a) ? 0 : K.LIFT * 2 + K.STOW);
+        (free(S, id, a) ? 0 : K.LIFT * 2 + K.STOW) +
+        (S.lift[id].down ? S.lift[id].down - S.t : 0);
       if (t < bt) {
         bt = t;
         best = id;
@@ -477,6 +546,10 @@ const SIM = (() => {
   function lower(S, a) {
     const L = S.lift[a.at];
     if (!L || L.phase !== 'idle') return false;
+    if (L.down) {
+      a.why = 'the elevator is out of order';
+      return false;
+    }
     if (!room(S)) {
       a.why = 'the hangar is full';
       return false;
@@ -499,6 +572,10 @@ const SIM = (() => {
     }
     if (L.phase !== 'idle' || !free(S, L.id, a)) {
       a.order.why = 'occupied';
+      return false;
+    }
+    if (L.down) {
+      a.order.why = 'out of order';
       return false;
     }
     L.phase = 'lower';
@@ -573,7 +650,7 @@ const SIM = (() => {
 
   /* try to start what an aircraft was told to do; false: it waits (a.order.why says for what) */
   function attempt(S, a) {
-    if (!a.order || a.order.hold) return false;
+    if (!a.order || a.order.hold || a.burn) return false;
     if (a.state === 'hangar') return call(S, a);
     if (a.state !== 'parked' && a.state !== 'hookup' && a.state !== 'ready') return false;
     /* (it stands there already: nothing to do — and never by way of the place behind the catapult) */
@@ -593,6 +670,11 @@ const SIM = (() => {
   /* --- commands --- */
   function strike(S, a) {
     if (a.state === 'hangar') return { ok: false, why: 'it is in the hangar already' };
+    if (a.hung > 0 || a.hang) {
+      /* (asked while it was still in the air: it stays where it lands) */
+      a.after = null;
+      return { ok: false, why: 'it carries a weapon that did not release: made safe at the edge first' };
+    }
     if (!room(S)) return { ok: false, why: 'the hangar is full' };
     if (!onDeck(a) || a.state === 'rollout' || a.state === 'trapped') {
       a.after = 'HANGAR';
@@ -610,7 +692,7 @@ const SIM = (() => {
         );
       return { ok: true };
     }
-    if (kindAt(a) === 'lift') {
+    if (kindAt(a) === 'lift' && !S.lift[a.at].down) {
       a.order = null;
       lower(S, a);
       return { ok: true };
@@ -631,7 +713,9 @@ const SIM = (() => {
   function order(S, id, to, opt) {
     const a = S.ac[id];
     if (!a) return { ok: false, why: 'no such aircraft' };
+    if (a.helo) return { ok: false, why: 'the helicopter is not yours to move' };
     if (GONE[a.state]) return { ok: false, why: 'gone' };
+    if (a.burn) return { ok: false, why: 'it is on fire' };
     const P = DECK.nodes[to];
     if (to !== 'HANGAR' && (!P || !P.place || P.kind === 'trap')) return { ok: false, why: 'no such place' };
     if (opt && opt.then && !(idle(a) && !a.queue.length)) {
@@ -690,7 +774,7 @@ const SIM = (() => {
      → true if it is held now */
   function hold(S, id) {
     const a = S.ac[id];
-    if (!a) return false;
+    if (!a || a.helo) return false;
     if (a.state === 'moving') {
       /* where it was going in the end: the catapult, not the place behind it where it would have waited */
       const to = a.order ? a.order.to : a.move.to;
@@ -794,9 +878,19 @@ const SIM = (() => {
 
   /* --- the crews --- */
   const served = a => a.state === 'parked' && SERVED[kindAt(a)] === 1;
-  function wants(a, kind) {
+  /* is it too near the fire for anybody to work on it */
+  const nearFire = (S, a) => {
+    if (!S.fire) return false;
+    const f = S.ac[S.fire.ac];
+    return Math.hypot(a.x - f.x, a.y - f.y) <= K.NEAR;
+  };
+  function wants(S, a, kind) {
     if (kind === 'hangar') return a.state === 'hangar' && !!a.down;
-    if (!served(a)) return false;
+    /* one that burns: the crash crew (the deck's repair team) and nobody else, wherever it stands */
+    if (a.burn) return kind === 'fix';
+    /* a weapon that did not release: the red shirts make it safe, at the edge only, before anybody else comes */
+    if (a.hung > 0) return kind === 'arm' && a.state === 'parked' && kindAt(a) === 'spot' && !nearFire(S, a);
+    if (!served(a) || nearFire(S, a)) return false;
     if (kind === 'fix') return !!a.down && a.down.kind === 'minor';
     if (!(a.event || a.spare) || (a.down && a.down.kind === 'major')) return false;
     return kind === 'fuel' ? a.fuel < K.FULL - 1e-6 : a.arm < 1 - 1e-6;
@@ -831,20 +925,21 @@ const SIM = (() => {
       post = POST[kind];
     team.x = a.x + post[0] * c - post[1] * n;
     team.y = a.y + post[0] * n + post[1] * c;
-    team.t1 = S.t + Math.hypot(team.x - team.fx, team.y - team.fy) / K.WALK;
+    team.t1 = S.t + Math.hypot(team.x - team.fx, team.y - team.fy) / (K.WALK * weather(S).work);
     team.until = team.t1 + K.RIG;
   }
   function crews(S) {
+    const work = weather(S).work;
     for (const kind in S.crew) {
       const teams = S.crew[kind];
       /* whoever has lost its aircraft is free where it stands */
-      for (const team of teams) if (team.ac !== null && !wants(S.ac[team.ac], kind)) send(S, kind, team, null);
+      for (const team of teams) if (team.ac !== null && !wants(S, S.ac[team.ac], kind)) send(S, kind, team, null);
       /* the aircraft that wait: what the player put first, then by the launch they fly in, then as they stand in
          the list — each gets the free team that is nearest to it */
       if (teams.some(t => t.ac === null)) {
         const busy = teams.map(t => t.ac),
-          rank = o => (o.first ? 0 : 100) + (o.event || 50),
-          waiting = S.ac.filter(o => !busy.includes(o.id) && wants(o, kind)).sort((a, b) => rank(a) - rank(b));
+          rank = o => (o.burn || o.hung > 0 ? -100 : 0) + (o.first ? 0 : 100) + (o.event || 50),
+          waiting = S.ac.filter(o => !busy.includes(o.id) && wants(S, o, kind)).sort((a, b) => rank(a) - rank(b));
         for (const a of waiting) {
           let best = null,
             bd = Infinity;
@@ -863,13 +958,24 @@ const SIM = (() => {
       }
       for (const team of teams) {
         if (team.ac === null || S.t < team.until) continue;
-        const a = S.ac[team.ac];
-        if (kind === 'fuel') a.fuel = Math.min(K.FULL, a.fuel + K.PUMP * DT);
-        else if (kind === 'arm') a.arm = Math.min(1, a.arm + DT / K.ARM);
+        const a = S.ac[team.ac],
+          rate = kind === 'hangar' ? 1 : work;
+        if (a.burn) {
+          S.fire.left -= DT;
+          if (S.fire.left <= 0) out(S);
+        } else if (kind === 'fuel') a.fuel = Math.min(K.FULL, a.fuel + K.PUMP * DT * rate);
+        else if (kind === 'arm' && a.hung > 0) {
+          a.hung -= (DT / K.SAFE) * rate;
+          if (a.hung <= 0) {
+            a.hung = 0;
+            say(S, `${a.modex} is safe: its weapon is off`, 'ok');
+          }
+        } else if (kind === 'arm') a.arm = Math.min(1, a.arm + (DT / K.ARM) * rate);
         else {
-          a.down.left -= DT;
+          a.down.left -= DT * rate;
           if (a.down.left <= 0) {
             a.down = null;
+            a.dead = false;
             say(S, `${a.modex} is up again`, 'ok');
           }
         }
@@ -884,10 +990,10 @@ const SIM = (() => {
     let any = false;
     for (const ev of S.events) {
       if (S.t < ev.open - K.MANUP) continue;
-      any = true;
+      if (!ev.alert) any = true;
       if (S.manned[ev.n]) continue;
       S.manned[ev.n] = 1;
-      if (S.t > 0 && S.ac.some(a => a.event === ev.n && !a.pilot && !GONE[a.state]))
+      if (S.t > 0 && !ev.alert && S.ac.some(a => a.event === ev.n && !a.pilot && !GONE[a.state]))
         say(S, `Pilots are manning up for launch ${ev.n}`);
     }
     for (const a of S.ac)
@@ -952,6 +1058,17 @@ const SIM = (() => {
     a.state = 'inbound';
   }
   function decide(S, a) {
+    if (S.mob > S.t) {
+      /* nobody lands during the search: the whole stack comes that much later, and burns fuel for it */
+      const need = S.mob - S.t + 1;
+      for (const o of S.ac) {
+        if (o.state !== 'inbound') continue;
+        o.eta += need;
+        o.fuel = Math.max(0.3, o.fuel - (need / K.DELTA) * K.HOLD);
+      }
+      say(S, `The stack waits for the search: ${a.modex} at the ramp at ${clockText(a.eta)}`, 'warn');
+      return;
+    }
     if (!wod(S).ok) {
       S.score.waveoffs++;
       recOf(S, a).waveoffs++;
@@ -1012,13 +1129,15 @@ const SIM = (() => {
         if (a.pilot && a.rec >= 0 && !a.event && !a.spare) a.pilot = false;
         if (DECK.nodes[to].kind === 'cat') {
           a.state = 'hookup';
-          a.until = S.t + K.HOOKUP;
+          a.until = S.t + K.HOOKUP / weather(S).work;
           a.spread = 1;
         } else a.state = 'parked';
         break;
       }
       case 'hookup':
-        if (S.t >= a.until) a.state = 'ready';
+        if (S.t < a.until) break;
+        a.state = 'ready';
+        dud(S, a);
         break;
       case 'ready': {
         if (a.order) break;
@@ -1033,6 +1152,14 @@ const SIM = (() => {
         const ev = S.events[a.event - 1];
         if (S.t < ev.open) {
           a.why = 'waiting for the launch time';
+          break;
+        }
+        if (S.mob > S.t) {
+          a.why = 'man overboard: no flying';
+          break;
+        }
+        if (S.catDown[a.at] > S.t) {
+          a.why = 'the catapult is down';
           break;
         }
         if (!wod(S).ok) {
@@ -1068,6 +1195,7 @@ const SIM = (() => {
           S.cat[a.at] = S.t + K.RESET;
           const late = a.t0 > S.events[a.event - 1].close;
           say(S, `${a.modex} airborne off catapult ${cat.n}` + (late ? ' (late)' : ''), 'ok');
+          a.emerg = false;
           a.state = 'airborne';
           a.at = null;
         }
@@ -1081,7 +1209,7 @@ const SIM = (() => {
         a.fuel -= K.BURN * DT;
         if (S.t < a.eta) break;
         /* (once an aircraft at most: a diversion is never the dice's doing alone) */
-        if (!a.bolted && chance(S) < K.BOLTER) {
+        if (!a.bolted && chance(S) < weather(S).bolter) {
           a.bolted = 1;
           S.score.bolters++;
           recOf(S, a).bolters++;
@@ -1116,6 +1244,23 @@ const SIM = (() => {
             const how = a.down.kind === 'major' ? 'it needs the hangar' : 'the deck crew can mend it';
             say(S, `${a.modex} is down: ${a.down.what} — ${how}`, 'warn');
           }
+          if (a.tyre) {
+            /* it stands in the wires until a tractor can take it, and does not run */
+            a.tyre = false;
+            a.dead = true;
+            a.until = S.t + K.TYRE;
+            if (!a.down) a.down = { kind: 'minor', left: K.FIX.minor, what: 'a burst tyre' };
+            say(
+              S,
+              `${a.modex} has burst a tyre in the wires: ${clockText(K.TYRE)} before a tractor can tow it clear`,
+              'bad'
+            );
+          }
+          if (a.hang) {
+            a.hang = false;
+            a.hung = 1;
+            say(S, `${a.modex} is back with a weapon that did not release: park it at the edge — not below`, 'bad');
+          }
         }
         break;
       }
@@ -1142,7 +1287,8 @@ const SIM = (() => {
       50 * c.waveoffs -
       250 * c.diverts -
       200 * c.crunches -
-      100 * c.missed;
+      100 * c.missed -
+      100 * c.lost;
     return c;
   }
 
@@ -1169,6 +1315,7 @@ const SIM = (() => {
   function finished(S) {
     if (S.t >= S.limit) return true;
     if (S.open) return false;
+    if (S.fire || S.mob) return false;
     for (const ev of S.events) if (S.t <= ev.close && S.ac.some(a => a.event === ev.n && !flown(a))) return false;
     for (const id in S.lift) if (S.lift[id].phase !== 'idle') return false;
     for (const a of S.ac) {
@@ -1194,6 +1341,17 @@ const SIM = (() => {
   const away = (S, a) => a.state === 'airborne' && a.rec > 0 && a.rec === a.flew && !S.events[a.rec - 1].called;
   /* An event's aircraft are called into the stack: the one with the least fuel first, the tanker last, a minute
      apart from the event's time on. Whoever has not flown an event when it ends has missed it. */
+  /* what an aircraft comes back with from the sortie it is on */
+  function home(S, a) {
+    const so = (a.sorties && a.sorties[a.rec]) || {};
+    a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
+    a.arm = 0;
+    a.gripe = so.gripe || null;
+    a.tyre = !!so.tyre;
+    a.hang = !!so.hung;
+    a.passes = a.bolted = 0;
+    a.first = false;
+  }
   function airPlan(S) {
     for (const ev of S.events) {
       if (S.t > ev.end)
@@ -1202,27 +1360,20 @@ const SIM = (() => {
           S.score.scrub++;
           ev.score.missed++;
           a.event = listed(a, ev.n);
-          say(S, `${a.modex} has missed launch ${ev.n}`, 'bad');
+          say(S, `${a.modex} has missed ${ev.alert ? 'the alert launch' : 'launch ' + ev.n}`, 'bad');
         }
       if (ev.back === null || ev.called || S.t < ev.back - K.CALL) continue;
       const stack = S.ac.filter(a => away(S, a) && a.rec === ev.n);
       ev.called = true;
       if (!stack.length) continue;
-      for (const a of stack) {
-        const so = (a.sorties && a.sorties[ev.n]) || {};
-        a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
-        a.arm = 0;
-        a.gripe = so.gripe || null;
-        a.passes = a.bolted = 0;
-        a.first = false;
-      }
+      for (const a of stack) home(S, a);
       stack.sort((a, b) => (a.id === ev.tanker) - (b.id === ev.tanker) || a.fuel - b.fuel || a.id - b.id);
       const t0 = behind(S, null, ev.back);
       stack.forEach((a, i) => {
         a.eta = t0 + i * K.GAP;
         a.state = 'inbound';
       });
-      recOf(S, stack[0]).size = stack.length;
+      recOf(S, stack[0]).size += stack.length;
       say(
         S,
         `Recovery ${ev.n}: ${stack.length} in the stack, ${stack[0].modex} first at ${clockText(stack[0].eta)} ` +
@@ -1300,6 +1451,219 @@ const SIM = (() => {
     return refuel(S, a) ? { ok: true } : { ok: false, why: 'no tanker is overhead' };
   }
 
+  /* --- what goes wrong --- */
+  /* the weather now: is it raining, is it night, the sea's state; the share of landings that miss the wires, and
+     how fast the deck's people work (1: as on a fine day) */
+  function weather(S) {
+    const w = S.wx,
+      rain = !!w && w.squalls.some(q => S.t >= q.from && S.t < q.to),
+      night = !!w && w.night,
+      sea = w ? w.sea : 0;
+    return {
+      rain,
+      night,
+      sea,
+      bolter: K.BOLTER + (rain ? K.WX.rain[0] : 0) + (night ? K.WX.night[0] : 0) + sea * K.WX.sea,
+      work: 1 - (rain ? K.WX.rain[1] : 0) - (night ? K.WX.night[1] : 0),
+    };
+  }
+  /* a time at the ramp, not before `t`, that is a landing's gap away from everybody else's */
+  function slot(S, a, t) {
+    const near = () =>
+      S.ac.some(o => o !== a && (o.state === 'inbound' || o.state === 'final') && Math.abs(o.eta - t) < K.GAP);
+    while (near()) t += 10;
+    return t;
+  }
+  /* an aircraft that has just been made ready on a catapult: the one the day has dealt does not start */
+  function dud(S, a) {
+    if (!a.event || !fit(a) || !a.pilot) return;
+    for (const T of S.troubles) {
+      if (T.done || T.kind !== 'dud' || T.event !== a.event) continue;
+      T.count = (T.count || 0) + 1;
+      if (T.count < T.nth) continue;
+      T.done = true;
+      a.down = { kind: 'minor', left: K.FIX.start, what: 'it will not start' };
+      a.dead = true;
+      const n = DECK.cats[a.at].n;
+      say(
+        S,
+        `${a.modex} will not start on catapult ${n}: tow it off — the deck crew mends it at a parking place`,
+        'bad'
+      );
+    }
+  }
+  /* the fire is out */
+  function out(S) {
+    const a = S.ac[S.fire.ac];
+    a.burn = false;
+    S.fire = null;
+    say(S, `The fire is out: ${a.modex} needs the hangar`, 'ok');
+  }
+  function troubles(S) {
+    for (const T of S.troubles) {
+      if (T.done || T.kind === 'dud' || T.kind === 'helo' || S.t < T.t) continue;
+      if (T.kind === 'cat') {
+        /* a catapult is down for a while: whoever is on it waits, or is taken to another */
+        if (S.ac.some(a => a.state === 'stroke' && a.at === T.cat)) continue;
+        T.done = true;
+        S.catDown[T.cat] = S.t + T.for;
+        say(S, `Catapult ${DECK.cats[T.cat].n} is down: back at ${clockText(S.t + T.for)}`, 'bad');
+      } else if (T.kind === 'lift') {
+        /* an elevator stays where it is, up */
+        const L = S.lift[T.lift];
+        if (L.phase !== 'idle') continue;
+        T.done = true;
+        L.down = S.t + T.for;
+        say(S, `${DECK.nodes[T.lift].name} is out of order: back at ${clockText(L.down)}`, 'bad');
+      } else if (T.kind === 'fuel') {
+        /* one of those in the air is short of fuel and comes straight in, before its recovery */
+        T.done = true;
+        const a = S.ac[T.ac];
+        if (!a || !away(S, a)) continue;
+        home(S, a);
+        a.fuel = K.LOW;
+        a.emerg = true;
+        a.eta = slot(S, a, S.t + K.EMERG);
+        a.state = 'inbound';
+        recOf(S, a).size++;
+        S.alarm++;
+        say(
+          S,
+          `EMERGENCY FUEL: ${a.modex} comes straight in — at the ramp at ${clockText(a.eta)} with fuel for one pass`,
+          'bad'
+        );
+      } else if (T.kind === 'mob') {
+        T.done = true;
+        S.mob = S.t + T.for;
+        S.alarm++;
+        say(
+          S,
+          `MAN OVERBOARD: no launch and no landing until ${clockText(S.mob)} — the helicopter is searching`,
+          'bad'
+        );
+      } else if (T.kind === 'fire') {
+        /* where fuel is being pumped: the aircraft burns until the crash crew has put it out */
+        if (S.t > T.t + 400) {
+          T.done = true;
+          continue;
+        }
+        const team = S.crew.fuel.find(m => m.ac !== null && S.t >= m.until && S.ac[m.ac].state === 'parked');
+        if (!team || S.fire) continue;
+        T.done = true;
+        const a = S.ac[team.ac];
+        cancel(S, a.id);
+        a.burn = true;
+        a.down = { kind: 'major', left: K.FIX.major, what: 'fire damage' };
+        S.fire = { ac: a.id, t0: S.t, left: K.FIRE, spread: false };
+        for (const m of S.crew.fix) send(S, 'fix', m, null);
+        S.alarm++;
+        say(
+          S,
+          `FIRE ON DECK: ${a.modex} burns at ${DECK.nodes[a.at].name} — move its neighbours away, ` +
+            'the crash crew is coming',
+          'bad'
+        );
+      } else if (T.kind === 'alert') {
+        /* an alert launch: aircraft that were not on the plan are to go at once */
+        T.done = true;
+        const can = a => !a.helo && !a.event && !a.spare && !a.down && !a.burn && a.rec < 0 && !GONE[a.state],
+          pool = (T.ac || []).map(i => S.ac[i]).filter(a => a && can(a)),
+          more = S.ac.filter(a => can(a) && !pool.includes(a) && onDeck(a) && fit(a)),
+          list = pool.concat(more).slice(0, T.n || 2);
+        if (!list.length) continue;
+        const ev = {
+          n: S.events.length + 1,
+          open: S.t,
+          close: S.t + T.for,
+          end: S.t + T.for + K.ALERT,
+          back: null,
+          tanker: null,
+          give: 0,
+          called: false,
+          alert: true,
+          score: { onTime: 0, late: 0, missed: 0 },
+        };
+        S.events.push(ev);
+        for (const a of list) {
+          a.event = ev.n;
+          a.plan = [ev.n];
+          a.sorties = null;
+        }
+        S.score.max += 100 * list.length;
+        S.alarm++;
+        say(S, `ALERT: launch ${list.map(a => a.modex).join(' and ')} within ${clockText(T.for)}`, 'bad');
+      }
+    }
+    for (const id in S.catDown)
+      if (S.t >= S.catDown[id]) {
+        delete S.catDown[id];
+        say(S, `Catapult ${DECK.cats[id].n} is up again`, 'ok');
+      }
+    for (const id in S.lift) {
+      const L = S.lift[id];
+      if (!L.down || S.t < L.down) continue;
+      L.down = 0;
+      say(S, `${DECK.nodes[id].name} works again`, 'ok');
+    }
+    if (S.mob && S.t >= S.mob) {
+      S.mob = 0;
+      say(S, 'The man is aboard the helicopter: flying again', 'ok');
+    }
+    if (S.fire) {
+      const F = S.fire,
+        f = S.ac[F.ac];
+      if (!F.spread && S.t >= F.t0 + K.SPREAD) {
+        F.spread = true;
+        for (const o of S.ac) {
+          if (o === f || !onDeck(o) || o.down || o.helo || Math.hypot(o.x - f.x, o.y - f.y) > K.NEAR) continue;
+          if (o.state === 'moving') continue;
+          o.down = { kind: 'minor', left: K.FIX.minor, what: 'scorched by the fire' };
+          S.score.scorched++;
+          say(S, `${o.modex} stood too near the fire: it is scorched — the deck crew can mend it`, 'bad');
+        }
+      }
+      if (S.t >= F.t0 + K.BURNOUT) out(S);
+    }
+    /* the helicopter with supplies: it needs its place clear when it comes, and keeps it for a while */
+    const H = S.helo;
+    if (H && H.state !== 'gone') {
+      const h = S.ac[H.ac],
+        T = S.troubles.find(x => x.kind === 'helo'),
+        name = DECK.nodes[H.place].name;
+      if (!H.told && S.t >= H.at - K.HELOWARN) {
+        H.told = true;
+        say(
+          S,
+          `Supplies by helicopter at ${clockText(H.at)} on ${name}: keep it clear for ${clockText(T.for)}`,
+          'warn'
+        );
+      }
+      if (H.state === 'due' && S.t >= H.at) {
+        if (free(S, H.place, h)) {
+          put(h, H.place);
+          h.state = 'parked';
+          H.state = 'down';
+          H.until = S.t + T.for;
+          say(S, `The helicopter is down on ${name}: off again at ${clockText(H.until)}`);
+        } else if (S.t > H.at + K.HELOWAIT) {
+          H.state = 'gone';
+          T.done = true;
+          S.score.lost++;
+          say(S, `${name} was never clear: the supplies have gone back ashore`, 'bad');
+        } else if (!H.late) {
+          H.late = true;
+          say(S, `The helicopter cannot land: ${name} is not clear — it waits ${clockText(K.HELOWAIT)}`, 'bad');
+        }
+      } else if (H.state === 'down' && S.t >= H.until) {
+        h.state = 'airborne';
+        h.at = null;
+        H.state = 'gone';
+        T.done = true;
+        say(S, 'The supplies are aboard: the helicopter is off', 'ok');
+      }
+    }
+  }
+
   function tick(S) {
     if (S.over) return;
     S.t = Math.round((S.t + DT) * 10) / 10;
@@ -1309,6 +1673,7 @@ const SIM = (() => {
     lifts(S);
     crews(S);
     if (Math.round(S.t * 10) % Math.round(K.RETRY * 10) === 0) {
+      troubles(S);
       airPlan(S);
       manUp(S);
       queued(S);
@@ -1334,12 +1699,12 @@ const SIM = (() => {
   function reach(S, id) {
     const a = S.ac[id],
       res = {};
-    if (!a || GONE[a.state] || a.state === 'lift') return res;
+    if (!a || GONE[a.state] || a.state === 'lift' || a.helo || a.burn) return res;
     if (a.state === 'hangar') {
       for (const P of DECK.places) {
         if (P.kind === 'trap') continue;
         const isFree = free(S, P.id, a);
-        if (P.kind === 'lift') res[P.id] = { ok: isFree, wait: !isFree };
+        if (P.kind === 'lift') res[P.id] = { ok: isFree && !S.lift[P.id].down, wait: !isFree || !!S.lift[P.id].down };
         else if (isFree) res[P.id] = { ok: true, later: true };
       }
       return res;
@@ -1358,7 +1723,7 @@ const SIM = (() => {
     /* one under way: where it could turn to from where it is now */
     if (a.state === 'moving') halted(S, a, places);
     else places();
-    res.HANGAR = { ok: room(S) };
+    res.HANGAR = { ok: room(S) && !(a.hung > 0 || a.hang) };
     return res;
   }
   /* the way `a` would take to a place: { mv, ok, by: [aircraft in the way], meet: { with, t } | null } — the free way
@@ -1413,12 +1778,14 @@ const SIM = (() => {
       const P = DECK.nodes[to];
       if (!P || !P.place) return { ok: false };
       const lift = P.kind === 'lift' ? to : liftTo(S, a, to);
-      return { ok: free(S, lift, a), safe: true, to: lift };
+      return { ok: free(S, lift, a) && !S.lift[lift].down, safe: true, to: lift };
     }
     if (a.state !== 'parked' && a.state !== 'hookup' && a.state !== 'ready') return { ok: false };
+    if (a.helo || a.burn) return { ok: false };
     if (to === 'HANGAR') {
-      if (!room(S)) return { ok: false };
-      if (kindAt(a) === 'lift') return { ok: S.lift[a.at].phase === 'idle', safe: true, to: a.at };
+      if (!room(S) || a.hung > 0) return { ok: false };
+      if (kindAt(a) === 'lift' && !S.lift[a.at].down)
+        return { ok: S.lift[a.at].phase === 'idle', safe: true, to: a.at };
       to = liftFrom(S, a);
     }
     const P = DECK.nodes[to];
@@ -1459,6 +1826,8 @@ const SIM = (() => {
     delta,
     tank,
     tanker,
+    weather,
+    nearFire,
     /* who fouls the landing area for a landing that would be decided now */
     foul: S => fouling(S, null),
     /* the next aircraft due at the ramp, or null */

@@ -42,6 +42,34 @@ const TYPES = {
     ],
   },
 
+  /* the helicopter that brings supplies: the room it takes is its rotor's, which turns while it is on deck. It is
+     never moved about the deck. */
+  mh60: {
+    key: 'mh60',
+    name: 'MH-60S',
+    len: 19.8,
+    span: 16.4,
+    folded: 16.4,
+    reach: 12.2,
+    rotor: 8.2,
+    taxi: 0,
+    tow: 0,
+    pull: 0,
+    turn: 0,
+    boxes: [[0, 8.2, 8.2, 8.2]],
+    plan: [
+      [5.6, 0],
+      [5.0, 0.9],
+      [2.4, 1.2],
+      [-1.6, 1.2],
+      [-3.2, 0.45],
+      [-9.6, 0.3],
+      [-9.9, 1.6],
+      [-10.6, 1.6],
+      [-10.4, 0],
+    ],
+  },
+
   /* the room an aircraft takes at x, y, heading h: a list of convex polygons */
   foot(key, x, y, h, spread, pad) {
     const T = TYPES[key],

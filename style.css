@@ -557,3 +557,70 @@ main {
     top: 46px;
   }
 }
+
+/* what is wrong right now: under the note of the next landing, at the board's left */
+#trouble {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 330px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  pointer-events: none;
+}
+#trouble[hidden] {
+  display: none;
+}
+#trouble li {
+  padding: 4px 8px;
+  border-left: 3px solid var(--dim);
+  border-radius: 3px;
+  background: rgba(16, 24, 32, 0.9);
+  color: var(--text);
+}
+#trouble li b {
+  margin-right: 6px;
+  letter-spacing: 0.04em;
+}
+#trouble li.next {
+  border-left-color: transparent;
+  background: none;
+  font-size: 14px;
+}
+#trouble li.next.ok b {
+  color: var(--ok);
+}
+#trouble li.warn {
+  border-color: var(--warn);
+}
+#trouble li.warn b {
+  color: var(--warn);
+}
+#trouble li.bad {
+  border-color: var(--bad);
+}
+#trouble li.bad b {
+  color: var(--bad);
+}
+#bridge span.wx {
+  color: var(--text);
+}
+#timeline .rain {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: #6fa8dc;
+  opacity: 0.8;
+}
+#card-body {
+  max-height: 94vh;
+  overflow: auto;
+}
+#card-body b.bad {
+  color: var(--bad);
+}

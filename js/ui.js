@@ -31,15 +31,20 @@ const UI = (() => {
         return { text: 'diverted ashore', tone: 'bad' };
       case 'inbound':
         return {
-          text: `at the ramp in ${left(a.eta - S.t)}` + (a.passes ? `, pass ${a.passes + 1}` : ''),
-          tone: a.fuel - SIM.K.PASS < SIM.K.BINGO ? 'warn' : '',
+          text:
+            (a.emerg ? 'EMERGENCY FUEL · ' : '') +
+            `at the ramp in ${left(a.eta - S.t)}` +
+            (a.passes ? `, pass ${a.passes + 1}` : ''),
+          tone: a.emerg ? 'bad' : a.fuel - SIM.K.PASS < SIM.K.BINGO ? 'warn' : '',
         };
       case 'final':
         return { text: 'on final', tone: 'warn' };
       case 'rollout':
         return { text: 'in the wires', tone: 'ok' };
       case 'trapped':
-        return { text: 'trapped, folding its wings', tone: 'ok' };
+        return a.dead
+          ? { text: `in the wires with a burst tyre: a tractor can take it in ${left(a.until - S.t)}`, tone: 'bad' }
+          : { text: 'trapped, folding its wings', tone: 'ok' };
       case 'moving':
         return { text: (a.below ? 'going below by ' : 'taxiing to ') + name(a.move.to), tone: '' };
       case 'hookup':
@@ -64,10 +69,19 @@ const UI = (() => {
         return { text: 'in the hangar', tone: '' };
     }
     const where = a.at ? name(a.at) : 'stopped on the way';
+    if (a.helo) return { text: `on ${where}, unloading: off in ${left(S.helo.until - S.t)}`, tone: '' };
+    if (a.burn) return { text: `${where}: ON FIRE`, tone: 'bad' };
     if (a.order)
       return {
         text: `${where} → ${name(a.order.to)}: ` + (WAITS[a.order.why] || 'the way is blocked'),
         tone: 'warn',
+      };
+    if (a.hung > 0)
+      return {
+        text:
+          `${where}: a weapon that did not release — ` +
+          (a.at && DECK.nodes[a.at].kind === 'spot' ? 'the red shirts make it safe' : 'park it at the edge'),
+        tone: 'bad',
       };
     if (a.down) return { text: `${where}, down: ${a.down.what}`, tone: 'bad' };
     if (a.below && a.why) return { text: `${where}: ${a.why}`, tone: 'warn' };
@@ -77,6 +91,7 @@ const UI = (() => {
   function lacks(a) {
     const out = [];
     if (a.down) out.push(a.down.kind === 'minor' ? 'down' : 'down (hangar)');
+    if (a.hung > 0) out.push('hung weapon');
     if (a.fuel < SIM.K.FULL - 1e-6) out.push('fuel ' + a.fuel.toFixed(1));
     if (a.arm < 1 - 1e-6) out.push('wpn ' + Math.round(a.arm * 100) + '%');
     if (!a.pilot) out.push('no pilot');
@@ -124,11 +139,16 @@ const UI = (() => {
       close = S.t <= ev.close ? `closes in ${left(ev.close - S.t)}` : 'closed',
       tabs =
         S.events.length > 1
-          ? S.events.map(e => `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}">${e.n}</button>`).join('')
+          ? S.events
+              .map(e => `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}">${e.alert ? 'A' : e.n}</button>`)
+              .join('')
           : '',
       tk = SIM.tanker(S),
       tanker = !S.ship ? '' : tk ? ` · tanker ${S.ac[tk.tanker].modex}: ${tk.give.toFixed(1)} to give` : ' · no tanker';
-    set($('launch-head'), `Launch ${tabs}<em>${away} of ${total} away · window ${open || close}</em>`);
+    set(
+      $('launch-head'),
+      `${ev.alert ? 'Alert' : 'Launch'} ${tabs}<em>${away} of ${total} away · window ${open || close}</em>`
+    );
     set(
       $('launch-list'),
       launch
@@ -162,7 +182,7 @@ const UI = (() => {
             a,
             sel,
             [
-              a.event && !flown(a) ? `ev ${a.event}` : '',
+              a.event && !flown(a) ? (S.events[a.event - 1].alert ? 'alert' : `ev ${a.event}`) : '',
               a.state === 'inbound' || a.state === 'final' ? `fuel ${a.fuel.toFixed(1)}` : '',
             ]
               .filter(Boolean)
@@ -209,9 +229,13 @@ const UI = (() => {
                 ? 'setting up'
                 : kind === 'fuel'
                   ? `${a.fuel.toFixed(1)} of ${SIM.K.FULL}`
-                  : kind === 'arm'
-                    ? Math.round(a.arm * 100) + '%'
-                    : left(a.down ? a.down.left : 0) + ' left';
+                  : a.burn
+                    ? `fighting the fire: ${left(S.fire.left)}`
+                    : kind === 'arm' && a.hung > 0
+                      ? `making it safe: ${Math.round((1 - a.hung) * 100)}%`
+                      : kind === 'arm'
+                        ? Math.round(a.arm * 100) + '%'
+                        : left(a.down ? a.down.left : 0) + ' left';
           what = `<span><u>${a.modex}</u> ${doing}</span>`;
         }
         rows.push(
@@ -222,7 +246,9 @@ const UI = (() => {
     const lifts = Object.values(S.lift)
       .map(L => {
         const text = { idle: 'up', lower: 'going down', stow: 'below', load: 'below', raise: 'coming up' }[L.phase];
-        return `<span class="${L.phase === 'idle' ? '' : 'warn'}">${DECK.lifts[L.id].name} ${text}</span>`;
+        return L.down
+          ? `<span class="bad">${DECK.lifts[L.id].name} out ${left(L.down - S.t)}</span>`
+          : `<span class="${L.phase === 'idle' ? '' : 'warn'}">${DECK.lifts[L.id].name} ${text}</span>`;
       })
       .join(' · ');
     const free = SIM.tugsFree(S);
@@ -233,8 +259,8 @@ const UI = (() => {
   }
 
   function timeline(S) {
-    const last = S.events[S.events.length - 1];
-    let end = last.close + 60;
+    let end = 0;
+    for (const ev of S.events) end = Math.max(end, ev.close + 60);
     for (const ev of S.events) if (ev.back !== null) end = Math.max(end, ev.back + 7 * 60);
     for (const a of S.ac) if (a.state === 'inbound' || a.state === 'final') end = Math.max(end, a.eta + 45);
     end = Math.max(end, S.t + 30);
@@ -249,15 +275,106 @@ const UI = (() => {
           : `${clockText(ev.open)}–${clockText(ev.close)}`;
       html +=
         `<div class="win${done ? ' done' : ''}" style="left:${at(ev.open)};width:${at(ev.close - ev.open)}">` +
-        `launch ${S.events.length > 1 ? ev.n + ' · ' : ''}${text}</div>`;
+        `${ev.alert ? 'alert' : 'launch'} ${ev.alert ? '' : S.events.length > 1 ? ev.n + ' · ' : ''}${ev.alert && !done ? '' : text}</div>`;
       if (ev.back !== null && !ev.called)
         html += `<div class="rec" style="left:${at(ev.back)};width:${at(6 * 60)}">recovery ${ev.n}</div>`;
     }
     for (const a of S.ac)
       if (a.state === 'inbound' || a.state === 'final')
         html += `<div class="land" style="left:${at(a.eta)}"><s></s>${a.modex}</div>`;
+    /* the squalls the day's forecast has */
+    if (S.wx)
+      for (const q of S.wx.squalls)
+        if (q.from < end)
+          html += `<div class="rain" style="left:${at(q.from)};width:${at(Math.min(q.to, end) - q.from)}" title="rain"></div>`;
     html += `<div class="now" style="left:${at(S.t)}"></div>`;
     set($('timeline'), html);
+  }
+
+  const SEA = ['calm sea', 'the deck moves', 'a pitching deck'];
+  /* the weather in a line, and what it does: '' on a fine day */
+  function sky(S) {
+    if (!S.wx) return '';
+    const w = SIM.weather(S),
+      next = S.wx.squalls.filter(q => q.from > S.t).sort((a, b) => a.from - b.from)[0],
+      parts = [w.night ? 'Night' : 'Day', SEA[w.sea]];
+    if (w.rain) parts.push('rain');
+    else if (next) parts.push(`rain from ${clockText(next.from)}`);
+    const slow = w.work < 1 ? ` · the deck works at ${Math.round(w.work * 100)}%` : '';
+    return (
+      `<span class="${w.rain || w.night || w.sea ? 'wx' : ''}">${parts.join(' · ')}${slow} · ` +
+      `${Math.round(w.bolter * 100)}% miss the wires</span>`
+    );
+  }
+  /* what is wrong right now, each with what it asks of the player and how long it lasts */
+  function trouble(G, V) {
+    const S = G.S,
+      K = SIM.K,
+      out = [],
+      add = (tone, head, text) => out.push(`<li class="${tone}"><b>${head}</b>${text}</li>`);
+    /* the next landing, and whether it would find the landing area clear */
+    if (V && V.next) {
+      out.push(`<li class="next">Next at the ramp: <b>${V.next.modex}</b> in ${left(V.next.eta - S.t)}</li>`);
+      if (V.landing)
+        out.push(
+          V.foul.length
+            ? `<li class="next bad"><b>FOUL DECK</b>${V.foul.map(a => (a.helo ? 'the helicopter' : a.modex)).join(', ')}</li>`
+            : '<li class="next ok"><b>CLEAR DECK</b></li>'
+        );
+    }
+    if (S.mob) add('bad', 'MAN OVERBOARD', `no launch and no landing for ${left(S.mob - S.t)}`);
+    if (S.fire) {
+      const f = S.ac[S.fire.ac],
+        t = S.fire.t0 + K.SPREAD - S.t;
+      add(
+        'bad',
+        'FIRE',
+        `${f.modex} at ${name(f.at)} — ` +
+          (t > 0 ? `move its neighbours out of the ring: ${left(t)}` : 'the crash crew puts it out')
+      );
+    }
+    for (const ev of S.events) {
+      if (!ev.alert || S.t > ev.end) continue;
+      const who = S.ac.filter(a => a.event === ev.n && !SIM.flown(a));
+      if (who.length)
+        add(
+          'bad',
+          'ALERT LAUNCH',
+          `${who.map(a => a.modex).join(', ')}: ` + (S.t <= ev.close ? `${left(ev.close - S.t)} left` : 'late')
+        );
+    }
+    for (const a of S.ac) {
+      const kind = a.at ? DECK.nodes[a.at].kind : '';
+      if (a.emerg && (a.state === 'inbound' || a.state === 'final'))
+        add('bad', 'EMERGENCY FUEL', `${a.modex} at the ramp in ${left(a.eta - S.t)}: one pass`);
+      else if (a.state === 'trapped' && a.dead)
+        add('bad', 'BURST TYRE', `${a.modex} in the wires: a tractor can take it in ${left(a.until - S.t)}`);
+      else if (a.dead && kind === 'cat')
+        add('bad', 'NO START', `${a.modex} on ${name(a.at)}: tow it to a parking place`);
+      else if (a.dead && kind === 'trap') add('bad', 'BURST TYRE', `${a.modex}: tow it clear of the landing area`);
+      if (a.hung > 0 && a.state !== 'trapped')
+        add(
+          'warn',
+          'HUNG WEAPON',
+          `${a.modex}: ` + (kind === 'spot' ? 'being made safe' : 'park it at the edge — not in the pack, not below')
+        );
+    }
+    for (const id in S.catDown) add('warn', name(id).toUpperCase() + ' DOWN', `back in ${left(S.catDown[id] - S.t)}`);
+    for (const id in S.lift)
+      if (S.lift[id].down) add('warn', name(id).toUpperCase() + ' OUT', `back in ${left(S.lift[id].down - S.t)}`);
+    const H = S.helo;
+    if (H && H.told && H.state === 'down') add('warn', 'HELICOPTER', `on ${name(H.place)} for ${left(H.until - S.t)}`);
+    else if (H && H.told && H.state === 'due' && S.t < H.at)
+      add('warn', 'HELICOPTER', `in ${left(H.at - S.t)} on ${name(H.place)}: keep it clear`);
+    else if (H && H.told && H.state === 'due')
+      add('bad', 'HELICOPTER', `waits for ${name(H.place)}: ${left(H.at + K.HELOWAIT - S.t)} — clear it`);
+    if (S.wx && SIM.weather(S).rain) {
+      const q = S.wx.squalls.find(x => S.t >= x.from && S.t < x.to);
+      add('', 'RAIN', `until ${clockText(q.to)}: slower work, more bolters`);
+    }
+    const el = $('trouble');
+    el.hidden = !out.length || !!G.card || S.over;
+    set(el, out.join(''));
   }
 
   /* the bridge: the wind over the deck, the ship's course, the sea room, and what can be asked of it */
@@ -296,6 +413,7 @@ const UI = (() => {
         `${String(Math.round(sh.h) % 360).padStart(3, '0')}° · ${state}</span>` +
         `<span class="room${sh.lock || part < 25 ? ' bad' : ''}">Sea room ${left(sh.room)}` +
         `<u><s style="width:${part}%"></s></u>${sh.lock ? 'none yet' : ''}</span>` +
+        sky(S) +
         `<p><button id="steer"${sh.fox ? '' : sh.lock ? ' disabled' : ' class="go"'}><kbd>W</kbd> ` +
         `${sh.fox ? 'Come off the wind' : 'Turn into the wind'}</button>` +
         `<button id="delta"${stack ? '' : ' disabled'}><kbd>D</kbd> Stack waits ${clockText(SIM.K.DELTA)}</button>` +
@@ -333,13 +451,17 @@ const UI = (() => {
     const st = status(S, a),
       role = SIM.role(a),
       what =
-        role === 'launch'
-          ? `launch ${a.event}`
-          : role === 'recover'
-            ? 'coming back' + (a.event ? `, flies again in launch ${a.event}` : '')
-            : role === 'spare'
-              ? 'spare: flies in place of one that is down'
-              : 'not flying',
+        role === 'helo'
+          ? 'supplies: not yours to move'
+          : role === 'launch'
+            ? S.events[a.event - 1].alert
+              ? 'the alert launch'
+              : `launch ${a.event}`
+            : role === 'recover'
+              ? 'coming back' + (a.event ? `, flies again in launch ${a.event}` : '')
+              : role === 'spare'
+                ? 'spare: flies in place of one that is down'
+                : 'not flying',
       air = !SIM.onDeck(a) && a.state !== 'hangar' && a.state !== 'lift',
       flies = (a.event || a.spare) && a.state !== 'airborne',
       need = flies ? lacks(a) : '',
@@ -357,9 +479,22 @@ const UI = (() => {
         (a.queue.length && DECK.nodes[a.queue[0]] && DECK.nodes[a.queue[0]].kind === 'cat' && !a.order
           ? '<p>It goes on to the catapult by itself once it is fit to fly.</p>'
           : '') +
-        (!a.pilot && SIM.onDeck(a)
+        (a.burn
+          ? '<p class="bad">It burns. The crash crew — the green shirts — puts it out; whatever still stands inside ' +
+            'the red ring when the count is over is scorched. Move the neighbours away.</p>'
+          : '') +
+        (a.hung > 0
+          ? '<p class="bad">A weapon did not release. Park it <b>at the edge</b> — not in the pack, not by a catapult, ' +
+            `not below: there the red shirts make it safe in ${clockText(SIM.K.SAFE)}, before anybody else works on it.</p>`
+          : '') +
+        (a.dead && SIM.onDeck(a)
+          ? '<p class="bad">It does not run: a tractor tows it, and the deck crew mends it at a parking place.</p>'
+          : '') +
+        (!a.pilot && SIM.onDeck(a) && !a.helo
           ? `<p>Nobody is in it: it is towed, and every move needs a tractor.${
-              a.event ? ` Its pilot comes ${left(S.events[a.event - 1].open - SIM.K.MANUP - S.t)} from now.` : ''
+              a.event && S.t < S.events[a.event - 1].open - SIM.K.MANUP
+                ? ` Its pilot comes ${left(S.events[a.event - 1].open - SIM.K.MANUP - S.t)} from now.`
+                : ''
             }</p>`
           : '') +
         (flies
@@ -377,11 +512,13 @@ const UI = (() => {
               : 'No tanker is overhead: it would divert ashore.</p>')
           : '') +
         `<p>${
-          air
-            ? 'Click the place it should taxi to after it has landed.'
-            : a.state === 'hangar'
-              ? 'Click an elevator, or a place on deck, to bring it up.'
-              : 'Click a place to send it there.'
+          a.helo || a.burn
+            ? ''
+            : air
+              ? 'Click the place it should taxi to after it has landed.'
+              : a.state === 'hangar'
+                ? 'Click an elevator, or a place on deck, to bring it up.'
+                : 'Click a place to send it there.'
         }</p>` +
         KEYS
     );
@@ -406,6 +543,18 @@ const UI = (() => {
             .map(n => `<button data-events="${n}" class="${S.events.length === n ? 'on' : ''}">${n}</button>`)
             .join('')} <em>${S.events.length} launches is about ${Math.round(S.limit / 60) - 6} minutes at 1×` +
           `${S.events.length > 2 ? ' — a long day' : ''}</em></p>` +
+          `<p class="pick">What goes wrong: ${['nothing', 'a little', 'a lot', 'everything']
+            .map((t, h) => `<button data-hard="${h}" class="${G.hard === h ? 'on' : ''}">${t}</button>`)
+            .join('')}${
+            S.wx
+              ? ` <em>today: ${sky(S)
+                  .replace(/<[^>]+>/g, '')
+                  .split(' · ')
+                  .slice(0, 3)
+                  .join(', ')
+                  .toLowerCase()}</em>`
+              : ''
+          }</p>` +
           '<p><b class="c-launch">Launch 1</b> stands ready. Every launch <b class="c-recover">comes back</b> after the ' +
           'launch that follows it, is fuelled and armed again and flies two launches later. The time line on top is the plan.</p>' +
           '<ul><li>Click an aircraft, then a place, an elevator or the hangar. A catapult launches whoever is on it, is listed ' +
@@ -419,7 +568,17 @@ const UI = (() => {
           'no tanker overhead, ashore. <kbd>T</kbd> sends one there yourself, <kbd>D</kbd> makes the whole stack wait two minutes.</li>' +
           '<li>Whoever has not flown a launch two and a half minutes after its window is closed has missed it.</li>' +
           '<li>The crews work on deck only — <b>nobody fuels or arms in the hangar</b>. Three tractors; pilots come five ' +
-          'minutes before their window. Nobody stops two aircraft under way from running into each other: <kbd>H</kbd> holds one.</li></ul>' +
+          'minutes before their window. Nobody stops two aircraft under way from running into each other: <kbd>H</kbd> holds one.</li>' +
+          (G.hard
+            ? '<li><b>What goes wrong</b> is said on the radio and stays listed at the top left until it is over: a ' +
+              'catapult or an elevator out of order; an aircraft that <b class="bad">will not start</b> (tow it off its ' +
+              'catapult), a <b class="bad">burst tyre</b> in the wires, a <b class="bad">weapon that did not release</b> ' +
+              '(park it at the edge, not below)' +
+              (G.hard > 1 ? '; emergency fuel, a helicopter that needs its place clear, a man overboard' : '') +
+              (G.hard > 2 ? '; a fire, an alert launch' : '') +
+              '. Rain, night and the sea make the deck slower and more landings miss the wires.</li>'
+            : '') +
+          '</ul>' +
           '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>.</p>' +
           '<button id="card-go">Take the deck</button>'
         : S.events.length < 2
@@ -467,6 +626,8 @@ const UI = (() => {
         line(c.waveoffs, 'waved off a foul deck', -50) +
         line(c.diverts, 'diverted ashore', -250) +
         line(c.crunches, 'collisions on deck', -200) +
+        line(c.lost, 'supplies that went back ashore', -100) +
+        (c.scorched ? `<tr><td>${c.scorched}</td><td>scorched by the fire</td><td></td></tr>` : '') +
         (c.bolters ? `<tr><td>${c.bolters}</td><td>missed the wires (not your doing)</td><td></td></tr>` : '') +
         (c.tanked ? `<tr><td>${c.tanked}</td><td>sent to the tanker</td><td></td></tr>` : '') +
         '</table>' +
@@ -484,7 +645,7 @@ const UI = (() => {
                 const e = ev.score,
                   r = S.recs[ev.n];
                 return (
-                  `<tr><td>${ev.n}</td><td>launch: ${e.onTime} on time` +
+                  `<tr><td>${ev.alert ? 'A' : ev.n}</td><td>${ev.alert ? 'alert ' : ''}launch: ${e.onTime} on time` +
                   (e.late ? `, ${e.late} late` : '') +
                   (e.missed ? `, <b class="bad">${e.missed} missed</b>` : '') +
                   '</td><td>' +
@@ -494,7 +655,9 @@ const UI = (() => {
                       (r.tanked ? `, ${r.tanked} to the tanker` : '') +
                       (r.diverts ? `, <b class="bad">${r.diverts} ashore</b>` : '')
                     : ev.back === null
-                      ? 'still out when the shift ended'
+                      ? ev.alert
+                        ? ''
+                        : 'still out when the shift ended'
                       : '') +
                   '</td></tr>'
                 );
@@ -511,7 +674,7 @@ const UI = (() => {
     status,
     lacks,
     /* everything but the board, from the state */
-    update(G) {
+    update(G, V) {
       const S = G.S;
       set($('clock'), clockText(S.t));
       set($('score'), `${S.score.points} <em>of ${S.score.max}</em>`);
@@ -524,6 +687,8 @@ const UI = (() => {
       if (w)
         set($('alarm'), `COLLISION in ${Math.ceil(w.in)} s: ${S.ac[w.a].modex} and ${S.ac[w.b].modex} — hold one (H)`);
       timeline(S);
+      trouble(G, V);
+      document.body.classList.toggle('night', SIM.weather(S).night);
       bridge(G);
       lists(G);
       crews(S, G.sel);
