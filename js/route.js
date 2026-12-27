@@ -164,7 +164,21 @@ const ROUTE = (() => {
      back, lead }. `back`: it has only backed straight out so far, and may go on tail first.
      opt.free: as if the deck were empty. opt.from: { n, h, t } in place of where it stands now. */
   function search(S, me, opt) {
-    opt = opt || {};
+    if (opt && (opt.free || opt.from)) return look(S, me, opt);
+    /* asked again before anything has changed (a handler tries one place after another): the same answer */
+    let sig = S.t + '|' + me.at + '|' + me.x + '|' + me.y + '|' + me.h + '|' + me.pilot + '|' + !!me.dead;
+    for (const o of S.ac)
+      if (o !== me && onDeck(o))
+        sig += '|' + o.id + ',' + o.x + ',' + o.y + ',' + o.h + ',' + o.spread + (o.move ? 'm' : '');
+      else if (o.state === 'final' || o.state === 'rollout') sig += '|L' + o.lock;
+    const c = found.get(me);
+    if (c && c.sig === sig) return c.seen;
+    const seen = look(S, me, {});
+    found.set(me, { sig, seen });
+    return seen;
+  }
+  const found = new WeakMap();
+  function look(S, me, opt) {
     const T = TYPES[me.type],
       sc = scene(S, me, opt),
       hit = (x, y, h, t) => blocker(S, me, x, y, h, t, sc),

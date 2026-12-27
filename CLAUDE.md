@@ -6,11 +6,11 @@ landing area clear for the recoveries. A management puzzle about space and time,
 Reply to the user in Russian; code, docs and commits stay English. Remote: `github.com/wladbelsky/Deck-Ops` (personal
 git identity, set locally). **Commit and push only when the user asks.**
 
-**Status (2026-12-27): stages 0–4 are built and pushed (stage 4 and the order that replaces the current one:
-`d4516d5`). The user said "push, and start the next stage at once". Stage 5 — what goes wrong, dealt in by a
-difficulty number, with weather and night as rules — is built in the working tree and waits for the user to play
-it (the user plays from a checkout on another PC: nothing reaches them without a push, and a push only when
-asked). Nothing after stage 5 is started.**
+**Status (2026-12-27): stages 0–5 are built and pushed (stage 5: `acfabd5`). The user said "push, and start the
+next stage at once" twice, with no remark on stages 4 and 5. Stage 6 — the handler that plays by itself:
+hints, the handler's score of the same day on the end card, and the balance tool — is built in the working tree and
+waits for the user to play it (the user plays from a checkout on another PC: nothing reaches them without a push,
+and a push only when asked). Nothing after stage 6 is started.**
 
 **What this is:** a video game, entertainment — not a simulation, a model or a tool for anything real. **Original work
 in its genre**: our own ship, squadrons, names and callsigns; nothing copied from an existing game.
@@ -42,7 +42,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 Stage 1 draws on a 2D canvas; three.js comes with stage 7.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → scenario → board → ui → main`
+`core → geom → types → deck → route → sim → scenario → handler → board → ui → main`
 
 | File | What |
 |---|---|
@@ -53,16 +53,17 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/route.js` | `ROUTE`: ways over the graph, checked when begun; `meet` — where a way would run into one under way |
 | `js/sim.js` | `SIM`: the rules — `create`, `tick`, `order`, `cancel`, `hold`, `prefer`, `reach`, `preview`, `check`, `teamAt`, `tugsFree`, `keptFor`, `flown`, `away`, `wod`, `steer`, `delta`, `tank`, `tanker`, `weather`, `nearFire`, the score |
 | `js/scenario.js` | `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
+| `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; `window.__t` for the tests |
 
-The first seven are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
+The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
 `tests/support/pure.js` loads them into a bare `vm` context. `board`, `ui` and `main` only read the state and hand
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=8`.
+change the user will look at. Current: `v=10`.
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -232,9 +233,28 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     for each, as for a collision.
   - **Dealing** (`SCENARIO.deal`): from a stream of its own, so the day is the same at every difficulty. `hard` 1:
     catapult, elevator, no start, tyre, hung weapon; 2: + emergency fuel, helicopter, man overboard; 3: + fire,
-    alert. Each kind at most once a day, `hard + launches − 1` of them (one more at 3); squalls, night and the sea
+    alert. Each kind at most once a day, `hard + launches − 1` of them (one more at 2 and 3); squalls, night and the sea
     by chance that grows with `hard`. The start card picks it ("nothing / a little / a lot / everything"; the page
     opens with "a little"), `?hard=0…3`; `?night` makes any day a night shift, to look at.
+- **The handler** (stage 6; `js/handler.js`, pure, with no memory of its own: it looks at the state and gives
+  orders, twice a second). It was the tests' bot; now the game has it.
+  - `HANDLER.play(S)` — what a careful handler does now: only orders that begin at once and whose way meets nothing
+    under way (`SIM.check`), so it holds nobody and leaves no order waiting. What it knows is listed at the top of
+    the file; what it learned from the balance runs: one that stands on a catapult and is not going (a spare nobody
+    needs, an alert it missed) leaves it — and whoever waits behind a bow catapult makes way first; whoever stands
+    behind a catapult or on its track with nothing to fly now makes room for one that waits; during a recovery a
+    catapult is still used when the way to it never touches the landing area; one that comes up by an elevator and
+    finds its usual places taken goes to any place where the crews work.
+  - `HANDLER.hints(S)` → `[{ kind: 'order', id, to } | { kind: 'steer', into } | { kind: 'delta' }]`: the same
+    thinking on `HANDLER.copy(S)` (a copy that shares nothing), so asking changes nothing — a test compares the
+    state to the last number.
+  - **The page**: **Q** shows what it would do now (a box at the board's bottom right, a dashed blue line from each
+    aircraft to its place), **E** does it. **No "Watch"** (the user, 2026-12-27: "this is not a wallpaper
+    after all" — it was built with a button, key A and `?watch`, and taken out the same day; do not bring it
+    back). After a day the player gave orders in (`G.played`), the end card says what the handler made of
+    the same day (`G.par`, played a few ms a frame behind the card; `__t.par()` plays it at once).
+  - `ROUTE.search` keeps its last answer for an aircraft while nothing on deck has changed (the handler tries one
+    place after another): a day is played about twice as fast.
 - **The shift of stage 2** (`SCENARIO.cycle`, `?shift=cycle`; the page tests about the deck use it): launch 1 (six on deck, three of them in the pack behind an
   aircraft that is not flying, window 1:00–5:00); six come back from 6:30, a minute apart — three of them are
   listed for launch 2, one of those with a major fault, another aircraft with a minor one; launch 2 (window
@@ -259,16 +279,32 @@ No local Node: everything runs in the Playwright Docker image.
   on several seeds (it uses the waist catapults while no landing is near, the spare when a listed aircraft will
   not make its window, asks the bridge for the wind, rests the ship when the sea room is short and tells the
   stack to wait for it; checked with `tools/play.js` on seeds 1–8: `first`, `cycle`, `day` and `day3` all clean,
-  `day4` 86–100 % — a four-launch day is hard, and the balance is stage 6's work). Stage 4's own tests: the
+  `day4` 86–100 % then; since stage 6 the handler is `js/handler.js` and `tools/balance.js` measures it). Stage 4's own tests: the
   generator, an aircraft that comes back and flies again, a missed launch, the tanker, the stack's wait, the
   wind and the sea room. Stage 5's: one test for every trouble, the weather, the dealing, and the bot on days of
-  two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; with `tools/play.js`,
-  seeds 1–6: `day` 85–100 %, `day3` 53–100 %, `day4` 42–99 % at `hard` 3 — the bot is not a good crisis
-  manager, and the balance is stage 6's work). In `deck([...])` a place given as a
+  two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; for the whole picture see
+  `tools/balance.js` below). In `deck([...])` a place given as a
   string is an aircraft with its pilot in it; one given as an object has nobody in it unless it says so. A test deck is made with `open: true` so that the shift does not end by
   itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository.
-- Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the bot plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+- `tools/balance.js [days a cell] [first seed] [launches] [difficulties] [bad]` (run it with `node` inside the
+  image; it shares the days out between the processors and loads the rules with `load({ fast: true })` — in
+  Node's own context, several times faster than the bare one the tests use): the handler plays every length of
+  day at every difficulty and the table gives the share of the points it made — mean, median, the worst tenth,
+  the worst day — what it lost them on, and the seeds of the days under `bad` (0.7), to replay with
+  `tools/play.js`. 1200 days take about five minutes.
+  **The table on 2026-12-27** (100 days a cell; mean / worst tenth / worst day, % of the day's points):
+
+  | launches | nothing | a little | a lot | everything |
+  |---|---|---|---|---|
+  | 2 | 100 / 100 / 90 | 98 / 96 / 85 | 96 / 88 / 52 | 91 / 81 / 48 |
+  | 3 | 100 / 100 / 74 | 98 / 94 / 88 | 96 / 90 / 64 | 91 / 79 / 61 |
+  | 4 | 97 / 94 / 78 | 94 / 88 / 49 | 91 / 80 / 41 | 86 / 72 / 37 |
+
+  Before the handler's mistakes were mended the same table had whole days lost (down to −46 %); what is left in
+  the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
+  handler or to the rules, and look at the days it names.
+- Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -326,10 +362,14 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
 5. **What goes wrong** — built 2026-12-27: the ten of `CONCEPT.md` §5 (a catapult down, an elevator out, will
    not start, a burst tyre, a hung weapon, emergency fuel, man overboard, a fire, an alert launch, supplies by
    helicopter), dealt in by a difficulty number 0…3 chosen on the start card; rain, night and the sea as rules
-   (more bolters, slower work). **Waits for the user to play it.** Not done: the wind still does not change during
+   (more bolters, slower work). Pushed 2026-12-27 (`acfabd5`), again with no word from the user on it. Not done: the wind still does not change during
    a day; jet blast behind a catapult (dropped: it could not be shown on this board — it belongs to the 3D deck).
-6. **The handler that plays by itself** — used for hints, for "Watch", and for the balance: thousands of seeded shifts
-   without graphics, the difficulty curve tuned from them.
+6. **The handler that plays by itself** — built 2026-12-27: the tests' bot moved into the game (`js/handler.js`),
+   hints (Q / E), the handler's score of the same day on the end card, `tools/balance.js`. The balance
+   runs found the handler's own mistakes first (days lost whole to a deadlock at a catapult); those are mended.
+   **Waits for the user to play it.** The curve as measured is in "Testing". Tuned from it: difficulty 2 deals one
+   more trouble than it did (it played like 1). Not done: the handler does not hold or queue (it never needs to),
+   plans no further ahead than the launch the deck works for, and a hint does not say why.
 7. **The deck in 3D, realistic** (see above) — the new ship at 1 unit = 1 m, the airframes, the launch and the
    landing animated, figures by shirt colour, tractors; the free camera; night lighting; the board kept as the
    second view.
@@ -342,4 +382,4 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
     a second ship with another puzzle (a smaller deck with vertical landings).
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
 14. **The finish** — performance on both PCs, the app (PWA), a telephone, the README and a trailer; then, if wanted,
-    a desktop build for a store and a Wallpaper Engine edition of "Watch".
+    a desktop build for a store.

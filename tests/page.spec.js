@@ -366,3 +366,45 @@ test('what goes wrong is chosen on the card, listed while it lasts, and stops th
   await expect(page.locator('#info')).toContainText('It does not run: a tractor tows it');
   expect(errors).toEqual([]);
 });
+
+test("the handler: Q shows what it would do, E does it, and the end card sets its day against the player's", async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&seed=2&hard=1');
+  /* no "Watch": the handler advises, it does not play for the player */
+  await expect(page.locator('#card-watch, #auto')).toHaveCount(0);
+  await page.click('#card-go');
+  await expect(page.locator('#hints')).toBeHidden();
+  await page.keyboard.press('q');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#hints')).toContainText('THE HANDLER WOULD');
+  const said = await page.locator('#hints li').allInnerTexts();
+  expect(said.length).toBeGreaterThan(0);
+  expect(said.join(' ')).toContain('→');
+  expect(await page.evaluate(() => __t.G.S.ac.filter(a => a.state === 'moving' || a.order).length)).toBe(0);
+  await page.keyboard.press('e');
+  await page.evaluate(() => {
+    __t.step(4);
+    __t.render();
+  });
+  expect(await page.evaluate(() => __t.G.S.ac.filter(a => a.state === 'moving').length)).toBeGreaterThan(0);
+  /* A is no key any more */
+  await page.keyboard.press('a');
+  const end = await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let i = 0; i < 6000 && !S.over; i++) {
+      HANDLER.play(S);
+      __t.step(0.5);
+    }
+    __t.render();
+    return { over: S.over, c: S.score };
+  });
+  expect(end.over).toBe(true);
+  expect(end.c.crunches).toBe(0);
+  expect(end.c.points).toBeGreaterThan(0.7 * end.c.max);
+  /* the player gave orders (E): the handler's own score of the same day is on the card */
+  await expect(page.locator('#card-body .par')).toContainText('The handler is playing the same day');
+  await page.evaluate(() => __t.par());
+  await expect(page.locator('#card-body .par')).toContainText(/The handler made \d+ of this same day/);
+  expect(errors).toEqual([]);
+});

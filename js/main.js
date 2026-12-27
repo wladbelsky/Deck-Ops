@@ -28,6 +28,10 @@ const GAME = (() => {
     card: 'start',
     /* goes up with every order: what was worked out for the board is stale */
     rev: 0,
+    /* what the handler would do now is shown (hints); what it made of this very day, once it has been worked
+       out: { S, done }. (It does not play for the player: "this is not a wallpaper" — the user, 2026-12-27) */
+    hint: false,
+    par: null,
   };
   const V = {
     sel: null,
@@ -38,6 +42,7 @@ const GAME = (() => {
     next: null,
     foul: [],
     landing: false,
+    hints: null,
     clock: 0,
   };
   let key = '',
@@ -45,11 +50,17 @@ const GAME = (() => {
     crunches = 0,
     alarms = 0;
 
-  function shift(seed) {
-    G.seed = seed;
+  function deal(seed) {
     const sc = SCENARIO[KIND](seed, G.events, G.hard);
     if (query.has('night') && sc.wind) sc.wx = { sea: 0, squalls: [], ...sc.wx, night: true };
-    G.S = SIM.create(sc);
+    return sc;
+  }
+  function shift(seed) {
+    G.seed = seed;
+    G.S = SIM.create(deal(seed));
+    G.par = null;
+    /* (did the player give an order: only then is the handler's score something to compare with) */
+    G.played = false;
     alarms = 0;
     G.paused = true;
     G.sel = G.hover = null;
@@ -63,7 +74,7 @@ const GAME = (() => {
   function view() {
     const S = G.S,
       place = G.hover && G.hover.place,
-      k = [G.sel, place, Math.floor(S.t * 2), G.rev].join('|');
+      k = [G.sel, place, Math.floor(S.t * 2), G.rev, G.hint].join('|');
     V.sel = G.sel;
     V.group = G.group;
     V.hover = G.hover;
@@ -75,6 +86,7 @@ const GAME = (() => {
     V.next = SIM.next(S);
     V.foul = SIM.foul(S);
     V.landing = !!V.next && V.next.eta - S.t < 90;
+    V.hints = G.hint && !S.over ? HANDLER.hints(S) : null;
     return V;
   }
 
@@ -92,12 +104,14 @@ const GAME = (() => {
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
     if (S.alarm > alarms) {
       alarms = S.alarm;
-      G.paused = true;
       const said = S.log.filter(l => l.tone === 'bad').pop();
+      G.paused = true;
       UI.flash((said ? said.text.split(':')[0] : 'Trouble') + ' — the clock is stopped');
     }
     if (S.over && !G.card) {
       G.card = 'end';
+      /* the handler plays the same day, a little every frame: its score is what the player's is set against */
+      if (G.played && KIND === 'day' && !G.par) G.par = { S: SIM.create(deal(G.seed)), done: false };
       UI.card('end', S, G);
     }
     const v = view();
@@ -108,6 +122,28 @@ const GAME = (() => {
   function step(sec) {
     const n = Math.round(sec / SIM.DT);
     for (let i = 0; i < n && !G.S.over; i++) SIM.tick(G.S);
+  }
+  /* the handler's own day, for the end card: `ms` of work at a time (all of it with no limit) */
+  function par(ms) {
+    const p = G.par,
+      t0 = performance.now();
+    if (!p || p.done) return;
+    while (!p.S.over && (ms === undefined || performance.now() - t0 < ms))
+      for (let i = 0; i < 50 && !p.S.over; i++) {
+        /* (it is asked twice a second) */
+        if (Math.round(p.S.t / SIM.DT) % 5 === 0) HANDLER.play(p.S);
+        SIM.tick(p.S);
+      }
+    if (!p.S.over) return;
+    p.done = true;
+    if (G.card === 'end') UI.card('end', G.S, G);
+  }
+  /* do what the handler would do now */
+  function doHints() {
+    if (G.S.over) return;
+    HANDLER.play(G.S);
+    G.played = true;
+    G.rev++;
   }
 
   /* --- what the player does --- */
@@ -150,6 +186,7 @@ const GAME = (() => {
       const a = S.ac[id];
       if (!to[i]) return said.push(`${a.modex}: no place left`);
       const r = SIM.order(S, id, to[i], then ? { then: true } : undefined);
+      G.played = true;
       if (!r.ok) said.push(`${a.modex}: ${r.why}`);
       else if (r.queued) said.push(`${a.modex}: then ${to[i] === 'HANGAR' ? 'below' : DECK.nodes[to[i]].name}`);
       else if (a.order && a.state === 'moving')
@@ -233,6 +270,10 @@ const GAME = (() => {
         G.paused = !G.paused;
       } else if (/^Digit[1234]$/.test(e.code)) setSpeed(SPEEDS[Number(e.code[5]) - 1]);
       else if (e.code === 'Escape') none();
+      else if (e.code === 'KeyQ') {
+        G.hint = !G.hint;
+        G.rev++;
+      } else if (e.code === 'KeyE') doHints();
       else if (e.code === 'KeyW') steer();
       else if (e.code === 'KeyD') delta();
       else if (e.code === 'KeyT') tank();
@@ -252,6 +293,9 @@ const GAME = (() => {
       if (b) setSpeed(Number(b.dataset.speed));
     });
     document.getElementById('end').addEventListener('click', () => SIM.end(G.S));
+    document.getElementById('hints').addEventListener('click', e => {
+      if (e.target.closest('button')) doHints();
+    });
     document.getElementById('bridge').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (b && !b.disabled) ({ steer, delta, tank })[b.id]();
@@ -303,6 +347,7 @@ const GAME = (() => {
           if (G.S.score.crunches > crunches || G.S.alarm > alarms) owed = 0;
         }
       }
+      par(6);
       render();
       requestAnimationFrame(frame);
     };
@@ -315,6 +360,7 @@ const GAME = (() => {
     G,
     step,
     render,
+    par,
     /* where a place, the hangar ('HANGAR') or a point of the deck is on the page, in client pixels */
     at(x, y) {
       const r = canvas.getBoundingClientRect(),

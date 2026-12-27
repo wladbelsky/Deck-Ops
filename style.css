@@ -624,3 +624,43 @@ main {
 #card-body b.bad {
   color: var(--bad);
 }
+
+/* what the handler would do now, or that it has the deck */
+#hints {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  max-width: 260px;
+  padding: 8px 11px;
+  border: 1px solid #7fd4ff;
+  border-radius: 6px;
+  background: rgba(16, 24, 32, 0.92);
+  font-size: 12px;
+}
+#hints[hidden] {
+  display: none;
+}
+#hints > b {
+  margin-right: 6px;
+  color: #7fd4ff;
+  letter-spacing: 0.04em;
+}
+#hints ul {
+  margin: 5px 0;
+  padding: 0;
+  list-style: none;
+}
+#hints li.none {
+  color: var(--dim);
+}
+#hints button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+#card-body p.par {
+  margin: 14px 0;
+  color: var(--dim);
+}
+#card-body p.par b {
+  color: var(--text);
+}

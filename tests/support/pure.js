@@ -4,10 +4,16 @@ const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
 const root = path.resolve(__dirname, '..', '..', 'js'),
-  FILES = ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario'],
-  NAMES = ['DEG', 'wrap', 'chance', 'clockText', 'GEOM', 'TYPES', 'DECK', 'ROUTE', 'SIM', 'SCENARIO'];
+  FILES = ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario', 'handler'],
+  NAMES = ['DEG', 'wrap', 'chance', 'clockText', 'GEOM', 'TYPES', 'DECK', 'ROUTE', 'SIM', 'SCENARIO', 'HANDLER'];
 
-module.exports = function load() {
+/* load({ fast: true }): in Node's own context, with its own Math and Date — several times faster (in a bare context
+   every `Math.…` is looked up through the context's global), for the tools that play thousands of days */
+const source = () =>
+  FILES.map(f => fs.readFileSync(path.join(root, f + '.js'), 'utf8').replace(/^'use strict';/, '')).join('\n;');
+
+module.exports = function load(opt) {
+  if (opt && opt.fast) return new Function(`'use strict'; ${source()}\n; return { ${NAMES.join(', ')} };`)();
   const math = Object.create(Math);
   math.random = () => {
     throw new Error('Math.random in a pure file');
@@ -19,8 +25,6 @@ module.exports = function load() {
         throw new Error('Date in a pure file');
       },
     }),
-    code = FILES.map(f => fs.readFileSync(path.join(root, f + '.js'), 'utf8').replace(/^'use strict';/, '')).join(
-      '\n;'
-    );
+    code = source();
   return vm.runInContext(`(() => { 'use strict'; ${code}\n; return { ${NAMES.join(', ')} }; })()`, ctx);
 };

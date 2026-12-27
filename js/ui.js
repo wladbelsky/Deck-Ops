@@ -377,6 +377,28 @@ const UI = (() => {
     set(el, out.join(''));
   }
 
+  /* what the handler would do now (Q), one line an order */
+  function hints(G, V) {
+    const S = G.S,
+      el = $('hints');
+    el.hidden = !!G.card || S.over || !V.hints;
+    if (el.hidden) return;
+    const lines = V.hints.map(h =>
+      h.kind === 'order'
+        ? `<li><b>${S.ac[h.id].modex}</b> → ${h.to === 'HANGAR' ? 'below' : name(h.to)}</li>`
+        : h.kind === 'steer'
+          ? `<li><b>Bridge</b> ${h.into ? 'turn into the wind' : 'come off the wind'}</li>`
+          : '<li><b>Stack</b> wait 2:00</li>'
+    );
+    set(
+      el,
+      '<b>THE HANDLER WOULD</b>' +
+        (lines.length
+          ? `<ul>${lines.join('')}</ul><button><kbd>E</kbd> Do it</button>`
+          : '<ul><li class="none">nothing now: wait</li></ul>')
+    );
+  }
+
   /* the bridge: the wind over the deck, the ship's course, the sea room, and what can be asked of it */
   function bridge(G) {
     const S = G.S,
@@ -424,7 +446,8 @@ const UI = (() => {
   const KEYS =
     '<p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>H</kbd> hold / go · <kbd>P</kbd> serve first · ' +
     '<kbd>X</kbd> take the orders back · <kbd>Esc</kbd> let go · <kbd>Shift</kbd>+click: one more aircraft, or a ' +
-    'place to go to <i>after</i> · <kbd>W</kbd> the wind · <kbd>D</kbd> the stack waits · <kbd>T</kbd> to the tanker</p>';
+    'place to go to <i>after</i> · <kbd>W</kbd> the wind · <kbd>D</kbd> the stack waits · <kbd>T</kbd> to the tanker · ' +
+    '<kbd>Q</kbd> what would the handler do · <kbd>E</kbd> do it</p>';
   function info(S, sel, group) {
     const a = sel === null ? null : S.ac[sel];
     if (group && group.length > 1) {
@@ -579,7 +602,8 @@ const UI = (() => {
               '. Rain, night and the sea make the deck slower and more landings miss the wires.</li>'
             : '') +
           '</ul>' +
-          '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>.</p>' +
+          '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>. Stuck? ' +
+          '<kbd>Q</kbd> shows what the handler would do now.</p>' +
           '<button id="card-go">Take the deck</button>'
         : S.events.length < 2
           ? '<h1>Deck Ops</h1><h3>First shift — a launch and a recovery</h3>' +
@@ -613,8 +637,20 @@ const UI = (() => {
             '<li>A landing needs the landing area clear ten seconds before it.</li></ul>' +
             '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>.</p>' +
             '<button id="card-go">Take the deck</button>',
-    end: S => {
+    end: (S, G) => {
       const c = S.score,
+        p = G.par,
+        par = !p
+          ? ''
+          : !p.done
+            ? '<p class="par">The handler is playing the same day to compare…</p>'
+            : `<p class="par">The handler made <b>${p.S.score.points}</b> of this same day — you ` +
+              (c.points > p.S.score.points
+                ? `beat it by ${c.points - p.S.score.points}.`
+                : c.points === p.S.score.points
+                  ? 'matched it.'
+                  : `are ${p.S.score.points - c.points} short of it.`) +
+              '</p>',
         line = (n, text, each) =>
           n ? `<tr><td>${n}</td><td>${text}</td><td>${each * n > 0 ? '+' : ''}${each * n}</td></tr>` : '';
       return (
@@ -665,6 +701,7 @@ const UI = (() => {
               .join('') +
             '</table>'
           : '') +
+        par +
         '<button id="card-again">The same shift again</button> <button id="card-next">Another shift</button>'
       );
     },
@@ -688,6 +725,7 @@ const UI = (() => {
         set($('alarm'), `COLLISION in ${Math.ceil(w.in)} s: ${S.ac[w.a].modex} and ${S.ac[w.b].modex} — hold one (H)`);
       timeline(S);
       trouble(G, V);
+      hints(G, V);
       document.body.classList.toggle('night', SIM.weather(S).night);
       bridge(G);
       lists(G);

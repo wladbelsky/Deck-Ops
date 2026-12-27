@@ -126,7 +126,8 @@ const SCENARIO = {
         hard > 1 ? ['fuel', 'helo', 'mob'] : [],
         hard > 2 ? ['fire', 'alert'] : []
       ),
-      count = Math.min(kinds.length, hard + E - 1 + (hard > 2 ? 1 : 0)),
+      /* (from the balance runs: at 2 one more than a step up from 1, or the two played alike) */
+      count = Math.min(kinds.length, hard + E - 1 + (hard > 1 ? 1 : 0)),
       marked = [],
       /* one that comes back, to bring something with it: → [aircraft, recovery] */
       comer = () => {

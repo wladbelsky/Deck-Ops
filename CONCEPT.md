@@ -77,7 +77,7 @@ the spots one needs.
   more clicking.
 - **Surge**: endless cycles until the deck collapses; the score is sorties flown.
 - **The daily plan**: one seeded air plan a day, the same for everybody.
-- **Watch**: the built-in handler plays by itself — the title screen, and a possible Wallpaper Engine edition later.
+- ~~**Watch**: the built-in handler plays by itself~~ — dropped by the user on 2026-12-27 ("this is not a wallpaper"): the handler only advises.
 
 ## 7. Controls and platform
 

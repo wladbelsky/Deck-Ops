@@ -1,12 +1,10 @@
-// Pictures to look at: the tests' bot plays a shift in the page, and the page is photographed along the way.
+// Pictures to look at: the handler plays a shift in the page, and the page is photographed along the way.
 const path = require('path');
 const { test } = require('@playwright/test');
 const out = name => path.resolve(__dirname, '..', 'review', name + '.png');
 
 test('a shift in pictures', async ({ page }) => {
   await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1));
-  await page.addScriptTag({ content: 'const module = {};' });
-  await page.addScriptTag({ path: path.resolve(__dirname, '..', 'tests', 'support', 'bot.js') });
   await page.screenshot({ path: out('00-card') });
   await page.click('#card-go');
   /* a blocked order, with who is in the way */
@@ -25,7 +23,7 @@ test('a shift in pictures', async ({ page }) => {
         const S = __t.G.S,
           n = Math.round(sec / SIM.DT);
         for (let i = 0; i < n && !S.over; i++) {
-          if (i % 5 === 0) module.exports({ SIM, DECK }, S);
+          if (i % 5 === 0) HANDLER.play(S);
           SIM.tick(S);
         }
         __t.G.paused = false;
@@ -97,8 +95,6 @@ test('a collision in pictures', async ({ page }) => {
 
 test('what goes wrong, in pictures', async ({ page }) => {
   await page.goto('/index.html?noloop&seed=' + (process.env.SEED || 1) + '&hard=3&events=3');
-  await page.addScriptTag({ content: 'const module = {};' });
-  await page.addScriptTag({ path: path.resolve(__dirname, '..', 'tests', 'support', 'bot.js') });
   await page.screenshot({ path: out('30-card-everything') });
   /* a day of its own: one of everything, at times that suit the pictures */
   await page.evaluate(
@@ -129,7 +125,7 @@ test('what goes wrong, in pictures', async ({ page }) => {
         const S = __t.G.S,
           n = Math.round(sec / SIM.DT);
         for (let i = 0; i < n && !S.over; i++) {
-          if (i % 5 === 0) module.exports({ SIM, DECK }, S);
+          if (i % 5 === 0) HANDLER.play(S);
           SIM.tick(S);
         }
         __t.G.paused = false;
@@ -150,4 +146,23 @@ test('what goes wrong, in pictures', async ({ page }) => {
   await play(Math.max(5, 640 - t), '36-helicopter-due');
   await play(75, '37-helicopter-down');
   await play(60, '38-man-overboard');
+});
+
+test('the handler: a hint, and its score on the end card', async ({ page }) => {
+  await page.goto('/index.html?noloop&hard=1&seed=' + (process.env.SEED || 1));
+  await page.click('#card-go');
+  await page.keyboard.press('q');
+  await page.evaluate(() => __t.render());
+  await page.screenshot({ path: out('41-hint') });
+  await page.keyboard.press('e');
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let i = 0; i < 6000 && !S.over; i++) {
+      HANDLER.play(S);
+      __t.step(0.5);
+    }
+    __t.render();
+    __t.par();
+  });
+  await page.screenshot({ path: out('42-end-card-par') });
 });

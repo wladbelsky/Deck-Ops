@@ -33,6 +33,8 @@ const BOARD = (() => {
     fire: '#ff9a3c',
     nightDeck: '#272c32',
     nightSea: '#060b11',
+    /* what the handler would do */
+    hint: '#7fd4ff',
   };
   let cv,
     g,
@@ -633,6 +635,24 @@ const BOARD = (() => {
         true
       );
     }
+    /* what the handler would do now: a dashed line from each aircraft to where it would send it */
+    if (V.hints)
+      for (const h of V.hints) {
+        if (h.kind !== 'order') continue;
+        const at = pose(S, S.ac[h.id], p),
+          to = h.to === 'HANGAR' ? { x: at ? at.x : 0, y: HANGAR.y0 } : DECK.nodes[h.to];
+        if (!at) continue;
+        path([at.x, at.y, to.x, to.y], true);
+        g.setLineDash([6, 5]);
+        g.lineWidth = 2;
+        g.strokeStyle = COL.hint;
+        g.stroke();
+        g.setLineDash([]);
+        g.beginPath();
+        g.arc(sx(to.x), sy(to.y), Math.max(4, k * 1.6), 0, TAU);
+        g.fillStyle = COL.hint;
+        g.fill();
+      }
     /* collisions seen coming: the two, tied by a red line, and the seconds left */
     for (const w of S.warn) {
       const a = S.ac[w.a],
