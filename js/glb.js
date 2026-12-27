@@ -1,0 +1,310 @@
+'use strict';
+/* ===== GLB: a model kept as a file (glTF binary), read into three.js objects =====
+   It reads what our own files hold and no more (they are written by Blender's exporter, tools/blender): one buffer,
+   meshes with positions, normals, uv, colours and indices, a tree of named nodes, metallic-roughness materials with
+   their pictures, and `extras` — where a part keeps the axis it turns about, and the scene its poses.
+   GLB.load(url) → Promise<{ root, nodes: { name: Object3D }, extras: { name: {…} }, materials: { name: [ … ] },
+     scene: {…}, tris, lo, hi }>
+   GLB.write(g, word, text) — a word the model shows, written anew (its part `names`: `number`, `squadron`, `ship`);
+     GLB.number(g, n) is the side number
+   GLB.hang(g, point, armoury, store) — a store out of another file hung on a hard point; GLB.arm(g, armoury, set)
+     a whole set of them
+   GLB.skin(g, livery) — another livery (a texture, or an address: then a promise) under the model's own wear, panel
+     lines and shadows; nothing gives the file's own back
+   GLB.tint(g, name, hex) — the colour of the material of that name (a shirt): for every mesh of this model */
+const GLB = (() => {
+  const COMP = {
+    5120: Int8Array,
+    5121: Uint8Array,
+    5122: Int16Array,
+    5123: Uint16Array,
+    5125: Uint32Array,
+    5126: Float32Array,
+  };
+  const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+
+  /* the file's two chunks: the description and the numbers */
+  function parse(buf) {
+    const dv = new DataView(buf);
+    if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB file');
+    const g = { json: null, bin: null };
+    let off = 12;
+    while (off < dv.byteLength) {
+      const len = dv.getUint32(off, true);
+      const type = dv.getUint32(off + 4, true);
+      if (type === 0x4e4f534a) g.json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len)));
+      else if (type === 0x004e4942) g.bin = buf.slice(off + 8, off + 8 + len);
+      off += 8 + len;
+    }
+    return g;
+  }
+
+  function accessor(g, i) {
+    const a = g.json.accessors[i];
+    const v = g.json.bufferViews[a.bufferView];
+    const T = COMP[a.componentType];
+    const n = SIZE[a.type];
+    if (v.byteStride && v.byteStride !== n * T.BYTES_PER_ELEMENT) throw new Error('interleaved buffers are not read');
+    const array = new T(g.bin, (v.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
+    return { array, size: n, normalized: !!a.normalized };
+  }
+
+  /* a picture out of the buffer; colours are sRGB, everything else is numbers */
+  function texture(g, i, srgb) {
+    const key = i + (srgb ? 's' : 'n');
+    if (g.tex[key]) return g.tex[key];
+    const img = g.json.images[g.json.textures[i].source];
+    const v = g.json.bufferViews[img.bufferView];
+    const blob = new Blob([new Uint8Array(g.bin, v.byteOffset || 0, v.byteLength)], { type: img.mimeType });
+    const tex = new THREE.Texture();
+    tex.flipY = false;
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    g.wait.push(
+      createImageBitmap(blob).then(bmp => {
+        tex.image = bmp;
+        tex.needsUpdate = true;
+      })
+    );
+    return (g.tex[key] = tex);
+  }
+
+  /* a material, once with the mesh's own colours and once without */
+  function material(g, i, colours) {
+    const key = i + (colours ? 'c' : '');
+    if (g.mat[key]) return g.mat[key];
+    const m = g.json.materials[i] || {};
+    const p = m.pbrMetallicRoughness || {};
+    const ext = m.extensions || {};
+    const base = p.baseColorFactor || [1, 1, 1, 1];
+    const clear = m.alphaMode === 'BLEND';
+    const o = {
+      name: m.name || '',
+      color: new THREE.Color().setRGB(base[0], base[1], base[2]),
+      roughness: p.roughnessFactor === undefined ? 1 : p.roughnessFactor,
+      metalness: p.metallicFactor === undefined ? 1 : p.metallicFactor,
+      vertexColors: colours,
+      side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    };
+    if (clear) Object.assign(o, { transparent: true, opacity: base[3], depthWrite: false });
+    if (m.alphaMode === 'MASK') o.alphaTest = m.alphaCutoff === undefined ? 0.5 : m.alphaCutoff;
+    if (p.baseColorTexture) o.map = texture(g, p.baseColorTexture.index, true);
+    if (p.metallicRoughnessTexture) {
+      o.roughnessMap = o.metalnessMap = texture(g, p.metallicRoughnessTexture.index, false);
+    }
+    if (m.normalTexture) {
+      o.normalMap = texture(g, m.normalTexture.index, false);
+      const k = m.normalTexture.scale === undefined ? 1 : m.normalTexture.scale;
+      o.normalScale = new THREE.Vector2(k, k);
+    }
+    /* a skin in layers (tools/blender/lib.py, `skin_material`): the base colour's picture is the livery, the
+       paint alone, and the occlusion's picture is the wear it is multiplied by — `wear` times as strong */
+    const worn = m.extras && m.extras.wear && m.occlusionTexture && o.map;
+    if (m.occlusionTexture && !worn) o.aoMap = texture(g, m.occlusionTexture.index, false);
+    if (m.emissiveFactor) {
+      const e = m.emissiveFactor;
+      const power = ext.KHR_materials_emissive_strength;
+      o.emissive = new THREE.Color().setRGB(e[0], e[1], e[2]);
+      o.emissiveIntensity = power ? power.emissiveStrength : 1;
+      if (m.emissiveTexture) o.emissiveMap = texture(g, m.emissiveTexture.index, true);
+    }
+    const made = clear ? new THREE.MeshPhysicalNodeMaterial(o) : new THREE.MeshStandardNodeMaterial(o);
+    if (worn) {
+      const T = THREE.TSL;
+      const livery = T.texture(o.map);
+      const wear = T.texture(texture(g, m.occlusionTexture.index, false)).r.mul(m.extras.wear);
+      made.colorNode = T.vec4(livery.rgb.mul(wear), 1);
+      made.userData.livery = livery;
+      made.userData.own = o.map;
+    }
+    return (g.mat[key] = made);
+  }
+
+  function geometry(g, prim) {
+    const geo = new THREE.BufferGeometry();
+    const A = prim.attributes;
+    const put = (name, key) => {
+      if (A[key] === undefined) return;
+      const a = accessor(g, A[key]);
+      geo.setAttribute(name, new THREE.BufferAttribute(a.array, a.size, a.normalized));
+    };
+    put('position', 'POSITION');
+    put('normal', 'NORMAL');
+    put('uv', 'TEXCOORD_0');
+    put('color', 'COLOR_0');
+    put('tangent', 'TANGENT');
+    if (prim.indices !== undefined) {
+      const ix = accessor(g, prim.indices).array;
+      /* WebGPU has no indices of one byte */
+      geo.setIndex(new THREE.BufferAttribute(ix instanceof Uint8Array ? new Uint16Array(ix) : ix, 1));
+    }
+    return geo;
+  }
+
+  function build(g) {
+    const out = { root: new THREE.Group(), nodes: {}, extras: {}, materials: {}, scene: {}, tris: 0 };
+    const make = i => {
+      const n = g.json.nodes[i];
+      const o = new THREE.Group();
+      o.name = n.name || 'node' + i;
+      if (n.translation) o.position.fromArray(n.translation);
+      if (n.rotation) o.quaternion.fromArray(n.rotation);
+      if (n.scale) o.scale.fromArray(n.scale);
+      if (n.mesh !== undefined) {
+        for (const prim of g.json.meshes[n.mesh].primitives) {
+          const geo = geometry(g, prim);
+          const mat = material(g, prim.material, prim.attributes.COLOR_0 !== undefined);
+          const mesh = new THREE.Mesh(geo, mat);
+          const same = out.materials[mat.name] || (out.materials[mat.name] = []);
+          if (!same.includes(mat)) same.push(mat);
+          mesh.castShadow = !mat.transparent;
+          mesh.receiveShadow = true;
+          if (mat.transparent) mesh.renderOrder = 2;
+          out.tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+          o.add(mesh);
+        }
+      }
+      for (const c of n.children || []) o.add(make(c));
+      out.nodes[o.name] = o;
+      out.extras[o.name] = n.extras || {};
+      return o;
+    };
+    const scene = g.json.scenes[g.json.scene || 0];
+    out.scene = scene.extras || {};
+    for (const i of scene.nodes) out.root.add(make(i));
+    out.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(out.root);
+    out.lo = box.min.toArray();
+    out.hi = box.max.toArray();
+    return out;
+  }
+
+  function read(buf) {
+    const g = Object.assign(parse(buf), { tex: {}, mat: {}, wait: [] });
+    const out = build(g);
+    return Promise.all(g.wait).then(() => out);
+  }
+
+  function load(url) {
+    return fetch(url)
+      .then(r => {
+        if (!r.ok) throw new Error(url + ': ' + r.status);
+        return r.arrayBuffer();
+      })
+      .then(read);
+  }
+
+  /* ---- words written anew: the side number, the squadron's and the ship's names ----
+     The part `names` has a plate for every sign of every word, and its picture is a grid of all the signs
+     (tools/blender/lib.py, `letters`). A plate's uv say which plate it is: the whole part of u is its place in the
+     word, the whole part of v the word's number (downward, as a file has v) — the picture repeats, so it does not
+     see them — and the rest is the cell of the sign it shows. To show another sign its uv move by whole cells.
+     Every mesh that shares the geometry shows the same words: an aircraft of its own number needs its own copy */
+  const fit = (text, slots) => {
+    const t = String(text).toUpperCase().slice(0, slots);
+    const left = Math.floor((slots - t.length) / 2);
+    return ' '.repeat(left) + t + ' '.repeat(slots - t.length - left);
+  };
+  function write(g, word, text, part) {
+    const name = part || 'names';
+    const E = g.extras[name];
+    const W = E && E.words && E.words[word];
+    if (!W || !g.nodes[name]) return false;
+    const cols = E.grid[0];
+    const rows = E.grid[1];
+    const want = fit(text, W.slots);
+    g.nodes[name].traverse(o => {
+      const uv = o.isMesh && o.geometry.attributes.uv;
+      if (!uv) return;
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        const slot = Math.floor(u);
+        if (-Math.floor(v) !== W.index || slot < 0 || slot >= W.slots) continue;
+        const at = Math.max(0, E.glyphs.indexOf(want[slot]));
+        const col = Math.floor((u - slot) * cols);
+        const row = Math.floor((v - Math.floor(v)) * rows);
+        uv.setXY(i, u + ((at % cols) - col) / cols, v + (Math.floor(at / cols) - row) / rows);
+      }
+      uv.needsUpdate = true;
+    });
+    W.text = want;
+    return true;
+  }
+  const number = (g, n) => write(g, 'number', String(n));
+
+  /* ---- what hangs under an aircraft ----
+     An aircraft's file has hard points: nodes with no shape (`scene.hard` names them; a point's `roll`, degrees,
+     turns what hangs there about its length — a rail that holds from the side). The stores are parts of another
+     file, the armoury (assets/models/ordnance.glb), and each says where it is held (`hang`: along and up from its
+     origin). A copy that shares the store's geometry is hung; no store takes off what hangs there */
+  function hang(g, point, armoury, store) {
+    const at = g.nodes[point];
+    if (!at) return null;
+    for (const c of at.children.filter(c => c.userData.store)) at.remove(c);
+    const from = store && armoury && armoury.nodes[store];
+    if (!from) return null;
+    const H = armoury.extras[store].hang || [0, 0];
+    const held = new THREE.Group();
+    held.name = point + ':' + store;
+    held.userData.store = store;
+    held.rotation.x = ((g.extras[point].roll || 0) * Math.PI) / 180;
+    for (const m of from.children) {
+      if (!m.isMesh) continue;
+      const copy = new THREE.Mesh(m.geometry, m.material);
+      copy.castShadow = m.castShadow;
+      copy.receiveShadow = true;
+      copy.position.set(-H[0], -H[1], 0);
+      held.add(copy);
+    }
+    at.add(held);
+    return held;
+  }
+  /* a whole set: { a hard point, or its kind (the name without its side): the store } */
+  function arm(g, armoury, set) {
+    for (const p of g.scene.hard || []) {
+      const s = set[p] !== undefined ? set[p] : set[p.replace(/[LR]$/, '')];
+      hang(g, p, armoury, s || null);
+    }
+  }
+
+  function tint(g, name, hex) {
+    for (const m of g.materials[name] || []) m.color.setHex(hex);
+  }
+
+  /* ---- another skin ----
+     A model whose paint is in layers shows any livery under its own wear, lines and shadows: `picture` is a
+     texture, an address (the answer is then a promise) or nothing — the file's own livery again. A livery is
+     painted over assets/skins/<model>.png. Every mesh that shares the material changes with it */
+  function picture(url) {
+    const tex = new THREE.Texture();
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return fetch(url)
+      .then(r => {
+        if (!r.ok) throw new Error(url + ': ' + r.status);
+        return r.blob();
+      })
+      .then(b => createImageBitmap(b))
+      .then(bmp => {
+        tex.image = bmp;
+        tex.needsUpdate = true;
+        return tex;
+      });
+  }
+  function skin(g, livery, name) {
+    const mats = (g.materials[name || 'paint'] || []).filter(m => m.userData.livery);
+    const put = tex => {
+      for (const m of mats) {
+        m.userData.livery.value = m.map = tex || m.userData.own;
+      }
+      return mats.length > 0;
+    };
+    return typeof livery === 'string' ? picture(livery).then(put) : put(livery);
+  }
+
+  return { load, read, parse, write, number, hang, arm, tint, skin };
+})();

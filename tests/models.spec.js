@@ -1,4 +1,4 @@
-// The models, without a page: the mesher and the airframe are pure and run in Node
+// The models, without a page: the mesher and the airframe are pure and run in Node; a model's file is read as it is
 const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
@@ -73,4 +73,529 @@ test('the F/A-18E: the size the rules give it, whole skins, parts that turn abou
   /* every pose names kinds of parts that exist */
   const kinds = new Set(names.map(n => n.replace(/[LR]$/, '')));
   for (const k in M.poses) for (const part in M.poses[k]) expect(kinds.has(part), k + ': ' + part).toBe(true);
+});
+
+/* a model made in Blender (tools/blender), as the file says it: nodes by name with where each stands in the
+   aircraft, the box of its points at rest, its triangles */
+function file(name) {
+  const code = fs.readFileSync(path.join(root, 'js/glb.js'), 'utf8'),
+    GLB = vm.runInNewContext(code + '\n;GLB', { DataView, Uint8Array, TextDecoder, JSON, Math, Array }),
+    raw = fs.readFileSync(path.join(root, 'assets/models', name)),
+    g = GLB.parse(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)),
+    J = g.json,
+    nodes = {},
+    lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  let tris = 0;
+  const walk = (i, at, parent) => {
+    const n = J.nodes[i],
+      t = n.translation || [0, 0, 0],
+      here = at.map((v, k) => v + t[k]),
+      prims = n.mesh === undefined ? [] : J.meshes[n.mesh].primitives;
+    nodes[n.name] = { node: n, at: here, parent, extras: n.extras || {}, prims };
+    for (const p of prims) {
+      const a = J.accessors[p.attributes.POSITION];
+      tris += J.accessors[p.indices].count / 3;
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k], a.min[k] + here[k]);
+        hi[k] = Math.max(hi[k], a.max[k] + here[k]);
+      }
+    }
+    for (const c of n.children || []) walk(c, here, n.name);
+  };
+  for (const i of J.scenes[J.scene || 0].nodes) walk(i, [0, 0, 0], null);
+  const scene = J.scenes[J.scene || 0].extras || {};
+  /* an accessor's numbers, read out of the file */
+  const floats = i => {
+    const a = J.accessors[i],
+      v = J.bufferViews[a.bufferView],
+      n = a.count * { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type],
+      at = g.bin.slice((v.byteOffset || 0) + (a.byteOffset || 0)).slice(0, n * 4);
+    return new Float32Array(at);
+  };
+  return { GLB, J, bytes: raw.length, nodes, lo, hi, tris, scene, poses: scene.poses, floats };
+}
+
+/* the part `names` as GLB.write takes it — the uv of its plates, read out of the file — and what a word shows:
+   the sign in each of its places, by the cell of the picture the place's plate looks at */
+function words(F) {
+  const E = F.nodes.names.extras,
+    uv = F.floats(F.nodes.names.prims[0].attributes.TEXCOORD_0),
+    attr = {
+      count: uv.length / 2,
+      getX: i => uv[i * 2],
+      getY: i => uv[i * 2 + 1],
+      setXY(i, x, y) {
+        uv[i * 2] = x;
+        uv[i * 2 + 1] = y;
+      },
+    },
+    mesh = { isMesh: true, geometry: { attributes: { uv: attr } } },
+    g = { extras: { names: E }, nodes: { names: { traverse: fn => fn(mesh) } } };
+  const shown = word => {
+    const W = E.words[word],
+      out = Array(W.slots).fill('?'),
+      seen = Array(W.slots).fill(0);
+    for (let i = 0; i < attr.count; i++) {
+      const u = uv[i * 2],
+        v = uv[i * 2 + 1],
+        slot = Math.floor(u);
+      if (-Math.floor(v) !== W.index) continue;
+      const row = Math.floor((v - Math.floor(v)) * E.grid[1]),
+        sign = E.glyphs[row * E.grid[0] + Math.floor((u - slot) * E.grid[0])];
+      /* every corner of a place's plates looks at the same sign */
+      if (seen[slot]++ && out[slot] !== sign) throw new Error(word + ': a plate in two cells');
+      out[slot] = sign;
+    }
+    return out.join('');
+  };
+  return { E, g, shown };
+}
+
+test('the F/A-18E made in Blender: the same size, the same parts by name, an axis on each that turns', () => {
+  const { MODELS, TYPES } = load(),
+    F = file('fa18e.glb'),
+    T = TYPES.fa18e,
+    N = F.nodes,
+    size = F.hi.map((v, i) => v - F.lo[i]);
+  /* the file is small enough to be fetched and to live in git */
+  expect(F.bytes).toBeLessThan(8e6);
+  expect(F.J.buffers.length).toBe(1);
+  /* at rest (wings spread, nothing turned) it is the aircraft the deck's rules know, in the same frame */
+  expect(Math.abs(size[0] - T.len)).toBeLessThan(0.4);
+  /* nothing hangs on it in the file: with a missile on each tip's rail it is as wide as the rules say */
+  expect(size[2]).toBeGreaterThan(13.1);
+  expect(Math.abs(2 * (N.tipR.at[2] + 0.13) - T.span)).toBeLessThan(0.3);
+  expect(size[1]).toBeGreaterThan(4.6);
+  expect(size[1]).toBeLessThan(5.0);
+  expect(Math.abs(F.lo[1])).toBeLessThan(0.02);
+  expect(Math.abs(F.hi[0] - T.len / 2)).toBeLessThan(0.05);
+  expect(F.tris).toBeGreaterThan(15000);
+  expect(F.tris).toBeLessThan(80000);
+  /* every part of the model written as formulas is here, under the same parent (what is fixed is one `body`);
+     its tank is a store now, hung on a hard point */
+  const M = MODELS.fa18e();
+  for (const p of M.parts) {
+    if (/^body/.test(p.name) || p.name === 'tank') continue;
+    expect(N[p.name], p.name).toBeTruthy();
+    if (p.parent && p.parent !== 'body') expect(N[p.name].parent, p.name).toBe(p.parent);
+  }
+  for (const k in N) {
+    const { node, extras, prims } = N[k];
+    /* nothing is turned or scaled in the file: a pose is an angle about the part's own axis and no more */
+    expect(node.rotation, k).toBeUndefined();
+    expect(node.scale, k).toBeUndefined();
+    /* a hard point is a place and no more */
+    expect(prims.length > 0, k).toBe(!extras.hard);
+    for (const p of prims) {
+      /* the exporter keeps uv only where the material has a picture to put on them */
+      const pic = F.J.materials[p.material].pbrMetallicRoughness.baseColorTexture;
+      for (const a of pic ? ['POSITION', 'NORMAL', 'TEXCOORD_0'] : ['POSITION', 'NORMAL'])
+        expect(p.attributes[a], k).toBeDefined();
+    }
+    if (extras.axis) expect(Math.abs(Math.hypot(...extras.axis) - 1), k).toBeLessThan(1e-4);
+  }
+  /* whatever a pose turns has an axis to turn about, on both sides; the two sides mirror each other */
+  const kind = n => n.replace(/[LR]$/, ''),
+    turned = new Set();
+  expect(F.poses).toEqual(JSON.parse(JSON.stringify(M.poses)));
+  for (const k in F.poses) for (const part in F.poses[k]) turned.add(part);
+  for (const part of turned) {
+    const of = Object.keys(N).filter(n => kind(n) === part);
+    expect(of.length, part).toBeGreaterThan(0);
+    for (const n of of) expect(N[n].extras.axis, n).toBeDefined();
+  }
+  for (const k in N) {
+    if (!/R$/.test(k)) continue;
+    const R = N[k],
+      L = N[k.slice(0, -1) + 'L'];
+    expect(L, k).toBeTruthy();
+    for (let i = 0; i < 3; i++) expect(Math.abs(L.at[i] - R.at[i] * (i === 2 ? -1 : 1)), k).toBeLessThan(1e-3);
+  }
+  /* folded, it is as wide as the rules say */
+  expect(Math.abs(N.wingR.at[2] * 2 + 0.5 - T.folded)).toBeLessThan(0.3);
+  whole(F, 'fa18e', file('ordnance.glb'));
+  /* eleven hard points: the wingtips' fold with the wing and hold from the side */
+  expect(F.scene.hard.length).toBe(11);
+  expect(N.tipR.parent).toBe('wingR');
+  expect(N.tipR.extras.roll).toBe(-90);
+  expect(N.tipL.extras.roll).toBe(90);
+  expect(N.centre.at[2]).toBe(0);
+  expect(Object.keys(F.scene.loadouts)).toEqual(['fighter', 'strike', 'tanker', 'clean']);
+  /* the words: the game writes its own into them, and writes the old ones back */
+  const W = words(F);
+  expect(W.shown('number')).toBe('207');
+  expect(W.shown('squadron').trim()).toBe('PETRELS');
+  expect(W.shown('ship').trim()).toBe('MERIDIAN');
+  expect(F.GLB.number(W.g, 315)).toBe(true);
+  expect(F.GLB.write(W.g, 'squadron', 'night owls 2')).toBe(true);
+  expect(W.shown('number')).toBe('315');
+  expect(W.shown('squadron')).toBe('NIGHT OWL');
+  expect(W.shown('ship').trim()).toBe('MERIDIAN');
+  for (let i = 0; i < 40; i++) F.GLB.number(W.g, (i * 137) % 1000);
+  F.GLB.number(W.g, 7);
+  expect(W.shown('number')).toBe(' 7 ');
+  expect(F.GLB.write(W.g, 'nothing', 'x')).toBe(false);
+  const mat = F.J.materials[N.names.prims[0].material];
+  expect(mat.pbrMetallicRoughness.baseColorTexture).toBeDefined();
+  expect(mat.alphaMode).toBe('BLEND');
+});
+
+test('the F/A-18F and the EA-18G: the same aircraft with a second seat; the G has pods where the rails were', () => {
+  const E = file('fa18e.glb'),
+    ord = file('ordnance.glb');
+  for (const [name, hard, sets] of [
+    ['fa18f', 11, ['fighter', 'strike', 'tanker', 'clean']],
+    ['ea18g', 9, ['jamming', 'escort', 'clean']],
+  ]) {
+    const F = file(name + '.glb'),
+      N = F.nodes;
+    whole(F, name, ord);
+    /* the same frame, the same length, the same parts that move — and one more to sit in */
+    for (let i = 0; i < 2; i++) expect(Math.abs(F.hi[i] - E.hi[i]), name).toBeLessThan(0.05);
+    expect(Math.abs(F.lo[0] - E.lo[0]), name).toBeLessThan(0.05);
+    for (const k in E.nodes) if (!/^tip/.test(k)) expect(N[k], name + ' ' + k).toBeTruthy();
+    expect(F.poses).toEqual(E.poses);
+    expect(N.wso, name).toBeTruthy();
+    expect(E.nodes.wso).toBeUndefined();
+    expect(F.scene.show).toEqual(['pilot', 'wso', 'canopy']);
+    /* the canopy is hinged a seat further aft */
+    expect(E.nodes.canopy.at[0] - N.canopy.at[0], name).toBeGreaterThan(1);
+    expect(F.scene.hard.length, name).toBe(hard);
+    expect(Object.keys(F.scene.loadouts), name).toEqual(sets);
+    expect(words(F).shown('number'), name).toMatch(/^\d{3}$/);
+  }
+  /* the pods on the G's wingtips make it wider than the bare wing, and nothing is hung there */
+  const G = file('ea18g.glb');
+  expect(G.nodes.tipR).toBeUndefined();
+  expect(G.hi[2] - E.hi[2]).toBeGreaterThan(0.1);
+});
+
+/* a part's points as a pose leaves them: turned about its own axis, where the part stands */
+function posed(F, name, deg) {
+  const n = F.nodes[name],
+    out = [];
+  for (const p of n.prims) {
+    const a = F.floats(p.attributes.POSITION);
+    for (let i = 0; i < a.length; i += 3) {
+      out.push(turned([a[i], a[i + 1], a[i + 2]], [0, 0, 0], n.extras.axis, deg).map((v, k) => v + n.at[k]));
+    }
+  }
+  return out;
+}
+
+test('the E-2D and the F-35C: their sizes, wings that fold their own ways, what turns', () => {
+  const ord = file('ordnance.glb'),
+    E = file('e2d.glb'),
+    C = file('f35c.glb'),
+    size = F => F.hi.map((v, i) => v - F.lo[i]),
+    span = (pts, k) => [Math.min(...pts.map(q => q[k])), Math.max(...pts.map(q => q[k]))];
+  whole(E, 'e2d', ord);
+  whole(C, 'f35c', ord);
+  /* the E-2D: 17.6 m long, 24.6 m across, 5.6 m to the top of its dish; the middle of its length at x = 0 */
+  expect(Math.abs(size(E)[0] - 17.6)).toBeLessThan(0.2);
+  expect(Math.abs(size(E)[2] - 24.56)).toBeLessThan(0.3);
+  expect(Math.abs(E.hi[1] - 5.6)).toBeLessThan(0.15);
+  expect(Math.abs(E.hi[0] + E.lo[0])).toBeLessThan(0.2);
+  expect(E.tris).toBeLessThan(20000);
+  /* the dish turns about its mast and is the highest thing on it; the propellers turn about their shafts and
+     clear the fuselage and the deck */
+  expect(E.nodes.dome.extras.axis).toEqual([0, 1, 0]);
+  expect(Math.abs(E.nodes.dome.at[2])).toBeLessThan(1e-6);
+  expect(E.nodes.dome.at[1]).toBeGreaterThan(4.9);
+  for (const k of ['propL', 'propR']) expect(Math.abs(E.nodes[k].extras.axis[0]), k).toBeGreaterThan(0.999);
+  const blades = posed(E, 'propR', 0),
+    reach = Math.max(...blades.map(q => Math.hypot(q[1] - E.nodes.propR.at[1], q[2] - E.nodes.propR.at[2])));
+  expect(reach).toBeGreaterThan(1.9);
+  expect(E.nodes.propR.at[2] - reach).toBeGreaterThan(1.1);
+  expect(E.nodes.propR.at[1] - reach).toBeGreaterThan(0.4);
+  for (const k of ['wingR', 'flapR', 'ailR', 'gearR', 'noseGear', 'hook']) expect(E.nodes[k], k).toBeTruthy();
+  expect(E.nodes.flapR.parent).toBe('wingR');
+  expect(E.nodes.ailR.parent).toBe('wingR');
+  /* folded, an outer panel lies aft along the fuselage, on its leading edge: beside it and not through it, under
+     the dish's height, and the aircraft is less than half as wide (the propellers are then its widest) */
+  const back = posed(E, 'wingR', E.poses.parked.wing),
+    out = posed(E, 'wingR', 0);
+  expect(span(out, 2)[1]).toBeGreaterThan(12.2);
+  expect(span(back, 2)[0]).toBeGreaterThan(3.3);
+  expect(span(back, 2)[1]).toBeLessThan(5.0);
+  expect(span(back, 0)[0]).toBeLessThan(-6.5);
+  expect(span(back, 0)[1]).toBeLessThan(1.5);
+  expect(span(back, 1)[0]).toBeGreaterThan(1.0);
+  expect(span(back, 1)[1]).toBeLessThan(5.0);
+  expect(words(E).shown('number')).toBe('600');
+
+  /* the F-35C: 15.7 m long, 13.1 m across, 4.5 m to the fins' tips */
+  expect(Math.abs(size(C)[0] - 15.7)).toBeLessThan(0.2);
+  expect(Math.abs(size(C)[2] - 13.1)).toBeLessThan(0.3);
+  expect(C.hi[1]).toBeGreaterThan(4.2);
+  expect(C.hi[1]).toBeLessThan(4.6);
+  expect(C.tris).toBeLessThan(20000);
+  const parts = ['wing', 'slat', 'slat2', 'flap', 'ail', 'stab', 'rud', 'gear'];
+  for (const k of parts) for (const side of 'LR') expect(C.nodes[k + side], k + side).toBeTruthy();
+  for (const k of ['noseGear', 'hook', 'pylons', 'names']) expect(C.nodes[k], k).toBeTruthy();
+  for (const k of ['ailR', 'slat2R', 'outR']) expect(C.nodes[k].parent, k).toBe('wingR');
+  /* folded, its outer panels stand up: 9.5 m across, and no higher than the fins */
+  const up = posed(C, 'wingR', C.poses.parked.wing);
+  expect(span(up, 2)[1]).toBeLessThan(5.0);
+  expect(span(up, 1)[1]).toBeGreaterThan(3.2);
+  expect(span(up, 1)[1]).toBeLessThan(C.hi[1]);
+  /* it flies clean unless something is hung: the pylons come off, the outer hard points fold with the wing */
+  expect(C.scene.show).toEqual(['pylons']);
+  expect(C.scene.hard).toEqual(['inL', 'inR', 'midL', 'midR', 'outL', 'outR']);
+  expect(Object.keys(C.scene.loadouts)).toEqual(['clean', 'missiles', 'strike']);
+  expect(words(C).shown('number')).toBe('410');
+});
+
+test('a skin in layers: the livery is a picture of its own, and another can take its place', () => {
+  const be = (raw, i) => ((raw[i] << 24) | (raw[i + 1] << 16) | (raw[i + 2] << 8) | raw[i + 3]) >>> 0,
+    size = raw => [be(raw, 16), be(raw, 20)],
+    other = /glass|window|canopy|rubber|hub|blade|spinner|dome|marks|lamp/,
+    show = fs.readFileSync(path.join(root, 'js/show.js'), 'utf8');
+  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s']) {
+    const F = file(name + '.glb'),
+      paint = F.J.materials.filter(m => m.name === 'paint');
+    expect(paint.length, name).toBe(1);
+    /* the base colour's picture is the paint alone; the wear it is multiplied by is the occlusion's picture,
+       and the material says how strong it is */
+    const base = paint[0].pbrMetallicRoughness.baseColorTexture,
+      wear = paint[0].occlusionTexture;
+    expect(base, name).toBeDefined();
+    expect(wear, name).toBeDefined();
+    expect(F.J.textures[base.index].source, name).not.toBe(F.J.textures[wear.index].source);
+    expect(paint[0].extras.wear, name).toBeGreaterThan(1);
+    /* nothing else is in the skin's pictures: glass, wheels, propellers, the dish, the words have materials of
+       their own, so a skin changes the paint and no more */
+    for (const k in F.nodes) {
+      for (const p of F.nodes[k].prims) {
+        const m = F.J.materials[p.material];
+        if (other.test(m.name)) expect(m === paint[0], name + ' ' + m.name).toBe(false);
+      }
+    }
+    /* the livery as a file, for whoever paints another: a square PNG */
+    const png = fs.readFileSync(path.join(root, 'assets/skins', name + '.png'));
+    expect([png[1], png[2], png[3]], name).toEqual([80, 78, 71]);
+    expect(size(png)[0], name).toBe(size(png)[1]);
+    expect(size(png)[0], name).toBeGreaterThan(1023);
+  }
+  /* every skin the showroom offers is a file of the same size as the model's own livery */
+  const offered = show.match(/assets\/skins\/\w+\.png/g) || [];
+  expect(offered.length).toBeGreaterThan(0);
+  for (const at of offered) {
+    const own = fs.readFileSync(path.join(root, 'assets/skins', at.replace(/.*\/|_\w+\.png$/g, '') + '.png')),
+      its = fs.readFileSync(path.join(root, at));
+    expect(size(its), at).toEqual(size(own));
+  }
+});
+
+/* what every file made in Blender keeps to, whatever it shows: the showroom and the game read no more than this */
+function whole(F, name, ord) {
+  const N = F.nodes,
+    kind = n => n.replace(/[LR]$/, ''),
+    S = F.scene;
+  expect(F.bytes, name).toBeLessThan(4e6);
+  expect(F.J.buffers.length, name).toBe(1);
+  /* it stands on the deck */
+  expect(Math.abs(F.lo[1]), name).toBeLessThan(0.02);
+  for (const k in N) {
+    const { node, extras, prims } = N[k];
+    expect(node.rotation, k).toBeUndefined();
+    expect(node.scale, k).toBeUndefined();
+    expect(prims.length > 0, k).toBe(!extras.hard);
+    for (const p of prims) {
+      expect(p.attributes.POSITION, k).toBeDefined();
+      expect(p.attributes.NORMAL, k).toBeDefined();
+    }
+    if (extras.axis) expect(Math.abs(Math.hypot(...extras.axis) - 1), k).toBeLessThan(1e-4);
+  }
+  /* a pose names parts that are there — by the kind or by the whole name — and each has an axis */
+  expect(Object.keys(S.poses).length, name).toBeGreaterThan(0);
+  for (const k in S.poses) {
+    for (const part in S.poses[k]) {
+      const of = Object.keys(N).filter(n => n === part || kind(n) === part);
+      expect(of.length, name + ' ' + part).toBeGreaterThan(0);
+      for (const n of of) expect(N[n].extras.axis, n).toBeDefined();
+    }
+  }
+  for (const k in S.hidden || {}) {
+    for (const n of S.hidden[k]) expect(N[n], name + ' ' + n).toBeTruthy();
+  }
+  for (const n of S.show || []) expect(N[n], name + ' ' + n).toBeTruthy();
+  /* a colour to choose is six hex digits, for a material the file has */
+  for (const m in S.tints || {}) {
+    expect(F.J.materials.some(q => q.name === m), name + ' ' + m).toBe(true);
+    for (const c in S.tints[m]) expect(S.tints[m][c], c).toMatch(/^[0-9a-f]{6}$/);
+  }
+  /* the two sides mirror each other */
+  for (const k in N) {
+    if (!/R$/.test(k)) continue;
+    const R = N[k],
+      L = N[k.slice(0, -1) + 'L'];
+    expect(L, k).toBeTruthy();
+    for (let i = 0; i < 3; i++) expect(Math.abs(L.at[i] - R.at[i] * (i === 2 ? -1 : 1)), k).toBeLessThan(1e-3);
+  }
+  /* the words it shows: each has its own number, its text fits its places, and its signs are in the picture —
+     which holds every sign in its grid; the plates show what the file says they show */
+  if (N.names) {
+    const W = words(F),
+      E = W.E;
+    expect(E.glyphs.length, name).toBeLessThan(E.grid[0] * E.grid[1] + 1);
+    expect(E.glyphs[0], name).toBe(' ');
+    const all = Object.keys(E.words);
+    expect(new Set(all.map(k => E.words[k].index)).size, name).toBe(all.length);
+    for (const k of all) {
+      expect(E.words[k].text.length, name + ' ' + k).toBe(E.words[k].slots);
+      expect(W.shown(k), name + ' ' + k).toBe(E.words[k].text);
+    }
+  }
+  /* what can hang under it: every hard point is a node, every set names hard points — by the kind or by the
+     whole name — and stores the weapons' file has */
+  for (const h of S.hard || []) expect(N[h] && N[h].extras.hard, name + ' ' + h).toBeTruthy();
+  for (const set in S.loadouts || {}) {
+    for (const at in S.loadouts[set]) {
+      const of = (S.hard || []).filter(h => h === at || kind(h) === at);
+      expect(of.length, name + ' ' + set + ' ' + at).toBeGreaterThan(0);
+      expect(ord.nodes[S.loadouts[set][at]].extras.hang, name + ' ' + set + ' ' + at).toBeDefined();
+    }
+  }
+}
+
+/* a point turned about an axis through a pivot, degrees */
+function turned(p, pivot, axis, deg) {
+  const a = (deg * Math.PI) / 180,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    v = p.map((x, i) => x - pivot[i]),
+    d = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2],
+    x = [axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2], axis[0] * v[1] - axis[1] * v[0]];
+  return v.map((q, i) => pivot[i] + q * c + x[i] * s + axis[i] * d * (1 - c));
+}
+
+test('the MH-60S: the mast where the rules have it, rotors that turn, doors that slide', () => {
+  const { TYPES } = load(),
+    F = file('mh60s.glb'),
+    T = TYPES.mh60,
+    N = F.nodes;
+  whole(F, 'mh60s');
+  expect(F.tris).toBeGreaterThan(8000);
+  expect(F.tris).toBeLessThan(60000);
+  /* the frame is the game's: the mast at the origin, the tail as far behind it as the type's length leaves */
+  expect(Math.hypot(N.rotor.at[0], N.rotor.at[2])).toBeLessThan(1e-3);
+  expect(N.rotor.extras.axis).toEqual([0, 1, 0]);
+  expect(F.lo[0]).toBeGreaterThan(-(T.len - T.rotor) - 0.2);
+  expect(F.lo[0]).toBeLessThan(-(T.len - T.rotor) + 0.8);
+  expect(F.hi[1]).toBeGreaterThan(4.6);
+  expect(F.hi[1]).toBeLessThan(5.3);
+  /* at rest the four blades stand at 45° to the fuselage: each reaches 0.7 of the rotor's radius ahead or astern
+     and abeam. Each is a part of the rotor on a hinge of its own, and folded its tip lies aft beside the tail */
+  const fold = F.scene.poses.folded;
+  for (let k = 1; k <= 4; k++) {
+    const B = N['blade' + k],
+      box = B.prims.map(p => F.J.accessors[p.attributes.POSITION]),
+      tip = [0, 1, 2].map(i => {
+        const lo = Math.min(...box.map(a => a.min[i])),
+          hi = Math.max(...box.map(a => a.max[i]));
+        return B.at[i] + (-lo > hi ? lo : hi);
+      });
+    expect(B.parent, 'blade' + k).toBe('rotor');
+    for (const i of [0, 2]) {
+      expect(Math.abs(tip[i]) / T.rotor, 'blade' + k).toBeGreaterThan(0.67);
+      expect(Math.abs(tip[i]) / T.rotor, 'blade' + k).toBeLessThan(0.76);
+    }
+    expect(fold['blade' + k], 'blade' + k).toBeGreaterThan(20);
+    const far = turned([tip[0], B.at[1], tip[2]], B.at, B.extras.axis, fold['blade' + k]);
+    expect(far[0], 'blade' + k).toBeLessThan(-5);
+    expect(Math.abs(far[2]), 'blade' + k).toBeLessThan(2.6);
+    expect(Math.abs(far[1] - B.at[1]), 'blade' + k).toBeLessThan(0.5);
+  }
+  /* the tail rotor stands on the pylon's starboard side, tilted; the doors slide aft, both the same way */
+  expect(N.tailRotor.at[0]).toBeLessThan(-9);
+  expect(N.tailRotor.at[2]).toBeGreaterThan(0.2);
+  expect(N.tailRotor.extras.axis[1]).toBeGreaterThan(0.2);
+  for (const d of ['doorL', 'doorR']) {
+    expect(N[d].extras.slide, d).toBeTruthy();
+    expect(N[d].extras.axis, d).toEqual([-1, 0, 0]);
+  }
+  expect(F.scene.poses.open.door).toBeGreaterThan(1);
+  for (const k of ['glass', 'crew', 'stab', 'names']) expect(N[k], k).toBeTruthy();
+  /* the cabin's door is behind the main leg (its wheel stands 0.85 m ahead of the mast): closed, the door's
+     front edge is aft of that, and open it has slid further aft still */
+  const door = F.J.accessors[N.doorR.prims[0].attributes.POSITION];
+  expect(N.doorR.at[0] + door.max[0]).toBeLessThan(0.8);
+  expect(N.doorR.at[0] + door.max[0]).toBeGreaterThan(0.4);
+  expect(words(F).shown('number')).toBe('61');
+});
+
+test('the tractor, the deck crew, the weapons: their sizes, their parts, their colours', () => {
+  const tractor = file('tractor.glb'),
+    crew = file('crew.glb'),
+    ord = file('ordnance.glb');
+  whole(tractor, 'tractor');
+  whole(crew, 'crew');
+  whole(ord, 'ordnance');
+
+  /* the tractor: low enough to pass under a wing, four wheels on two axles, the bar behind it */
+  let N = tractor.nodes;
+  const wheels = ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'];
+  for (const w of wheels) {
+    expect(N[w], w).toBeTruthy();
+    expect(N[w].extras.axis, w).toEqual([0, 0, 1]);
+    expect(Math.abs(Math.abs(N[w].at[2]) - 0.74), w).toBeLessThan(0.1);
+  }
+  expect(N.wheelFL.at[0] - N.wheelRL.at[0]).toBeGreaterThan(1.8);
+  const box = [0, 0, 0];
+  for (const p of N.body.prims) {
+    const a = tractor.J.accessors[p.attributes.POSITION];
+    for (let i = 0; i < 3; i++) box[i] = Math.max(box[i], a.max[i] - a.min[i]);
+  }
+  expect(box[0]).toBeGreaterThan(2.8);
+  expect(box[0]).toBeLessThan(3.8);
+  expect(box[1]).toBeLessThan(1.4);
+  expect(box[2]).toBeLessThan(1.8);
+  expect(N.bar.at[0]).toBeLessThan(-1.5);
+  expect(tractor.lo[0]).toBeLessThan(-5);
+  expect(tractor.scene.show).toEqual(['bar', 'driver']);
+  expect(words(tractor).shown('number')).toBe('07');
+
+  /* one of the deck's people: a person's height, limbs that bend, a shirt of every colour the deck has */
+  N = crew.nodes;
+  expect(crew.hi[1]).toBeGreaterThan(1.7);
+  expect(crew.hi[1]).toBeLessThan(1.9);
+  expect(crew.tris).toBeLessThan(6000);
+  for (const k of ['body', 'armL', 'armR', 'legL', 'legR']) expect(N[k].parent, k).toBe(null);
+  expect(N.foreL.parent).toBe('armL');
+  expect(N.shinR.parent).toBe('legR');
+  const shirts = Object.keys(crew.scene.tints.shirt).sort();
+  expect(shirts).toEqual(['blue', 'brown', 'green', 'purple', 'red', 'white', 'yellow']);
+  for (const k of ['stand', 'walk', 'work', 'signal']) expect(crew.scene.poses[k], k).toBeTruthy();
+
+  /* the weapons: each on its cart, and each a part of its own, to be hung under a wing */
+  N = ord.nodes;
+  for (const k of ['bomb1', 'bomb2', 'handle']) expect(N[k].parent, k).toBe('skid');
+  for (const k of ['aam', 'aam2']) expect(N[k].parent, k).toBe('rack');
+  const long = k => {
+    const xs = N[k].prims.map(p => ord.J.accessors[p.attributes.POSITION]);
+    return Math.max(...xs.map(a => a.max[0])) - Math.min(...xs.map(a => a.min[0]));
+  };
+  expect(long('bomb1')).toBeGreaterThan(3);
+  expect(long('bomb1')).toBeLessThan(3.6);
+  expect(long('aam')).toBeGreaterThan(3.5);
+  expect(long('aam')).toBeLessThan(3.8);
+  expect(long('aam2')).toBeGreaterThan(2.8);
+  expect(long('aam2')).toBeLessThan(3.1);
+  for (const k of ['tank', 'buddy', 'jammer', 'harm']) expect(N[k].parent, k).toBe('stand');
+  expect(long('tank')).toBeGreaterThan(5.3);
+  expect(long('tank')).toBeLessThan(5.8);
+  expect(long('harm')).toBeGreaterThan(4);
+  expect(long('harm')).toBeLessThan(4.3);
+  const stores = ['bomb1', 'bomb2', 'aam', 'aam2', 'tank', 'buddy', 'jammer', 'harm'];
+  expect(ord.scene.show).toEqual(stores);
+  /* each says where it is held: a point on its own top, within its length */
+  for (const k of stores) {
+    const H = N[k].extras.hang;
+    expect(H.length, k).toBe(2);
+    expect(Math.abs(H[0]), k).toBeLessThan(long(k) / 4);
+    expect(H[1], k).toBeGreaterThan(0.05);
+    expect(H[1], k).toBeLessThan(0.4);
+  }
 });

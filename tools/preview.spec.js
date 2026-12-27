@@ -188,4 +188,56 @@ test('the models, in the showroom', async ({ page }) => {
   await shot('52-fa18e-side', 'launch', -90, 3, 27, 2.4);
   await shot('53-fa18e-above', 'spread', -90, 88, 32);
   await shot('54-fa18e-front', 'parked', -8, 6, 17);
+  /* the same aircraft made in Blender (assets/models/fa18e.glb), from the same places */
+  await page.evaluate(() => __show.show('fa18e_b'));
+  await page.waitForFunction(() => __show.S.shown === 'fa18e_b', null, { timeout: 60000 });
+  await shot('55-fa18e-blender-parked', 'parked', -40, 12, 24);
+  await shot('56-fa18e-blender-spread', 'spread', -150, 14, 26);
+  await shot('57-fa18e-blender-side', 'launch', -90, 3, 27, 2.4);
+  await shot('58-fa18e-blender-above', 'spread', -90, 88, 32);
+  await shot('59-fa18e-blender-front', 'parked', -8, 6, 17);
+  /* the other models made in Blender: the helicopter, the tractor, one of the deck's people, the weapons */
+  const next = async name => {
+    await page.evaluate(n => __show.show(n), name);
+    await page.waitForFunction(n => __show.S.shown === n, name, { timeout: 60000 });
+  };
+  await next('mh60s');
+  await shot('60-mh60s-parked', 'parked', -40, 12, 27);
+  await shot('61-mh60s-open', 'open', 60, 8, 14, 1.8);
+  await shot('62-mh60s-above', 'flight', -90, 88, 34);
+  await next('tractor');
+  await shot('63-tractor', 'straight', -40, 16, 11, 0.6);
+  await shot('64-tractor-bar', 'turn', 140, 22, 9, 0.6);
+  await next('crew');
+  await shot('65-crew-yellow', 'signal', -30, 8, 6, 0.95);
+  await page.evaluate(() => __show.tint('shirt', 'red'));
+  await shot('66-crew-red', 'work', -30, 8, 6, 0.95);
+  await next('ordnance');
+  await shot('67-weapons', 'parked', -40, 22, 13, 0.4);
+  /* the helicopter with its blades folded; the two-seat aircraft; sets of stores; words written anew */
+  await next('mh60s');
+  await shot('68-mh60s-folded', 'folded', -130, 24, 30);
+  await next('fa18f');
+  await shot('70-fa18f-fighter', 'parked', -40, 12, 24);
+  await page.evaluate(() => (__show.arm('strike'), __show.write('number', 112), __show.write('squadron', 'ospreys')));
+  await shot('71-fa18f-strike', 'launch', -70, 2, 20, 1.8);
+  await page.evaluate(() => __show.arm('tanker'));
+  await shot('72-fa18f-tanker', 'spread', -160, -4, 22, 1.6);
+  await next('ea18g');
+  await shot('73-ea18g-jamming', 'spread', -35, 8, 24);
+  await shot('74-ea18g-front', 'launch', -8, 2, 18, 1.8);
+  /* the rest of the air wing: the E-2D with its wings out and folded, the F-35C clean and with stores */
+  await next('e2d');
+  await shot('75-e2d-spread', 'spread', -40, 14, 36, 2.6);
+  await shot('76-e2d-folded', 'parked', -140, 20, 30, 2.6);
+  await shot('77-e2d-side', 'landing', -90, 3, 30, 2.6);
+  await next('f35c');
+  await shot('78-f35c-parked', 'parked', -40, 12, 22, 2.0);
+  await page.evaluate(() => __show.arm('strike'));
+  await shot('79-f35c-strike', 'launch', -150, 14, 24, 2.0);
+  /* another livery on the same aircraft: only the paint's picture is changed */
+  await next('fa18e_b');
+  await page.evaluate(() => __show.skin('cag'));
+  await shot('80-fa18e-skin', 'parked', -140, 14, 24);
+  await shot('81-fa18e-skin-above', 'spread', -90, 70, 30);
 });

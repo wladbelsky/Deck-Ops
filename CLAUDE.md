@@ -9,9 +9,19 @@ git identity, set locally). **Commit and push only when the user asks.**
 **Status (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
-**Next, on the user's other PC: the same aircraft made in Blender — read "Next: the F/A-18E in Blender" below
-before anything else.** The user plays from a checkout: nothing reaches them without a push, and a push only when
-asked.**
+**The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
+on the second PC: the F/A-18E is finished, and 7.3 is built — the MH-60S, a tractor, the deck's people, the
+weapons on their carts. The user looked and asked for changes, all made the same day: better faces, the
+helicopter's door behind its main leg and blades that fold, the F/A-18F and the EA-18G beside the E, the words on
+a model and what hangs under an aircraft made for the game to change, wheels' bolts as a picture. Then, the
+same day again: a lower canopy on the two-seaters that runs into the spine, other aircraft of the air wing (the
+E-2D and the F-35C are built), the same lightening of small details on every aircraft, and the livery kept
+apart from the rest of the skin so that skins can be added. And after photographs of the real F-35: a
+windscreen on the F/A-18s that rises out of the nose as a long wedge, a rounded spine on the F-35C's back, and
+its canopy ending in a shallow point. The user then said to commit and push it (done 2026-12-27, as it stood:
+the suite and Prettier had not been run there — the session on the first PC was asked to run them; read "The
+models made in Blender" below) and to go on to 7.4, the ship.** The user plays from a checkout: nothing
+reaches them without a push, and a push only when asked.**
 
 **What this is:** a video game, entertainment — not a simulation, a model or a tool for anything real. **Original work
 in its genre**: our own ship, squadrons, names and callsigns; nothing copied from an existing game.
@@ -35,6 +45,9 @@ graph, a dispatcher), `../Motherbase` (figures, `SIM`, saves), `../pit-wall` (th
   back.
 - **Fuel and weapons on deck only, the hangar only mends** — kept after the user asked how it is in reality.
   To be shown better (stages 7–8): see "Crews" below.
+- **Models are made in Blender** (the user, 2026-12-27, after comparing the two F/A-18Es): as scripts that drive
+  it, `tools/blender/`, with the files in `assets/`. The mesher (`js/mesh.js`) stays for the deck and for simple
+  things; the formula F/A-18E (`js/airframes.js`) is kept only until the game draws the Blender one.
 - Not yet answered, built on the proposal: the five rules of `CONCEPT.md` §2, shifts of 10–20 minutes, combat only as
   pressure from outside.
 
@@ -61,13 +74,14 @@ Script order (checked by `tests/repo.spec.js`):
 
 **The 3D side (stage 7, not in `index.html` yet)** — `models.html` is the showroom:
 `lib/three.min.js` (three.js r187 with `WebGPURenderer`, TSL and add-ons as one global `THREE` — Pit Wall's build,
-copied; never edited, outside `js/` so Prettier leaves it) `→ core → types → mesh → airframes → show`.
+copied; never edited, outside `js/` so Prettier leaves it) `→ core → types → mesh → airframes → glb → show`.
 
 | File | What |
 |---|---|
 | `js/mesh.js` | `MESH`: the mesher — models written as formulas. Closed skins (`loft`, `spin`, `tube`, `ball`, `plate`, `box`, `wing`, `section`, `curve`) turned outside out by their volume, `both` for the two sides, parts with a pivot and an axis, normals by a crease angle, colours per vertex (given, or asked of the paint). **Pure** |
 | `js/airframes.js` | `MODELS.fa18e()` → `{ parts: [{ name, parent, pivot, axis, groups: [{ mat, pos, nrm, col }] }], lo, hi, tris, poses }`. Model space: x forward, y up, z to starboard, the middle of its length at x = 0, the wheels on y = 0. `poses` (`parked`, `spread`, `launch`, `flight`): degrees by the kind of part (`wing` the folding panel, `flap`, `ail`, `slat`, `slat2`, `stab`, `rud`, `canopy`, `bar`, `hook`). **Pure** |
-| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=tank,pilot`, `window.__show` |
+| `js/glb.js` | `GLB.load(url)` → `{ root, nodes, extras, materials, scene, tris, lo, hi }`: our own small reader of a `.glb` (the bundle has no glTF loader and the second PC has no Node to rebuild it — the user may still prefer three.js's own). It reads what Blender's exporter writes for us and no more: one buffer, meshes, named nodes, metallic-roughness materials with their pictures, `extras`. `GLB.write(g, word, text)` writes a word a model shows anew (`number`, `squadron`, `ship`; `GLB.number(g, n)` is the side number), `GLB.hang(g, point, armoury, store)` hangs a store out of the weapons' file on a hard point and `GLB.arm(g, armoury, set)` a whole set, `GLB.tint(g, name, hex)` sets the colour of a material by its name (a shirt), `GLB.skin(g, url)` puts another livery on the material `paint` (a promise; nothing given — the file's own again) |
+| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colours, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship=`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`) |
 
 The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
 `tests/support/pure.js` loads them into a bare `vm` context. `board`, `ui` and `main` only read the state and hand
@@ -303,7 +317,7 @@ No local Node: everything runs in the Playwright Docker image.
   two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; for the whole picture see
   `tools/balance.js` below). In `deck([...])` a place given as a
   string is an aircraft with its pilot in it; one given as an object has nobody in it unless it says so. A test deck is made with `open: true` so that the shift does not end by
-  itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses).
+  itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses; every file made in Blender: its parts by name, an axis for whatever a pose turns, the two sides mirrored, what it offers to take off or to paint, the words it shows — written anew and read back off the plates' uv — its hard points and that every set of stores names stores the weapons' file has; the E-2D and the F-35C by sizes written in the test — the rules have no such types yet — with their wings folded each its own way; the skin in layers: a livery and a wear that are two pictures, a template of every livery in `assets/skins/`, every skin the showroom offers of the same size).
 - `tools/balance.js [days a cell] [first seed] [launches] [difficulties] [bad]` (run it with `node` inside the
   image; it shares the days out between the processors and loads the rules with `load({ fast: true })` — in
   Node's own context, several times faster than the bare one the tests use): the handler plays every length of
@@ -322,7 +336,7 @@ No local Node: everything runs in the Playwright Docker image.
   the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
   handler or to the rules, and look at the days it names.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -332,48 +346,142 @@ No local Node: everything runs in the Playwright Docker image.
   `?shift=first` the short one, `?events=2…4` the day's length, `?hard=0…3` how much goes wrong, `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`,
   `render()`, `at(x, y)` / `at('HANGAR')`, `ac(id)`).
 
-## Next: the F/A-18E in Blender (the user, 2026-12-27) — the task of the next session
-The user wants to try **the same model made in Blender**, to compare with the one written as formulas, and goes on
-with it on another PC (the one with the discrete graphics card), in a new session that knows only this repository.
+## The models made in Blender (built 2026-12-27 on the second PC; wait for the user)
+The user compared the F/A-18E written as formulas with the same aircraft made in Blender, chose Blender, said to
+finish it and go on to the other models (7.3), looked at those and asked for changes, twice (both lists are in
+the status at the top). All of it is built, saved and shown in the showroom, and pushed when the user said so — **but the suite and
+Prettier were not run before that push** (the second PC has no Docker and no Node: run `tools/format.ps1` and
+the suite on the first PC — `js/glb.js`, `js/show.js`, `tests/models.spec.js` and `tools/preview.spec.js` were
+written by hand in Prettier's style). What was run there: the eight tests of `tests/models.spec.js`, as they are
+written, in the browser's console through a small stand-in for `require`, `test` and `expect` — all passed;
+`tools/preview.spec.js` and the rest of the suite not at all.
 
-**What that PC needs** (ask the user for whatever is missing; do not install anything unasked):
-- This repository checked out, and Python 3 for the preview server: `python tools/serve.py 8789`, then
-  `http://localhost:8789/models.html` (on the first PC it is the `deck-ops` entry of `../.claude/launch.json`,
-  which is not in the repository).
-- **Blender** (4.x) and **an MCP connection to it** that lets the session run Python (`bpy`) in the open Blender
-  and get pictures of the viewport back. Without the connection Blender can still be driven headless
-  (`blender --background --python script.py`), which is slower to look at.
-- Docker with the image `mcr.microsoft.com/playwright:v1.63.0-noble` for the tests and Prettier — or the tests are
-  run later on the first PC; say which in the report.
+**A model is a script that drives Blender**, not a hand-made file: do not edit a `.blend` by hand and expect it
+to last, the next build makes everything anew.
+- `tools/blender/lib.py` — what every model shares: the mesher (`Mesh`: `loft`, `spin`, `tube`, `path`, `ball`,
+  `box`, `plate`, `take`, `turn`, `move`, `obj`; a face may carry uv of its own; `sides(r)` gives a thin bar
+  fewer sides), materials, booleans and bevels, `wheel` (the tyre is a shape, the hub's bolts a 256² picture —
+  `hub_material`), `hard` (a hard point), poses, `join`, a fuselage as sections that are unions of shapes
+  (`outline_of`, `hull`), wings (`wsect`, `panel`, `onchord`, `hinge`), `shade` (ambient shadows baked by Cycles
+  into the corners' colours, `COLOR_0`), the atlas and the skin in layers (`skin_begin`, `skin_mark`,
+  `skin_emblem`, `skin_end`, `skin_material`; see "The skin" below), the letters (`write`), the plates that
+  carry them (`plate_on`, `decal_obj`) and the words the game writes anew (`glyph_image`, `letters`,
+  `words_obj`), `shot` (a picture to look at), `save`.
+- `tools/blender/build.py` — `MODELS` says which files make a model; its head says how to run it (in the open
+  Blender over the MCP connection: `load("mh60s")["build"]()`, then `["save"]()`; headless was never tried). The
+  files are run in one namespace, the library first; a model's own file sets `COLL` (its name: the collection,
+  `assets/src/<name>.blend` — not in git, a build makes it anew — and `assets/models/<name>.glb`), `L`, `STAGES`, `POSES`, and what it wants of `HIDDEN`
+  (parts a pose hides), `GHOSTS` (what casts no baked shadow), `SHOW` (what can be taken off), `TINTS` (materials
+  that can be painted anew), `LOADOUTS` (sets of stores by hard point). A build takes from under a second (the
+  crew) to 20 s (an F/A-18).
+- **Axes** (decided): the scripts are written in model space, as `js/airframes.js` is (x forward, y up, z to
+  starboard, stations `s` aft of the nose); in Blender a point (x, y, z) stands at (x, −z, y) — the nose to +X, port
+  to +Y, Z up — and the exporter's +Y-up turns the file back into model space.
+- **What a file tells the game**: every part is a node by its name, its origin is its pivot, and nothing is turned
+  or scaled in the file. A node's `extras`: `axis` (model space) and, for a part that slides, `slide` — a pose's
+  number is then metres along the axis; a hard point has `hard` and `roll`, a store `hang`, the part `names` its
+  `words`. The scene's `extras`: `poses` (degrees by the kind of part — its name without the last L or R — or by
+  its whole name, which wins), `hidden`, `show`, `tints` (hex strings by material and by name), `hard` (the hard
+  points' names), `loadouts`.
 
-**What to make**
-- The F/A-18E Super Hornet, 1 unit = 1 m, **the same frame as the formula model**: the nose toward +x of the model
-  (in Blender: decide the axes once and write them here; glTF's export turns Blender's Z-up into Y-up), the middle
-  of its length at x = 0, the wheels on the ground plane, 18.3 m long, 13.6 m span, 4.9 m high, 9.3 m folded
-  (`TYPES.fa18e`). Detailed, as the user asked: true proportions from references, bevels, panel lines, a cockpit.
-- **The same parts by the same names, each turning about its own origin** — the game and the showroom address them
-  by name: `wingL/R` (the folding outer panel; `slat2L/R` and `ailL/R` are its children), `flapL/R`, `slatL/R`,
-  `stabL/R`, `rudL/R`, `canopy`, `noseGear` (child `bar`, the launch bar), `gearL/R`, `hook`, `pilot`, `tank`;
-  everything fixed in one object. What each does, and how far it turns in every pose (`parked`, `spread`,
-  `launch`, `flight`), is in `js/airframes.js` (`poses`) — keep the axes so that the same angles work, or write the
-  new angles into the poses.
-- Materials: PBR, textures where they earn their place (panel lines, wear, markings of **our own** squadron — no
-  real unit's insignia), the canopy as glass. A sensible budget for a game with twenty aircraft on screen: about
-  40–80 thousand triangles, textures up to 2048².
-- **Files** (the user: assets need not be packed into scripts): the Blender source in `assets/src/fa18e.blend`, the
-  export in `assets/models/fa18e.glb` (glTF binary, +Y up, with the parts as named nodes). If the `.blend` grows
-  past some tens of MB, ask the user before committing it.
+| Model | Files | Triangles | Parts | What it has |
+|---|---|---|---|---|
+| F/A-18E | `fa18e_finish`, `_body`, `_wings`, `_cockpit`, `_gear`, `_stores`, `_paint`, `_marks`; 2.1 MB | 25 900 | 23 + 11 hard points | one skin for the fuselage (every section a smooth union of the core, the deck, the nacelles and the extensions), booleans for the intakes, the cockpit's tub and the wheel wells (with their insides), a windscreen that begins as a shallow wedge at station `CAN_S0` (about 26° in the side view — the user found a steeper start abrupt), true wing sections, bevelled edges on what moves, nozzles of petals, three pylons under each wing and one on the centre line, a 2048² atlas in layers, `names`; skin `cag` |
+| F/A-18F | `fa18f` + the E's; 2.2 MB | 27 132 | 24 + 11 | the E with a second seat: a longer canopy, low over the rear seat and run into the spine by a long fairing (the user found the first one bulbous and cut off short), a second panel and seat set lower, `wso` whoever sits there |
+| EA-18G | `ea18g` + the E's; 2.2 MB | 27 564 | 24 + 9 | the F with the receivers' pods on its wingtips in place of the rails (no `tip` hard points), more aerials, a dome on the spine, no gun |
+| F-35C | `f35c`; 1.0 MB | 9 806 | 21 + 6 | 15.7 × 13.1 × 4.4 m (9.5 m folded): a nose and a body with the intakes' trunks at its sides (`hull`) and a rounded spine on its back that carries the canopy's line aft to the nozzle (`S_top`, `S_hw`; `F_top` is the shoulders beside it, `back(s)` the centre line's height — the user found a flat back wrong), a dark tinted canopy with nobody seen under it, whose glass ends on the spine in a shallow point (`CAN_TRI`: from above a chevron about five times as wide as long — the user found a longer one too sharp, twice — the skin beside it in the canopy's own surface), outer panels that fold up (`wingL/R` with `ail`, `slat2` and the hard point `out`), `flap`, `slat`, `stab` that turn whole, canted fins with `rud`, `noseGear`, `gear`, `hook`, `pylons` that come off (`SHOW`) with `in` and `mid`; sets `clean`, `missiles`, `strike`; dark grey with lighter edges, low-contrast marks |
+| E-2D | `e2d`; 1.1 MB | 10 768 | 15 | 17.6 × 24.6 × 5.6 m (the propellers' 10.7 m folded): `dome` — the dish, turns about its mast; `propL/R`, eight blades each; `wingL/R` fold aft along the fuselage onto their leading edges by one turn about a tilted axis (`wing_fold`, as the helicopter's blades), with `flap` and `ail` on them; four fins; `noseGear`, `gear`, `hook`, `names`; its own atlas layout and `uv_of` |
+| MH-60S | `figure`, `mh60s`; 1.3 MB | 14 344 | 13 | the game's frame (`TYPES.mh60`: the mast at x = 0); `rotor` and `tailRotor` to spin about their shafts, `blade1`…`blade4` on the rotor, each on its own hinge (pose `folded` lays them aft along the tail), `stab`, `doorL`/`doorR` that slide (the cabin's door is behind the main leg, the gunner's window ahead of it), `glass`, `crew` (two pilots), an atlas of its own in layers, `names` |
+| Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colours and baked shadows, no atlas |
+| Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colours (`TINTS`) |
+| Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armoury: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
 
-**How it joins what exists**
-- `lib/three.min.js` has no glTF loader: add `GLTFLoader` to the build (`../pit-wall/tools/three-entry.js` and
-  `build_three.ps1` are how the bundle is made — copy them into `tools/` here and add the loader), or load it as a
-  module beside the bundle; write down which.
-- The showroom (`js/show.js`) gets a second entry, "F/A-18E (Blender)", beside the formula one, so the user can
-  look at both: the same poses, the same lights. Poses are applied by node name.
-- Keep `js/mesh.js` and `js/airframes.js` until the user has chosen; the mesher stays useful for the deck and for
-  simple things whichever way the aircraft go.
-- Then pictures of both models from the same views (`tools/preview.spec.js`, `50`–`54` and new ones), a short
-  report in Russian, and **stop**: the user compares and decides how the other models are made.
+- **The air wing** (the user: other versions meant other aircraft too, "there is surely somebody besides the
+  Hornet"): a real wing has F/A-18E/F, EA-18G, F-35C, E-2D, MH-60R/S and a transport (C-2A, now CMV-22B). The
+  E-2D and the F-35C were chosen as the two that look least like a Hornet on deck; the transport is not built.
+  Neither has an entry in `TYPES` or a place in the rules yet — they are models only.
+- **Lighter models** (the user, after the wheels: "do the same on the aircraft and the helicopter"): thin bars
+  have as few sides as their width needs (`sides`), wheels are a tyre and a plain drum, the nozzles and the
+  wells' insides are simpler, seated figures are built coarser (`Coarse`, `fig_baked(keep=)`), the body has
+  rings every 0.3 m. The F/A-18E went from 32 256 to about 25 900 triangles, the helicopter from 17 780 to 14 344, the
+  tractor from 9 420 to 5 940, the weapons from 9 724 to 7 372; what reads from the deck is unchanged.
+- **The skin** (the user: "while it is not too late, keep the livery apart from the other textures, so that
+  skins are easy to add"): the material `paint` is four layers, and only the first is a skin.
+  - **The livery** — the base colour's picture: flat colours and marks, nothing else. `save` also writes it as
+    `assets/skins/<model>.png`, the template to paint another on; a script may paint more (`skin_end(sk,
+    {"cag": picture})` → `assets/skins/<model>_cag.png`: navy fins and spine with gold bands, on the three
+    F/A-18s).
+  - **The wear** — a grey picture the livery is multiplied by: the paint's wander of tone, grime, soot, the
+    panel lines' dark. It is stored divided by `WEAR` = 1.25 so that it can lighten too, in the red channel of
+    the picture whose green and blue are roughness and metal — the exporter writes that as the material's
+    `occlusionTexture`, and the material's `extras.wear` is the number to multiply back by.
+  - Roughness and metal; the normal map (the lines' relief). The shadows baked into the corners' colours lie
+    over all of it.
+  - Whatever is not paint has a material of its own and is in no skin: glass, the canopy, tyres and hubs, rotor
+    and propeller blades, the dish, lamps, the words (`names`).
+  - `GLB.load` multiplies the two with TSL (`THREE.TSL.texture` — the bundle has no `THREE.texture`); the
+    livery's node is kept in `material.userData.livery`, and `GLB.skin(g, url)` gives it another picture. In
+    Blender the same product is a node; for the export `save` wires the base colour to the livery alone
+    (`skin_plain`) and back, because the exporter follows only a plain picture.
+  - A skin is therefore one PNG of the atlas' size, painted over the template. The words stay the game's to
+    write, on any skin.
+- **One set of scripts makes the three F/A-18s**: `VARIANT` ("E", "F", "G"), set by `fa18f.py` / `ea18g.py`, which
+  run before `fa18e_finish.py`; the other scripts read it (`TWO` for the two-seaters). The user asked for "a
+  couple more versions, within realism" — read as the real sister aircraft, not as paint schemes.
+- **Words the game writes** (the user: names made to be changed in the game): the part `names` has a plate for
+  every sign of every word, and its picture is a grid of all the signs (space, 0–9, A–Z, "-", "."; 8 × 5 cells).
+  A plate's uv say which plate it is — the whole part of u is its place in the word, the whole part of v the
+  word's number (the picture repeats, so it does not see them) — and the rest is the cell of the sign it shows.
+  `GLB.write(g, word, text)` moves the uv by whole cells; a word is centred in its places and cut to their
+  number. The F/A-18s have `number` (3 places), `squadron` (9), `ship` (10); the helicopter `number` (2) and
+  `squadron` (8); the tractor `number` (2). The atlas itself still holds nothing that reads (both sides share
+  its texels).
+- **Hard points and stores** (the user: weapons made to be changed in the game): nothing hangs on an aircraft in
+  its file. It has hard points — nodes with no shape: `tipL/R` (children of the folding wing; `roll` ±90, the
+  rail holds from the side), `outL/R`, `midL/R`, `inL/R` at the pylons' feet, `cheekL/R` on the nacelles'
+  corners (`roll` ±45, found on the skin by a ray), `centre`. A store's `hang` = (along, up) is the point of it
+  that comes to the hard point. `GLB.hang` hangs a copy that shares the store's geometry. `LOADOUTS`: the E and
+  the F have `fighter`, `strike`, `tanker`, `clean`; the G `jamming`, `escort`, `clean` — by the kind of hard
+  point or by its whole name. The pylons' hard points are well forward (stations 10.1–10.4) so that a tank's
+  tail stays clear of the flap when that is down 38°.
+- **Names are placeholders of our own** (no real unit's or ship's; the user has not chosen any — and the game can
+  now write whatever it likes): the squadrons PETRELS (E), GANNETS (F), NIGHTJARS (G), MERLINS (the F-35C),
+  CURLEWS (the E-2D), TERNS (the helicopters), the ship MERIDIAN. Constants at the top of `fa18e_marks.py`,
+  `f35c.py`, `e2d.py` and `mh60s.py`. The marks painted in the atlas: a
+  ring with a diamond, a dark band and chevrons on the fins, the anti-glare panel, walkways, the red warnings.
+- `tools/blender/figure.py` is one person for all: `fig_objects(kit)` makes the parts that bend, `fig_baked(...)`
+  puts a whole figure in a pose into another model's mesh (the pilots, the driver). Kits: `crew`, `pilot`. The
+  face narrows to the chin and has a nose with a bridge (the user found the first one's flat nose comic).
+- **The showroom reads all of it from the file**: the poses, a part that slides, what a pose hides, the SHOW
+  buttons, the colours, the sets of stores (it reads the weapons' file once more as the armoury), the words (a
+  box to type each); the camera stands off by the model's size.
+- **Found on the way**: in the formula model the leading-edge flaps turn **up** for a positive angle (their axis
+  runs the same way as the trailing flaps'); the Blender model's axes run the other way, so the same `slat: 16`
+  droops them, as it should. The formula model is left as it was (it still has its own tank and missiles).
+- On the second PC: Blender must be open for the MCP tools; the preview is `deck-ops` in the repository's own
+  `.claude/launch.json` there (not committed). Details of that machine are in the session's memory, not here.
+
+**Not done, in the order it would be worth doing**
+- The game does not draw any of these yet (7.5). There each aircraft needs its own copy of the geometry of
+  `names` (`GLB.write` changes it for every mesh that shares it), and each of the deck's people a material of its
+  own for the shirt (`GLB.tint` paints every mesh of one loaded model); a skin is one material's, so aircraft
+  that wear different skins need a copy of `paint` each.
+- The E-2D and the F-35C are models only: no `TYPES` entry (their room on deck, their speeds), no place in the
+  scenario. The F-35C has no cockpit under its dark canopy, no weapons bay that opens and no gun pod; the
+  E-2D's cockpit is dark glass, its dish does not lower and its propellers are plain blades. The transport
+  (C-2A or CMV-22B) is not built.
+- The pictures inside a file are JPEG (the exporter's choice): the panel lines in the wear are a little soft
+  close up. PNG would be sharper and several times larger.
+- The F/A-18s: the atlas shows steps where its top and side views meet under the wing's root extension; the
+  intakes' insides are light; in flight the wheel wells stay open (the doors are parts of the legs); the cheek
+  hard points are aft of the wells, further back than on the real aircraft.
+- The stores carry the shadows baked on their cart, and there is one bomb and no rack for two under one pylon.
+- The figure is still simple (no fingers) and has no vest of its own for each trade; a fuel hose and its reel
+  belong to the ship (7.4).
+- The helicopter: the tail pylon and the tailplane do not fold, and its cabin is only a dark opening behind the
+  doors.
+- Still the user's to say: our own reader, or three.js's `GLTFLoader` added to the bundle
+  (`../pit-wall/tools/three-entry.js`, `build_three.ps1`); and the real names for the ship and the squadrons.
 
 ## The 3D deck (stage 7) — what the user asked for
 - **Realistic, not stylised**: true proportions at 1 unit = 1 m; physically based materials (worn non-skid, painted
@@ -434,11 +542,17 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
 7. **The deck in 3D, realistic** (see above). The user (2026-12-27): "go slowly, split it into small parts,
    begin with the models, work on them so that they are detailed" — so it is cut into parts, **each with something
    to look at, a report and a stop**:
-   - 7.1 **The F/A-18E** — the showroom (`models.html`), the mesher, the airframe with what moves on it. Built
+   - 7.1 ~~**The F/A-18E**~~ — the showroom (`models.html`), the mesher, the airframe with what moves on it. Built
      and pushed 2026-12-27 (21 000 triangles, plain paint). The user looked at the pictures and asked for **the
-     same model made in Blender**, to compare: "Next: the F/A-18E in Blender" above — that comes before 7.2.
-   - 7.2 Its surface: panel lines, markings of our own squadrons, wear; the pilot and the cockpit.
-   - 7.3 The other models: the MH-60S, a tractor, the deck's people by shirt colour, weapons and carts.
+     same model made in Blender**, to compare — and chose Blender.
+   - 7.2 ~~Its surface~~: panel lines, markings of our own squadrons, wear; the pilot and the cockpit — done in
+     the Blender model 2026-12-27, with the side number and the names ("The models made in Blender" above).
+   - 7.3 **The other models**: the MH-60S, a tractor, the deck's people by shirt colour, weapons and carts —
+     built 2026-12-27 in Blender, in the showroom. The user looked and asked for changes, made the same day
+     (faces, the helicopter's door and folding blades, the F/A-18F and the EA-18G, words and stores the game can
+     change, wheels' bolts as a picture), and then for more (the two-seaters' canopy, the E-2D and the F-35C,
+     lighter models, skins; then the F/A-18s' windscreen, the F-35C's back and canopy). Pushed 2026-12-27 when
+     the user said to go on.
    - 7.4 The ship: the deck at 1 unit = 1 m with its markings, the island, catapults, deflectors, wires,
      elevators, the hangar; the sea and the sky.
    - 7.5 The game drawn in 3D from the same state: aircraft where `SIM` has them, the free camera, picking

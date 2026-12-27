@@ -1,8 +1,17 @@
 'use strict';
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
-   ?m=fa18e &pose=parked|spread|launch|flight &az= &el= &d= &y= &hour= &gl=webgl2 &off=tank,pilot
-   `window.__show` for the tests: { ready, model, set(pose), cam(az, el, d, y) }. */
+   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|mh60s|tractor|crew|ordnance &pose=parked|spread|launch|flight|… &az= &el=
+   &d= &y= &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's colour) &load=strike (what hangs under it)
+   &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
+   &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
+   A model is written as formulas (MODELS) or kept as a file made in Blender (FILES, read by GLB). A file says of
+   itself what the showroom offers: its poses (degrees by the kind of part or by its whole name; metres for a part
+   that slides), what a pose hides, what can be taken off, which materials can be painted anew, the words it
+   shows, and the sets of stores for its hard points — the stores themselves are parts of the weapons' file.
+   `window.__show` for the tests: { S, model, set(pose), show(name), tint(group, name), arm(set), write(word, text),
+   skin(name) → a promise, frame(), cam(az, el, d, y) };
+   `S.shown` is the model that stands there now (a file takes a moment to come). */
 (() => {
   const QS = new URLSearchParams(location.search),
     num = (k, d) => (QS.has(k) ? Number(QS.get(k)) : d),
@@ -15,9 +24,37 @@
       d: num('d', 30),
       tgt: new THREE.Vector3(0, num('y', 2.2), 0),
       off: new Set((QS.get('off') || '').split(',').filter(Boolean)),
+      tint: {},
+      load: null,
+      skin: null,
       ready: false,
+      shown: null,
     };
+  /* the models that are files */
+  const FILES = {
+    fa18e_b: {
+      name: 'F/A-18E (Blender)',
+      url: 'assets/models/fa18e.glb?v=6',
+      skins: { cag: 'assets/skins/fa18e_cag.png?v=2' },
+    },
+    fa18f: { name: 'F/A-18F', url: 'assets/models/fa18f.glb?v=3', skins: { cag: 'assets/skins/fa18f_cag.png?v=2' } },
+    ea18g: { name: 'EA-18G', url: 'assets/models/ea18g.glb?v=3', skins: { cag: 'assets/skins/ea18g_cag.png?v=2' } },
+    f35c: { name: 'F-35C', url: 'assets/models/f35c.glb?v=3' },
+    e2d: { name: 'E-2D', url: 'assets/models/e2d.glb?v=1' },
+    mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=3' },
+    tractor: { name: 'Tractor', url: 'assets/models/tractor.glb?v=3' },
+    crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
+    ordnance: { name: 'Weapons', url: 'assets/models/ordnance.glb?v=3' },
+  };
+  /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
+  let armoury = null,
+    arming = null;
+  const stores = () => arming || (arming = GLB.load(FILES.ordnance.url).then(g => (armoury = g)));
+  /* what a model written as formulas does not say of itself */
+  const TAKEN_OFF = ['pilot', 'tank', 'canopy'];
+  const title = k => (FILES[k] ? FILES[k].name : TYPES[k].name);
   let renderer, scene, camera, sun, root, model, groups;
+  let first = true;
 
   /* sRGB → linear, as the renderer wants its vertex colours */
   const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -89,14 +126,49 @@
   const kind = name => name.replace(/[LR]$/, '');
   function pose(name) {
     S.pose = name;
-    const P = model.poses[name] || {};
+    const P = model.poses[name] || {},
+      gone = new Set(model.hidden ? model.hidden[name] || [] : []);
     for (const k in groups) {
       const { node, part } = groups[k],
-        deg = P[kind(k)] || 0;
-      node.quaternion.setFromAxisAngle(new THREE.Vector3(...part.axis), deg * DEG);
-      node.visible = !S.off.has(kind(k)) && !(name === 'flight' && /gear|bar/i.test(k));
+        v = P[k] !== undefined ? P[k] : P[kind(k)] || 0,
+        axis = new THREE.Vector3(...part.axis);
+      /* a part turns about its axis, or slides along it */
+      if (part.slide) node.position.copy(part.at).addScaledVector(axis, v);
+      else node.quaternion.setFromAxisAngle(axis, v * DEG);
+      /* a model written as formulas has its wheels up in flight */
+      if (!model.hidden && name === 'flight' && /gear|bar/i.test(k)) gone.add(k);
+      node.visible = !S.off.has(k) && !S.off.has(kind(k)) && !gone.has(k);
     }
     menu();
+  }
+  /* a material painted anew: a shirt's colour */
+  function tint(group, name) {
+    const T = model.tints && model.tints[group];
+    if (!T || T[name] === undefined || !model.file) return;
+    S.tint[group] = name;
+    GLB.tint(model.file, group, parseInt(T[name], 16));
+    if (groups) menu();
+  }
+
+  /* a set of stores on the hard points; a word written anew */
+  function arm(name) {
+    if (!model.loadouts || !model.loadouts[name]) return;
+    S.load = name;
+    GLB.arm(model.file, armoury, model.loadouts[name]);
+  }
+  function write(word, text) {
+    return !!model.file && GLB.write(model.file, word, text);
+  }
+  /* another livery under the same wear and lines: one the model's entry names, a picture's address, or its own */
+  function skin(name) {
+    const known = (FILES[S.shown] || {}).skins || {};
+    if (!model.file) return Promise.resolve(false);
+    S.skin = name && name !== 'own' ? name : null;
+    return Promise.resolve(GLB.skin(model.file, S.skin ? known[S.skin] || S.skin : null)).then(ok => {
+      if (groups) menu();
+      if (QS.has('noloop')) frame();
+      return ok;
+    });
   }
 
   /* ---- the place it stands in: a piece of deck, the sky, the sun ---- */
@@ -155,40 +227,130 @@
       scene.add(l);
     }
   }
-  function show(name) {
+  /* a model from a file: its nodes are the parts, each keeps the axis it turns about */
+  function fromFile(name, g) {
+    const by = {};
+    for (const k in g.nodes) {
+      const E = g.extras[k],
+        node = g.nodes[k];
+      by[k] = { node, part: { axis: E.axis || [0, 0, 1], slide: !!E.slide, at: node.position.clone() } };
+    }
+    groups = by;
+    const sc = g.scene;
+    return {
+      poses: sc.poses || { rest: {} },
+      hidden: sc.hidden || {},
+      show: sc.show || [],
+      tints: sc.tints || {},
+      words: (g.extras.names && g.extras.names.words) || null,
+      loadouts: (sc.hard || []).length && sc.loadouts ? sc.loadouts : null,
+      file: g,
+      tris: g.tris,
+      lo: g.lo,
+      hi: g.hi,
+    };
+  }
+  /* the camera stands off by the model's size, unless the address said where */
+  function fit() {
+    const mid = model.lo.map((v, i) => (v + model.hi[i]) / 2),
+      size = Math.max(...model.lo.map((v, i) => model.hi[i] - v));
+    /* far enough for its length, and for its height when it is a thing that stands */
+    if (!first || !QS.has('d')) S.d = clamp(Math.max(size * 1.65, model.hi[1] * 3.4), 3, 80);
+    S.tgt.set(mid[0], !first || !QS.has('y') ? model.hi[1] * 0.45 : S.tgt.y, mid[2]);
+    first = false;
+  }
+  function put(name, made, g) {
     if (root) scene.remove(root);
-    S.m = name;
-    model = MODELS[name]();
-    root = build(model);
+    model = made || fromFile(name, g);
+    root = made ? build(made) : g.root;
     scene.add(root);
+    S.shown = name;
+    S.tint = {};
+    S.load = null;
+    S.skin = null;
+    fit();
+    for (const k in model.tints || {}) if (QS.has('tint')) tint(k, QS.get('tint'));
+    if (model.loadouts) arm(model.loadouts[QS.get('load')] ? QS.get('load') : Object.keys(model.loadouts)[0]);
+    if (QS.has('skin')) skin(QS.get('skin'));
+    if (QS.has('no')) write('number', QS.get('no'));
+    for (const w in model.words || {}) if (QS.has(w)) write(w, QS.get(w));
     pose(model.poses[S.pose] ? S.pose : Object.keys(model.poses)[0]);
     document.getElementById('i').textContent =
-      `${TYPES[name].name} · ${model.tris.toLocaleString('en')} triangles · ` +
+      `${title(name)} · ${model.tris.toLocaleString('en')} triangles · ` +
       model.lo.map((v, i) => (model.hi[i] - v).toFixed(2)).join(' × ') +
       ' m';
+    if (QS.has('noloop')) frame();
+  }
+  function show(name) {
+    S.m = name;
+    if (!FILES[name]) return put(name, MODELS[name]());
+    GLB.load(FILES[name].url)
+      .then(g => ((g.scene.hard || []).length ? stores().then(() => g) : g))
+      .then(
+        g => S.m === name && put(name, null, g),
+        e => (document.getElementById('i').textContent = String(e))
+      );
+  }
+  function frame() {
+    look();
+    renderer.render(scene, camera);
+    S.ready = true;
   }
   function menu() {
     const el = document.getElementById('n'),
+      skins = (FILES[S.shown] || {}).skins,
       b = (k, v, on, text) => `<button data-${k}="${v}" class="${on ? 'on' : ''}">${text}</button>`;
     el.innerHTML =
       '<h4>MODEL</h4>' +
       Object.keys(MODELS)
-        .map(k => b('m', k, k === S.m, TYPES[k].name))
+        .concat(Object.keys(FILES))
+        .map(k => b('m', k, k === S.m, title(k)))
         .join('') +
       '<h4>POSE</h4>' +
       Object.keys(model.poses)
         .map(k => b('pose', k, k === S.pose, k))
         .join('') +
       '<h4>SHOW</h4>' +
-      ['pilot', 'tank', 'canopy']
+      (model.show || TAKEN_OFF)
         .filter(k => groups[k])
         .map(k => b('part', k, !S.off.has(k), k))
+        .join('') +
+      Object.keys(model.tints || {})
+        .map(
+          g =>
+            `<h4>${g.toUpperCase()}</h4>` +
+            Object.keys(model.tints[g])
+              .map((k, i) => b('tint', g + ':' + k, S.tint[g] ? S.tint[g] === k : !i, k))
+              .join('')
+        )
+        .join('') +
+      (model.loadouts ? '<h4>STORES</h4>' : '') +
+      Object.keys(model.loadouts || {})
+        .map(k => b('load', k, k === S.load, k))
+        .join('') +
+      (skins ? '<h4>SKIN</h4>' : '') +
+      (skins ? ['own'].concat(Object.keys(skins)) : []).map(k => b('skin', k, k === (S.skin || 'own'), k)).join('') +
+      (model.words ? '<h4>WORDS</h4>' : '') +
+      Object.keys(model.words || {})
+        .map(k => {
+          const W = model.words[k];
+          return `<input data-word="${k}" title="${k}" maxlength="${W.slots}" value="${W.text.trim()}" />`;
+        })
         .join('');
   }
+  document.getElementById('n').addEventListener('input', e => {
+    const w = e.target.dataset.word;
+    if (w) write(w, e.target.value);
+  });
   document.getElementById('n').addEventListener('click', e => {
     const d = e.target.dataset;
     if (d.m) show(d.m);
     else if (d.pose) pose(d.pose);
+    else if (d.tint) tint(...d.tint.split(':'));
+    else if (d.load) {
+      arm(d.load);
+      menu();
+    } else if (d.skin) skin(d.skin);
     else if (d.part) {
       if (S.off.has(d.part)) S.off.delete(d.part);
       else S.off.add(d.part);
@@ -250,11 +412,6 @@
   renderer.init().then(() => {
     stage();
     show(S.m);
-    const frame = () => {
-      look();
-      renderer.render(scene, camera);
-      S.ready = true;
-    };
     if (QS.has('noloop')) frame();
     else renderer.setAnimationLoop(frame);
     window.__show = {
@@ -263,6 +420,11 @@
         return model;
       },
       set: pose,
+      show,
+      tint,
+      arm,
+      write,
+      skin,
       frame,
       cam(az, el, d, y) {
         Object.assign(S, { az: az * DEG, el: el * DEG, d });

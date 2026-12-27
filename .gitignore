@@ -18,3 +18,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+# Blender's own backups of a saved file
+*.blend1
+# Blender's saved scenes: made anew by tools/blender/build.py, 17 MB that change with every build
+assets/src/
