@@ -166,3 +166,26 @@ test('the handler: a hint, and its score on the end card', async ({ page }) => {
   });
   await page.screenshot({ path: out('42-end-card-par') });
 });
+
+test('the models, in the showroom', async ({ page }) => {
+  const shot = async (name, pose, az, el, d, y = 2.2) => {
+    await page.evaluate(
+      ([pose, az, el, d, y]) => {
+        __show.set(pose);
+        __show.cam(az, el, d, y);
+        __show.frame();
+      },
+      [pose, az, el, d, y]
+    );
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: out(name) });
+  };
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/models.html?gl=webgl2');
+  await page.waitForFunction(() => window.__show && __show.S.ready, null, { timeout: 60000 });
+  await shot('50-fa18e-parked', 'parked', -40, 12, 24);
+  await shot('51-fa18e-spread', 'spread', -150, 14, 26);
+  await shot('52-fa18e-side', 'launch', -90, 3, 27, 2.4);
+  await shot('53-fa18e-above', 'spread', -90, 88, 32);
+  await shot('54-fa18e-front', 'parked', -8, 6, 17);
+});

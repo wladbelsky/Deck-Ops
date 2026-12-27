@@ -1572,3 +1572,34 @@ test('a copy of a state shares nothing with it and keeps what was shared inside 
   expect(C.t).toBeGreaterThan(S.t + 59);
   expect(JSON.stringify(C)).not.toBe(JSON.stringify(S));
 });
+
+test('the holding pattern: nobody comes nearer while it is on, it costs fuel, and one that runs low comes in by itself', () => {
+  const S = SIM.create(SCENARIO.day(SEED, 2));
+  run(S, 400);
+  const stack = () => S.ac.filter(a => a.state === 'inbound');
+  while (!stack().length) run(S, 5);
+  expect(SIM.marshal(S, true).ok).toBe(true);
+  const st = stack(),
+    gaps = st.map(a => a.eta - S.t),
+    fuel = st.map(a => a.fuel);
+  run(S, 60);
+  expect(st.every(a => a.state === 'inbound')).toBe(true);
+  st.forEach((a, i) => expect(Math.abs(a.eta - S.t - gaps[i])).toBeLessThan(0.01));
+  /* 60 s of holding cost half of what the stack's wait of 2:00 costs, on top of flying */
+  st.forEach((a, i) => expect(fuel[i] - a.fuel).toBeGreaterThan(SIM.K.HOLD / 2));
+  /* one with little fuel left leaves the pattern and lands; the rest still hold */
+  const low = st[0];
+  low.fuel = SIM.K.BINGO + 0.26;
+  run(S, 5);
+  expect(low.bingo).toBe(true);
+  expect(S.log.some(l => l.text.includes('leaves the holding pattern'))).toBe(true);
+  const eta = low.eta;
+  run(S, 20);
+  expect(low.eta).toBe(eta);
+  expect(Math.abs(st[1].eta - S.t - gaps[1])).toBeLessThan(0.01);
+  /* called in, they come as far apart as they were */
+  expect(SIM.marshal(S, false).ok).toBe(true);
+  const e2 = st[1].eta;
+  run(S, 10);
+  expect(st[1].eta).toBe(e2);
+});

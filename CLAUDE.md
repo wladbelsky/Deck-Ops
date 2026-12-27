@@ -6,11 +6,12 @@ landing area clear for the recoveries. A management puzzle about space and time,
 Reply to the user in Russian; code, docs and commits stay English. Remote: `github.com/wladbelsky/Deck-Ops` (personal
 git identity, set locally). **Commit and push only when the user asks.**
 
-**Status (2026-12-27): stages 0–5 are built and pushed (stage 5: `acfabd5`). The user said "push, and start the
-next stage at once" twice, with no remark on stages 4 and 5. Stage 6 — the handler that plays by itself:
-hints, the handler's score of the same day on the end card, and the balance tool — is built in the working tree and
-waits for the user to play it (the user plays from a checkout on another PC: nothing reaches them without a push,
-and a push only when asked). Nothing after stage 6 is started.**
+**Status (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
+the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
+**Next, on the user's other PC: the same aircraft made in Blender — read "Next: the F/A-18E in Blender" below
+before anything else.** The user plays from a checkout: nothing reaches them without a push, and a push only when
+asked.**
 
 **What this is:** a video game, entertainment — not a simulation, a model or a tool for anything real. **Original work
 in its genre**: our own ship, squadrons, names and callsigns; nothing copied from an existing game.
@@ -58,12 +59,22 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; `window.__t` for the tests |
 
+**The 3D side (stage 7, not in `index.html` yet)** — `models.html` is the showroom:
+`lib/three.min.js` (three.js r187 with `WebGPURenderer`, TSL and add-ons as one global `THREE` — Pit Wall's build,
+copied; never edited, outside `js/` so Prettier leaves it) `→ core → types → mesh → airframes → show`.
+
+| File | What |
+|---|---|
+| `js/mesh.js` | `MESH`: the mesher — models written as formulas. Closed skins (`loft`, `spin`, `tube`, `ball`, `plate`, `box`, `wing`, `section`, `curve`) turned outside out by their volume, `both` for the two sides, parts with a pivot and an axis, normals by a crease angle, colours per vertex (given, or asked of the paint). **Pure** |
+| `js/airframes.js` | `MODELS.fa18e()` → `{ parts: [{ name, parent, pivot, axis, groups: [{ mat, pos, nrm, col }] }], lo, hi, tris, poses }`. Model space: x forward, y up, z to starboard, the middle of its length at x = 0, the wheels on y = 0. `poses` (`parked`, `spread`, `launch`, `flight`): degrees by the kind of part (`wing` the folding panel, `flap`, `ail`, `slat`, `slat2`, `stab`, `rud`, `canopy`, `bar`, `hook`). **Pure** |
+| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=tank,pilot`, `window.__show` |
+
 The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
 `tests/support/pure.js` loads them into a bare `vm` context. `board`, `ui` and `main` only read the state and hand
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=10`.
+change the user will look at. Current: `v=11`.
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -179,7 +190,14 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     next one; between `close` and `end` a launch is late. `S.recs[n]` is a recovery's tally.
   - **The stack**: 2:30 before `back` an event's aircraft are called (`airPlan`): the least fuel first, the tanker
     last, a minute apart. `SIM.delta(S)` (key D) makes the whole stack wait 2:00 for 0.4 of fuel each — refused if
-    one of them has no fuel to wait with.
+    one of them has no fuel to wait with. (The handler's; the page's D is the holding pattern.)
+  - **The holding pattern** (`SIM.marshal(S, on)`, `S.marshal`, key D / "Hold the stack"; the user, 2026-12-27:
+    "they come, they are waved off, and I have one sitting at the edge with a hung weapon"): while it is on
+    nobody in the stack comes nearer (`eta` moves with the clock) and each burns `K.HOLD` a `K.DELTA` on top of
+    flying; one left with fuel only to come in (`BINGO` + 0.25) leaves the pattern by itself (`bingo`, said on
+    the radio), one on emergency fuel never joins. Called in, they come as far apart as they were. The trouble
+    list says "STACK HOLDING" with how long the lowest can hold, and offers it ("HOLD THE STACK?") when a landing
+    is near and the landing area is foul.
   - **The tanker**: one aircraft of every launch (`ev.tanker`; it is one that does not fly again soon). While it
     is in the air it has 6.0 to give, 2.4 a visit: an aircraft that is out of fuel for another pass goes to it by
     itself instead of ashore, and lands last (3 min later); `SIM.tank(S, id)` (key T) sends one from the stack.
@@ -285,7 +303,7 @@ No local Node: everything runs in the Playwright Docker image.
   two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; for the whole picture see
   `tools/balance.js` below). In `deck([...])` a place given as a
   string is an aircraft with its pilot in it; one given as an object has nobody in it unless it says so. A test deck is made with `open: true` so that the shift does not end by
-  itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository.
+  itself. `tests/page.spec.js` — the page; `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses).
 - `tools/balance.js [days a cell] [first seed] [launches] [difficulties] [bad]` (run it with `node` inside the
   image; it shares the days out between the processors and loads the rules with `load({ fast: true })` — in
   Node's own context, several times faster than the bare one the tests use): the handler plays every length of
@@ -304,7 +322,7 @@ No local Node: everything runs in the Playwright Docker image.
   the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
   handler or to the rules, and look at the days it names.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -313,6 +331,49 @@ No local Node: everything runs in the Playwright Docker image.
 - Preview: `deck-ops` in `../.claude/launch.json` (`tools/serve.py`, port 8789). `?seed=N` picks the shift,
   `?shift=first` the short one, `?events=2…4` the day's length, `?hard=0…3` how much goes wrong, `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`,
   `render()`, `at(x, y)` / `at('HANGAR')`, `ac(id)`).
+
+## Next: the F/A-18E in Blender (the user, 2026-12-27) — the task of the next session
+The user wants to try **the same model made in Blender**, to compare with the one written as formulas, and goes on
+with it on another PC (the one with the discrete graphics card), in a new session that knows only this repository.
+
+**What that PC needs** (ask the user for whatever is missing; do not install anything unasked):
+- This repository checked out, and Python 3 for the preview server: `python tools/serve.py 8789`, then
+  `http://localhost:8789/models.html` (on the first PC it is the `deck-ops` entry of `../.claude/launch.json`,
+  which is not in the repository).
+- **Blender** (4.x) and **an MCP connection to it** that lets the session run Python (`bpy`) in the open Blender
+  and get pictures of the viewport back. Without the connection Blender can still be driven headless
+  (`blender --background --python script.py`), which is slower to look at.
+- Docker with the image `mcr.microsoft.com/playwright:v1.63.0-noble` for the tests and Prettier — or the tests are
+  run later on the first PC; say which in the report.
+
+**What to make**
+- The F/A-18E Super Hornet, 1 unit = 1 m, **the same frame as the formula model**: the nose toward +x of the model
+  (in Blender: decide the axes once and write them here; glTF's export turns Blender's Z-up into Y-up), the middle
+  of its length at x = 0, the wheels on the ground plane, 18.3 m long, 13.6 m span, 4.9 m high, 9.3 m folded
+  (`TYPES.fa18e`). Detailed, as the user asked: true proportions from references, bevels, panel lines, a cockpit.
+- **The same parts by the same names, each turning about its own origin** — the game and the showroom address them
+  by name: `wingL/R` (the folding outer panel; `slat2L/R` and `ailL/R` are its children), `flapL/R`, `slatL/R`,
+  `stabL/R`, `rudL/R`, `canopy`, `noseGear` (child `bar`, the launch bar), `gearL/R`, `hook`, `pilot`, `tank`;
+  everything fixed in one object. What each does, and how far it turns in every pose (`parked`, `spread`,
+  `launch`, `flight`), is in `js/airframes.js` (`poses`) — keep the axes so that the same angles work, or write the
+  new angles into the poses.
+- Materials: PBR, textures where they earn their place (panel lines, wear, markings of **our own** squadron — no
+  real unit's insignia), the canopy as glass. A sensible budget for a game with twenty aircraft on screen: about
+  40–80 thousand triangles, textures up to 2048².
+- **Files** (the user: assets need not be packed into scripts): the Blender source in `assets/src/fa18e.blend`, the
+  export in `assets/models/fa18e.glb` (glTF binary, +Y up, with the parts as named nodes). If the `.blend` grows
+  past some tens of MB, ask the user before committing it.
+
+**How it joins what exists**
+- `lib/three.min.js` has no glTF loader: add `GLTFLoader` to the build (`../pit-wall/tools/three-entry.js` and
+  `build_three.ps1` are how the bundle is made — copy them into `tools/` here and add the loader), or load it as a
+  module beside the bundle; write down which.
+- The showroom (`js/show.js`) gets a second entry, "F/A-18E (Blender)", beside the formula one, so the user can
+  look at both: the same poses, the same lights. Poses are applied by node name.
+- Keep `js/mesh.js` and `js/airframes.js` until the user has chosen; the mesher stays useful for the deck and for
+  simple things whichever way the aircraft go.
+- Then pictures of both models from the same views (`tools/preview.spec.js`, `50`–`54` and new ones), a short
+  report in Russian, and **stop**: the user compares and decides how the other models are made.
 
 ## The 3D deck (stage 7) — what the user asked for
 - **Realistic, not stylised**: true proportions at 1 unit = 1 m; physically based materials (worn non-skid, painted
@@ -370,16 +431,36 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
    **Waits for the user to play it.** The curve as measured is in "Testing". Tuned from it: difficulty 2 deals one
    more trouble than it did (it played like 1). Not done: the handler does not hold or queue (it never needs to),
    plans no further ahead than the launch the deck works for, and a hint does not say why.
-7. **The deck in 3D, realistic** (see above) — the new ship at 1 unit = 1 m, the airframes, the launch and the
-   landing animated, figures by shirt colour, tractors; the free camera; night lighting; the board kept as the
-   second view.
+7. **The deck in 3D, realistic** (see above). The user (2026-12-27): "go slowly, split it into small parts,
+   begin with the models, work on them so that they are detailed" — so it is cut into parts, **each with something
+   to look at, a report and a stop**:
+   - 7.1 **The F/A-18E** — the showroom (`models.html`), the mesher, the airframe with what moves on it. Built
+     and pushed 2026-12-27 (21 000 triangles, plain paint). The user looked at the pictures and asked for **the
+     same model made in Blender**, to compare: "Next: the F/A-18E in Blender" above — that comes before 7.2.
+   - 7.2 Its surface: panel lines, markings of our own squadrons, wear; the pilot and the cockpit.
+   - 7.3 The other models: the MH-60S, a tractor, the deck's people by shirt colour, weapons and carts.
+   - 7.4 The ship: the deck at 1 unit = 1 m with its markings, the island, catapults, deflectors, wires,
+     elevators, the hangar; the sea and the sky.
+   - 7.5 The game drawn in 3D from the same state: aircraft where `SIM` has them, the free camera, picking
+     and orders in the 3D view, the board kept as the second view.
+   - 7.6 What moves: the launch and the landing animated, folding wings, crews and tractors at work, elevators.
+   - 7.7 Night and weather: the lights (a measurement on the UHD 770 chooses the way), rain, the wet deck.
+   **Assets may be files** (the user: this is not a wallpaper and will not be run without a web server): models,
+   textures, sounds need not be packed into scripts — `assets/` when there are any.
 8. **The interface** — cards, state icons over aircraft, alerts, the radio's subtitles, shortcuts, speeds, settings;
    a tablet's layout. Where an aircraft can be served and where not must be seen at a glance (the user's ask).
 9. **The campaign** — the deployment's shifts, the debrief and the score, experience and delegation, saves.
-10. **Lessons** — the five lessons, hints from the handler.
+10. **Lessons** — the five lessons, hints from the handler. **With pictures** (the user, 2026-12-27: "now it
+    is simply a great deal of text"): the start card's wall of text goes; each rule is shown — a picture or a
+    short animation of the board with the thing pointed at — and tried by the player, one at a time.
 11. **Sound** — the deck, the catapult, the wire, the radio; music.
 12. **More to play** — helicopters as aircraft of the player's own, surge days, more types in the air wing,
     a second ship with another puzzle (a smaller deck with vertical landings).
+    **The transit** (the user's idea, 2026-12-27): after a long operation (several shifts) the ship leaves for
+    another station and the whole air wing comes aboard — every aircraft lands and has to be put somewhere: a
+    puzzle of packing the deck and the hangar tight (no launches; who goes below, who is chained down where,
+    what must stay reachable). True to life: a carrier in transit carries its whole wing, the hangar holds less
+    than half of it, and the deck is packed. It fits the campaign as the last shift of an operation.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
 14. **The finish** — performance on both PCs, the app (PWA), a telephone, the README and a trailer; then, if wanted,
     a desktop build for a store.

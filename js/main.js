@@ -235,7 +235,11 @@ const GAME = (() => {
     else if (done) UI.flash(done);
   }
   const steer = () => ask(SIM.steer(G.S, !(G.S.ship && G.S.ship.fox)));
-  const delta = () => ask(SIM.delta(G.S), `The stack waits ${clockText(SIM.K.DELTA)} more`);
+  /* the holding pattern, on and off */
+  const delta = () => {
+    const on = !G.S.marshal;
+    ask(SIM.marshal(G.S, on), on ? 'The stack holds — D calls it in' : 'The stack is called in');
+  };
   const tank = () => {
     if (G.sel === null) return UI.flash('Choose one that is in the stack first');
     ask(SIM.tank(G.S, G.sel));

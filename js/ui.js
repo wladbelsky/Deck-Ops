@@ -322,6 +322,19 @@ const UI = (() => {
             : '<li class="next ok"><b>CLEAR DECK</b></li>'
         );
     }
+    if (S.marshal) {
+      const st = S.ac.filter(a => a.state === 'inbound' && !a.emerg && !a.bingo),
+        low = st.reduce((m, a) => (!m || a.fuel < m.fuel ? a : m), null);
+      add(
+        'warn',
+        'STACK HOLDING',
+        low
+          ? `${st.length} wait — ${low.modex} can hold ${left(((low.fuel - K.BINGO - 0.25) / K.HOLD) * K.DELTA)} more · ` +
+              '<kbd>D</kbd> calls them in'
+          : 'nobody is left in it · <kbd>D</kbd> ends it'
+      );
+    } else if (V && V.landing && V.foul.length && S.ac.some(a => a.state === 'inbound'))
+      add('warn', 'HOLD THE STACK?', 'the landing area is foul · <kbd>D</kbd> makes them wait');
     if (S.mob) add('bad', 'MAN OVERBOARD', `no launch and no landing for ${left(S.mob - S.t)}`);
     if (S.fire) {
       const f = S.ac[S.fire.ac],
@@ -438,7 +451,8 @@ const UI = (() => {
         sky(S) +
         `<p><button id="steer"${sh.fox ? '' : sh.lock ? ' disabled' : ' class="go"'}><kbd>W</kbd> ` +
         `${sh.fox ? 'Come off the wind' : 'Turn into the wind'}</button>` +
-        `<button id="delta"${stack ? '' : ' disabled'}><kbd>D</kbd> Stack waits ${clockText(SIM.K.DELTA)}</button>` +
+        `<button id="delta"${stack || S.marshal ? '' : ' disabled'}${S.marshal ? ' class="go"' : ''}><kbd>D</kbd> ` +
+        `${S.marshal ? 'Call the stack in' : 'Hold the stack'}</button>` +
         `<button id="tank"${a && a.state === 'inbound' && SIM.tanker(S) ? '' : ' disabled'}><kbd>T</kbd> To the tanker</button></p></div>`
     );
   }
@@ -446,7 +460,7 @@ const UI = (() => {
   const KEYS =
     '<p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>H</kbd> hold / go · <kbd>P</kbd> serve first · ' +
     '<kbd>X</kbd> take the orders back · <kbd>Esc</kbd> let go · <kbd>Shift</kbd>+click: one more aircraft, or a ' +
-    'place to go to <i>after</i> · <kbd>W</kbd> the wind · <kbd>D</kbd> the stack waits · <kbd>T</kbd> to the tanker · ' +
+    'place to go to <i>after</i> · <kbd>W</kbd> the wind · <kbd>D</kbd> hold the stack / call it in · <kbd>T</kbd> to the tanker · ' +
     '<kbd>Q</kbd> what would the handler do · <kbd>E</kbd> do it</p>';
   function info(S, sel, group) {
     const a = sel === null ? null : S.ac[sel];
@@ -588,7 +602,7 @@ const UI = (() => {
           'long (<b>sea room</b>); a minute and a half off the wind wins it back. Come off it whenever nothing flies.</li>' +
           '<li><b>The stack.</b> Those who come back land a minute apart, the one with the least fuel first. A wave-off ' +
           'costs fuel; with too little left an aircraft goes to the <b>tanker</b> — one aircraft of every launch — or, with ' +
-          'no tanker overhead, ashore. <kbd>T</kbd> sends one there yourself, <kbd>D</kbd> makes the whole stack wait two minutes.</li>' +
+          'no tanker overhead, ashore. <kbd>T</kbd> sends one there yourself, <kbd>D</kbd> puts the whole stack in the <b>holding pattern</b> until you call it in — for when the landing area cannot be cleared in time; it costs them fuel.</li>' +
           '<li>Whoever has not flown a launch two and a half minutes after its window is closed has missed it.</li>' +
           '<li>The crews work on deck only — <b>nobody fuels or arms in the hangar</b>. Three tractors; pilots come five ' +
           'minutes before their window. Nobody stops two aircraft under way from running into each other: <kbd>H</kbd> holds one.</li>' +

@@ -279,9 +279,25 @@ test('a day: the bridge is asked for the wind, the air plan is on the time line,
   expect(await page.evaluate(id => __t.G.S.ac[id].state, id)).toBe('airborne');
   await page.click('#steer');
   expect(await page.evaluate(() => __t.G.S.ship.fox)).toBe(false);
-  /* the event before is in the stack: D makes it wait; nobody is chosen for the tanker */
+  /* the event before is in the stack: D puts it in the holding pattern — nobody comes nearer, and it is listed
+     with how long the one with the least fuel can hold — and D again calls it in */
   await page.keyboard.press('KeyD');
-  await expect(page.locator('#flash')).toContainText('The stack waits 2:00 more');
+  await expect(page.locator('#flash')).toContainText('The stack holds');
+  const held = await page.evaluate(() => {
+    const S = __t.G.S,
+      gap = () => Math.min(...S.ac.filter(a => a.state === 'inbound').map(a => a.eta - S.t)),
+      before = gap();
+    __t.step(30);
+    __t.render();
+    return [S.marshal, Math.abs(gap() - before) < 0.2];
+  });
+  expect(held).toEqual([true, true]);
+  await expect(page.locator('#trouble')).toContainText('STACK HOLDING');
+  await expect(page.locator('#trouble')).toContainText('can hold');
+  await expect(page.locator('#delta')).toContainText('Call the stack in');
+  await page.keyboard.press('KeyD');
+  await expect(page.locator('#flash')).toContainText('The stack is called in');
+  expect(await page.evaluate(() => __t.G.S.marshal)).toBe(false);
   await page.keyboard.press('KeyT');
   await expect(page.locator('#flash')).toContainText('Choose one that is in the stack first');
   await page.evaluate(() => __t.render());
@@ -292,7 +308,7 @@ test('a day: the bridge is asked for the wind, the air plan is on the time line,
   await page.evaluate(() => __t.render());
   await expect(page.locator('#info')).toContainText('a pass costs');
   await page.keyboard.press('KeyD');
-  expect(await page.evaluate(() => __t.G.S.score.deltas)).toBe(2);
+  expect(await page.evaluate(() => [__t.G.S.score.deltas, __t.G.S.marshal])).toEqual([2, true]);
   await page.click('#end');
   await page.evaluate(() => __t.render());
   await expect(page.locator('#card-body table.events tr')).toHaveCount(3);

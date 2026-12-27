@@ -198,6 +198,8 @@ const SIM = (() => {
       catDown: {},
       fire: null,
       mob: 0,
+      /* the stack is in the holding pattern */
+      marshal: false,
       helo: null,
       alarm: 0,
       /* the event the deck works for now */
@@ -295,6 +297,8 @@ const SIM = (() => {
         hung: 0,
         dead: false,
         emerg: false,
+        /* it left the holding pattern for want of fuel */
+        bingo: false,
         burn: false,
         helo: false,
         /* served before the others */
@@ -1203,6 +1207,21 @@ const SIM = (() => {
       }
       case 'inbound':
         a.fuel -= K.BURN * DT;
+        if (S.marshal) {
+          /* the holding pattern: it comes no nearer, and burns fuel as for the stack's wait — until it has only
+             enough left to come in, when it leaves the pattern by itself; one on emergency fuel never joins */
+          if (!a.emerg && !a.bingo && a.fuel - (K.HOLD / K.DELTA) * DT > K.BINGO + 0.25) {
+            a.eta += DT;
+            a.fuel -= (K.HOLD / K.DELTA) * DT;
+          } else if (!a.emerg && !a.bingo) {
+            a.bingo = true;
+            say(
+              S,
+              `${a.modex} leaves the holding pattern: fuel only to come in — at the ramp at ${clockText(a.eta)}`,
+              'bad'
+            );
+          }
+        }
         if (S.t >= a.eta - K.DECIDE) decide(S, a);
         break;
       case 'final':
@@ -1442,6 +1461,18 @@ const SIM = (() => {
     }
     S.score.deltas++;
     say(S, `The stack waits ${clockText(K.DELTA)} more`, 'warn');
+    return { ok: true };
+  }
+  /* the holding pattern (the user, 2026-12-27: "they come, they are waved off, and I have one sitting at the
+     edge with a hung weapon"): while it is on nobody in the stack comes nearer; taken off, they come as they
+     were, as far apart */
+  function marshal(S, on) {
+    if (!!on === !!S.marshal) return { ok: true };
+    if (on && !S.ac.some(a => a.state === 'inbound')) return { ok: false, why: 'nobody is in the stack' };
+    S.marshal = !!on;
+    for (const a of S.ac) a.bingo = false;
+    if (on) S.score.deltas++;
+    say(S, on ? 'The stack holds until it is called in' : 'The stack is called in', 'warn');
     return { ok: true };
   }
   /* send one that is in the stack to the tanker */
@@ -1824,6 +1855,7 @@ const SIM = (() => {
     wod,
     steer,
     delta,
+    marshal,
     tank,
     tanker,
     weather,
