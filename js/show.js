@@ -49,7 +49,7 @@
     tractor: { name: 'Tractor', url: 'assets/models/tractor.glb?v=4' },
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
     ordnance: { name: 'Weapons', url: 'assets/models/ordnance.glb?v=3' },
-    ship: { name: 'Ship', url: 'assets/models/ship.glb?v=4' },
+    ship: { name: 'Ship', url: 'assets/models/ship.glb?v=5' },
   };
   /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
   let armoury = null,
@@ -243,26 +243,20 @@
   }
   /* the sea a ship stands in (js/sea.js): she steams through it at 20 knots, so it runs past her with her wash
      along her side and her wake astern; it mirrors this sky and takes this sun. It runs with the clock
-     (`frame`), and stands still where the page leaves the clock to the tests */
+     (`frame`), and stands still where the page leaves the clock to the tests. Her waterline is her file's to
+     say (`waterline`: `fit` tells the sea); until a ship is shown the sea has a hull of no size */
   function ocean(top, mid) {
-    SEA.ship({ outline: WATERLINE, stern: 5, stem: 322, speed: 20 * 0.5144 });
+    SEA.ship({
+      outline: [
+        [0, 0.1],
+        [1, 0.1],
+      ],
+      speed: 20 * 0.5144,
+    });
     const mesh = SEA.mesh({ sky: { top, mid }, sun: sunDir, light: sun.color });
     mesh.visible = false;
     return mesh;
   }
-  /* the ship's waterline, [x, half breadth] from her stern to her stem: `HB` of tools/blender/ship.py */
-  const WATERLINE = [
-    [4, 15.5],
-    [12, 17.6],
-    [30, 19.6],
-    [70, 20.4],
-    [205, 20.4],
-    [250, 18.2],
-    [285, 11.5],
-    [308, 4.6],
-    [318, 1.2],
-    [322, 0.25],
-  ];
   /* a model from a file: its nodes are the parts, each keeps the axis it turns about */
   function fromFile(name, g) {
     const by = {};
@@ -300,6 +294,8 @@
     if (!first || !QS.has('d')) S.d = clamp(Math.max(size * 1.65, model.hi[1] * 3.4), 3, big ? S.lim.d : 80);
     S.tgt.set(mid[0], !first || !QS.has('y') ? (big ? 0 : model.hi[1] * 0.45) : S.tgt.y, mid[2]);
     first = false;
+    const W = model.file && model.file.scene.waterline;
+    if (W) SEA.ship({ outline: W.outline, stern: W.stern, stem: W.stem });
     ground.visible = level === undefined;
     sea.visible = level !== undefined;
     sea.position.set(mid[0], level || 0, mid[2]);

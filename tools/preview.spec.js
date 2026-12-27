@@ -255,3 +255,63 @@ test('the models, in the showroom', async ({ page }) => {
   await shot('91-ship-side', 'ready', 35, 5, 120, -8, 250, 10);
   await shot('92-ship-wake', 'ready', 175, 8, 160, -10, -40, 0);
 });
+
+test('the deck in 3D: the same day, drawn by js/deck3d.js', async ({ page }) => {
+  test.setTimeout(5 * 60 * 1000);
+  const shot = async (name, az, el, d, x, z) => {
+    await page.evaluate(
+      ([az, el, d, x, z]) => {
+        DECK3D.cam(az, el, d, x, z);
+        __t.render();
+      },
+      [az, el, d, x, z]
+    );
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: out(name) });
+  };
+  /* the handler plays until `until` says so (at most `limit` s) */
+  const play = (until, limit) =>
+    page.evaluate(
+      ([until, limit]) => {
+        const S = __t.G.S,
+          done = new Function('S', 'return ' + until),
+          end = S.t + limit;
+        for (let i = 0; S.t < end && !S.over && !done(S); i++) {
+          if (i % 5 === 0) HANDLER.play(S);
+          SIM.tick(S);
+        }
+        __t.G.paused = false;
+      },
+      [until, limit]
+    );
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/index.html?noloop&gl=webgl2&seed=' + (process.env.SEED || 1));
+  await page.click('#card-go');
+  await page.evaluate(() => __t.view(true));
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+  /* (the line that says how the camera is moved fades in three seconds) */
+  await page.waitForTimeout(3200);
+  /* the whole deck as the day begins; the pack; the teams and the tractors by the island */
+  await shot('93-deck3d', -128, 24, 330, 170, 0);
+  await shot('94-deck3d-pack', -125, 24, 110, 120, 5);
+  await shot('95-deck3d-island', -60, 14, 38, 140, 12);
+  /* an aircraft chosen: the places it can be sent to, and the way to the one under the pointer */
+  await page.evaluate(() => {
+    DECK3D.cam(-125, 40, 150, 110, 0);
+    __t.render();
+  });
+  await page.mouse.click(...(await page.evaluate(() => __t.at3(DECK.nodes.K2.x, DECK.nodes.K2.y))));
+  await page.mouse.move(...(await page.evaluate(() => __t.at3(DECK.nodes.F87.x, DECK.nodes.F87.y))));
+  await shot('99-deck3d-orders', -125, 40, 150, 110, 0);
+  await page.keyboard.press('Escape');
+  /* one on a catapult with the deflector up behind it; one a second before the wires; one riding an elevator */
+  await play("S.ac.some(a => a.state === 'ready' && a.at === 'C1')", 600);
+  await shot('96-deck3d-catapult', 100, 14, 75, 236, 0);
+  await play("S.ac.some(a => a.state === 'final' && a.eta - S.t < 1.2)", 900);
+  await shot('97-deck3d-landing', -75, 6, 70, 10, 4);
+  await play("Object.values(S.lift).some(l => l.phase === 'lower' && l.ac !== null && l.until - S.t < 8)", 900);
+  await shot('98-deck3d-day', -128, 24, 330, 170, 0);
+  /* the ship has come into the wind since the day began: the sun and the sea's run stand otherwise (her wake
+     bends only by the page's own clock, which these pictures do not run) */
+  await shot('100-deck3d-wake', -150, 38, 900, 0, 0);
+});

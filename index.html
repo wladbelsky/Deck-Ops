@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Deck Ops</title>
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=13" />
   </head>
   <body>
     <header id="top">
@@ -19,10 +19,22 @@
       </div>
       <div id="timeline"></div>
       <div id="score"></div>
+      <button id="view" title="The deck in 3D, or the board (V)">3D</button>
       <button id="end" title="End the shift now and see the score">End shift</button>
     </header>
     <main>
       <canvas id="board"></canvas>
+      <canvas id="deck3d" hidden></canvas>
+      <div id="tags" hidden></div>
+      <button id="below" hidden></button>
+      <div id="loading" hidden>
+        <div class="box">
+          <div class="title">THE DECK IN 3D</div>
+          <div id="loading-text">Making it ready…</div>
+          <div class="bar"><i id="loading-bar"></i></div>
+          <div class="note">The board is still there: <kbd>V</kbd> goes back to it.</div>
+        </div>
+      </div>
       <div id="paused" hidden>PAUSED — give your orders, then press Space</div>
       <div id="alarm" hidden></div>
       <div id="flash"></div>
@@ -51,16 +63,20 @@
     </section>
     <div id="card" hidden><div id="card-body"></div></div>
 
-    <script src="js/core.js?v=11"></script>
-    <script src="js/geom.js?v=11"></script>
-    <script src="js/types.js?v=11"></script>
-    <script src="js/deck.js?v=11"></script>
-    <script src="js/route.js?v=11"></script>
-    <script src="js/sim.js?v=11"></script>
-    <script src="js/scenario.js?v=11"></script>
-    <script src="js/handler.js?v=11"></script>
-    <script src="js/board.js?v=11"></script>
-    <script src="js/ui.js?v=11"></script>
-    <script src="js/main.js?v=11"></script>
+    <script src="lib/three.min.js"></script>
+    <script src="js/core.js?v=13"></script>
+    <script src="js/geom.js?v=13"></script>
+    <script src="js/types.js?v=13"></script>
+    <script src="js/deck.js?v=13"></script>
+    <script src="js/route.js?v=13"></script>
+    <script src="js/sim.js?v=13"></script>
+    <script src="js/scenario.js?v=13"></script>
+    <script src="js/handler.js?v=13"></script>
+    <script src="js/board.js?v=13"></script>
+    <script src="js/ui.js?v=13"></script>
+    <script src="js/glb.js?v=13"></script>
+    <script src="js/sea.js?v=13"></script>
+    <script src="js/deck3d.js?v=13"></script>
+    <script src="js/main.js?v=13"></script>
   </body>
 </html>

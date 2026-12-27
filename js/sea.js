@@ -20,11 +20,17 @@
      "how big is a pixel here" asks the screen (`px`, from the derivatives of the place), never the camera: a
      wave fades as a pixel outgrows it. The sun's shadows are taken from the scene's lights (`Shade`), so the
      ship's shadow lies on the water.
-   - **The ship's own water is written, not drawn into a map** (`wake`): she is one ship on a straight course, so
+   - **The ship's own water is written, not drawn into a map** (`wake`): she is one ship, so
      all of it is a function of the place in her frame — the wash along her waterline (her half breadth by x is
      a row of a small picture), the bow wave thrown off her stem and the foam it leaves, the churned water
      astern that widens and thins, the slick it leaves, and the waves she makes: the two systems of a Kelvin
      wake, from her stem and weaker from her stern, by their true phase.
+   - **She may turn** (`turn(head, pivot)`): the scene is turned in the sea's frame about a point of her middle
+     line, and the water under that point stays where it was. Her track is kept (`trail`: where her stern has
+     been) and told to the shader as how far it lies off her middle line by the distance astern (`TRAIL`,
+     `track`): everything astern of her is written about that line, so her wake bends away as she turns. It is a
+     function of the distance astern — where she has turned so far that her track comes back alongside, the
+     wake ends there (`live`).
    Needs `chance`, `clamp`, `lerp`, `TAU` (js/core.js); `THREE` only where a mesh is made. */
 const SEA = {
   G: 9.81,
@@ -101,6 +107,12 @@ const SEA = {
     STREAK: [160, 28],
     PAD: 8,
   },
+  /* her track astern, for a wake that bends: `n` values `step` m apart say how far off her middle line it lies
+     (the first is at her stern); a point of it is kept every `keep` m she runs */
+  TRAIL: { n: 24, step: 50, keep: 12 },
+  trail: [], // where her stern has been, in the sea's frame, oldest first
+  off: [], // the track by the distance astern, as the shader is told it
+  live: 1e5, // m astern over which the track still runs away from her
   comps: [], // the table worked out: [{ L, A, k, w, dx, dz, kA, ph0 }]
   ph: [], // the phases now
   t: 0, // the sea's clock, s
@@ -164,6 +176,59 @@ const SEA = {
     // (the waves she makes are as long as her way is fast; one that barely moves makes none, not endless short ones)
     U.k0.value = this.G / Math.max(v, 3) ** 2;
     U.run.value.set(frac(this.run / this.WAKE.STREAK[0]), 0);
+    this.track();
+    for (let i = 0; i < U.off.length; i++) {
+      const j = i * 4,
+        f = this.off;
+      U.off[i].value.set(f[j] || 0, f[j + 1] || 0, f[j + 2] || 0, f[j + 3] || 0);
+    }
+    U.live.value = this.live;
+  },
+  /* her track as the shader takes it: how far off her middle line it lies every TRAIL.step m astern of her
+     stern. Beyond what is kept of it she is taken to have come straight; where it stops going astern (she has
+     turned through a right angle since) it ends, and `live` says how far astern that is */
+  track() {
+    const T = this.TRAIL,
+      H = this.hull,
+      out = this.off,
+      co = Math.cos(this.head),
+      si = Math.sin(this.head),
+      sx = this.at.x + co * (H ? H.x0 : 0),
+      sz = this.at.z + si * (H ? H.x0 : 0);
+    let X0 = 0,
+      Z0 = 0,
+      slope = 0,
+      j = 1,
+      ends = false;
+    out[0] = 0;
+    for (let i = this.trail.length - 1; i >= 0 && j < T.n && !ends; i--) {
+      const dx = this.trail[i].x - sx,
+        dz = this.trail[i].z - sz,
+        X1 = -(dx * co + dz * si),
+        Z1 = dz * co - dx * si;
+      if (X1 < X0 + 0.5) {
+        // (the newest point is where she is: nothing to say yet)
+        ends = X1 < X0 - 1;
+        continue;
+      }
+      slope = (Z1 - Z0) / (X1 - X0);
+      for (; j < T.n && j * T.step <= X1; j++) out[j] = Z0 + slope * (j * T.step - X0);
+      X0 = X1;
+      Z0 = Z1;
+    }
+    this.live = ends ? X0 : 1e5;
+    for (; j < T.n; j++) out[j] = Z0 + (ends ? 0 : slope * (j * T.step - X0));
+  },
+  /* The scene on another heading in the sea's frame (`head`, rad: the ship has turned), about the point of her
+     middle line x = pivot — the water under that point stays where it is. `anew`: she is put there with no
+     track behind her (another day). */
+  turn(head, pivot, anew) {
+    const P = pivot || 0;
+    this.at.x += (Math.cos(this.head) - Math.cos(head)) * P;
+    this.at.z += (Math.sin(this.head) - Math.sin(head)) * P;
+    this.head = head;
+    if (anew) this.trail.length = 0;
+    this.sync();
   },
   /* the clock goes on by dt s, and the ship by her way: the sea runs past the scene */
   step(dt) {
@@ -172,6 +237,16 @@ const SEA = {
     this.run += v * dt;
     this.at.x += Math.cos(this.head) * v * dt;
     this.at.z += Math.sin(this.head) * v * dt;
+    if (this.hull) {
+      // where her stern is now: a point of her track, every so many metres
+      const T = this.TRAIL,
+        L = this.trail,
+        x = this.at.x + Math.cos(this.head) * this.hull.x0,
+        z = this.at.z + Math.sin(this.head) * this.hull.x0,
+        was = L[L.length - 1];
+      if (!was || Math.hypot(x - was.x, z - was.z) >= T.keep) L.push({ x, z });
+      if (L.length > (T.n * T.step) / T.keep + 8) L.shift();
+    }
     this.sync();
   },
   /* the sea's height at a place of the scene, m over its level: the long waves, as the shader has them */
@@ -237,6 +312,10 @@ const SEA = {
   light(dir, colour, power) {
     this.U.sun.value.copy(dir).normalize();
     if (colour !== undefined) this.U.light.value.set(colour).multiplyScalar(power === undefined ? 1 : power);
+  },
+  /* how much light there is on the water, 1 by day: its own colours and its foam are as dark as the night is */
+  dusk(k) {
+    for (const n of ['deep', 'through', 'milk', 'foam']) this.U[n].value.set(this.COL[n]).multiplyScalar(k);
   },
 
   /* a field of soft noise that tiles: N × N numbers 0…1, `octaves` lattices from `base` cells a side, seeded */
@@ -378,6 +457,8 @@ const SEA = {
       col = hex => uniform(new THREE.Color(hex)),
       ph = [];
     for (let i = 0; i < this.comps.length; i += 4) ph.push(uniform(new THREE.Vector4()));
+    const off = [];
+    for (let i = 0; i < this.TRAIL.n; i += 4) off.push(uniform(new THREE.Vector4()));
     this.U = {
       ph, // the components' phases, four to each
       turn: uniform(new THREE.Vector2(1, 0)), // the scene in the sea's frame: cos and sin of `head`
@@ -397,6 +478,8 @@ const SEA = {
       way: uniform(0), // her way, 1 at WAKE.FULL
       k0: uniform(1), // g / v²: the wave number of the waves that keep up with her
       run: uniform(new THREE.Vector2()), // how far she has run, in tiles of the churn's grain
+      off, // her track astern: how far off her middle line, four values to each
+      live: uniform(1e5), // and how far astern it runs on
     };
     return this.U;
   },
@@ -419,9 +502,17 @@ const SEA = {
       one = v => float(1).sub(v),
       gone = (v, len) => exp(v.div(len).negate()),
       x = p.x,
-      y = abs(p.y),
-      side = sign(p.y),
       x0 = U.hull.x,
+      /* astern of her everything is written about her track, not about her middle line run on: the track's
+         offset there, read between the values the shader is given (a row of tents) */
+      T = this.TRAIL,
+      tk = x0.sub(x).max(0).div(T.step).min(T.n - 1);
+    let bent = float(0);
+    for (let i = 1; i < T.n; i++) bent = bent.add(U.off[i >> 2]['xyzw'[i & 3]].mul(one(abs(tk.sub(i))).max(0)));
+    const z = p.y.sub(bent),
+      alive = one(ss(U.live.mul(0.25), U.live, x0.sub(x))),
+      y = abs(z),
+      side = sign(z),
       x1 = U.hull.y,
       B = U.hull.z,
       len = x1.sub(x0),
@@ -513,12 +604,12 @@ const SEA = {
       // the water she has beaten full of air: pale long after its foam has gone
       air = within.mul(gone(Xp, W.LEN[1])).mul(astern).mul(way.min(1)).max(foam.min(1));
     return {
-      foam,
-      air,
-      calm,
-      sx: bow.sx.add(stern.sx),
-      sz: bow.sz.add(stern.sz),
-      lift: bow.lift.add(stern.lift),
+      foam: foam.mul(alive),
+      air: air.mul(alive),
+      calm: calm.mul(alive),
+      sx: bow.sx.add(stern.sx).mul(alive),
+      sz: bow.sz.add(stern.sz).mul(alive),
+      lift: bow.lift.add(stern.lift).mul(alive),
     };
   },
 

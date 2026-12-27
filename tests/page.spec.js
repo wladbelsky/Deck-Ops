@@ -424,3 +424,67 @@ test("the handler: Q shows what it would do, E does it, and the end card sets it
   await expect(page.locator('#card-body .par')).toContainText(/The handler made \d+ of this same day/);
   expect(errors).toEqual([]);
 });
+
+test('V shows the deck in 3D — the same state and the same clicks — and V again the board', async ({ page }) => {
+  await open(page, 'noloop&seed=1&gl=webgl2');
+  await page.click('#card-go');
+  await expect(page.locator('#deck3d')).toBeHidden();
+  await page.keyboard.press('v');
+  await expect(page.locator('#view')).toHaveClass(/on/);
+  /* (its files are read when it is first asked for: the board is drawn until then) */
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  await expect(page.locator('#deck3d')).toBeVisible();
+  await expect(page.locator('#board')).toBeHidden();
+  /* an aircraft stands where the rules have it — the deck's y is the scene's z — and one below is under the deck */
+  const at = await page.evaluate(() => {
+    const S = __t.G.S,
+      up = S.ac.find(a => a.state === 'parked'),
+      below = S.ac.find(a => a.state === 'hangar');
+    return { up: [up.x, up.y], on: DECK3D.where(S, up), under: DECK3D.where(S, below) };
+  });
+  expect([at.on.x, at.on.z, at.on.y]).toEqual([at.up[0], at.up[1], 0]);
+  expect(at.under.y).toBeLessThan(-8);
+  /* the same clicks as on the board: an aircraft, then a place — found on the page where the scene has them */
+  const k2 = await page.evaluate(() => {
+    DECK3D.cam(-90, 60, 120, 87, 5);
+    __t.render();
+    const a = __t.G.S.ac.find(a => a.at === 'K2');
+    return { id: a.id, at: __t.at3(a.x, a.y), to: __t.at3(DECK.nodes.F87.x, DECK.nodes.F87.y) };
+  });
+  await page.mouse.click(...k2.at);
+  expect(await page.evaluate(() => __t.G.sel)).toBe(k2.id);
+  await page.mouse.move(...k2.to);
+  expect(await page.evaluate(() => __t.G.hover)).toEqual({ place: 'F87' });
+  await page.mouse.click(...k2.to);
+  expect(await page.evaluate(id => __t.G.S.ac[id].move.to, k2.id)).toBe('F87');
+  /* every aircraft on deck has its number written over it */
+  await page.evaluate(() => __t.render());
+  expect(await page.locator('#tags .tag:not(.off) b').allTextContents()).toContain('202');
+  /* the hangar is under the deck: a button stands for it, and takes the click that sends one below */
+  await page.mouse.click(...k2.at);
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#below')).toHaveClass('ok');
+  await page.click('#below');
+  expect(await page.evaluate(id => __t.G.S.ac[id].below, k2.id)).toBe(true);
+  /* a press that turns the camera is no click: nothing is chosen by it */
+  const m = await page.evaluate(() => __t.at3(DECK.nodes.K1.x, DECK.nodes.K1.y));
+  await page.mouse.move(...m);
+  await page.mouse.down();
+  await page.mouse.move(m[0] + 60, m[1] + 10, { steps: 4 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => [__t.G.sel, DECK3D.C.az !== -Math.PI / 2])).toEqual([null, true]);
+  /* the day goes on under it: whoever the handler sends off has moved in the scene too */
+  const moved = await page.evaluate(() => {
+    const S = __t.G.S,
+      was = S.ac.map(a => DECK3D.where(S, a));
+    HANDLER.play(S);
+    __t.step(30);
+    __t.render();
+    const gone = (a, i) => (was[i] && a.state === 'moving' ? Math.abs(DECK3D.where(S, a).x - was[i].x) : 0);
+    return Math.max(...S.ac.map(gone));
+  });
+  expect(moved).toBeGreaterThan(5);
+  await page.keyboard.press('v');
+  await expect(page.locator('#board')).toBeVisible();
+  await expect(page.locator('#deck3d')).toBeHidden();
+});

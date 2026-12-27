@@ -92,7 +92,10 @@ def sea_stage():
 
 # ---------------------------------------------------------------- the hull
 # half her breadth at the waterline, and the line of her keel, stem and stern, by x
-HB = C([[4, 15.5], [12, 17.6], [30, 19.6], [70, 20.4], [205, 20.4], [250, 18.2], [285, 11.5], [308, 4.6], [318, 1.2], [322, 0.25]])
+HB_AT = [[4, 15.5], [12, 17.6], [30, 19.6], [70, 20.4], [205, 20.4], [250, 18.2], [285, 11.5], [308, 4.6], [318, 1.2], [322, 0.25]]
+HB = C(HB_AT)
+# the sea is told the same (js/sea.js: her wash and her wake): where her waterline ends astern and at the stem
+EXTRA["waterline"] = {"outline": HB_AT, "stern": 5, "stem": 322}
 BOT = C(
     [[0, -3.2], [4.4, -4.2], [5.0, -6.0], [5.1, -21], [10, -25], [28, -29], [300, -29], [312, -28.5]]
     + [[318, -26], [322, -19.6], [327, -11], [331, -5.2], [333, -2.9]]

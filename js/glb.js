@@ -11,7 +11,9 @@
      a whole set of them
    GLB.skin(g, livery) — another livery (a texture, or an address: then a promise) under the model's own wear, panel
      lines and shadows; nothing gives the file's own back
-   GLB.tint(g, name, hex) — the colour of the material of that name (a shirt): for every mesh of this model */
+   GLB.tint(g, name, hex) — the colour of the material of that name (a shirt): for every mesh of this model
+   GLB.copy(g, { own, mats }) — one more of the same model, sharing its geometry and materials but for the parts
+     and the materials named */
 const GLB = (() => {
   const COMP = {
     5120: Int8Array,
@@ -312,5 +314,47 @@ const GLB = (() => {
     return typeof livery === 'string' ? picture(livery).then(put) : put(livery);
   }
 
-  return { load, read, parse, write, number, hang, arm, tint, skin };
+  /* ---- one more of the same ----
+     A copy with a tree of its own that shares the file's geometry and materials: twenty aircraft of one type
+     are one file read once. `own` names the parts whose geometry is copied too (`names`: an aircraft of its
+     own number), `mats` the materials copied (a shirt of its own colour). Whatever hangs on the model that is
+     copied hangs on the copy; the one copied is left as it is */
+  function copy(g, opt) {
+    const own = (opt && opt.own) || [];
+    const mats = (opt && opt.mats) || [];
+    const out = {
+      root: g.root.clone(true),
+      nodes: {},
+      extras: Object.assign({}, g.extras),
+      materials: {},
+      scene: g.scene,
+      tris: g.tris,
+      lo: g.lo,
+      hi: g.hi,
+    };
+    const made = new Map();
+    /* (a word written anew is remembered in the part's own notes) */
+    for (const k of own) if (g.extras[k]) out.extras[k] = JSON.parse(JSON.stringify(g.extras[k]));
+    out.root.traverse(o => {
+      if (!o.isMesh) {
+        if (g.nodes[o.name]) out.nodes[o.name] = o;
+        return;
+      }
+      if (mats.includes(o.material.name)) {
+        if (!made.has(o.material)) made.set(o.material, o.material.clone());
+        o.material = made.get(o.material);
+      }
+      const same = out.materials[o.material.name] || (out.materials[o.material.name] = []);
+      if (!same.includes(o.material)) same.push(o.material);
+    });
+    for (const k of own) {
+      if (!out.nodes[k]) continue;
+      out.nodes[k].traverse(o => {
+        if (o.isMesh) o.geometry = o.geometry.clone();
+      });
+    }
+    return out;
+  }
+
+  return { load, read, parse, write, number, hang, arm, tint, skin, copy };
 })();

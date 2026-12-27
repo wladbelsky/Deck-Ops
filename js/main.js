@@ -2,7 +2,8 @@
 /* The game as it runs in the page: the clock that drives SIM, what is chosen and pointed at, the keys and the clicks.
    ?seed=N picks the day, ?events=2…4 its length, ?hard=0…3 how much goes wrong (?night: a night shift whatever
    the day has dealt); ?shift=cycle is stage 2's shift and ?shift=first the short one of
-   stage 1; ?noloop leaves the clock to the tests (window.__t). */
+   stage 1; ?noloop leaves the clock to the tests (window.__t); ?view=3d opens the deck in 3D (key V; ?gl=webgl2
+   draws it with WebGL 2). */
 const GAME = (() => {
   const query = new URLSearchParams(location.search),
     NOLOOP = query.has('noloop'),
@@ -32,6 +33,10 @@ const GAME = (() => {
        out: { S, done }. (It does not play for the player: "this is not a wallpaper" — the user, 2026-12-27) */
     hint: false,
     par: null,
+    /* the deck is asked for in 3D (key V): js/deck3d.js draws it once its files are read, the board until then */
+    three: false,
+    /* how much of the rules' next step has gone by, 0 … 1: the 3D deck draws what moves that far on its way */
+    part: 1,
   };
   const V = {
     sel: null,
@@ -44,9 +49,11 @@ const GAME = (() => {
     landing: false,
     hints: null,
     clock: 0,
+    part: 1,
   };
   let key = '',
     canvas,
+    canvas3,
     crunches = 0,
     alarms = 0;
 
@@ -79,6 +86,7 @@ const GAME = (() => {
     V.group = G.group;
     V.hover = G.hover;
     V.clock = performance.now() / 1000;
+    V.part = G.part;
     if (k === key) return V;
     key = k;
     V.reach = G.sel === null ? null : SIM.reach(S, G.sel);
@@ -115,8 +123,67 @@ const GAME = (() => {
       UI.card('end', S, G);
     }
     const v = view();
-    BOARD.draw(S, v);
+    if (G.three && DECK3D.ready) DECK3D.draw(S, v);
+    else BOARD.draw(S, v);
+    below(S, v);
     UI.update(G, v);
+  }
+  /* the hangar in 3D, where it is under the deck: a button says how many stand below, and takes the click that
+     sends the chosen aircraft down (on the board the hangar is a strip to click) */
+  function below(S, v) {
+    const b = document.getElementById('below'),
+      r = v.reach && v.reach.HANGAR,
+      n = S.ac.filter(a => a.state === 'hangar').length,
+      text = `HANGAR  ${n} of ${S.bays}` + (r ? (r.ok ? ' — click to send it below' : ' — full') : ''),
+      cls = r ? (r.ok ? 'ok' : 'full') : '';
+    b.hidden = !(G.three && DECK3D.ready) || !!G.card;
+    if (b.textContent !== text) b.textContent = text;
+    if (b.className !== cls) b.className = cls;
+  }
+  /* the deck in 3D, or the board again. The 3D deck is made when it is first asked for (its files are some
+     8 MB); until it is ready the board is drawn with the loading screen over it, and it stays the view if the
+     3D deck cannot be made here */
+  function shown() {
+    const three = G.three && DECK3D.ready;
+    canvas3.hidden = !three;
+    document.getElementById('tags').hidden = !three;
+    canvas.hidden = three;
+    document.getElementById('view').classList.toggle('on', G.three);
+    document.getElementById('loading').hidden = !G.three || DECK3D.ready;
+    if (!three) BOARD.fit();
+  }
+  /* the loading screen: how many of the steps are done, and which was the last */
+  function loading(done, of, what) {
+    document.getElementById('loading-bar').style.width = Math.round((done / of) * 100) + '%';
+    document.getElementById('loading-text').textContent = done < of ? `Read: ${what} · ${done} of ${of}` : 'Ready';
+  }
+  function view3d(on) {
+    G.three = !!on;
+    G.hover = null;
+    shown();
+    render();
+    if (!G.three) return Promise.resolve(false);
+    const first = !DECK3D.ready;
+    const opt = {
+      webgl: query.get('gl') === 'webgl2',
+      still: NOLOOP,
+      progress: loading,
+      tags: document.getElementById('tags'),
+    };
+    return DECK3D.start(canvas3, opt).then(
+      () => {
+        shown();
+        render();
+        if (first && G.three) UI.flash('Click as on the board · drag: look round · right button: move · wheel');
+        return G.three;
+      },
+      e => {
+        G.three = false;
+        shown();
+        UI.flash('No 3D here: ' + (e && e.message ? e.message : e));
+        return false;
+      }
+    );
   }
 
   function step(sec) {
@@ -206,8 +273,8 @@ const GAME = (() => {
     if (said.length) UI.flash(said.slice(0, 3).join(' · '));
     none();
   }
-  function click(px, py, shift) {
-    const p = BOARD.pick(G.S, px, py);
+  /* a click on what the board or the 3D deck says is there: { ac } | { place } | null */
+  function act(p, shift) {
     if (p && p.ac !== undefined) choose(p.ac, shift);
     else if (p && G.sel !== null) send(p.place, shift);
     else none();
@@ -258,10 +325,30 @@ const GAME = (() => {
     };
     canvas.addEventListener('mousemove', e => (G.hover = BOARD.pick(G.S, ...local(e))));
     canvas.addEventListener('mouseleave', () => (G.hover = null));
-    canvas.addEventListener('click', e => click(...local(e), e.shiftKey));
+    canvas.addEventListener('click', e => act(BOARD.pick(G.S, ...local(e)), e.shiftKey));
     canvas.addEventListener('contextmenu', e => {
       e.preventDefault();
       none();
+    });
+    /* the deck in 3D: the same clicks — but a press that moved the camera is no click */
+    const local3 = e => {
+      const r = canvas3.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+    canvas3.addEventListener('mousemove', e => (G.hover = e.buttons ? G.hover : DECK3D.pick(G.S, ...local3(e))));
+    canvas3.addEventListener('mouseleave', () => (G.hover = null));
+    canvas3.addEventListener('click', e => {
+      if (!DECK3D.dragged()) act(DECK3D.pick(G.S, ...local3(e)), e.shiftKey);
+    });
+    canvas3.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (!DECK3D.dragged()) none();
+    });
+    const hangar = document.getElementById('below');
+    hangar.addEventListener('mouseenter', () => (G.hover = { place: 'HANGAR' }));
+    hangar.addEventListener('mouseleave', () => (G.hover = null));
+    hangar.addEventListener('click', e => {
+      if (G.sel !== null) send('HANGAR', e.shiftKey);
     });
     window.addEventListener('resize', BOARD.fit);
     window.addEventListener('keydown', e => {
@@ -278,6 +365,7 @@ const GAME = (() => {
         G.hint = !G.hint;
         G.rev++;
       } else if (e.code === 'KeyE') doHints();
+      else if (e.code === 'KeyV') view3d(!G.three);
       else if (e.code === 'KeyW') steer();
       else if (e.code === 'KeyD') delta();
       else if (e.code === 'KeyT') tank();
@@ -297,6 +385,7 @@ const GAME = (() => {
       if (b) setSpeed(Number(b.dataset.speed));
     });
     document.getElementById('end').addEventListener('click', () => SIM.end(G.S));
+    document.getElementById('view').addEventListener('click', () => view3d(!G.three));
     document.getElementById('hints').addEventListener('click', e => {
       if (e.target.closest('button')) doHints();
     });
@@ -331,11 +420,13 @@ const GAME = (() => {
 
   function start() {
     canvas = document.getElementById('board');
+    canvas3 = document.getElementById('deck3d');
     BOARD.init(canvas);
     shift(Number(query.get('seed')) || 1);
     wire();
     UI.card('start', G.S, G);
     render();
+    if (query.get('view') === '3d') view3d(true);
     if (NOLOOP) return;
     let last = performance.now(),
       owed = 0;
@@ -350,6 +441,7 @@ const GAME = (() => {
           /* (a collision stops the clock at once, not a frame later) */
           if (G.S.score.crunches > crunches || G.S.alarm > alarms) owed = 0;
         }
+        G.part = owed / SIM.DT;
       }
       par(6);
       render();
@@ -365,6 +457,14 @@ const GAME = (() => {
     step,
     render,
     par,
+    /* the deck in 3D (true) or the board: a promise of which it is once it is there */
+    view: view3d,
+    /* where a point of the deck is on the page when it is shown in 3D, in client pixels (null: out of sight) */
+    at3(x, y) {
+      const r = canvas3.getBoundingClientRect(),
+        p = DECK3D.screen(x, 0, y);
+      return p && [r.left + p[0], r.top + p[1]];
+    },
     /* where a place, the hangar ('HANGAR') or a point of the deck is on the page, in client pixels */
     at(x, y) {
       const r = canvas.getBoundingClientRect(),
