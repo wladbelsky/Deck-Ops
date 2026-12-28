@@ -2149,16 +2149,16 @@ test('the air wing of a day: everybody can fly what they are listed for, and no 
   expect([...seen].sort()).toEqual(['e2d', 'ea18g', 'fa18e', 'fa18f', 'mh60s']);
 });
 test('at the edge a helicopter stands with all its wheels on the deck', () => {
-  /* (its tail wheel is 7.1 m behind its mast, the main ones 1.7 m ahead of it and 1.35 m to a side: its file) */
+  /* (its tail wheel is 7.93 m behind its mast, the main ones 0.85 m ahead of it and 1.35 m to a side: its file) */
   const T = TYPES.mh60s;
   for (const P of DECK.places) {
     if (P.kind !== 'spot') continue;
     const c = Math.cos(P.h),
       n = Math.sin(P.h);
     for (const [f, r] of [
-      [T.mast - 7.1, 0],
-      [T.mast + 1.7, 1.35],
-      [T.mast + 1.7, -1.35],
+      [T.mast - 7.93 - 0.2, 0],
+      [T.mast + 0.85, 1.35],
+      [T.mast + 0.85, -1.35],
     ])
       expect(GEOM.inside(DECK.outline, P.x + f * c - r * n, P.y + f * n + r * c), P.id).toBe(true);
   }
@@ -2571,4 +2571,112 @@ test('what is bought works: defence and escorts stop more, a bigger hangar holds
       return T.t;
     };
   expect(down(S)).toBeLessThan(down(old));
+});
+test('colours: some are open, some are opened by deeds; names are what can be written on the models', () => {
+  const { HOME, OPERATION, CAMPAIGN } = FAST,
+    H = HOME.create();
+  expect(HOME.dye(H, '', 'hull', 'dark')).toBe(true);
+  expect(HOME.dye(H, 'fa18e', 'tail', 'red')).toBe(true);
+  expect([H.look.hull, H.look.sq.fa18e.tail, H.look.sq.fa18f.tail]).toEqual(['dark', 'red', 'none']);
+  /* (not opened yet; no such thing) */
+  expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(false);
+  expect(HOME.dye(H, 'fa18e', 'paint', 'pink')).toBe(false);
+  expect(HOME.dye(H, '', 'tail', 'red')).toBe(false);
+  for (const part of ['paint', 'tail', 'stripe', 'hull', 'island', 'lines'])
+    for (const [id, c] of Object.entries(HOME.colors(part))) {
+      expect(c.name.length).toBeGreaterThan(2);
+      if (c.deed) expect(HOME.DEEDS[c.deed], id).toBeTruthy();
+      expect(HOME.open(H, part, id)).toBe(!c.deed);
+    }
+  /* a deployment won without a loss and without a hit opens what it opens, once */
+  const win = (hard, lost, hits) => {
+    const C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 1, hard, H);
+    C.state = 'won';
+    Object.assign(C.total, { lost, hits });
+    return HOME.take(H, C).map(n => n.text);
+  };
+  expect(win(0, 0, 0).length).toBe(3);
+  expect(Object.keys(H.deeds).sort()).toEqual(['clean', 'whole', 'win']);
+  expect(win(3, 2, 1).sort()).toEqual(['Win on Hard: new colours', 'Win on Hardest: new colours']);
+  expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(true);
+  /* names */
+  expect(HOME.rename(H, '', '  sea   wolf <b>99</b> and more')).toBe(true);
+  expect(H.name).toBe('SEA WOLF B');
+  expect(HOME.rename(H, 'mh60s', 'Night Herons')).toBe(true);
+  expect(H.look.sq.mh60s.name).toBe('NIGHT HE');
+  expect(HOME.rename(H, '', '«»')).toBe(false);
+  expect([HOME.renumber(H, '7x5'), H.number, HOME.renumber(H, '0')]).toEqual([true, 75, false]);
+  /* a ship kept from before there were any */
+  const old = JSON.parse(JSON.stringify(H));
+  delete old.look;
+  delete old.deeds;
+  old.name = 'Meridian';
+  expect(HOME.mend(old)).toMatchObject({ name: 'MERIDIAN', look: { hull: 'grey' }, deeds: {} });
+});
+test("emblems are opened by the squadron itself, and the letters on the fins are the ship's", () => {
+  const { HOME, OPERATION, CAMPAIGN, SIM: R } = FAST,
+    H = HOME.create();
+  expect(HOME.code(H)).toBe('MR');
+  HOME.rename(H, '', 'Orca');
+  expect(HOME.code(H)).toBe('OR');
+  HOME.recode(H, 'z-9x');
+  expect(HOME.code(H)).toBe('ZX');
+  HOME.recode(H, 'z');
+  expect(HOME.code(H)).toBe('OR');
+  expect(HOME.dye(H, 'fa18e', 'emblem', 'shark')).toBe(true);
+  expect(HOME.dye(H, 'fa18e', 'emblem', 'wolf')).toBe(false);
+  /* (an emblem there is no more: the squadron's first one) */
+  H.look.sq.fa18e.emblem = 'chevrons';
+  expect(HOME.mend(H).look.sq.fa18e.emblem).toBe('falcon');
+  /* who has flown a mission that went well has it, once each */
+  const C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 1, 0, H),
+    S = R.create(CAMPAIGN.shift(C)),
+    m = S.missions.list.find(m => m.ac.length > 1);
+  Object.assign(m, { state: 'done', result: 'success', gone: m.ac.map(i => [i, 1]) });
+  CAMPAIGN.close(C, S);
+  const type = S.ac[m.ac[0]].type;
+  expect(C.merits[type]).toBe(1);
+  C.state = 'won';
+  C.merits = { fa18e: 7, e2d: 2 };
+  let news = HOME.take(H, C).map(n => n.text);
+  expect(news.some(t => /CURLEWS: a new emblem, wolf/.test(t))).toBe(true);
+  expect(news.some(t => /PETRELS/.test(t))).toBe(false);
+  C.merits = { fa18e: 1 };
+  news = HOME.take(H, C).map(n => n.text);
+  expect(news.some(t => /PETRELS: a new emblem, wolf/.test(t))).toBe(true);
+  expect(HOME.dye(H, 'fa18e', 'emblem', 'wolf')).toBe(true);
+  expect(HOME.need('fa18e', 'ace')).toBeGreaterThan(HOME.need('e2d', 'ace'));
+});
+
+test('stars: an aircraft earns them by its sorties, a new one has none, and the veterans are not sold', () => {
+  const { HOME, OPERATION, CAMPAIGN, SIM: R } = FAST,
+    H = HOME.create();
+  expect([0, 1, 2, 5, 10, 20, 34, 35, 900].map(CAMPAIGN.stars)).toEqual([0, 0, 1, 2, 3, 4, 4, 5, 5]);
+  const old = H.wing.find(w => w.type === 'fa18f');
+  old.sorties = 34;
+  const C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 1, 0, H),
+    S = R.create(CAMPAIGN.shift(C)),
+    a = S.ac.find(a => a.tail >= 0 && C.wing[a.tail].modex === old.modex);
+  expect(a.stars).toBe(4);
+  expect(S.ac.filter(b => b !== a).every(b => b.stars === 0)).toBe(true);
+  /* a mission it was launched for counts, also one that failed */
+  const m = S.missions.list[0];
+  Object.assign(m, { state: 'done', result: 'failed', ac: [a.id], gone: [[a.id, 1]] });
+  for (const o of S.missions.list) if (o !== m) o.gone = [];
+  CAMPAIGN.close(C, S);
+  expect(C.wing[a.tail].sorties).toBe(35);
+  expect(C.wing.filter(w => w.sorties).length).toBe(1);
+  expect(JSON.stringify(C.last)).toContain(`A new star for ${old.modex}`);
+  C.state = 'won';
+  HOME.take(H, C);
+  expect(HOME.best(H, 'fa18f')).toMatchObject({ modex: old.modex, sorties: 35 });
+  HOME.buy(H, 'fa18f');
+  while (H.wing.filter(w => w.type === 'fa18f').length > 1 && HOME.sell(H, 'fa18f'));
+  expect(HOME.best(H, 'fa18f').modex).toBe(old.modex);
+  /* a ship kept from before the sorties were counted */
+  for (const w of H.wing) {
+    delete w.sorties;
+    w.shifts = 3;
+  }
+  expect(HOME.mend(H).wing.every(w => w.sorties === 3)).toBe(true);
 });

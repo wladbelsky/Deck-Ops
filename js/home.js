@@ -1,6 +1,6 @@
 'use strict';
 /* The player's own ship between two deployments (stage 9.5). Pure. Plain data H = { v, name, number, funds, hull, up, escorts, wing: [{ type,
-   modex, shifts }], xp, skill, help, log: [{ op, kind, hard, state, cause, points, max, shifts, of }] }.
+   modex, shifts, sorties }], xp, skill, help, log: [{ op, kind, hard, state, cause, points, max, shifts, of }] }.
    `create()` a new one; `take(H, C)` what a deployment that is over (or was given up) has left of her: who was lost stays
    lost, what the crews have learnt stays learnt; → what there is to say of it. */
 const HOME = (() => {
@@ -22,21 +22,178 @@ const HOME = (() => {
     ESCORTS = { most: 8, first: 120, more: 0.3 },
     /* a percent of her condition */
     PERCENT = 1.2;
+  /* ---- how she and her aircraft look (stage 9.5.3): nothing of it is sold, some of it is opened by deeds ---- */
+  const DEEDS = {
+      win: { name: 'Win a deployment', ok: H => H.log.some(l => l.state === 'won') },
+      three: { name: 'Win three deployments', ok: H => H.log.filter(l => l.state === 'won').length > 2 },
+      clean: { name: 'Win without losing an aircraft', ok: H => H.log.some(l => l.state === 'won' && l.lost === 0) },
+      whole: { name: 'Win without a hit on the ship', ok: H => H.log.some(l => l.state === 'won' && l.hits === 0) },
+      hard: { name: 'Win on Hard', ok: H => H.log.some(l => l.state === 'won' && l.hard > 1) },
+      hardest: { name: 'Win on Hardest', ok: H => H.log.some(l => l.state === 'won' && l.hard > 2) },
+    },
+    /* colours: of an aircraft's whole paint, of its fins and their stripes, of the ship. `hex` null: as it was made;
+       `deed`: what opens it */
+    COLORS = {
+      paint: {
+        grey: { name: 'Standard grey', hex: null },
+        light: { name: 'Light grey', hex: 0x98a1a6 },
+        dark: { name: 'Dark grey', hex: 0x454c52 },
+        sand: { name: 'Sand', hex: 0x9c8a68, deed: 'win' },
+        olive: { name: 'Olive', hex: 0x59603f, deed: 'three' },
+        navy: { name: 'Navy blue', hex: 0x2c3f5e, deed: 'clean' },
+        white: { name: 'White', hex: 0xc4c9cb, deed: 'hard' },
+        black: { name: 'Black', hex: 0x202327, deed: 'hardest' },
+      },
+      tail: {
+        none: { name: 'As the aircraft', hex: null },
+        navy: { name: 'Navy blue', hex: 0x1c2b47 },
+        red: { name: 'Red', hex: 0x8e2320 },
+        green: { name: 'Green', hex: 0x1f4a33 },
+        black: { name: 'Black', hex: 0x17191c },
+        yellow: { name: 'Yellow', hex: 0xc79518, deed: 'win' },
+        orange: { name: 'Orange', hex: 0xb4541a, deed: 'three' },
+        violet: { name: 'Violet', hex: 0x46306b, deed: 'clean' },
+        white: { name: 'White', hex: 0xcfd4d6, deed: 'whole' },
+      },
+      ship: {
+        grey: { name: 'Standard grey', hex: null },
+        light: { name: 'Light grey', hex: 0x9aa4aa },
+        dark: { name: 'Dark grey', hex: 0x535c64 },
+        blue: { name: 'Sea blue', hex: 0x3e566b, deed: 'win' },
+        sand: { name: 'Sand', hex: 0x9a8a6c, deed: 'three' },
+        white: { name: 'White', hex: 0xc9ced0, deed: 'whole' },
+        black: { name: 'Black', hex: 0x24282c, deed: 'hardest' },
+      },
+      lines: {
+        yellow: { name: 'Yellow', hex: null },
+        white: { name: 'White', hex: 0xc9c7bd },
+        orange: { name: 'Orange', hex: 0xc65a14, deed: 'win' },
+        green: { name: 'Green', hex: 0x3f8a4a, deed: 'clean' },
+        blue: { name: 'Blue', hex: 0x3a76ad, deed: 'hard' },
+      },
+    },
+    /* a squadron for each type; how long its name may be */
+    SQUADRONS = {
+      fa18e: { name: 'PETRELS', most: 9 },
+      fa18f: { name: 'GANNETS', most: 9 },
+      ea18g: { name: 'NIGHTJARS', most: 9 },
+      f35c: { name: 'MERLINS', most: 9 },
+      e2d: { name: 'CURLEWS', most: 9 },
+      mh60s: { name: 'TERNS', most: 8 },
+    };
+  /* a squadron's emblem, the picture on its crest (js/crests.js): opened by its own missions that went well — `need` of
+     them for the two F/A-18s, fewer for those who are fewer (`SHARE`) */
+  const EMBLEMS = {
+      none: { name: 'No emblem', need: 0 },
+      falcon: { name: 'Falcon', need: 0 },
+      shark: { name: 'Shark', need: 0 },
+      serpent: { name: 'Serpent', need: 0 },
+      anchor: { name: 'Anchor', need: 0 },
+      wolf: { name: 'Wolf', need: 8 },
+      bull: { name: 'Bull', need: 15 },
+      owl: { name: 'Owl', need: 25 },
+      cobra: { name: 'Cobra', need: 35 },
+      scorpion: { name: 'Scorpion', need: 50 },
+      tiger: { name: 'Tiger', need: 65 },
+      knight: { name: 'Knight', need: 80 },
+      kraken: { name: 'Kraken', need: 100 },
+      reaper: { name: 'Reaper', need: 120 },
+      skull: { name: 'Skull', need: 145 },
+      phoenix: { name: 'Phoenix', need: 170 },
+      ace: { name: 'Ace of spades', need: 200 },
+    },
+    FIRST = { fa18e: 'falcon', fa18f: 'shark', ea18g: 'serpent', f35c: 'falcon', e2d: 'serpent', mh60s: 'anchor' },
+    SHARE = { fa18e: 1, fa18f: 1, ea18g: 0.4, f35c: 0.5, e2d: 0.25, mh60s: 0.35 };
+  const need = (type, id) => Math.ceil(EMBLEMS[id].need * SHARE[type]);
+  /* the two letters on every fin: the ship's, as a real air wing's are — the player's own, or out of her name */
+  const code = H => {
+    if (H.code) return H.code;
+    const t = H.name.replace(/[^A-Z]/g, '');
+    return ((t[0] || 'X') + (t.slice(1).match(/[^AEIOUY]/) || [t[1] || 'X'])[0]).slice(0, 2);
+  };
+  function recode(H, text) {
+    const t = String(text)
+      .toUpperCase()
+      .replace(/[^A-Z]/g, '')
+      .slice(0, 2);
+    /* (nothing: out of her name again) */
+    H.code = t.length === 2 ? t : '';
+    return true;
+  }
+  const looks = () => {
+    const sq = {};
+    for (const t in SQUADRONS)
+      sq[t] = { name: SQUADRONS[t].name, paint: 'grey', tail: 'none', stripe: 'yellow', emblem: FIRST[t] };
+    return { hull: 'grey', island: 'grey', lines: 'yellow', sq };
+  };
+  /* which list a part takes its colours from */
+  const LIST = { paint: 'paint', tail: 'tail', stripe: 'tail', hull: 'ship', island: 'ship', lines: 'lines' };
+  const colors = part => (part === 'emblem' ? EMBLEMS : COLORS[LIST[part]]);
+  const open = (H, part, id, type) => {
+    if (part === 'emblem') return !!EMBLEMS[id] && !!type && (H.merits[type] || 0) >= need(type, id);
+    const c = colors(part)[id];
+    return !!c && (!c.deed || !!H.deeds[c.deed]);
+  };
+  /* what has been done opens what it opens: → the names of the new ones */
+  function deeds(H) {
+    const out = [];
+    for (const k in DEEDS)
+      if (!H.deeds[k] && DEEDS[k].ok(H)) {
+        H.deeds[k] = true;
+        out.push(DEEDS[k].name);
+      }
+    return out;
+  }
+  /* paint a part: `type` — a squadron's aircraft, '' — the ship */
+  function dye(H, type, part, id) {
+    if (!open(H, part, id, type)) return false;
+    const L = type ? H.look.sq[type] : H.look;
+    if (!L || L[part] === undefined) return false;
+    L[part] = id;
+    return true;
+  }
+  /* only what can be written on them: capitals, figures, a dash, a point */
+  const clean = (text, most) =>
+    String(text)
+      .toUpperCase()
+      .replace(/[^A-Z0-9 .-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, most)
+      .trim();
+  function rename(H, type, text) {
+    const t = clean(text, type ? SQUADRONS[type].most : 10);
+    if (!t) return false;
+    if (type) H.look.sq[type].name = t;
+    else H.name = t;
+    return true;
+  }
+  function renumber(H, text) {
+    const n = Number(String(text).replace(/\D/g, '').slice(0, 2));
+    if (!(n > 0)) return false;
+    H.number = n;
+    return true;
+  }
+
   const blank = () => ({ fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 });
   function create() {
     return {
       v: 1,
-      name: 'Meridian',
+      name: 'MERIDIAN',
       number: 97,
       funds: 150,
       up: {},
       escorts: 2,
       hull: 100,
-      wing: CAMPAIGN.wing().map(w => ({ type: w.type, modex: w.modex, shifts: 0 })),
+      wing: CAMPAIGN.wing().map(w => ({ type: w.type, modex: w.modex, shifts: 0, sorties: 0 })),
       xp: 2,
       skill: blank(),
       help: {},
       log: [],
+      deeds: {},
+      merits: {},
+      code: '',
+      look: looks(),
     };
   }
   /* a side number of a type that nobody has */
@@ -48,7 +205,9 @@ const HOME = (() => {
   const jets = wing => wing.filter(w => TYPES[w.type].jet).length;
   function take(H, C) {
     const news = [];
-    H.wing = C.wing.filter(w => !w.lost).map(w => ({ type: w.type, modex: w.modex, shifts: w.shifts }));
+    H.wing = C.wing
+      .filter(w => !w.lost)
+      .map(w => ({ type: w.type, modex: w.modex, shifts: w.shifts, sorties: w.sorties }));
     H.xp = C.xp;
     H.skill = { ...C.skill };
     H.help = { ...C.help };
@@ -60,13 +219,15 @@ const HOME = (() => {
       cause: C.cause || '',
       points: C.total.points,
       max: C.total.max,
+      lost: C.total.lost,
+      hits: C.total.hits,
       shifts: C.shifts.filter(s => s.result).length,
       of: C.shifts.length,
     });
     H.log.length = Math.min(H.log.length, 30);
     let lent = 0;
     while (jets(H.wing) < LEAST) {
-      H.wing.push({ type: 'fa18e', modex: number(H.wing, 'fa18e'), shifts: 0 });
+      H.wing.push({ type: 'fa18e', modex: number(H.wing, 'fa18e'), shifts: 0, sorties: 0 });
       lent++;
     }
     if (lent) news.push({ tone: 'ok', text: `The command sends ${lent} F/A-18E` });
@@ -83,24 +244,41 @@ const HOME = (() => {
       H.hull = Math.max(40, C.hull);
       if (C.hull < 40) news.push({ tone: 'ok', text: 'The command repairs the ship to 40%' });
     }
+    for (const t in C.merits || {}) {
+      const was = H.merits[t] || 0,
+        now = (H.merits[t] = was + C.merits[t]);
+      for (const id in EMBLEMS)
+        if (need(t, id) > was && need(t, id) <= now)
+          news.push({ tone: 'ok', text: `${H.look.sq[t].name}: a new emblem, ${EMBLEMS[id].name.toLowerCase()}` });
+    }
+    for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colours` });
     return news;
   }
   /* ---- in port: each is false when there is no money or no room for it ---- */
   /* a ship kept from before there was a port */
   function mend(H) {
     if (H && H.funds === undefined) Object.assign(H, { funds: 150, up: {}, escorts: 2 });
+    if (H) for (const w of H.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
+    if (H && H.look) {
+      if (!H.merits) Object.assign(H, { merits: {}, code: '' });
+      for (const t in H.look.sq) if (!EMBLEMS[H.look.sq[t].emblem]) H.look.sq[t].emblem = FIRST[t];
+    }
+    if (H && !H.look) Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(), name: clean(H.name, 10) });
     return H;
   }
   const room = H => MOST + 2 * (H.up.hangar || 0) - H.wing.length;
   const spend = (H, n) => n > 0 && H.funds >= n && ((H.funds -= n), true);
   function buy(H, type) {
     if (room(H) < 1 || !spend(H, CAMPAIGN.PRICE[type])) return false;
-    H.wing.push({ type, modex: number(H.wing, type), shifts: 0 });
+    H.wing.push({ type, modex: number(H.wing, type), shifts: 0, sorties: 0 });
     return true;
   }
-  /* for half of what it cost: the one that has flown most */
+  /* the aircraft of a type that has flown most, or undefined */
+  const best = (H, type) =>
+    H.wing.filter(w => w.type === type).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex)[0];
+  /* for half of what it cost: the one that has flown least (the veterans stay) */
   function sell(H, type) {
-    const all = H.wing.filter(w => w.type === type).sort((a, b) => b.shifts - a.shifts);
+    const all = H.wing.filter(w => w.type === type).sort((a, b) => a.sorties - b.sorties || b.modex - a.modex);
     if (!all.length || (TYPES[type].jet && jets(H.wing) <= LEAST)) return false;
     H.wing.splice(H.wing.indexOf(all[0]), 1);
     H.funds += Math.round(CAMPAIGN.PRICE[type] / 2);
@@ -132,6 +310,17 @@ const HOME = (() => {
     return true;
   }
   return {
+    DEEDS,
+    SQUADRONS,
+    colors,
+    open,
+    dye,
+    rename,
+    renumber,
+    recode,
+    best,
+    code,
+    need,
     LEAST,
     MOST,
     UP,

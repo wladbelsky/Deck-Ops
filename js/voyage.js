@@ -116,7 +116,8 @@ const VOYAGE = (() => {
         (fix
           ? `<button class="buy wide" data-port="repair" data-id=""${H.funds < 2 ? ' disabled' : ''}>Repair ${F(Math.min(fix, H.funds))}</button>`
           : '') +
-        `<button class="learn ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
+        `<button class="learn" data-do="looks">Colours</button>` +
+        `<button class="learn next ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
         `<div class="crews"><div><h3>Air wing<small>${H.wing.length} of ${HOME.room(H) + H.wing.length}</small></h3>` +
         Object.entries(CAMPAIGN.PRICE)
           .map(([t, n]) => {
@@ -144,6 +145,86 @@ const VOYAGE = (() => {
           })
           .join('') +
         '</div></div>'
+      );
+    },
+    /* the paint shop: `what` — 'ship', or a type; behind the page it is seen in 3D as it is painted */
+    looks(H, what) {
+      const ship = what === 'ship',
+        Q = HOME.SQUADRONS[what],
+        L = ship ? H.look : H.look.sq[what],
+        row = (label, part) =>
+          `<div class="dye"><label>${label}</label><div>${Object.entries(HOME.colors(part))
+            .map(([id, c]) => {
+              const can = HOME.open(H, part, id, what),
+                hex =
+                  c.hex === null
+                    ? part === 'lines'
+                      ? '#c7951c'
+                      : part === 'tail'
+                        ? ''
+                        : '#7d868c'
+                    : '#' + c.hex.toString(16).padStart(6, '0');
+              return `<button data-dye="${part}" data-color="${id}" class="${L[part] === id ? 'on' : ''}${hex ? '' : ' none'}"${can ? '' : ' disabled'} style="--c:${hex || 'transparent'}" title="${c.name}${can ? '' : '. Opens when you: ' + HOME.DEEDS[c.deed].name.toLowerCase()}">${can ? '' : ICON('lock')}</button>`;
+            })
+            .join('')}</div></div>`,
+        /* the emblems: opened by the squadron's own missions */
+        badges = () =>
+          `<div class="dye"><label>Emblem</label><div>${Object.entries(HOME.colors('emblem'))
+            .map(([id, e]) => {
+              const can = HOME.open(H, 'emblem', id, what);
+              return `<button data-dye="emblem" data-color="${id}" class="badge${id === 'none' ? ' none' : ''}${L.emblem === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${e.name}${can ? '' : `. Opens after ${HOME.need(what, id)} successful missions of the squadron, ${H.merits[what] || 0} so far`}">${id === 'none' ? '' : `<img src="${CREST.url(L, id, 96)}" alt="${e.name}">`}</button>`;
+            })
+            .join('')}</div></div>`,
+        /* the squadron itself: its crest as large as the page has room for, and how far the next one is */
+        crest = () => {
+          const n = H.merits[what] || 0,
+            next = Object.entries(HOME.colors('emblem')).find(([id]) => HOME.need(what, id) > n),
+            top = HOME.best(H, what),
+            has = top ? CAMPAIGN.stars(top.sorties) : 0;
+          return (
+            '<div class="crest">' +
+            (L.emblem === 'none' ? '' : `<img src="${CREST.url(L, L.emblem, 320, has)}" alt="">`) +
+            `<div><b>${L.name}</b><p>${n} successful mission${n === 1 ? '' : 's'}</p>` +
+            (next
+              ? `<i><u style="width:${Math.round((100 * n) / HOME.need(what, next[0]))}%"></u></i><p>Next emblem: ${next[1].name}, after ${HOME.need(what, next[0])}</p>`
+              : '<p>All emblems are open</p>') +
+            (top
+              ? `<p>${top.modex} has flown the most: ${top.sorties} sortie${top.sorties === 1 ? '' : 's'}${has < 5 ? `, next star after ${CAMPAIGN.RANKS[has]}` : ''}</p>`
+              : '') +
+            '</div></div>'
+          );
+        },
+        text = (label, key, value, most) =>
+          `<div class="dye"><label for="w-${key}">${label}</label><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false"></div>`,
+        done = Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length;
+      return (
+        '<h2>Colours</h2>' +
+        `<div class="tabs"><button data-part="ship" class="${ship ? 'on' : ''}">Ship</button>` +
+        Object.keys(HOME.SQUADRONS)
+          .map(t => `<button data-part="${t}" class="${t === what ? 'on' : ''}">${TYPES[t].name}</button>`)
+          .join('') +
+        '</div>' +
+        (ship
+          ? text('Name', 'name', H.name, 10) +
+            text('Number', 'number', H.number, 2) +
+            text('Tail code', 'code', HOME.code(H), 2) +
+            row('Hull', 'hull') +
+            row('Island', 'island') +
+            row('Deck lines', 'lines')
+          : text('Squadron', 'name', L.name, Q.most) +
+            row('Paint', 'paint') +
+            row('Tail', 'tail') +
+            (L.tail === 'none' ? '' : row('Stripes', 'stripe')) +
+            badges()) +
+        (ship
+          ? `<h3>Deeds<small>${done} of ${Object.keys(HOME.DEEDS).length}, they open colours</small></h3><ul class="deeds">` +
+            Object.entries(HOME.DEEDS)
+              .map(
+                ([k, d]) => `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}</li>`
+              )
+              .join('') +
+            '</ul>'
+          : crest())
       );
     },
     /* the ship that is to sail: H (js/home.js) */

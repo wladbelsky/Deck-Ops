@@ -247,6 +247,58 @@ const REEL = (() => {
       ].join('   ·   ')
     );
   }
+  /* The studio: one aircraft on the empty deck, or the ship, turning slowly — for the page where they are painted.
+     `studio(what, H)`: a type, 'ship', or null for the film again; H — the ship it is of */
+  let still = null,
+    around = 0;
+  function studio(what, H) {
+    if (!what) {
+      if (still) phase = 'seek';
+      still = null;
+      return;
+    }
+    if (still && still.what === what) return;
+    /* (of a squadron, the aircraft that has flown most) */
+    const T = TYPES[what],
+      top = T && H && HOME.best(H, what),
+      s = SIM.create({
+        seed: 1,
+        open: true,
+        events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
+        aircraft: T
+          ? [
+              {
+                modex: top ? top.modex : { fa18e: 200, fa18f: 100, ea18g: 500, f35c: 700, e2d: 600, mh60s: 620 }[what],
+                stars: top ? CAMPAIGN.stars(top.sorties) : 0,
+                type: what,
+                at: 'K1',
+              },
+            ]
+          : [],
+        limit: 1e9,
+      });
+    s.wx = { night: false, sea: 0, squalls: [] };
+    for (const a of s.ac) a.spread = 1;
+    still = { what, S: s, d: T ? (what === 'e2d' ? 46 : 34) : 470, el: T ? 13 : 15 };
+    around = T ? 128 : -128;
+    document.getElementById('cam-name').textContent = T ? T.name : 'THE SHIP';
+    told = 0;
+    dark(false);
+  }
+  function pose(dt, three, draw) {
+    around += dt * (still.what === 'ship' ? 5 : 11);
+    /* (by the clock of the scene, so that the sea goes by) */
+    owed += Math.min(dt, 0.1);
+    while (owed >= SIM.DT) {
+      still.S.t += SIM.DT;
+      owed -= SIM.DT;
+    }
+    if (three) {
+      const a = still.S.ac[0];
+      DECK3D.cam(around, still.el, still.d, a ? a.x : 166, a ? a.y : 0);
+    }
+    draw(still.S, { part: owed / SIM.DT, bare: true, aside: 0.29, group: [], foul: [], sel: null, hover: null });
+  }
   const dark = on => document.getElementById('menu-dark').classList.toggle('on', on);
 
   return {
@@ -259,7 +311,9 @@ const REEL = (() => {
       phase = 'play';
       dark(false);
     },
+    studio,
     stop() {
+      still = null;
       S = null;
       dark(false);
     },
@@ -271,6 +325,7 @@ const REEL = (() => {
     },
     /* `dt` s of it; draw(S, V) shows it. three: the 3D deck is there, and has a camera to be moved */
     frame(dt, three, draw) {
+      if (still) return pose(dt, three, draw);
       if (!S) this.begin();
       if (phase === 'seek') {
         const t0 = performance.now();
@@ -335,6 +390,8 @@ const MENU = (() => {
     leaf = 0,
     /* the difficulty of a new deployment */
     level = 1,
+    /* what is being painted: 'ship', or a type */
+    part = 'ship',
     going = 0;
   /* small drawings: an aircraft from above (its nose to the right), and what the sky does */
   let plan = '';
@@ -404,6 +461,7 @@ const MENU = (() => {
       jet() +
       '</button>' +
       back,
+    looks: () => VOYAGE.looks(api.tour.home(), part) + back,
     offer() {
       return (
         '<h2>New deployment</h2>' +
@@ -546,10 +604,18 @@ const MENU = (() => {
     $('menu').hidden = false;
     $('menu').className =
       (root === 'pause' ? 'pause' : 'main') +
-      (['port', 'offer', 'brief', 'crews', 'over'].includes(page) ? ' wide' : '');
+      (['port', 'offer', 'brief', 'crews', 'over'].includes(page) ? ' wide' : page === 'looks' ? ' wide paint' : '');
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
     LESSONS.start($('menu-body'));
+    REEL.studio(page === 'looks' ? part : null, api.tour.home());
+    sign();
+  }
+  /* the ship's own name and number on the menu's deck */
+  function sign() {
+    const H = api.tour.home();
+    $('menu').querySelector('.hull').textContent = H.number;
+    $('menu').querySelector('.head p b').textContent = H.name;
   }
   function open(name) {
     if (page && page !== name) from.push(page);
@@ -559,6 +625,7 @@ const MENU = (() => {
     if (b) b.focus({ preventScroll: true });
   }
   function close() {
+    REEL.studio(null);
     page = null;
     from = [];
     $('menu').hidden = true;
@@ -581,6 +648,7 @@ const MENU = (() => {
     tour: () =>
       open(api.tour.open() ? (api.G.C.state === 'won' || api.G.C.state === 'lost' ? 'over' : 'brief') : 'port'),
     orders: () => open('offer'),
+    looks: () => open('looks'),
     reroll: () => (api.tour.reroll(), draw()),
     sail: () => api.tour.go(),
     abandon: () => open('abandon'),
@@ -627,6 +695,8 @@ const MENU = (() => {
     else if (d.learn) api.tour.learn(d.learn);
     else if (d.assign) api.tour.assign(d.assign);
     else if (d.port) api.tour.port(d.port, d.id);
+    else if (d.part) part = d.part;
+    else if (d.dye) api.tour.dye(part === 'ship' ? '' : part, d.dye, d.color);
     else if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
     else if (d.events) api.deal({ events: Number(d.events) });
     else if (d.hard) api.deal({ hard: Number(d.hard) });
@@ -656,6 +726,11 @@ const MENU = (() => {
   }
   /* a key while a menu is open: taken by it, or not */
   function key(e) {
+    /* (a name is being written) */
+    if (e.target.tagName === 'INPUT') {
+      if (e.code === 'Enter' || e.code === 'Escape') e.target.blur();
+      return;
+    }
     if (e.code === 'Escape') goBack();
     else if (e.code === 'Enter' && document.activeElement.tagName !== 'BUTTON') {
       const b = $('menu-body').querySelector('.first, .go');
@@ -676,6 +751,12 @@ const MENU = (() => {
     init(a) {
       api = a;
       $('menu').addEventListener('click', click);
+      $('menu').addEventListener('change', e => {
+        const w = e.target.dataset.write;
+        if (!w) return;
+        api.tour.write(part === 'ship' ? '' : part, w, e.target.value);
+        draw();
+      });
     },
     open,
     close,

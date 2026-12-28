@@ -326,6 +326,8 @@ const SIM = (() => {
         down: d.down ? { ...d.down } : null,
         /* which of the deployment's aircraft it is (js/campaign.js) */
         tail: d.tail === undefined ? -1 : d.tail,
+        /* how many stars it wears (js/campaign.js): nothing in the rules asks */
+        stars: d.stars || 0,
         /* what it is armed with, or is to be */
         load: d.load || 'fighter',
         gripe: d.gripe || null,

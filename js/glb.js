@@ -118,8 +118,14 @@ const GLB = (() => {
       const T = THREE.TSL;
       const livery = o.map ? T.texture(o.map) : null;
       const wear = T.texture(texture(g, m.occlusionTexture.index, false), T.uv(m.occlusionTexture.texCoord || 0));
-      const paint = livery ? livery.rgb : T.vec3(o.color.r, o.color.g, o.color.b);
+      /* (a plain colour may be another one: js/paint.js) */
+      const plain = livery ? null : T.uniform(o.color.clone());
+      const paint = livery ? livery.rgb : plain;
       made.colorNode = T.vec4(paint.mul(wear.r.mul(m.extras.wear)), 1);
+      if (plain) {
+        const was = o.color.clone();
+        made.userData.tint = hex => (hex === null ? plain.value.copy(was) : plain.value.setHex(hex));
+      }
       if (livery) {
         made.userData.livery = livery;
         made.userData.own = o.map;

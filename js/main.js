@@ -472,6 +472,20 @@ const GAME = (() => {
     },
     /* the ship that sails: the one that is kept, or a new one */
     home: () => HOME.mend(SAVE.ship()) || HOME.create(),
+    /* the ship is painted and named: at once in the 3D scene, too */
+    dye(type, part, id) {
+      const H = TOUR.home();
+      if (HOME.dye(H, type, part, id)) TOUR.dress(H);
+    },
+    write(type, what, text) {
+      const H = TOUR.home();
+      const f = { number: HOME.renumber, code: HOME.recode }[what];
+      if (f ? f(H, text) : HOME.rename(H, type, text)) TOUR.dress(H);
+    },
+    dress(H) {
+      SAVE.ship(H);
+      DECK3D.dress(H);
+    },
     /* what there is to say in port; what is bought there */
     news: [],
     port(what, id) {
@@ -770,6 +784,7 @@ const GAME = (() => {
     shift(Number(query.get('seed')) || 1);
     wire();
     apply();
+    DECK3D.dress(TOUR.home());
     openMenu(NOLOOP ? 'new' : 'main');
     if (NOLOOP) {
       if (query.get('view') === '3d') view3d(true);

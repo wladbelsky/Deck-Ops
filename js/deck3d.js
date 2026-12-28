@@ -747,6 +747,13 @@ const DECK3D = (() => {
     return at;
   }
 
+  /* the player's ship as she is to look (js/home.js, js/paint.js): kept until there is something to paint */
+  let coat = null;
+  function dress(H) {
+    coat = H;
+    return ready ? PAINT.wear(T, planes, H) : Promise.resolve();
+  }
+
   /* ---- the aircraft ---- */
   function plane(a) {
     let p = planes.get(a.id);
@@ -767,6 +774,9 @@ const DECK3D = (() => {
     p.seen = false;
     /* (a helicopter has room for two signs) */
     if (a.modex !== undefined) GLB.number(p.g, p.heli ? a.modex % 100 : a.modex);
+    p.type = a.type;
+    p.stars = a.stars;
+    if (coat) PAINT.name(p, coat);
     planes.set(a.id, p);
     return p;
   }
@@ -2256,6 +2266,7 @@ const DECK3D = (() => {
         mood(false, 0);
         mouse();
         ready = true;
+        if (coat) PAINT.wear(T, planes, coat);
         tell('sea');
         /* what stands about in the hangar: read when all else is there, and shown only when it is looked into */
         GLB.load(DECOR).then(
@@ -2423,6 +2434,7 @@ const DECK3D = (() => {
       return ready;
     },
     quality,
+    dress,
     /* look at a place on deck, from no further than where it can be seen well */
     look(x, z) {
       aim = { el: Math.max(C.el, 0.35), d: Math.min(C.d, 170), x, z };

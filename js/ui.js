@@ -757,7 +757,7 @@ const UI = (() => {
         `<li>${ICON(icon, 'c-' + cls)}<u class="g ${cls}"><s style="width:${Math.round(100 * clamp(f, 0, 1))}%"></s></u><time>${text}</time></li>`;
     set(
       el,
-      `<div class="who ${role}"><b>${a.modex}</b><span>${TYPES[a.type].name}</span><em>${what}${isTanker(S, a) && !S.missions ? ', tanker' : ''}</em></div>` +
+      `<div class="who ${role}"><b>${a.modex}</b><span>${TYPES[a.type].name}</span>${a.stars ? `<i title="Stars for the sorties it has flown">${'★'.repeat(a.stars)}</i>` : ''}<em>${what}${isTanker(S, a) && !S.missions ? ', tanker' : ''}</em></div>` +
         `<div class="at ${st.tone}">${st.icon ? ICON(st.icon) : ''}<span>${st.long}</span>` +
         (a.down && ['Needs repair', 'Hangar repair', 'In hangar'].includes(st.text) ? `<em>${a.down.what}</em>` : '') +
         a.queue.map(q => `${ICON('go', 'then')}<span>${name(q)}</span>`).join('') +

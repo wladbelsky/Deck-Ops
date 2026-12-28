@@ -6,7 +6,7 @@
    `begin(op, seed, hard)` → C, plain data that is kept as a shift is; `shift(C)` → the scenario of the next shift, or
    of the transit home; `close(C, S)` takes its outcome: what was damaged, who is lost, what it did to the two scales.
    C = { op, seed, hard, shifts: [{ n, special, seed, result }], at, hull, trust, cause, wing: [{ tail, type, modex, down, lost, out,
-   shifts }], ferry: [tails that arrive with the next shift], last: what the last shift changed, state: 'running' |
+   shifts, sorties }], ferry: [tails that arrive with the next shift], last: what the last shift changed, state: 'running' |
    'transit' | 'won' | 'lost', total } */
 const CAMPAIGN = (() => {
   /* by difficulty: how many shifts, how many launches in one (the longest: once in a while) */
@@ -79,6 +79,7 @@ const CAMPAIGN = (() => {
           lost: false,
           out: false,
           shifts: 0,
+          sorties: 0,
         });
     }
     return list;
@@ -125,6 +126,7 @@ const CAMPAIGN = (() => {
         lost: false,
         out: false,
         shifts: w.shifts || 0,
+        sorties: w.sorties || 0,
       })),
       ferry: [],
       /* experience to spend; the crews' steps; the initiatives there are, each on or off */
@@ -133,6 +135,7 @@ const CAMPAIGN = (() => {
       help: { ...own.help },
       funds: own.funds || 0,
       earned: 0,
+      merits: {},
       up: { ...own.up },
       escorts: own.escorts || 0,
       last: null,
@@ -140,6 +143,10 @@ const CAMPAIGN = (() => {
       total: { points: 0, max: 0, lost: 0, hits: 0, missions: 0, done: 0 },
     };
   }
+
+  /* the stars an aircraft wears on its crest: none on a new one, five on a veteran of several deployments */
+  const RANKS = [2, 5, 10, 20, 35];
+  const stars = n => RANKS.filter(k => (n || 0) >= k).length;
 
   /* ---- the next shift ---- */
   function shift(C) {
@@ -201,6 +208,7 @@ const CAMPAIGN = (() => {
       d.tail = w.tail;
       d.type = w.type;
       d.modex = w.modex;
+      d.stars = stars(w.sorties);
       if (w.down) d.down = { ...w.down };
     }
     for (const m of sc.missions) m.ac = m.ac.filter(i => !list[i].gone);
@@ -232,6 +240,7 @@ const CAMPAIGN = (() => {
       sc.aircraft.push({
         modex: w.modex,
         type: w.type,
+        stars: stars(w.sorties),
         tail,
         group: 'recover',
         eta: 135 + i * 60,
@@ -288,6 +297,18 @@ const CAMPAIGN = (() => {
     C.funds += fund;
     C.earned += fund;
     C.escorts = S.escorts;
+    /* what each squadron has done: a mission that went well counts for every type that flew it */
+    for (const m of M)
+      if (m.result === 'success')
+        for (const t of new Set(m.gone.map(q => S.ac[q[0]].type))) C.merits[t] = (C.merits[t] || 0) + 1;
+    /* … and each aircraft: a mission it was launched for is a sortie, however it went */
+    const had = C.wing.map(w => stars(w.sorties));
+    for (const m of M)
+      for (const [i] of m.gone) {
+        const w = C.wing[S.ac[i].tail];
+        if (w) w.sorties++;
+      }
+    C.rise = C.wing.filter((w, i) => stars(w.sorties) > had[i]).map(w => w.tail);
     C.total.points += c.points;
     C.total.max += c.max;
     C.total.lost += c.down;
@@ -377,6 +398,16 @@ const CAMPAIGN = (() => {
       news.push({ tone: 'bad', text: `Losses among the ${CREWS[k].name.toLowerCase()}: a step of training is gone` });
     }
     if (C.hull > 0 && C.hull < 100) C.hull = Math.min(100, C.hull + NIGHT);
+    const up = (C.rise || []).map(t => C.wing[t]).filter(w => !w.lost);
+    C.rise = [];
+    if (up.length)
+      news.push({
+        tone: 'ok',
+        text: `A new star for ${up
+          .slice(0, 5)
+          .map(w => w.modex)
+          .join(', ')}${up.length > 5 ? ` and ${up.length - 5} more` : ''}`,
+      });
     const hurt = C.wing.filter(w => !w.lost && w.down);
     for (const w of hurt.slice(0, MEND[C.hard])) {
       w.down = null;
@@ -394,7 +425,7 @@ const CAMPAIGN = (() => {
       let n = w.modex;
       while (C.wing.some(x => x.modex === n)) n = base + ((n - base + 1) % 100);
       const tail = C.wing.length;
-      C.wing.push({ tail, type: w.type, modex: n, down: null, lost: false, out: false, shifts: 0 });
+      C.wing.push({ tail, type: w.type, modex: n, down: null, lost: false, out: false, shifts: 0, sorties: 0 });
       C.ferry.push(tail);
       news.push({
         tone: 'ok',
@@ -426,6 +457,8 @@ const CAMPAIGN = (() => {
       Object.assign(C, { xp: 2 + 2 * C.at, skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 }, help: {} });
     /* (from when there was one scale) */
     if (C && C.funds === undefined) Object.assign(C, { funds: 0, earned: 0, up: {}, escorts: 0 });
+    if (C && !C.merits) C.merits = {};
+    if (C) for (const w of C.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
     if (C && C.trust === undefined) Object.assign(C, { hull: 100, trust: C.ready, cause: '' });
     return C;
   }
@@ -450,6 +483,8 @@ const CAMPAIGN = (() => {
     shift,
     close,
     PRICE,
+    RANKS,
+    stars,
     bonus,
     grade,
     strength,

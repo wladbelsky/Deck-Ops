@@ -1264,3 +1264,105 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   expect(await page.evaluate(id => __t.G.S.ac[id].mine, mine)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('colours: the ship and the squadrons are painted and named, and wear it in 3D', async ({ page }) => {
+  test.setTimeout(2 * 60 * 1000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2&missions=1');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  /* what is on the models: a texture's colour near its middle, and a word */
+  await page.evaluate(() => {
+    MENU.open('main');
+    MENU.open('looks');
+  });
+  await page.locator('[data-write="name"]').fill('orca-7');
+  await page.locator('[data-write="name"]').press('Enter');
+  await page.locator('[data-write="number"]').fill('12');
+  await page.locator('[data-write="number"]').press('Enter');
+  await expect(page.locator('#menu .hull')).toHaveText('12');
+  await expect(page.locator('.dye button:disabled').first()).toHaveAttribute('title', /Opens when you/);
+  await page.click('[data-part="fa18e"]');
+  await page.locator('[data-write="name"]').fill('Sea Foxes');
+  await page.locator('[data-write="name"]').press('Enter');
+  await expect(page.locator('.dye')).toHaveCount(4);
+  await page.click('[data-dye="tail"][data-color="red"]');
+  await expect(page.locator('.dye')).toHaveCount(5);
+  await expect(page.locator('[data-color="ace"]')).toHaveAttribute('title', /200 successful missions/);
+  await page.click('[data-dye="emblem"][data-color="serpent"]');
+  await page.click('[data-dye="paint"][data-color="dark"]');
+  expect(
+    await page.evaluate(() => {
+      const s = document.querySelector('#menu .side');
+      return s.scrollHeight - s.clientHeight;
+    })
+  ).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(900);
+  const seen = await page.evaluate(() => {
+    REEL.studio('fa18e');
+    REEL.frame(0.05, true, (S, v) => DECK3D.draw(S, v));
+    /* of all the liveries painted anew the one with the red fins; and the letters on either side of the aircraft */
+    const all = new Set();
+    let plate = null,
+      crest = null;
+    DECK3D.scene.traverse(o => {
+      const l = o.isMesh && o.material.userData && o.material.userData.livery;
+      if (l && l.value.image instanceof HTMLCanvasElement) all.add(l.value.image);
+      if (o.isMesh && o.material.polygonOffset && o.geometry.attributes.uv.count === 56) plate = o;
+      if (o.isMesh && o.material.polygonOffset && o.geometry.attributes.uv.count === 98) crest = o;
+    });
+    let out = null;
+    for (const cv of all) {
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data,
+        q = { reds: 0, dark: 0, all: 0 };
+      for (let i = 0; i < d.length; i += 4 * 97) {
+        q.all++;
+        if (d[i] > 120 && d[i + 1] < 60 && d[i + 2] < 60) q.reds++;
+        else if (d[i] < 125 && Math.abs(d[i] - d[i + 2]) < 30) q.dark++;
+      }
+      if (!out || q.reds > out.reds) out = q;
+    }
+    const P = plate && plate.geometry.attributes.position.array;
+    out.plate = P && [Math.min(...P.filter((v, i) => i % 3 === 2)), Math.max(...P.filter((v, i) => i % 3 === 2))];
+    /* how many colours the crest on the fins has: it is a picture, not a sign */
+    const D = crest && crest.material.map.image.getContext('2d').getImageData(0, 0, 512, 512).data,
+      hues = new Set();
+    for (let i = 0; D && i < D.length; i += 4 * 31)
+      if (D[i + 3] === 255) hues.add((D[i] << 16) | (D[i + 1] << 8) | D[i + 2]);
+    out.crest = hues.size;
+    return out;
+  });
+  expect(seen).not.toBeNull();
+  expect(seen.reds / seen.all).toBeGreaterThan(0.01);
+  expect(seen.dark / seen.all).toBeGreaterThan(0.6);
+  expect(seen.plate[0]).toBeLessThan(-1.2);
+  expect(seen.plate[1]).toBeGreaterThan(1.2);
+  expect(seen.crest).toBeGreaterThan(6);
+  expect(await page.evaluate(() => [SAVE.ship().name, SAVE.ship().number, SAVE.ship().look.sq.fa18e])).toEqual([
+    'ORCA-7',
+    12,
+    { name: 'SEA FOXES', paint: 'dark', tail: 'red', stripe: 'yellow', emblem: 'serpent' },
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('every emblem has its picture, and none is like another', async ({ page }) => {
+  await open(page, 'noloop&view=board');
+  const seen = await page.evaluate(() => {
+    const q = HOME.create().look.sq.fa18e,
+      ids = Object.keys(HOME.colors('emblem')).filter(id => id !== 'none');
+    return {
+      ids,
+      art: ids.filter(id => (CREST.ART[id] || []).length > 5),
+      spare: Object.keys(CREST.ART).filter(id => !ids.includes(id)),
+      urls: new Set(ids.map(id => CREST.url(q, id, 96))).size,
+    };
+  });
+  expect(seen.ids.length).toBe(16);
+  expect(seen.art).toEqual(seen.ids);
+  expect(seen.spare).toEqual([]);
+  expect(seen.urls).toBe(16);
+});

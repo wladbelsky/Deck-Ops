@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.1 pushed, 9.5.2, the port, built (waits for the user); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → map → ui → glb → sea → tow → lamps → rain → deck3d → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → map → ui → glb → sea → tow → lamps → rain → crests → paint → deck3d → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -131,7 +131,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=29` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=30` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -437,7 +437,7 @@ No local Node: everything runs in the Playwright Docker image.
   listed, fit and manned takes off **from the spot it stands on** once its rotor touches nobody (`crowded`; "rotor blocked
   by …"): `spool` 25 s → `airborne`; back at its event's `back`: `hover` → lands on the spot it was told (`a.after`) or
   finds one (`K.PADS`, `pad`), waits while there is none, `settle` 20 s → `parked`.
-  The point the rules move it by is 3.6 m behind its mast (`TYPES.mh60s.mast`), so that at the deck's edge its tail
+  The point the rules move it by is 4.2 m behind its mast (`TYPES.mh60s.mast`), so that at the deck's edge its tail
   wheel stands on the deck (the user saw it hang over the sea); the model is drawn that much ahead.
 - 3D: `MODEL`, `STORES` (what hangs under a jet for each load), `own`, `coming`, `leaving` in `js/deck3d.js`. The wing's
   models are 5.4 MB more to load.
@@ -519,6 +519,27 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   - **Measured** (the handler, training and buying): a deployment brings about 180 (easy), 320–550 (normal), 600–670
     (hard), up to 1850 (hardest); everything together costs some 5000–6000. All of easy, normal and the four of hard were
     won, the hardest 2 of 3.
+- **9.5.3, colours, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `SQUADRONS`,
+  `DEEDS`): for each type its squadron's name, the paint, the fins and their stripes; for the ship name, number, hull,
+  island, deck lines. Six deeds open the locked colours; nothing is sold. A single shift is flown with them too.
+  - `js/paint.js`: a livery is a picture of flat colours, painted anew on a canvas (`mix`: greys keep how light they are,
+    rust and red warnings stay) and put under the model's own wear with `GLB.skin`; the ship's hull and island the same
+    way; the deck's yellow is a uniform (`userData.tint`). `DECK3D.dress(H)`; only what has changed is painted.
+  - Behind the page a **studio** (`REEL.studio`): one aircraft on the empty deck, or the ship, turning slowly.
+  - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `FIN` in `js/paint.js` has in
+    metres where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
+    `tools/blender`), so all six types can be painted. **The two letters are the ship's** (`HOME.code`: out of the ship's
+    name, or the player's own), as a real air wing's are; they lie on plates of their own on either side (`plate`: laid on
+    the fin by rays; a type's picture is shared by both sides and would show them mirrored). **The emblem is the
+    squadron's** (`EMBLEMS`), opened by the missions it has flown well (`H.merits`, `need`).
+  - **The crests** (`js/crests.js`; the user found the first emblems, single icons, "very simple" and asked for a round
+    patch with the squadron's name, in the manner of Ace Combat): sixteen pictures of our own (four open from the start), flat shapes in five colours made out
+    of the squadron's fins and stripes (`CREST.of`), the name along the rim; 512² on a plate of its own. A picture
+    generated on the second PC (Stable Diffusion, the user's idea) could take the place of one in the middle; the ring
+    and the name stay the game's.
+  - **The stars on a crest** (the user, 2026-12-28): how much this one aircraft has flown — `w.sorties`, one for each mission
+    it was launched for; 1…5 stars at 2, 5, 10, 20, 35 (`CAMPAIGN.RANKS`), none on a new one. Also in the panel of the chosen
+    aircraft and in the news after a shift. `sell` takes the one that has flown least. Aircraft of a single shift have none.
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →
@@ -1050,6 +1071,10 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
      model** (the user, 2026-12-28: by code "would be illogical" when everything else is Blender's). They need
      named points where their guns and missile cells are: **they fire in the background** when the ship is
      attacked (the user, the same day; stage 9's failed intercept) — tracers, missiles going up, flashes.
+   - 7.9 **The port** (the user, 2026-12-28): one model is enough — a dock with the ship lying in it, the escorts beside
+     it, cranes, sheds and what else belongs there; seen behind the port's page (9.5.2). **In Blender, on the second PC.**
+   - 7.10 **Snow in place of rain** in some places, with a couple of northern ones added to `PLACES` (the user, the same
+     day): flakes, a white veil, snow on the deck's edges, ice on the water perhaps. Needs no Blender.
    **Assets may be files** (the user: this is not a wallpaper and will not be run without a web server): models,
    textures, sounds need not be packed into scripts — `assets/` when there are any.
 8. **The interface** — **a main menu for the game** (the user, 2026-12-28): what the start card does now — a
@@ -1151,7 +1176,10 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
     - **Music**: inspired by the soundtrack of Space Battleship Yamato — its spirit (a full orchestra, brass, a march, a
       wide and somewhat sad melody), with melodies of our own: nothing quoted or copied.
 12. **More to play** — what stage 9 leaves of helicopters and of more types in the air wing; surge days,
-    a second ship with another puzzle (a smaller deck with vertical landings).
+    a second ship with another puzzle. **The user (2026-12-28): a ship of another era, the sixties for example** — a smaller
+    ship and other aircraft (the F-4E was their example; the carrier's own Phantoms were the F-4B and F-4J), and the rest
+    of a wing of that time (A-4, A-6, F-8, E-1 or E-2A, SH-3), all real types made in Blender. It takes the place of the
+    first idea, a smaller deck with vertical landings (the user agreed).
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
     a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,
