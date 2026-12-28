@@ -891,7 +891,21 @@ test('the words a model shows are not in the baked shadows', () => {
   /* a plate lies a few millimeters off the skin, and the bake once found every one of them in the dark: the
      F-35C's light number read as nearly black */
   const escorts = ['destroyer', 'cruiser', 'frigate', 'supply'].flatMap(k => [k, k + '_near']),
-    all = ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'a4e', 'mh60s', 'tractor', 'ship', ...escorts];
+    all = [
+      'fa18e',
+      'fa18f',
+      'ea18g',
+      'f35c',
+      'e2d',
+      'f4b',
+      'a6a',
+      'ea6a',
+      'a4e',
+      'mh60s',
+      'tractor',
+      'ship',
+      ...escorts,
+    ];
   for (const name of all) {
     const c = shades(file(name + '.glb'), 'names');
     expect(c.length, name).toBeGreaterThan(0);
