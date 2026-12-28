@@ -201,13 +201,21 @@ const GAME = (() => {
   /* the deck in 3D, or the board again. The 3D deck is made when it is first asked for (its files are some
      8 MB); until it is ready the board is drawn with the loading screen over it, and it stays the view if the
      3D deck cannot be made here */
+  /* a button of the bar: a sign, and what it is for when it is pointed at or held */
+  function sign(id, icon, tip) {
+    const b = document.getElementById(id);
+    b.innerHTML = ICON(icon);
+    b.dataset.tip = tip;
+    b.setAttribute('aria-label', tip.replace(/ \(.*/, ''));
+  }
   function shown() {
     /* (behind the main menu it is the 3D deck whenever there is one, whatever the shift was looked at in) */
     const three = (G.three || MENU.main) && DECK3D.ready;
     canvas3.hidden = !three;
     document.getElementById('tags').hidden = !three;
     canvas.hidden = three;
-    document.getElementById('view').classList.toggle('on', G.three);
+    /* (the button shows what a press leads to) */
+    sign('view', G.three ? 'plan' : 'cube', G.three ? 'Plan (V)' : '3D view (V)');
     document.body.classList.toggle('three', three);
     if (!three) BOARD.fit();
   }
@@ -803,6 +811,10 @@ const GAME = (() => {
       pinch: MAP.grow,
     });
     TOUCH.tips(document.body);
+    sign('hint', 'hint', 'Hints (Q)');
+    sign('open-map', 'map', 'Tactical map (M)');
+    sign('open-menu', 'menu', 'Menu (Esc)');
+    sign('view', 'cube', '3D view (V)');
     document.getElementById('whole').addEventListener('click', BOARD.whole);
     document.getElementById('hand').addEventListener('click', e => {
       const b = e.target.closest('[data-hand]');

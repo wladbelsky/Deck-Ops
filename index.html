@@ -12,7 +12,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="stylesheet" href="style.css?v=42" />
+    <link rel="stylesheet" href="style.css?v=46" />
   </head>
   <body>
     <header id="top">
@@ -28,10 +28,10 @@
       </div>
       <div id="timeline"></div>
       <div id="score"></div>
-      <button id="hint" title="Hints (Q)">Hints</button>
-      <button id="open-map" title="Tactical map (M)">Map</button>
-      <button id="view" title="3D or 2D plan (V)">3D</button>
-      <button id="open-menu" title="Menu (Esc)">Menu</button>
+      <button id="hint" data-tip="Hints (Q)"></button>
+      <button id="open-map" data-tip="Tactical map (M)"></button>
+      <button id="view" data-tip="3D view (V)"></button>
+      <button id="open-menu" data-tip="Menu (Esc)"></button>
     </header>
     <main>
       <canvas id="board"></canvas>
@@ -94,39 +94,40 @@
     <div id="turn"><i></i><p>Turn your phone sideways</p></div>
 
     <script src="lib/three.min.js"></script>
-    <script src="js/core.js?v=42"></script>
-    <script src="js/geom.js?v=42"></script>
-    <script src="js/types.js?v=42"></script>
-    <script src="js/deck.js?v=42"></script>
-    <script src="js/route.js?v=42"></script>
-    <script src="js/sim.js?v=42"></script>
-    <script src="js/mission.js?v=42"></script>
-    <script src="js/operation.js?v=42"></script>
-    <script src="js/scenario.js?v=42"></script>
-    <script src="js/campaign.js?v=42"></script>
-    <script src="js/home.js?v=42"></script>
-    <script src="js/handler.js?v=42"></script>
-    <script src="js/save.js?v=42"></script>
-    <script src="js/icons.js?v=42"></script>
-    <script src="js/signs.js?v=42"></script>
-    <script src="js/raid.js?v=42"></script>
-    <script src="js/board.js?v=42"></script>
-    <script src="js/touch.js?v=42"></script>
-    <script src="js/map.js?v=42"></script>
-    <script src="js/ui.js?v=42"></script>
-    <script src="js/glb.js?v=42"></script>
-    <script src="js/sea.js?v=42"></script>
-    <script src="js/tow.js?v=42"></script>
-    <script src="js/lamps.js?v=42"></script>
-    <script src="js/rain.js?v=42"></script>
-    <script src="js/crests.js?v=42"></script>
-    <script src="js/paint.js?v=42"></script>
-    <script src="js/fleet.js?v=42"></script>
-    <script src="js/deck3d.js?v=42"></script>
-    <script src="js/app.js?v=42"></script>
-    <script src="js/lessons.js?v=42"></script>
-    <script src="js/voyage.js?v=42"></script>
-    <script src="js/menu.js?v=42"></script>
-    <script src="js/main.js?v=42"></script>
+    <script src="js/core.js?v=46"></script>
+    <script src="js/geom.js?v=46"></script>
+    <script src="js/types.js?v=46"></script>
+    <script src="js/deck.js?v=46"></script>
+    <script src="js/route.js?v=46"></script>
+    <script src="js/sim.js?v=46"></script>
+    <script src="js/mission.js?v=46"></script>
+    <script src="js/operation.js?v=46"></script>
+    <script src="js/scenario.js?v=46"></script>
+    <script src="js/campaign.js?v=46"></script>
+    <script src="js/home.js?v=46"></script>
+    <script src="js/handler.js?v=46"></script>
+    <script src="js/save.js?v=46"></script>
+    <script src="js/icons.js?v=46"></script>
+    <script src="js/signs.js?v=46"></script>
+    <script src="js/raid.js?v=46"></script>
+    <script src="js/board.js?v=46"></script>
+    <script src="js/touch.js?v=46"></script>
+    <script src="js/map.js?v=46"></script>
+    <script src="js/ui.js?v=46"></script>
+    <script src="js/glb.js?v=46"></script>
+    <script src="js/sea.js?v=46"></script>
+    <script src="js/tow.js?v=46"></script>
+    <script src="js/lamps.js?v=46"></script>
+    <script src="js/rain.js?v=46"></script>
+    <script src="js/crests.js?v=46"></script>
+    <script src="js/paint.js?v=46"></script>
+    <script src="js/fleet.js?v=46"></script>
+    <script src="js/harbor.js?v=46"></script>
+    <script src="js/deck3d.js?v=46"></script>
+    <script src="js/app.js?v=46"></script>
+    <script src="js/lessons.js?v=46"></script>
+    <script src="js/voyage.js?v=46"></script>
+    <script src="js/menu.js?v=46"></script>
+    <script src="js/main.js?v=46"></script>
   </body>
 </html>

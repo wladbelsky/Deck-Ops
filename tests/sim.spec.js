@@ -2873,3 +2873,23 @@ test('the first shift of a deployment: nobody comes back from a launch there was
   expect(R.create(CAMPAIGN.shift(C)).ashore).toBe(false);
   expect(R.create(FAST.SCENARIO.day(1, 2, 0)).ashore).toBe(false);
 });
+
+test('who is listed for a later launch is told apart, until the deck works for it', () => {
+  const { SIGNS, SCENARIO: C, SIM: R, HANDLER: H } = FAST,
+    S = R.create(C.day(4, 3, 0)),
+    now = () => S.ac.filter(a => SIGNS.later(S, a));
+  expect(S.plan.n).toBe(1);
+  expect(now().length).toBeGreaterThan(3);
+  for (const a of S.ac) {
+    const n = SIGNS.later(S, a);
+    if (n) expect([n, a.event]).toEqual([a.event, n]);
+    if (a.event === 1) expect(n).toBe(0);
+  }
+  const second = now().filter(a => a.event === 2);
+  for (let i = 0; S.plan.n < 2 && S.t < 1500; i++) {
+    if (i % 5 === 0) H.play(S);
+    R.tick(S);
+  }
+  expect(S.plan.n).toBe(2);
+  for (const a of second) expect(SIGNS.later(S, a)).toBe(0);
+});

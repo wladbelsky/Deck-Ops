@@ -10,6 +10,8 @@ async function open(page, query) {
   await page.evaluate(() => {
     MENU.close();
     __t.G.card = null;
+    /* (the panels are there now: the plan is as large as it will be) */
+    BOARD.fit();
     __t.render();
   });
   const cdp = await page.context().newCDPSession(page),

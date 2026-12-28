@@ -65,5 +65,15 @@ const SIGNS = (() => {
     if (S.fire && Math.hypot(P.x - S.ac[S.fire.ac].x, P.y - S.ac[S.fire.ac].y) < SIM.K.NEAR) return false;
     return !!KINDS[P.kind];
   }
-  return { of, serves };
+  /* the launch it is listed for, when that is not the one the deck works for now but a later one; else 0 (an alert is
+     always now) */
+  function later(S, a) {
+    const ev = a.event && S.events[a.event - 1];
+    return ev && !ev.alert && !ev.hold && SIM.role(a) === 'launch' && a.event > S.plan.n ? a.event : 0;
+  }
+  return {
+    later,
+    of,
+    serves,
+  };
 })();

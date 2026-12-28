@@ -250,6 +250,7 @@ const FLEET = (() => {
   return {
     SHIPS,
     company,
+    haze,
     make,
     draw,
     lamps,

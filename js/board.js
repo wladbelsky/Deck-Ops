@@ -14,6 +14,8 @@ const BOARD = (() => {
     edge: '#59636d',
     paint: '#c9ced3',
     launch: '#e9b13c',
+    /* listed for a later launch: hollow, in the same yellow */
+    later: '#4a3f22',
     stay: '#8496aa',
     spare: '#b9a57a',
     recover: '#4fc4b4',
@@ -568,6 +570,9 @@ const BOARD = (() => {
       const air = shown(S, a),
         sel = V.sel === a.id || (V.group && V.group.includes(a.id)),
         role = SIM.role(a),
+        after = SIGNS.later(S, a),
+        body = after ? COL.later : COL[role],
+        words = after ? COL.launch : COL.ink,
         foul = V.landing && V.foul.includes(a),
         hot = warned[a.id] && blink;
       /* by the fire: it blinks until it is taken away */
@@ -601,10 +606,10 @@ const BOARD = (() => {
       const heli = a.helo || SIM.heli(a);
       shape(a.type, at.x, at.y, at.h, at.spread);
       g.globalAlpha = air ? 0.75 : a.state === 'lift' ? 0.45 : 1;
-      g.fillStyle = COL[role];
+      g.fillStyle = body;
       g.fill();
-      g.lineWidth = sel ? 3 : red ? 2.5 : 1;
-      g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : COL.ink;
+      g.lineWidth = sel ? 3 : red ? 2.5 : after ? 1.5 : 1;
+      g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : after ? COL.launch : COL.ink;
       g.stroke();
       g.globalAlpha = 1;
       g.globalAlpha = air ? 0.75 : a.state === 'lift' ? 0.45 : 1;
@@ -634,13 +639,28 @@ const BOARD = (() => {
           h = size * 1.24;
         g.beginPath();
         g.roundRect(nx - w / 2, ny - h / 2, w, h, h * 0.3);
-        g.fillStyle = COL[role];
+        g.fillStyle = body;
         g.fill();
         g.lineWidth = sel ? 2 : red ? 2 : 1;
-        g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : COL.ink;
+        g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : after ? COL.launch : COL.ink;
         g.stroke();
-        label(no, nx, ny, size, COL.ink, 'center', true);
-      } else label(no, sx(at.x), sy(at.y), size, COL.ink, 'center', true);
+        label(no, nx, ny, size, words, 'center', true);
+      } else label(no, sx(at.x), sy(at.y), size, words, 'center', true);
+      if (after) {
+        /* which launch it is for: a small number at its nose */
+        const r = Math.max(5.2, k * 1.7),
+          nose = TYPES[a.type].len / 2 + (heli ? 2.4 : 0) - 1,
+          nx = sx(at.x + nose * ch),
+          ny = sy(at.y + nose * sh);
+        g.beginPath();
+        g.arc(nx, ny, r, 0, TAU);
+        g.fillStyle = COL.launch;
+        g.fill();
+        g.lineWidth = 1;
+        g.strokeStyle = COL.ink;
+        g.stroke();
+        label(String(after), nx, ny + 0.5, r * 1.5, COL.ink, 'center', true);
+      }
       const cx = sx(at.x),
         cy = sy(at.y) + size * 1.05,
         w = k * 8,
@@ -874,6 +894,7 @@ const BOARD = (() => {
       z = PREFS.now.text;
     rows.push(
       ['launch', 'to launch'],
+      ...(S.ac.some(a => SIGNS.later(S, a)) ? [['later', 'a later launch']] : []),
       ['recover', 'returning'],
       ['spare', 'spare'],
       ['stay', 'not flying'],
@@ -884,6 +905,11 @@ const BOARD = (() => {
     for (const [key, text] of rows) {
       g.fillStyle = COL[key];
       g.fillRect(x, y - size / 2, size, size);
+      if (key === 'later') {
+        g.lineWidth = 1.5;
+        g.strokeStyle = COL.launch;
+        g.strokeRect(x + 0.75, y - size / 2 + 0.75, size - 1.5, size - 1.5);
+      }
       label(text, x + size * 1.4, y, size, COL.dim, 'left');
       y += size * 1.45;
     }

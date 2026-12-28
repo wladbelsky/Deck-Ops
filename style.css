@@ -218,6 +218,24 @@ main {
 .tag.launch b {
   color: #e9b13c;
 }
+/* (listed for a later launch: which one, in a small circle) */
+.tag.later {
+  box-shadow: inset 0 0 0 1px rgba(233, 177, 60, 0.6);
+}
+.tag.later b {
+  color: #b5914a;
+}
+.tag em {
+  display: grid;
+  place-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #e9b13c;
+  color: #14181b;
+  font-size: 11px;
+  font-weight: 700;
+}
 .tag.recover b {
   color: #4fc4b4;
 }
@@ -2770,7 +2788,14 @@ body.menu #map {
   vertical-align: -3px;
 }
 #menu.wide #menu-cam {
-  left: calc(900px * var(--zoom));
+  left: calc(830px * var(--zoom) + 16.7vh + 34px);
+}
+#menu.paint #menu-cam {
+  left: calc(690px * var(--zoom) + 16.7vh + 34px);
+}
+/* (large words in a small window: there is no room beside the panel) */
+#menu-cam.no-room {
+  display: none;
 }
 #menu .leaf .ship {
   fill: #fff;
@@ -4157,4 +4182,28 @@ body {
   bottom: -12px;
   min-height: 44px;
   box-shadow: 0 -8px 14px 8px var(--panel);
+}
+/* the bar's buttons are signs (js/main.js, `sign`) */
+#top button[data-tip] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  padding: 6px 10px;
+}
+#top button[data-tip] .ic {
+  width: 21px;
+  height: 21px;
+}
+#top #hint {
+  display: none;
+}
+.fingers #top #hint {
+  display: flex;
+}
+.phone #top #hint {
+  display: none;
+}
+.phone #top button[data-tip] {
+  min-width: 48px;
 }

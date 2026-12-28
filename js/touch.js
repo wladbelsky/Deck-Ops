@@ -122,11 +122,14 @@ const TOUCH = (() => {
     root.append(tip);
     let timer = 0,
       from = null,
+      over = null,
       shown = 0;
     const words = t => {
       for (let e = t; e && e !== root && e.getAttribute; e = e.parentNode) {
         const own =
-          e.getAttribute('title') || [...e.children].filter(c => c.tagName === 'title').map(c => c.textContent)[0];
+          e.getAttribute('data-tip') ||
+          e.getAttribute('title') ||
+          [...e.children].filter(c => c.tagName === 'title').map(c => c.textContent)[0];
         if (own) return own;
       }
       return '';
@@ -134,6 +137,7 @@ const TOUCH = (() => {
     const hide = () => {
       clearTimeout(timer);
       tip.hidden = true;
+      tip.classList.remove('hover');
     };
     root.addEventListener(
       'pointerdown',
@@ -160,9 +164,27 @@ const TOUCH = (() => {
     );
     root.addEventListener(
       'pointermove',
-      e => from && tip.hidden && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > NEAR && hide(),
+      e => finger(e) && from && tip.hidden && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > NEAR && hide(),
       true
     );
+    /* a mouse over a sign with no words (`data-tip`): the same, a moment later */
+    root.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse') return;
+      const b = e.target.closest && e.target.closest('[data-tip]');
+      if (!b) return tip.classList.contains('hover') && hide();
+      if (tip.classList.contains('hover') && !tip.hidden && over === b) return;
+      hide();
+      over = b;
+      timer = setTimeout(() => {
+        tip.textContent = b.dataset.tip;
+        tip.hidden = false;
+        tip.classList.add('hover');
+        const r = tip.getBoundingClientRect(),
+          q = b.getBoundingClientRect();
+        tip.style.left = clamp(q.left + q.width / 2 - r.width / 2, 8, innerWidth - r.width - 8) + 'px';
+        tip.style.top = q.bottom + 8 + 'px';
+      }, 250);
+    });
     /* it stays for as long as the finger does, and a little longer to be read */
     for (const k of ['pointerup', 'pointercancel'])
       root.addEventListener(

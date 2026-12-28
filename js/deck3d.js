@@ -2016,30 +2016,38 @@ const DECK3D = (() => {
         full = near || sel || over || hot || tone === 'bad' || air;
       /* (from far off the numbers would lie on one another: only those that matter are written) */
       if (C.d > 520 && !(sel || over || hot || tone === 'bad')) continue;
-      let html = `<b>${a.helo ? '' : a.modex}</b>`;
+      const after = SIGNS.later(S, a);
+      let html = `<b>${a.helo ? '' : a.modex}</b>${after ? `<em>${after}</em>` : ''}`;
       if (full && T.icon) html += ICON(T.icon);
       if (full && !T.pilot) html += ICON('pilot');
       if (full && T.time) html += `<time>${T.time}</time>`;
       const bars = T.bars || (T.part === null ? null : [T.part]);
       if (full && bars)
         html += `<u>${bars.map((f, i) => `<i class="${T.bars ? ['fuel', 'arm'][i] : ''}" style="--f:${Math.round(clamp(f, 0, 1) * 100)}%"></i>`).join('')}</u>`;
-      tag(p.x, p.y + 6.2, p.z, [SIM.role(a), tone, sel ? 'sel' : ''].join(' ').trim(), html, {
-        id: 'a' + a.id,
-        rank:
-          sel || over || hot
-            ? 0
-            : a.burn
-              ? 1
-              : tone === 'bad'
-                ? 2
-                : tone === 'wait'
-                  ? 3
-                  : air
+      tag(
+        p.x,
+        p.y + 6.2,
+        p.z,
+        [SIM.role(a), after ? 'later' : '', tone, sel ? 'sel' : ''].join(' ').replace(/ +/g, ' ').trim(),
+        html,
+        {
+          id: 'a' + a.id,
+          rank:
+            sel || over || hot
+              ? 0
+              : a.burn
+                ? 1
+                : tone === 'bad'
+                  ? 2
+                  : tone === 'wait'
                     ? 3
-                    : full && (T.icon || T.bars)
-                      ? 4
-                      : 5,
-      });
+                    : air
+                      ? 3
+                      : full && (T.icon || T.bars)
+                        ? 4
+                        : 5,
+        }
+      );
     }
     settle();
 
@@ -2281,6 +2289,7 @@ const DECK3D = (() => {
         RAIN.share(FINE[level3].drops);
         RAID.make(scene, T.ordnance.nodes.harm);
         FLEET.make(scene, level);
+        HARBOR.make(scene);
         FLEET.few(FINE[level3].ships);
         fight.eye = camera.position;
         mood(false, 0);
@@ -2426,6 +2435,7 @@ const DECK3D = (() => {
     crews(S, dt);
     below(S, dt);
     blaze(S);
+    HARBOR.draw(!!(V && V.port), (V && V.port) || 0, now);
     FLEET.draw(S, helm.h || 0, now, dt, fight, gdt);
     RAID.draw(S, now, gdt, fight);
     if (dt) SEA.step(dt);

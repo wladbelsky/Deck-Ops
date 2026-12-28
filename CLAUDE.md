@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), built, wait for the user; then 9.7; the escorts' models (7.8) were built on the second PC and pushed 2026-12-28; the port (7.9) is built there as a model the same day and pushed, with the suite and Prettier not run there on it (not behind the port's page yet): it waits for the user. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), pushed; the port (7.9) stands behind the menu's pages, pushed; then 9.7: its plan first; the escorts' models (7.8) were built on the second PC and pushed 2026-12-28; the port (7.9) is built there as a model the same day and pushed, with the suite and Prettier not run there on it (not behind the port's page yet): it waits for the user. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → fleet → deck3d → app → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → fleet → harbor → deck3d → app → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=42` (`models.html` has its own: `v=24`).
+change the user will look at. Current: `v=46` (`models.html` has its own: `v=24`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -633,7 +633,8 @@ begins on the **plan**, not in 3D.
   selects several; a tap beside the deck lets go. One finger turns the 3D camera (and moves an enlarged plan), two enlarge
   and move the plan, the 3D view and the map. `#hand`: the strip with Send, Queue (in place of Shift; the aircraft stays
   selected), Add, and deselect; there only while something is selected, and only once a finger has touched the page.
-- A long press on anything with a `title` shows it (`#tip`) and does not press it.
+- A long press on anything with a `title` shows it (`#tip`) and does not press it. The bar's buttons are signs with no words
+  (map, 3D or plan, menu, hints; the user): `data-tip` says what they are, under a mouse as well.
 - The mouse is as it was: `js/touch.js` hears only fingers and pens, and stops the mouse events a browser plays after them.
 - **The page's shape** (`TOUCH.shape`): `fingers` on the body where there are fingers (`?touch` anywhere), `phone` when its
   shorter side is 520 px or less, `upright` when that one is held upright (`#turn`; the game is paused). `TOUCH.phone`.
@@ -668,6 +669,9 @@ begins on the **plan**, not in 3D.
   tone, a time, how far the work is, or its fuel and weapons as bars —, drawn by `BOARD.drawAircraft` as a small
   plate and by `js/deck3d.js` as a label. A new state is added there, and its drawing to `js/icons.js` (a test asks
   for every one through four days).
+- **Yellow is now** (the user, 2026-12-28): an aircraft listed for a later launch than the one the deck works for
+  (`SIGNS.later(S, a)` → which) is hollow with a yellow edge and the launch's number at its nose; in 3D its label is dimmer
+  with that number.
 - **Where an aircraft is served** (`SIGNS.serves(S, a, place)`): with one chosen that wants fuel, weapons or a repair,
   the places where it gets them are filled, the others only outlined — the color still says whether it can go.
   A hung weapon fills the deck's edge, a major fault the elevators.
@@ -889,9 +893,13 @@ to last, the next build makes everything anew.
   - **A build writes only its own facts now** (`save` in `lib.py` clears the scene's properties first): the
     port's first file said it had the supply ship's waterline, and the sea made a wake for it. `hangar.glb`,
     built after the ship, still carries her `sea`, `hangar` and `waterline` (nobody reads them there).
-  - Not done: it is not in the game; nobody is on the quay; the cranes' hooks hang at one length and the jibs
+  - **In the game** (`js/harbor.js`, built 2026-12-28 on the first PC): behind the menu's pages of a ship in port (port, new
+    ship, permadeath, operations, crews; `REEL.studio('port')`), with twelve of the player's own aircraft on deck — one of
+    every kind first —, the first four escorts at the pier from their near files, lines to the quay, cranes that swing,
+    calm water and no wake. Read when first wanted; **not on a telephone**, where the pages cover it.
+  - Not done: nobody is on the quay; the cranes' hooks hang at one length and the jibs
     do not luff; the town is boxes with window bands; the land ends in straight walls; no roads on the hills;
-    no mooring lines (the game would draw them: it knows where the ships are); nothing is lit (the lamps are
+    nothing is lit (the lamps are
     places only); the water is the open sea's, only lower.
 - **The 1960s** (plan 12; begun 2026-12-28 on the second PC with the F-4B — in the showroom only, it waits for
   the user): the wing of a ship of another era, made ahead of time. To come, one at a time: F-8E, A-4E, A-6A,

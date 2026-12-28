@@ -448,7 +448,7 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
   await page.click('#card-go');
   await expect(page.locator('#deck3d')).toBeHidden();
   await page.keyboard.press('v');
-  await expect(page.locator('#view')).toHaveClass(/on/);
+  await expect(page.locator('#view')).toHaveAttribute('data-tip', 'Plan (V)');
   /* (its files are read when it is first asked for: the board is drawn until then) */
   await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
   await expect(page.locator('#deck3d')).toBeVisible();
@@ -1505,4 +1505,120 @@ test('the escorts in 3D: as many as there are, where the rules have them, and on
   await page.evaluate(() => __t.step(40));
   expect((await seen()).map(s => s.i)).toEqual([0, 2]);
   expect(errors).toEqual([]);
+});
+
+test('in port: the quay behind the menu, with the escorts there are and her own aircraft; at sea it is gone', async ({
+  page,
+}) => {
+  test.setTimeout(2 * 60 * 1000);
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  const frame = () =>
+    page.evaluate(() => {
+      const d = (S, v) => {
+        window.seen = S;
+        DECK3D.draw(S, v);
+      };
+      REEL.frame(0.05, true, d);
+      return { port: HARBOR.seen, moored: HARBOR.moored(), way: SEA.hull.speed, ac: seen.ac.map(a => a.type) };
+    });
+  await page.evaluate(() => {
+    const H = HOME.create();
+    H.escorts = 1;
+    H.wing.push({ type: 'f35c', modex: 700, shifts: 0, sorties: 0 });
+    SAVE.ship(H);
+    MENU.open('main');
+    MENU.open('port');
+  });
+  await expect.poll(async () => (await frame()).moored, { timeout: 60000 }).toBe(1);
+  const at = await frame();
+  expect(at).toMatchObject({ port: true, way: 0 });
+  /* one of every kind she has is on deck */
+  for (const t of ['fa18e', 'fa18f', 'ea18g', 'e2d', 'mh60s', 'f35c']) expect(at.ac).toContain(t);
+  /* another escort is bought: it lies there, too */
+  await page.evaluate(() => {
+    const H = SAVE.ship();
+    H.escorts = 2;
+    SAVE.ship(H);
+    MENU.draw();
+  });
+  await expect.poll(async () => (await frame()).moored, { timeout: 60000 }).toBe(2);
+  /* her colors are looked at out at sea */
+  await page.evaluate(() => MENU.open('looks'));
+  const sea = await frame();
+  expect(sea.port).toBe(false);
+  expect(sea.way).toBeGreaterThan(5);
+  expect(errors).toEqual([]);
+});
+
+test('what the camera says never lies under the menu: every page, small and tall windows, small and large words', async ({
+  page,
+}) => {
+  await page.goto('/index.html?noloop&view=board&seed=5');
+  await page.evaluate(() => SAVE.ship(HOME.create()));
+  let seen = 0;
+  for (const [width, height] of [
+    [1280, 720],
+    [1600, 900],
+    [1920, 1080],
+    [2560, 1307],
+    [1500, 1300],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const text of [1, 1.3]) {
+      const bad = await page.evaluate(async text => {
+        PREFS.set('text', text);
+        document.documentElement.style.setProperty('--zoom', text);
+        const out = [];
+        for (const p of ['main', 'new', 'settings', 'rules', 'port', 'offer', 'crews', 'commission', 'looks']) {
+          MENU.open('main');
+          if (p !== 'main') MENU.open(p);
+          const cam = document.getElementById('menu-cam').getBoundingClientRect(),
+            deck = document.querySelector('#menu > .deck').getBoundingClientRect();
+          if (!cam.width) continue;
+          out.push([p, Math.round(cam.left - deck.right), Math.round(innerWidth - cam.right)]);
+        }
+        return out;
+      }, text);
+      for (const [p, gap, right] of bad) {
+        seen++;
+        expect(gap, `${p} at ${width} × ${height}, text ${text}`).toBeGreaterThan(0);
+        expect(right).toBeGreaterThan(0);
+      }
+    }
+  }
+  expect(seen).toBeGreaterThan(60);
+});
+
+test('the signs in the bar say what they are when the mouse is over them, and lead where they show', async ({
+  page,
+}) => {
+  await open(page, 'noloop&view=board&missions=1');
+  await page.evaluate(() => {
+    MENU.close();
+    __t.G.card = null;
+    __t.render();
+  });
+  const tip = page.locator('#tip');
+  for (const [id, words] of [
+    ['open-map', 'Tactical map (M)'],
+    ['view', '3D view (V)'],
+    ['open-menu', 'Menu (Esc)'],
+  ]) {
+    await expect(page.locator(`#${id} svg`)).toBeVisible();
+    await page.hover('#' + id);
+    await expect(tip).toHaveText(words);
+    await expect(tip).toBeVisible();
+    const at = await tip.boundingBox();
+    expect(at.x + at.width).toBeLessThanOrEqual(1600);
+  }
+  await page.mouse.move(400, 400);
+  await expect(tip).toBeHidden();
+  await page.click('#open-map');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#map')).toBeVisible();
 });

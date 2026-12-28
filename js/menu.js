@@ -253,16 +253,32 @@ const REEL = (() => {
     );
   }
   /* The studio: one aircraft on the empty deck, or the ship, turning slowly — for the page where they are painted.
-     `studio(what, H)`: a type, 'ship', or null for the film again; H — the ship it is of */
+     `studio(what, H)`: a type, 'ship', 'port' (the ship at the quay, with her wing), or null for the film again; H — the ship it is of */
   let still = null,
     around = 0;
+  /* what the port shows of a ship: when it changes, the scene is laid anew */
+  const moor = H => (H ? H.escorts + ':' + H.wing.map(w => w.type).join() : '');
+  /* some of her wing on deck, wings folded, along the edge and in the pack; the rest is below */
+  const LAID = 'S98 S107 S116 S125 S200 S210 S221 F54 F63 F75 F87 K1 K2 K3 P108 P119'.split(' ');
+  function parked(H) {
+    const wing = ((H && H.wing) || []).slice(0, 40),
+      /* (one of each kind first, so that whatever there is is seen) */
+      seen = new Set(),
+      first = wing.filter(w => !seen.has(w.type) && seen.add(w.type)),
+      rest = wing.filter(w => !first.includes(w));
+    return LAID.filter(p => DECK.nodes[p])
+      .slice(0, 12)
+      .map((at, i) => [at, first.concat(rest)[i]])
+      .filter(q => q[1])
+      .map(([at, w]) => ({ modex: w.modex, type: w.type, at, event: 0, stars: CAMPAIGN.stars(w.sorties) }));
+  }
   function studio(what, H) {
     if (!what) {
       if (still) phase = 'seek';
       still = null;
       return;
     }
-    if (still && still.what === what) return;
+    if (still && still.what === what && (what !== 'port' || still.of === moor(H))) return;
     /* (of a squadron, the aircraft that has flown most) */
     const T = TYPES[what],
       top = T && H && HOME.best(H, what),
@@ -270,23 +286,36 @@ const REEL = (() => {
         seed: 1,
         open: true,
         events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
-        aircraft: T
-          ? [
-              {
-                modex: top ? top.modex : { fa18e: 200, fa18f: 100, ea18g: 500, f35c: 700, e2d: 600, mh60s: 620 }[what],
-                stars: top ? CAMPAIGN.stars(top.sorties) : 0,
-                type: what,
-                at: 'K1',
-              },
-            ]
-          : [],
+        aircraft:
+          what === 'port'
+            ? parked(H)
+            : T
+              ? [
+                  {
+                    modex: top
+                      ? top.modex
+                      : { fa18e: 200, fa18f: 100, ea18g: 500, f35c: 700, e2d: 600, mh60s: 620 }[what],
+                    stars: top ? CAMPAIGN.stars(top.sorties) : 0,
+                    type: what,
+                    at: 'K1',
+                  },
+                ]
+              : [],
         limit: 1e9,
       });
     s.wx = { night: false, sea: 0, squalls: [] };
-    for (const a of s.ac) a.spread = 1;
-    still = { what, S: s, d: T ? (what === 'e2d' ? 46 : 34) : 470, el: T ? 13 : 15 };
-    around = T ? 128 : -128;
-    document.getElementById('cam-name').textContent = T ? T.name : 'THE SHIP';
+    if (what === 'port') s.fleet.n = 0;
+    else for (const a of s.ac) a.spread = 1;
+    still = {
+      what,
+      S: s,
+      d: T ? (what === 'e2d' ? 46 : 34) : 470,
+      el: T ? 13 : 15,
+      of: moor(H),
+      n: (H && H.escorts) || 0,
+    };
+    around = T ? 128 : what === 'port' ? 0 : -128;
+    document.getElementById('cam-name').textContent = T ? T.name : what === 'port' ? 'IN PORT' : 'THE SHIP';
     told = 0;
     dark(false);
   }
@@ -303,14 +332,19 @@ const REEL = (() => {
       still.S.t += SIM.DT;
       owed -= SIM.DT;
     }
-    if (three) {
+    if (three && still.what === 'port') {
+      /* from over the harbor, along the pier and back: the quay and the hills behind her */
+      const u = Math.sin(around * 0.0045);
+      DECK3D.cam(-74 + 24 * u, 8.6 - 1.2 * u, 455 - 75 * u, 160 + 40 * u, 0);
+    } else if (three) {
       const a = still.S.ac[0];
       DECK3D.cam(around, still.el, still.d * (TOUCH.phone && !a ? 1.3 : 1), a ? a.x : 166, a ? a.y : 0);
     }
     draw(still.S, {
       part: owed / SIM.DT,
       bare: true,
-      aside: TOUCH.phone ? beside() : 0.29,
+      aside: TOUCH.phone ? beside() : still.what === 'port' ? 0.25 : 0.29,
+      port: still.what === 'port' ? Math.max(0.5, still.n) : 0,
       group: [],
       foul: [],
       sel: null,
@@ -695,8 +729,17 @@ const MENU = (() => {
     if (drawn !== page) $('menu').querySelector('.side').scrollTop = 0;
     drawn = page;
     LESSONS.start($('menu-body'));
-    REEL.studio(page === 'looks' ? part : null, api.tour.home());
+    room();
+    /* the pages of a ship in port have the port behind them (a telephone's cover it: it is not read there) */
+    const home = ['port', 'commission', 'harden'].includes(page) || (['offer', 'crews'].includes(page) && !api.G.C);
+    REEL.studio(page === 'looks' ? part : home && !TOUCH.phone ? 'port' : null, api.tour.home());
     sign();
+  }
+  /* what the camera says stands beside the slanted panel, or not at all */
+  function room() {
+    const cam = $('menu-cam');
+    cam.classList.remove('no-room');
+    cam.classList.toggle('no-room', cam.offsetWidth < 200);
   }
   /* the ship's own name and number on the menu's deck */
   function sign() {
@@ -850,6 +893,7 @@ const MENU = (() => {
     init(a) {
       api = a;
       $('menu').addEventListener('click', click);
+      window.addEventListener('resize', () => page && room());
       $('menu').addEventListener('change', e => {
         const w = e.target.dataset.write;
         if (!w) return;
