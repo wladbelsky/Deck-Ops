@@ -9,7 +9,7 @@ const SIGNS = (() => {
   const left = s => clockText(Math.max(0, Math.ceil(s)));
   function of(S, a) {
     const K = SIM.K,
-      air = a.state === 'inbound' || a.state === 'final',
+      air = a.state === 'inbound' || a.state === 'final' || a.state === 'hover',
       cat = (a.state === 'hookup' || a.state === 'ready') && !a.order,
       sign = (icon, tone, time, more) => ({
         icon,
@@ -30,6 +30,10 @@ const SIGNS = (() => {
         return sign('lift', a.call ? '' : 'wait', DECK.lifts[a.call] ? String(DECK.lifts[a.call].n) : '');
       return flies && !SIM.fit(a) ? sign('up', 'wait') : sign('');
     }
+    if (a.state === 'spool' || a.state === 'settle')
+      return sign('helo', '', '', {
+        part: clamp(1 - ((a.until - S.t) * SIM.weather(S).work) / (a.state === 'spool' ? K.SPOOL : K.SETTLE), 0, 1),
+      });
     if (SIM.fetching(S, a) > 1) return sign('tug', '', left(SIM.fetching(S, a)));
     if (a.state === 'trapped' && a.dead) return sign('tyre', 'bad', left(a.until - S.t));
     if (cat && a.dead) return sign('engine', 'bad');
@@ -48,6 +52,7 @@ const SIGNS = (() => {
     if (!a.at) return sign('hold', 'wait');
     if (!flies) return sign('');
     if (!SIM.fit(a)) return sign('', '', '', { bars: [a.fuel / K.FULL, a.arm] });
+    if (SIM.heli(a) && /rotor/.test(a.why)) return sign('block', 'wait');
     return a.pilot ? sign('check', 'ok') : sign('', '', '', { pilot: false });
   }
   function serves(S, a, P) {

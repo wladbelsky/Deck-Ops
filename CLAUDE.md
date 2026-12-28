@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, built (waits for the user); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed (waits for the user); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -127,7 +127,7 @@ The first nine are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=24` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=25` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -385,7 +385,7 @@ No local Node: everything runs in the Playwright Docker image.
   the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
   handler or to the rules, and look at the days it names.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; `108`–`111`: a night shift — the ship, a launch, a landing, the pack; `112`–`115`: rain, by day and at night; `116`–`130`: the loading screen, the menu, its pages, a paused shift; `140`–`143`: the panels with everything wrong at once, on three screens and in 3D; `150`–`152`: missions, the map, the end card; `153`–`156`: an attack on the ship; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; `108`–`111`: a night shift — the ship, a launch, a landing, the pack; `112`–`115`: rain, by day and at night; `116`–`130`: the loading screen, the menu, its pages, a paused shift; `140`–`143`: the panels with everything wrong at once, on three screens and in 3D; `150`–`152`: missions, the map, the end card; `153`–`156`: an attack on the ship; `157`–`160`: the other types; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -413,8 +413,39 @@ No local Node: everything runs in the Playwright Docker image.
 - **The page**: the launch list has a column for each mission (red line: urgent; a red sign: it still wants SEAD or an
   escort); with an aircraft chosen the missions it can fly are green, and a click assigns it. The end card says how
   each went. **The map** (M): the coast and the targets are made from the seed (`MISSION.spot`, `threat`, `coast`).
-- Not done: the types do not matter yet (9.2); an escort does nothing by itself; the handler does not move aircraft
+- Not done: an escort does nothing by itself; the handler does not move aircraft
   between missions; the map does not show who waits to land.
+
+## The air wing (9.2, built 2026-12-28)
+- **Types** (`TYPES`): `fa18f` and `ea18g` take the room of the F/A-18E; `e2d` and `mh60s` have rectangles of their own
+  for wings or rotor spread (`open`, `planOpen`); `jet`, `heli`, `bare` (carries no weapons). `mh60` is still the supply
+  helicopter, which is nobody's to order.
+- **Who flies what** (`MISSION.KINDS`: `by` — how well each type does it, `only` — nothing else can; `suits(kind, type)`,
+  `best(kind)`): F/A-18F strikes, CAS, recon (only it); EA-18G SEAD; F/A-18E and F the rest; the wrong jet flies with
+  worse odds ("no EA-18G"), and the list shows such a mission amber instead of green. New kinds: early warning, recon,
+  combat rescue (the helicopter; `csar` is its escort), medevac, fast boats (missed: they fire at the ship).
+- **`SCENARIO.tasks` deals the types**: whoever has a number in the 100s is an F/A-18F, the others get their type with
+  their first mission and keep it (500s: EA-18G); an E-2D (600) goes with launches 1 and 3; two MH-60S (620 on deck at
+  `S128`, 621 below) wait for calls.
+- **An E-2D in the air** (`eyes`): threats are called 80 s earlier, the odds are 8 % better. It is wider than the gap
+  between two catapults: on one it keeps its wings folded until there is room (`unfold`, "wings blocked by 207").
+- **The player's helicopters** (`rotors` in `js/sim.js`): no catapult, no wires, no wind wanted. Always towed. One that is
+  listed, fit and manned takes off **from the spot it stands on** once its rotor touches nobody (`crowded`; "rotor blocked
+  by …"): `spool` 25 s → `airborne`; back at its event's `back`: `hover` → lands on the spot it was told (`a.after`) or
+  finds one (`K.PADS`, `pad`), waits while there is none, `settle` 20 s → `parked`.
+  The point the rules move it by is 3.6 m behind its mast (`TYPES.mh60s.mast`), so that at the deck's edge its tail
+  wheel stands on the deck (the user saw it hang over the sea); the model is drawn that much ahead.
+- 3D: `MODEL`, `STORES` (what hangs under a jet for each load), `own`, `coming`, `leaving` in `js/deck3d.js`. The wing's
+  models are 5.4 MB more to load.
+- Not done: the frame has not been measured with the new models; the E-2D's crew is not seen; helicopters do not go
+  round what flies; a helicopter's guns are not drawn.
+- **Explosions and fires** (the user, the same day: "it looks like a sack, not very striking"; "at night it is as bright
+  as by day and lights nothing"): a puff has a shape torn by a noise and, if it is a flame, cools from white to soot
+  (`fogMake`: `heat`, `rough`, `drag`, `quick`); `burst` in `js/raid.js` is a flash, a ball, a ring, sparks, burning bits
+  with smoke, smaller explosions after it. At night it lights the ship (points), has a glare (`T.glow`) and shines on the
+  water (`shine`: a disc of light, as the sea takes no lamp's light).
+- **A paused game stands still** (the user, the same day): the sea, radars, people and rain go by the game's clock; only
+  the camera moves. A hit on the ship does not pause (it did, and nobody saw the explosion); the warning before it does.
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →
@@ -803,7 +834,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   is far (900 m); everything outside goes darker and shinier, **water stands in the deck's low places** — a mirror
   of the sky and, at night, of every lamp — ringed by the drops near the eye. The deck is soaked in 50 s and dries
   in four minutes. Below the deck it stays dry (by height: the materials are the same). Lamps have wider halos.
-  The rain falls by the page's clock: not faster at 8×, and also while the game is paused. The sea's state
+  The rain falls by the page's clock: not faster at 8×; it hangs in the air while the game is paused. The sea's state
   (`S.wx.sea`) makes the sea higher (`SEA.amp`). `?rain` makes it rain all day, to look at.
   - Not done: no splashes thrown up and no spray behind what moves, no water running off, no wipers; nothing but
     the sky and the lamps is mirrored (no aircraft in the puddles); the ship does not pitch.
@@ -1001,6 +1032,19 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
     - **An aircraft that is shot down is lost for the deployment**; now and then a replacement comes between
       shifts. **The next shift then begins with the new aircraft landing** (the user's idea): they come before the
       first launch — its window moves by that much and the shift is that much longer; nothing else of it changes.
+    - **Every deployment has a name and an aim** (the user, 2026-12-28): "Operation Windbreaker: support the landing of
+      allied troops, in order to …". **Countries are not named, or have names of our own.** There are to be many
+      descriptions — put together from parts by the seed (who asks for help, where, what for, what stands against it,
+      what has to be held or reached) — and **the aim decides what is played**: which missions come more often, and a
+      special one of its own (covering the landing at its hour, an evacuation by helicopters, ships of a convoy to be
+      guarded, …). The list went to the user on
+      2026-12-28 (no answer yet; asked too: by chance, or one of three to choose): Windbreaker (a landing: four aircraft
+      overhead at its hour), Safe Harbor (an evacuation by helicopters), Long Rope (a convoy through a strait), Glass
+      Ceiling (a no-fly zone, relieved in the air), Broken Lantern (air defences: one great night strike), Iron Tide (a
+      fleet: find the flagship), Quiet Bridge (a truce: hardly a strike, always an alert), Warm Hands (after an
+      earthquake: medevac and supplies), Lost Shepherd (a crew to bring home), Last Light (cover a retreat: CAS after
+      CAS). Places of our own: Tarsk Islands, Orlen Strait, Cape Merrow, Sable Coast, Republic of Kelvary; the enemy
+      is "the coastal forces", "the northern fleet".
     **It ends with the transit** (the user's idea, 2026-12-27; 2026-12-28: it belongs at the campaign's end):
     after a long operation (several shifts) the ship leaves for another station and the whole air wing comes
     aboard — every aircraft lands and has to be put somewhere: a puzzle of packing the deck and the hangar
@@ -1009,9 +1053,22 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
 10. **Lessons** — the five lessons, hints from the handler. **With pictures** (the user, 2026-12-27: "now it
     is simply a great deal of text"): the start card's wall of text goes; each rule is shown — a picture or a
     short animation of the board with the thing pointed at — and tried by the player, one at a time.
-11. **Sound** — the deck, the catapult, the wire, the radio; music.
+11. **Sound** — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):
+    - **Real recordings only**: they have liked generated sounds in none of the projects. Generated ones may be there
+      only as a background, and few. The sea's sound can be taken from `../fishy`. Every recording's source and licence
+      is written down (the repository is public, PolyForm Noncommercial: a recording has to allow that).
+    - **Music and voices are made by us, as for the wallpapers, on the PC with the RTX 5080** (the second one).
+    - **Voices**: new ones, alike in manner to those of `../Earth Fleet Task Force` (the user finds them great) but not
+      the same: it should not repeat itself.
+    - **Music**: inspired by the soundtrack of Space Battleship Yamato — its spirit (a full orchestra, brass, a march, a
+      wide and somewhat sad melody), with melodies of our own: nothing quoted or copied.
 12. **More to play** — what stage 9 leaves of helicopters and of more types in the air wing; surge days,
     a second ship with another puzzle (a smaller deck with vertical landings).
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
-14. **The finish** — performance on both PCs, the app (PWA), a telephone, the README and a trailer; then, if wanted,
+    **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
+    a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,
+    drag and pinch on the plan and the map, targets of a finger's size, nothing that only a hover says. **On a telephone
+    landscape only**: held upright it asks to be turned. The old lines "a tablet's layout" (8) and "a telephone" (14) are
+    this. **When: right after stage 9** (the user, 2026-12-28), before the lessons, which have to teach both.
+14. **The finish** — performance on both PCs, the app (PWA), the README and a trailer; then, if wanted,
     a desktop build for a store.

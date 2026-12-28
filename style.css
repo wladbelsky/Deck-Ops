@@ -2470,3 +2470,38 @@ body.menu #map {
   padding-left: 0;
   padding-right: 0;
 }
+/* two flights of one aircraft, one over the other */
+.rows .pair {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.rows .pair li.flight {
+  flex: none;
+}
+.flight.open.poor .for {
+  background: rgba(233, 177, 60, 0.12);
+  color: var(--warn);
+}
+.flight.open.poor .for:hover {
+  background: rgba(233, 177, 60, 0.28);
+}
+#menu .leaf .type,
+#menu .leaf .what {
+  fill: #dbe4ea;
+  stroke: none;
+  font-size: 5.6px;
+  font-weight: 600;
+  text-anchor: start;
+}
+#menu .leaf .what {
+  fill: var(--dim);
+  font-size: 4.4px;
+  font-weight: 400;
+}
+.lesson .rotor {
+  stroke: #dbe4ea;
+  stroke-width: 0.7;
+}

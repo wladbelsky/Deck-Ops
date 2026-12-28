@@ -103,6 +103,12 @@ const SIM = (() => {
     /* the helicopter with supplies: s before it comes that the deck is told; s it waits for its place */
     HELOWARN: 180,
     HELOWAIT: 180,
+    /* the player's own helicopters: s until its rotor is up to speed and it lifts off; until its blades are folded
+       after a landing; how long before it is back it looks for a spot; the spots it looks at */
+    SPOOL: 25,
+    SETTLE: 20,
+    SEEK: 25,
+    PADS: ['S128', 'S98', 'S168', 'K3', 'K2', 'K1', 'B2', 'B6', 'B3', 'B7', 'F56'],
     /* s after an alert launch's time in which it is late but not missed */
     ALERT: 90,
     /* the weather: what rain, night and each step of the sea's state add to the share of landings that miss the
@@ -113,7 +119,7 @@ const SIM = (() => {
   };
   /* kinds of place where an aircraft is fuelled, armed and mended: not on a catapult, an elevator or in the wires */
   const SERVED = { spot: 1, pack: 1, bow: 1, hold: 1 };
-  const AIR = { inbound: 1, final: 1, rollout: 1, trapped: 1 };
+  const AIR = { inbound: 1, hover: 1, final: 1, rollout: 1, trapped: 1 };
   const GONE = { airborne: 1, diverted: 1, stroke: 1, lost: 1 };
   const onDeck = ROUTE.onDeck;
   /* has it flown the launch it is listed for (once it is back aboard it is listed for its next one, or for none) */
@@ -133,6 +139,7 @@ const SIM = (() => {
               ? 'recover'
               : 'stay';
   const fit = a => !a.down && a.fuel >= K.FULL - 1e-6 && a.arm >= 1 - 1e-6;
+  const heli = a => !!TYPES[a.type].heli;
   const kindAt = a => (a.at ? DECK.nodes[a.at].kind : null);
 
   function put(a, place) {
@@ -520,6 +527,36 @@ const SIM = (() => {
     return null;
   }
 
+  /* Whom its wings or its rotor would touch where it stands (x, y, h), spread; those under way are looked at `sec`
+     seconds ahead. null: there is room */
+  function crowded(S, a, P, sec) {
+    const mine = TYPES.foot(a.type, P.x, P.y, P.h, 1, 0.5),
+      p = {};
+    for (const o of S.ac) {
+      if (o === a || !onDeck(o)) continue;
+      if (!o.move) {
+        if (GEOM.touch(mine, TYPES.foot(o.type, o.x, o.y, o.h, o.spread, 0))) return o;
+        continue;
+      }
+      /* (twice a second of its way: one that turns at a corner sweeps round in a moment) */
+      const R = TYPES[a.type].reach + TYPES[o.type].reach;
+      for (let k = 0; k <= Math.min(sec, o.move.t0 + o.move.total - S.t + 1); k += 0.5) {
+        ROUTE.poseAt(o.move, S.t + k - o.move.t0, p);
+        if (Math.hypot(p.x - P.x, p.y - P.y) > R) continue;
+        if (GEOM.touch(mine, TYPES.foot(o.type, p.x, p.y, p.h, 0, 0.3))) return o;
+      }
+    }
+    return null;
+  }
+  /* on a catapult: its wings go out if there is room beside a wide one (two of the usual size never touch) */
+  function unfold(S, a) {
+    a.spread = 1;
+    if (!S.ac.some(o => o.type === 'e2d' && onDeck(o))) return null;
+    const o = crowded(S, a, a, 0);
+    if (o) a.spread = 0;
+    return o;
+  }
+
   function begin(S, a, mv, goal) {
     mv.t0 = S.t;
     mv.to = goal;
@@ -828,6 +865,19 @@ const SIM = (() => {
     if (a.burn) return { ok: false, why: 'on fire' };
     const P = DECK.nodes[to];
     if (to !== 'HANGAR' && (!P || !P.place || P.kind === 'trap')) return { ok: false, why: 'no such spot' };
+    if (heli(a)) {
+      if (P && P.kind === 'cat') return { ok: false, why: 'takes off from where it stands' };
+      if (a.state === 'spool') return { ok: false, why: 'taking off' };
+      if (a.state === 'hover') {
+        /* (below: once it is down) */
+        if (to === 'HANGAR') {
+          a.queue = ['HANGAR'];
+          return { ok: true, later: true };
+        }
+        if (!SERVED[P.kind]) return { ok: false, why: `cannot land on ${P.name}` };
+        a.found = false;
+      }
+    }
     if (opt && opt.then && !(idle(a) && !a.queue.length)) {
       if (a.queue.length >= K.QUEUE) return { ok: false, why: 'the order queue is full' };
       a.queue.push(to);
@@ -1205,7 +1255,8 @@ const SIM = (() => {
     let best = null;
     for (const b of S.ac) {
       if (!b.event || flown(b) || kindAt(b) === 'cat' || !need(b)) continue;
-      if (S.missions && MISSION.wants(S, b) !== a.load) continue;
+      if (S.missions && (MISSION.wants(S, b) !== a.load || MISSION.suits((MISSION.of(S, b) || {}).kind, a.type) < 0.9))
+        continue;
       if (!best || b.event < best.event || (b.event === best.event && need(b) > need(best))) best = b;
     }
     if (!best) return;
@@ -1219,6 +1270,99 @@ const SIM = (() => {
     MISSION.swap(S, a, best);
     for (const ev of S.events) if (ev.tanker === best.id && ev.n >= a.event) ev.tanker = a.id;
     say(S, `Spare ${a.modex} replaces ${best.modex}`, 'ok');
+  }
+
+  /* --- the player's own helicopters (twice a second) --- */
+  function rotors(S) {
+    for (const a of S.ac) {
+      if (!heli(a)) continue;
+      if (a.state === 'parked') spool(S, a);
+      else if (a.state === 'hover') touchDown(S, a);
+    }
+  }
+  /* it takes off where it stands, as soon as it is fit, its time has come and its rotor has room */
+  function spool(S, a) {
+    a.why = '';
+    if (!a.event || flown(a) || a.order || a.below || a.burn || a.down || !fit(a) || !a.pilot || !served(a)) return;
+    const ev = S.events[a.event - 1];
+    if (S.t < ev.open) {
+      a.why = 'waiting for the launch window';
+      return;
+    }
+    const o = crowded(S, a, a, K.SPOOL * 1.8);
+    if (o) {
+      a.why = `rotor blocked by ${o.modex}`;
+      return;
+    }
+    a.state = 'spool';
+    a.spread = 1;
+    a.until = S.t + K.SPOOL / weather(S).work;
+  }
+  function liftOff(S, a) {
+    const ev = S.events[a.event - 1],
+      late = S.t > ev.close;
+    a.state = 'airborne';
+    a.at = null;
+    a.flew = a.event;
+    a.t0 = S.t;
+    if (ev.back !== null) a.rec = ev.n;
+    S.score[late ? 'late' : 'onTime']++;
+    ev.score[late ? 'late' : 'onTime']++;
+    say(S, `${a.modex} took off` + (late ? ' (late)' : ''), 'ok');
+    MISSION.launched(S, a);
+  }
+  /* can a helicopter come down there: a spot that is free, with room for the rotor */
+  function pad(S, a, id) {
+    const P = DECK.nodes[id];
+    return !!P && SERVED[P.kind] === 1 && free(S, id, a) && !crowded(S, a, P, K.SEEK);
+  }
+  /* It is back: it lands on the spot it was promised, else on one it finds itself, and hovers until there is one */
+  function touchDown(S, a) {
+    if (S.t < a.eta - K.SEEK) return;
+    if (a.after && a.found && !pad(S, a, a.after)) a.after = null;
+    if (!a.after) {
+      const n = S.ac.filter(o => o.state === 'inbound' || o.state === 'final').some(o => o.eta - S.t < 150),
+        track = c => S.ac.some(o => (o.move ? o.move.to : o.at) === c || (o.order && o.order.to === c));
+      a.after =
+        K.PADS.find(
+          id =>
+            !(n && DECK.nodes[id].kind === 'pack') &&
+            !(DECK.nodes[id].kind === 'bow' && track(Number(id[1]) <= 4 ? 'C1' : 'C2')) &&
+            pad(S, a, id)
+        ) || null;
+      a.found = !!a.after;
+    }
+    if (S.t < a.eta) return;
+    if (a.after && pad(S, a, a.after)) {
+      put(a, a.after);
+      a.after = null;
+      a.found = false;
+      a.state = 'settle';
+      a.spread = 1;
+      a.until = S.t + K.SETTLE;
+      a.passes = 0;
+      S.score.traps++;
+      recOf(S, a).traps++;
+      say(S, `${a.modex} landed on ${DECK.nodes[a.at].name}`, 'ok');
+      if (flown(a)) a.event = listed(a, a.flew);
+      MISSION.turn(S, a);
+      return;
+    }
+    if (!a.passes) {
+      a.passes = 1;
+      say(
+        S,
+        `${a.modex} cannot land: ${a.after ? DECK.nodes[a.after].name + ' is blocked' : 'no spot has room for its rotor'}`,
+        'bad'
+      );
+    }
+    if (a.fuel < K.BINGO) {
+      a.state = 'diverted';
+      a.after = null;
+      S.score.diverts++;
+      recOf(S, a).diverts++;
+      say(S, `${a.modex} is low on fuel: diverted ashore`, 'bad');
+    }
   }
 
   function advance(S, a) {
@@ -1242,7 +1386,7 @@ const SIM = (() => {
         if (DECK.nodes[to].kind === 'cat') {
           a.state = 'hookup';
           a.until = S.t + K.HOOKUP / weather(S).work;
-          a.spread = 1;
+          unfold(S, a);
         } else {
           a.state = 'parked';
           if (DECK.nodes[to].kind === 'lift') a.until = S.t + K.TUG.off;
@@ -1264,6 +1408,13 @@ const SIM = (() => {
           a.why = !a.event ? 'not on the launch list' : a.pilot ? '' : 'no pilot';
         }
         if (a.why) break;
+        if (!a.spread) {
+          const o = unfold(S, a);
+          if (o) {
+            a.why = `wings blocked by ${o.modex}`;
+            break;
+          }
+        }
         const ev = S.events[a.event - 1];
         if (S.t < ev.open) {
           a.why = ev.hold ? 'on alert' : 'waiting for the launch window';
@@ -1317,6 +1468,19 @@ const SIM = (() => {
         }
         break;
       }
+      case 'spool':
+        if (S.t < a.until) break;
+        liftOff(S, a);
+        break;
+      case 'settle':
+        if (S.t < a.until) break;
+        a.state = 'parked';
+        a.spread = 0;
+        if (a.pilot && !a.event) a.pilot = false;
+        break;
+      case 'hover':
+        a.fuel -= K.BURN * DT;
+        break;
       case 'inbound':
         a.fuel -= K.BURN * DT;
         if (S.marshal) {
@@ -1444,6 +1608,7 @@ const SIM = (() => {
       if (a.order || a.below || a.call) return false;
       if (AIR[a.state] || away(S, a)) return false;
       if (a.state === 'parked' && a.at === 'T') return false;
+      if (a.state === 'spool' || a.state === 'settle') return false;
       if (a.state === 'moving' || a.state === 'hookup' || a.state === 'stroke' || a.state === 'lift') return false;
       if (a.state === 'ready' && a.event) return false;
     }
@@ -1467,7 +1632,7 @@ const SIM = (() => {
   function home(S, a) {
     const so = (a.sorties && a.sorties[a.rec]) || {};
     a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
-    a.arm = 0;
+    a.arm = TYPES[a.type].bare && a.load !== 'guns' ? 1 : 0;
     a.gripe = so.gripe || null;
     a.tyre = !!so.tyre;
     a.hang = !!so.hung;
@@ -1478,7 +1643,7 @@ const SIM = (() => {
     for (const ev of S.events) {
       if (S.t > ev.end)
         for (const a of S.ac) {
-          if (a.event !== ev.n || flown(a) || a.state === 'stroke') continue;
+          if (a.event !== ev.n || flown(a) || a.state === 'stroke' || a.state === 'spool') continue;
           if (ev.hold) {
             a.event = listed(a, ev.n);
             continue;
@@ -1493,8 +1658,18 @@ const SIM = (() => {
         MISSION.closed(S, ev);
       }
       if (ev.back === null || ev.called || S.t < ev.back - K.CALL) continue;
-      const stack = S.ac.filter(a => away(S, a) && a.rec === ev.n);
+      const all = S.ac.filter(a => away(S, a) && a.rec === ev.n),
+        stack = all.filter(a => !heli(a));
       ev.called = true;
+      /* (helicopters do not wait for the wires) */
+      for (const a of all) {
+        if (!heli(a)) continue;
+        home(S, a);
+        a.eta = ev.back;
+        a.state = 'hover';
+        recOf(S, a).size++;
+        say(S, `${a.modex} is returning, lands at ${clockText(a.eta)}`, 'warn');
+      }
       if (!stack.length) continue;
       for (const a of stack) home(S, a);
       stack.sort((a, b) => (a.id === ev.tanker) - (b.id === ev.tanker) || a.fuel - b.fuel || a.id - b.id);
@@ -1811,6 +1986,7 @@ const SIM = (() => {
       MISSION.step(S);
       airPlan(S);
       manUp(S);
+      rotors(S);
       queued(S);
       const waiting = S.ac
         .filter(a => a.order && !a.order.hold && a.state !== 'moving' && a.state !== 'lift')
@@ -1834,7 +2010,12 @@ const SIM = (() => {
   function reach(S, id) {
     const a = S.ac[id],
       res = {};
-    if (!a || GONE[a.state] || a.state === 'lift' || a.helo || a.burn) return res;
+    if (!a || GONE[a.state] || a.state === 'lift' || a.state === 'spool' || a.helo || a.burn) return res;
+    if (a.state === 'hover') {
+      for (const P of DECK.places) if (pad(S, a, P.id)) res[P.id] = { ok: true, later: true };
+      res.HANGAR = { ok: room(S) };
+      return res;
+    }
     if (a.state === 'hangar') {
       for (const P of DECK.places) {
         if (P.kind === 'trap') continue;
@@ -1848,7 +2029,7 @@ const SIM = (() => {
       places = () => {
         const seen = later ? null : ROUTE.search(S, a);
         for (const P of DECK.places) {
-          if (P.kind === 'trap' || P.id === a.at) continue;
+          if (P.kind === 'trap' || P.id === a.at || (heli(a) && P.kind === 'cat')) continue;
           const isFree = free(S, P.id, a);
           if (!isFree && P.kind !== 'cat') continue;
           if (!seen) res[P.id] = { ok: true, later: true };
@@ -1866,7 +2047,7 @@ const SIM = (() => {
      who stands in it. 'HANGAR': the way to the elevator it would take (`lift`). */
   function preview(S, id, to) {
     const a = S.ac[id];
-    if (!a || GONE[a.state] || a.state === 'lift') return null;
+    if (!a || GONE[a.state] || a.state === 'lift' || a.state === 'hover' || a.state === 'spool') return null;
     let lift = null;
     if (a.state === 'hangar') {
       if (to === 'HANGAR' || !DECK.nodes[to]) return null;
@@ -1916,7 +2097,7 @@ const SIM = (() => {
       return { ok: free(S, lift, a) && !S.lift[lift].down, safe: true, to: lift };
     }
     if (a.state !== 'parked' && a.state !== 'hookup' && a.state !== 'ready') return { ok: false };
-    if (a.helo || a.burn) return { ok: false };
+    if (a.helo || a.burn || (heli(a) && DECK.cats[to])) return { ok: false };
     if (to === 'HANGAR') {
       if (!room(S) || a.hung > 0) return { ok: false };
       if (kindAt(a) === 'lift' && !S.lift[a.at].down)
@@ -1970,6 +2151,9 @@ const SIM = (() => {
     say,
     ignite,
     dismiss,
+    heli,
+    /* has a helicopter room to land or take off there */
+    pad,
     /* who fouls the landing area for a landing that would be decided now */
     foul: S => fouling(S, null),
     /* the next aircraft due at the ramp, or null */

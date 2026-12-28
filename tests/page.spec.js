@@ -1061,3 +1061,39 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
   expect(await page.evaluate(() => __t.G.S.score.hits)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('paused, nothing moves in 3D: the sea stands still, and goes on with the game', async ({ page }) => {
+  test.setTimeout(2 * 60 * 1000);
+  await page.setViewportSize({ width: 700, height: 450 });
+  const errors = await open(page, 'noloop&seed=1&hard=0&gl=webgl2&missions=1');
+  await page.click('#card-go');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    /* (the tests' own page has a sea that never moves: here it goes as it does in the game) */
+    const start = DECK3D.start;
+    DECK3D.start = (c, o) => start(c, { ...o, still: false });
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  const [was, still, on] = await page.evaluate(async () => {
+    let n = 0;
+    const step = SEA.step;
+    SEA.step = dt => ((n += dt), step.call(SEA, dt));
+    const at = [];
+    __t.render();
+    at.push(n);
+    /* (frames go by, the game's clock does not) */
+    for (let i = 0; i < 3; i++) {
+      await new Promise(r => setTimeout(r, 60));
+      __t.render();
+    }
+    at.push(n);
+    SIM.tick(__t.G.S);
+    __t.render();
+    at.push(n);
+    return at;
+  });
+  expect(still).toBe(was);
+  expect(on).toBeGreaterThan(still);
+  expect(errors).toEqual([]);
+});

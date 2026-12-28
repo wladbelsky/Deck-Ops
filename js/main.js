@@ -54,7 +54,9 @@ const GAME = (() => {
     foul: [],
     landing: false,
     hints: null,
+    /* s: for what blinks; for what moves by itself, and stops with the game */
     clock: 0,
+    run: 0,
     part: 1,
     below: false,
   };
@@ -62,7 +64,8 @@ const GAME = (() => {
     canvas,
     canvas3,
     crunches = 0,
-    alarms = 0;
+    alarms = 0,
+    hits = 0;
 
   function deal(seed) {
     let sc = SCENARIO[KIND](seed, G.events, G.hard);
@@ -81,7 +84,7 @@ const GAME = (() => {
     G.par = null;
     /* (did the player give an order: only then is the handler's score something to compare with) */
     G.played = false;
-    alarms = 0;
+    alarms = hits = 0;
     G.paused = true;
     G.sel = G.hover = null;
     G.group = [];
@@ -115,7 +118,7 @@ const GAME = (() => {
 
   function render() {
     const S = G.S;
-    const gone = id => ['airborne', 'diverted', 'stroke'].includes(S.ac[id].state);
+    const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
     if (G.group.some(gone)) G.group = G.group.filter(id => !gone(id));
     if (G.sel !== null && gone(G.sel)) G.sel = G.group.length ? G.group[G.group.length - 1] : null;
     /* a collision stops the clock: look at what has happened */
@@ -133,6 +136,11 @@ const GAME = (() => {
       const said = S.log.filter(l => l.tone === 'bad').pop();
       G.paused = true;
       UI.flash(said ? said.text.split(':')[0] : 'Incident');
+    }
+    /* (a hit does not: it is to be seen) */
+    if (S.score.hits > hits) {
+      hits = S.score.hits;
+      UI.flash('Ship hit');
     }
     if (S.over && !G.card) {
       G.card = 'end';
@@ -610,7 +618,17 @@ const GAME = (() => {
     if (G.three && !three) return;
     REEL.frame(dt, three, (S, v) => {
       if (three) DECK3D.draw(S, v);
-      else BOARD.draw(S, { ...V, ...v, reach: null, preview: null, next: null, landing: false, hints: null });
+      else
+        BOARD.draw(S, {
+          ...V,
+          run: performance.now() / 1000,
+          ...v,
+          reach: null,
+          preview: null,
+          next: null,
+          landing: false,
+          hints: null,
+        });
       /* (the first frame has every shader made: the loading screen stays until it is seen) */
       if (LOADING.on) LOADING.hide();
     });
@@ -648,6 +666,7 @@ const GAME = (() => {
           if (G.S.score.crunches > crunches || G.S.alarm > alarms) owed = 0;
         }
         G.part = owed / SIM.DT;
+        V.run += dt;
       }
       if (MENU.main) behind(dt);
       else {

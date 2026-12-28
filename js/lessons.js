@@ -310,6 +310,50 @@ const LESSONS = (() => {
       },
     },
     {
+      name: 'Aircraft types',
+      says: [
+        'Each type has its own missions. Helicopters need no catapult: they take off and land where the rotor has room.',
+      ],
+      draw: () => {
+        const plan = (type, open) => {
+            const o = TYPES.outline(type, open);
+            let d = '';
+            for (let i = 0; i < o.length; i += 2) d += (i ? 'L' : 'M') + o[i].toFixed(1) + ' ' + o[i + 1].toFixed(1);
+            return d + 'Z';
+          },
+          one = (x, y, type, cls, name, what, more) => {
+            const r = TYPES[type].span / 2 + 3;
+            return (
+              at(x, y, `<path class="j ${cls}" d="${plan(type, true)}" transform="rotate(-90)"/>${more || ''}`) +
+              `<text class="type" x="${x + r}" y="${y - 0.5}">${name}</text><text class="what" x="${x + r}" y="${y + 6}">${what}</text>`
+            );
+          };
+        return svg(
+          one(11, 20, 'fa18e', 'launch', 'F/A-18E', 'Intercept, patrol') +
+            one(67, 20, 'fa18f', 'launch', 'F/A-18F', 'Strike, recon') +
+            one(120, 20, 'ea18g', 'launch', 'EA-18G', 'SEAD') +
+            one(
+              22,
+              56,
+              'e2d',
+              'recover',
+              'E-2D',
+              'Early warning',
+              `<g>${fade(3, [0, 0.8, 0], [0, 0.4, 1])}<circle class="ring" r="14.5"/></g>`
+            ) +
+            one(
+              93,
+              56,
+              'mh60s',
+              'recover',
+              'MH-60S',
+              'Rescue, medevac, boats',
+              `<g>${spin(1.2, [0, 360], [0, 1])}<path class="rotor" d="M-8.2 0H8.2M0 -8.2V8.2"/></g>`
+            )
+        );
+      },
+    },
+    {
       name: 'Incidents',
       says: ['Active incidents are listed at the top left. What to do in each case:'],
       draw: () =>

@@ -4,7 +4,7 @@
    rest is the browser's own store (`localStorage`), and does without it where there is none.
    RULES goes up whenever a state of the older rules would not play on: such a shift is dropped. */
 const SAVE = (() => {
-  const RULES = 2,
+  const RULES = 3,
     KEY = 'deckops.shift';
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),

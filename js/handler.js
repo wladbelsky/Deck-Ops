@@ -20,6 +20,8 @@ const HANDLER = (() => {
   const BOW = ['B4', 'B8', 'B3', 'B7', 'B2', 'B6', 'B1', 'B5'],
     SIDE = ['S221', 'S210', 'F66', 'S200', 'S168', 'S128', 'S98', 'F87', 'F77', 'F56', 'F45'],
     UP = ['S200', 'S168', 'S128', 'S210'],
+    /* where a helicopter has room for its rotor */
+    PADS = ['S128', 'S98', 'S168', 'B2', 'B6', 'F56', 'K3', 'K2'],
     AGAIN = ['S210', 'S221', 'S200', 'S168', 'S128', 'B1', 'B5'];
 
   function think(S, log) {
@@ -82,9 +84,11 @@ const HANDLER = (() => {
     const idle = a => a.state === 'parked' && !a.order && !a.below;
     /* a listed aircraft that will not make it: down for the hangar, or still not fit a minute into its window */
     const flown = SIM.flown,
+      heli = SIM.heli,
       needSpare = S.ac.some(
         a =>
           a.event &&
+          !heli(a) &&
           !flown(a) &&
           ((a.down && a.down.kind === 'major') ||
             (a.event === S.plan.n && S.t > S.plan.open + 60 && !SIM.fit(a) && a.state !== 'ready'))
@@ -101,7 +105,8 @@ const HANDLER = (() => {
       byRank = S.missions ? S.ac.slice().sort((a, b) => rank(a) - rank(b) || a.id - b.id) : S.ac;
     /* it is to go now: listed for the launch the deck works for, for an alert, or for a launch whose window has
        opened and that it can still make late (it would not start, and has been mended) */
-    const due = a => a.event && !flown(a) && (a.event === S.plan.n || alert(a) || S.t > S.events[a.event - 1].open);
+    const due = a =>
+      a.event && !heli(a) && !flown(a) && (a.event === S.plan.n || alert(a) || S.t > S.events[a.event - 1].open);
     /* not wanted on deck: it does not fly again, or it needs the hangar */
     const below = a => !flies(a) || (a.down && a.down.kind === 'major');
     /* no landing in the next minutes: the way to the port catapult runs along the landing area's edge, and the waist
@@ -127,6 +132,7 @@ const HANDLER = (() => {
         going = S.ac.some(
           a =>
             a.event &&
+            !heli(a) &&
             !flown(a) &&
             S.t >= S.events[a.event - 1].open - 70 &&
             (a.state === 'hookup' ||
@@ -201,7 +207,7 @@ const HANDLER = (() => {
     }
     if (waits || fouled('C1') || fouled('C2'))
       for (const a of S.ac) {
-        if (!idle(a) || !a.at || a.helo || a.burn) continue;
+        if (!idle(a) || !a.at || a.helo || a.burn || heli(a)) continue;
         const kind = DECK.nodes[a.at].kind,
           ahead = kind === 'bow' && fouled(Number(a.at[1]) <= 4 ? 'C1' : 'C2');
         /* one that is itself to go keeps its place in the queue — unless it stands in the way of one that is ready */
@@ -218,6 +224,18 @@ const HANDLER = (() => {
     for (const a of byRank) {
       if (!idle(a) || !a.at || a.helo || a.burn || a.hung > 0) continue;
       const P = DECK.nodes[a.at];
+      if (heli(a)) {
+        /* it flies from where its rotor has room, and else keeps to the edge, out of the way */
+        if (a.down && a.down.kind === 'major') go(a, 'HANGAR');
+        else if (a.event && a.pilot && SIM.fit(a) ? /rotor/.test(a.why) || P.kind === 'lift' : P.kind !== 'spot')
+          firstSafe(
+            a,
+            PADS.filter(p => SIM.pad(S, a, p))
+          ) ||
+            (P.kind !== 'spot' && !a.event && go(a, 'HANGAR'));
+        else if (a.event && !SIM.served(a)) firstSafe(a, PADS);
+        continue;
+      }
       if (alert(a) && SIM.fit(a) && a.pilot) {
         /* an alert launch goes before all else: in the middle of a recovery by the starboard bow catapult, which
            is reached along the street, clear of the landing area */

@@ -23,10 +23,14 @@ const RAID = (() => {
   const TR = { max: 420, v: 950, life: 1.5, long: 26, wide: 0.16, rate: 55, open: 1500 };
   /* how long her own missile takes to its target, s */
   const SAM = 5.5;
-  const FIRE = { life: 1, hex: 0xff8a2a, a: 0.95, glow: 1 },
-    WHITE = { life: 0.5, hex: 0xfff1c8, a: 1, glow: 1 },
-    SMOKE = { life: 5, hex: 0x1d1c1c, a: 0.6 },
-    TRAIL = { life: 2.2, hex: 0xe4e6e8, a: 0.4 };
+  const FIRE = { life: 1, hex: 0x1c1a19, a: 1, heat: 0.8, rough: 1 },
+    WHITE = { life: 0.5, hex: 0xfff1c8, a: 1, glow: 1, quick: 1 },
+    /* an explosion: its ball, the soot it leaves, the ring it drives over the deck and the water */
+    BALL = { life: 1, hex: 0x1c1a19, a: 1, heat: 1, rough: 1, drag: 3.2, quick: 1 },
+    SOOT = { life: 7, hex: 0x4a443f, a: 0.6, rough: 1, drag: 1.1 },
+    RING = { life: 1, hex: 0xd9dcdd, a: 0.4, rough: 0.8, drag: 3.5, quick: 1 },
+    SMOKE = { life: 5, hex: 0x3f3b38, a: 0.5, rough: 1 },
+    TRAIL = { life: 2.2, hex: 0xe4e6e8, a: 0.45, rough: 0.6 };
   let mesh = null,
     pos = null,
     col = null,
@@ -37,7 +41,11 @@ const RAID = (() => {
     /* which of its shots have had their end drawn, and where a missile of hers was last */
     seen = {};
   const rounds = [],
-    embers = [];
+    embers = [],
+    /* what is thrown out burning, with its smoke; explosions still to come; the light of those there are */
+    bits = [],
+    later = [],
+    lights = [];
 
   function make(scene, missile) {
     tpl = missile;
@@ -64,6 +72,26 @@ const RAID = (() => {
     mesh.renderOrder = 5;
     mesh.visible = false;
     scene.add(mesh);
+    const S3 = THREE.TSL,
+      w = new THREE.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      }),
+      d = S3.uv().sub(0.5).length().mul(2).oneMinus().clamp(0, 1),
+      /* (broken by the waves) */
+      n = S3.texture(SEA.T.soft, S3.uv().mul(7))
+        .r.mul(S3.texture(SEA.T.soft, S3.uv().mul(23)).g)
+        .mul(3.2);
+    sheen.k = S3.uniform(0);
+    w.colorNode = S3.vec3(1, 0.42, 0.13);
+    w.opacityNode = d.mul(d).mul(d).mul(n).mul(sheen.k).min(0.9);
+    sheen.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), w);
+    sheen.mesh.rotation.x = -Math.PI / 2;
+    sheen.mesh.renderOrder = 1;
+    sheen.mesh.visible = false;
+    scene.add(sheen.mesh);
   }
   /* the i-th body there is: a missile out of the weapons' file */
   function body(i) {
@@ -82,51 +110,118 @@ const RAID = (() => {
     b.position.set(x, y, z);
     b.rotation.set(0, -h, pitch || 0);
   }
-  /* a burst of fire and smoke, r m across */
-  function burst(T, x, y, z, r, many) {
-    for (let i = 0; i < many; i++) {
-      const a = T.rnd() * TAU,
-        v = r * (0.4 + T.rnd());
-      WHITE.life = 0.25 + 0.3 * T.rnd();
-      FIRE.life = 0.5 + 0.9 * T.rnd();
-      T.puff(
+  /* An explosion, r m across: a flash, a ball of fire that cools to soot and rises, a ring driven outwards (`low`:
+     there is something under it), sparks, and bits that fly off burning with their smoke behind them. */
+  function burst(T, x, y, z, r, low) {
+    const R = T.rnd,
+      round = () => R() * TAU;
+    WHITE.life = 0.16;
+    T.puff(x, y + r * 0.2, z, 0, 0, 0, r * 1.5, r * 5, WHITE);
+    lights.push({ x, y: y + r, z, r, t: 0 });
+    for (let i = 0; i < 34; i++) {
+      const a = round(),
+        up = (low ? 0.1 : -0.8) + R() * (low ? 1.1 : 1.8),
+        v = r * (1.2 + 3.4 * R()),
+        c = Math.sqrt(Math.max(0.05, 1 - Math.min(1, up * up)));
+      BALL.life = 0.7 + 1.1 * R();
+      BALL.heat = 0.8 + 0.2 * R();
+      T.puff(x, y, z, Math.cos(a) * c * v, up * v + 2, Math.sin(a) * c * v, r * (0.18 + 0.2 * R()), r * 0.8, BALL);
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = round(),
+        v = r * (0.4 + 0.9 * R());
+      SOOT.life = 4 + 5 * R();
+      T.puff(x, y + r * 0.3 * R(), z, Math.cos(a) * v - 4, 3 + r * 0.7 * R(), Math.sin(a) * v, r * 0.35, r * 0.3, SOOT);
+    }
+    if (low)
+      for (let i = 0; i < 30; i++) {
+        const a = (TAU * (i + R())) / 30,
+          v = r * (5 + R());
+        RING.life = 0.7 + 0.5 * R();
+        T.puff(x, y - r * 0.1, z, Math.cos(a) * v, 0.6, Math.sin(a) * v, r * 0.16, r * 0.5, RING);
+      }
+    for (let i = 0; i < 26 && rounds.length < TR.max; i++) {
+      const a = round(),
+        u = r * (3 + 6 * R());
+      rounds.push({
         x,
         y,
         z,
-        Math.cos(a) * v,
-        v * T.rnd(),
-        Math.sin(a) * v,
-        r * (0.16 + 0.3 * T.rnd()),
-        r * 0.9,
-        i % 3 ? FIRE : WHITE
-      );
-      if (i % 3 === 0 && rounds.length < TR.max) {
-        /* bits that fly off burning */
-        const u = r * (3 + 5 * T.rnd());
-        rounds.push({
-          x,
-          y,
-          z,
-          vx: Math.cos(a) * u,
-          vy: u * (0.3 + 0.9 * T.rnd()),
-          vz: Math.sin(a) * u,
-          t: 0,
-          tail: 0.09,
-          life: 1 + 1.4 * T.rnd(),
-        });
+        vx: Math.cos(a) * u,
+        vy: u * (0.2 + R()),
+        vz: Math.sin(a) * u,
+        t: 0,
+        tail: 0.07,
+        life: 0.8 + 1.4 * R(),
+      });
+    }
+    for (let i = 0; i < Math.round(r * 0.8); i++) {
+      const a = round(),
+        u = r * (1.4 + 2 * R());
+      bits.push({
+        x,
+        y,
+        z,
+        vx: Math.cos(a) * u,
+        vy: u * (0.7 + 0.8 * R()),
+        vz: Math.sin(a) * u,
+        t: 0,
+        life: 2 + 1.5 * R(),
+      });
+    }
+  }
+  /* The light a fire throws on the water at night (the sea's own material takes none but the moon's): one soft disc,
+     where the strongest fire is. */
+  const sheen = { mesh: null, k: null, best: 0 };
+  function shine(x, z, r, k) {
+    if (k * r <= sheen.best) return;
+    sheen.best = k * r;
+    sheen.mesh.position.set(x, -18.6, z);
+    sheen.mesh.scale.set(r, r, 1);
+    sheen.k.value = k;
+  }
+  /* what explosions have left in the air */
+  function after(T, now, dt) {
+    for (let i = later.length - 1; i >= 0; i--) {
+      const q = later[i];
+      if (now < q.at && now > q.at - 5) continue;
+      if (now < q.at + 1 && now >= q.at) burst(T, q.x, q.y, q.z, q.r, q.low);
+      later.splice(i, 1);
+    }
+    for (let i = lights.length - 1; i >= 0; i--) {
+      const q = lights[i];
+      q.t += dt;
+      if (q.t > 2.4) {
+        lights.splice(i, 1);
+        continue;
       }
-      if (i % 2)
-        T.puff(
-          x,
-          y + r * 0.3,
-          z,
-          Math.cos(a) * v * 0.4 - 6,
-          3 + 4 * T.rnd(),
-          Math.sin(a) * v * 0.4,
-          r * 0.5,
-          r * 0.55,
-          SMOKE
-        );
+      const f = Math.exp(-q.t * 2.4);
+      T.point(q.x, q.y + 4, q.z, 0xffa055, 1300 * q.r * q.r * f, 45 * q.r);
+      T.glow(q.x, q.y, q.z, 11 * q.r, 0xffa050, 1.5 * f);
+      shine(q.x, q.z, 16 * q.r, 1.1 * f);
+    }
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const q = bits[i];
+      q.t += dt;
+      if (q.t > q.life || q.y < -19) {
+        bits.splice(i, 1);
+        continue;
+      }
+      /* (its way since the last frame is filled, however long that was) */
+      const n = Math.min(8, Math.ceil(dt * 40));
+      for (let k = 0; k < n; k++) {
+        const h = dt / n;
+        q.x += q.vx * h;
+        q.y += q.vy * h;
+        q.z += q.vz * h;
+        q.vy -= 9.8 * h;
+        if (T.rnd() < 0.75) {
+          SOOT.life = 1 + 1.4 * T.rnd();
+          T.puff(q.x, q.y, q.z, T.rnd() - 0.5, 0.5, T.rnd() - 0.5, 0.35, 0.8, SOOT);
+        }
+      }
+      FIRE.life = 0.22;
+      T.puff(q.x, q.y, q.z, 0, 0, 0, 0.8, 0.4, FIRE);
     }
   }
 
@@ -196,15 +291,25 @@ const RAID = (() => {
           if (now - s.t < 1.5) {
             const e = MISSION.missile(R, i, s.t - 0.01);
             if (e && s.hit) {
-              burst(T, e.x, e.y + 2, e.z, 9, 46);
+              burst(T, e.x, e.y + 3, e.z, 10, true);
+              /* what it has set off: smaller ones a moment later */
+              for (let k = 0; k < 3; k++)
+                later.push({
+                  at: now + 0.25 + 0.4 * k + 0.3 * T.rnd(),
+                  x: e.x + 16 * (T.rnd() - 0.5),
+                  y: e.y + 2 + 4 * T.rnd(),
+                  z: e.z + 5 * (T.rnd() - 0.5),
+                  r: 4 + 3 * T.rnd(),
+                  low: false,
+                });
               T.shake(1);
-              embers.push({ x: e.x, y: e.y, z: e.z, r: 2.2, until: now + 26 });
+              embers.push({ x: e.x, y: e.y, z: e.z, r: 2.6, until: now + 26 });
               const at = place(S, s);
               if (at) {
-                burst(T, at.x, 1, at.z, 4, 16);
+                later.push({ at: now + 0.15, x: at.x, y: 1.5, z: at.z, r: 4.5, low: true });
                 embers.push({ x: at.x, y: 0.5, z: at.z, r: 1.3, until: now + 14 });
               }
-            } else if (e) burst(T, e.x, e.y + 3, e.z, 6, 26);
+            } else if (e) burst(T, e.x, e.y + 3, e.z, 6.5, false);
           }
         }
       });
@@ -265,6 +370,15 @@ const RAID = (() => {
           T.puff(e.x, e.y + e.r, e.z, -6 - 3 * T.rnd(), 3.5 + 2 * T.rnd(), T.rnd() - 0.5, e.r * 0.9, 2.2, SMOKE);
         }
       }
+    sheen.best = 0;
+    for (const e of embers) {
+      const f = 1 + 0.25 * Math.sin(now * 19 + e.x) + 0.15 * Math.sin(now * 37);
+      T.point(e.x, e.y + 6, e.z, 0xff7a24, 1500 * e.r * f, 60 * e.r);
+      T.glow(e.x, e.y + 2, e.z, 11 * e.r, 0xff7020, 0.45 * f);
+      shine(e.x, e.z, 32 * e.r, 0.4 * f);
+    }
+    after(T, now, dt);
+    sheen.mesh.visible = T.night() && sheen.best > 0;
     trace(dt, T.eye);
   }
   const side = (R, list) => list.find(p => p[2] * R.side > 0) || list[0];
@@ -330,7 +444,7 @@ const RAID = (() => {
     count: () => ({ rounds: rounds.length, embers: embers.length, bodies: bodies.filter(b => b.visible).length }),
     /* another day: nothing of the last one flies on */
     clear() {
-      rounds.length = embers.length = 0;
+      rounds.length = embers.length = bits.length = later.length = lights.length = 0;
       raid = null;
       for (const b of bodies) b.visible = false;
     },

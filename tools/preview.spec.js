@@ -650,3 +650,37 @@ for (const [name, night, cam, s] of [
     );
     await page.screenshot({ path: out(name), timeout: 60000 });
   });
+
+/* the other types (stage 9.2): the wing on deck, an E-2D on a catapult, a helicopter that starts its rotor */
+for (const [name, query, until, type] of [
+  ['157-types-deck', 'seed=3&hard=2', 'S.t > 20', ''],
+  ['158-types-e2d', 'seed=3&hard=2', "S.ac.some(a => a.type === 'e2d' && a.state === 'ready' && a.spread)", 'e2d'],
+  ['159-types-helicopter', 'seed=3&hard=1', "S.ac.some(a => SIM.heli(a) && a.state === 'spool')", 'mh60s'],
+])
+  test(`the air wing: ${name}`, async ({ page }) => {
+    test.setTimeout(3 * 60 * 1000);
+    await missions(page, query + '&gl=webgl2', 1);
+    await page.evaluate(
+      ([until, type]) => {
+        const S = __t.G.S,
+          done = new Function('S', 'return ' + until);
+        S.wx = { night: false, sea: 0, squalls: [] };
+        for (let i = 0; !S.over && !done(S); i++) {
+          if (i % 5 === 0) HANDLER.play(S);
+          SIM.tick(S);
+        }
+        __t.G.paused = false;
+        const a = type && S.ac.find(a => a.type === type && ['ready', 'spool'].includes(a.state));
+        window.CAM = a ? [-60, 18, 46, a.x, a.y] : [-125, 26, 150, 140, 5];
+      },
+      [until, type]
+    );
+    await page.evaluate(() => __t.view(true));
+    await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+    await page.waitForTimeout(3200);
+    await page.evaluate(() => {
+      DECK3D.cam(...window.CAM);
+      __t.render();
+    });
+    await page.screenshot({ path: out(name), timeout: 60000 });
+  });

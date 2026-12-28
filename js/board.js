@@ -124,7 +124,10 @@ const BOARD = (() => {
     out.left = left;
     return out;
   }
-  const shown = (S, a) => (a.state === 'inbound' || a.state === 'final') && a.eta - S.t < 78;
+  const shown = (S, a) =>
+    a.state === 'hover'
+      ? !!a.after && a.eta - S.t < 25
+      : (a.state === 'inbound' || a.state === 'final') && a.eta - S.t < 78;
   /* where an aircraft is drawn: on deck, on the approach, in its bay; null: nowhere */
   function pose(S, a, out) {
     if (a.state === 'hangar') {
@@ -132,6 +135,15 @@ const BOARD = (() => {
       out.y = HANGAR.y;
       out.h = -Math.PI / 2;
       out.spread = 0;
+      return out;
+    }
+    if (shown(S, a) && a.state === 'hover') {
+      /* over the spot it is to land on */
+      const P = DECK.nodes[a.after];
+      out.x = P.x;
+      out.y = P.y;
+      out.h = P.h;
+      out.spread = 1;
       return out;
     }
     if (shown(S, a)) {
@@ -475,10 +487,13 @@ const BOARD = (() => {
       /* by the fire: it blinks until it is taken away */
       const scorch = !!S.fire && !a.burn && !air && a.state !== 'hangar' && SIM.nearFire(S, a) && blink,
         red = foul || hot || a.down || a.hung > 0 || scorch;
-      if (a.helo) {
-        /* the rotor turns while it is on deck: that is the room it takes */
+      if (a.helo || (SIM.heli(a) && at.spread)) {
+        /* the rotor turns: that is the room it takes */
+        const off = TYPES[a.type].mast || 0,
+          mx = at.x + off * Math.cos(at.h),
+          my = at.y + off * Math.sin(at.h);
         g.beginPath();
-        g.arc(sx(at.x), sy(at.y), TYPES.mh60.rotor * k, 0, TAU);
+        g.arc(sx(mx), sy(my), TYPES.mh60.rotor * k, 0, TAU);
         g.fillStyle = 'rgba(211,218,225,0.10)';
         g.fill();
         g.setLineDash([3, 3]);
@@ -487,8 +502,8 @@ const BOARD = (() => {
         g.stroke();
         g.setLineDash([]);
         for (let i = 0; i < 4; i++) {
-          const b = V.clock * 5 + (i * Math.PI) / 2;
-          path([at.x, at.y, at.x + Math.cos(b) * TYPES.mh60.rotor, at.y + Math.sin(b) * TYPES.mh60.rotor], true);
+          const b = V.run * 5 + (i * Math.PI) / 2;
+          path([mx, my, mx + Math.cos(b) * TYPES.mh60.rotor, my + Math.sin(b) * TYPES.mh60.rotor], true);
           g.strokeStyle = 'rgba(211,218,225,0.55)';
           g.stroke();
         }
@@ -728,7 +743,7 @@ const BOARD = (() => {
     g.beginPath();
     for (let i = 0; i < 150; i++) {
       const u = (i * 0.6180339887) % 1,
-        v = (i * 0.7548776662 + V.clock * (0.9 + (i % 5) * 0.09)) % 1,
+        v = (i * 0.7548776662 + V.run * (0.9 + (i % 5) * 0.09)) % 1,
         x = u * (W + 80) - 20 - v * 46,
         y = v * (H + 40) - 20;
       g.moveTo(x, y);

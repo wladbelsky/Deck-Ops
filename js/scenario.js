@@ -208,81 +208,97 @@ const SCENARIO = {
       r = n => Math.floor(chance(o) * n),
       E = sc.events.length,
       /* a launch's five that are not its tanker: [kind, how many, { sam, cap }] — support goes with the target
-         that follows it */
+         that follows it; `sam`, `cap`: what is over the target */
       WAYS = [
+        ['patrol 2, strike 3', 'recon 1, strike 3, patrol 1'],
+        ['patrol 2, strike 3', 'escort 1, strike 3 cap, patrol 1', 'recon 1, strike 3, patrol 1'],
         [
-          [
-            ['patrol', 2],
-            ['strike', 3],
-          ],
+          'sead 1, strike 3 sam, patrol 1',
+          'escort 1, antiship 3 cap, patrol 1',
+          'sead 2, strike 3 sam',
+          'recon 1, sead 1, strike 3 sam',
         ],
         [
-          [
-            ['patrol', 2],
-            ['strike', 3],
-          ],
-          [
-            ['escort', 1],
-            ['strike', 3, { cap: true }],
-            ['patrol', 1],
-          ],
+          'sead 1, escort 1, strike 3 sam cap',
+          'sead 2, antiship 3 sam',
+          'escort 2, antiship 3 cap',
+          'recon 1, sead 1, strike 3 sam',
         ],
-        [
-          [
-            ['sead', 1],
-            ['strike', 3, { sam: true }],
-            ['patrol', 1],
-          ],
-          [
-            ['escort', 1],
-            ['antiship', 3, { cap: true }],
-            ['patrol', 1],
-          ],
-          [
-            ['sead', 2],
-            ['strike', 3, { sam: true }],
-          ],
-        ],
-        [
-          [
-            ['sead', 1],
-            ['escort', 1],
-            ['strike', 3, { sam: true, cap: true }],
-          ],
-          [
-            ['sead', 2],
-            ['antiship', 3, { sam: true }],
-          ],
-          [
-            ['escort', 2],
-            ['antiship', 3, { cap: true }],
-          ],
-        ],
-      ][hard];
+      ][hard].map(w =>
+        w.split(', ').map(x => {
+          const [kind, n, ...more] = x.split(' ');
+          return [kind, Number(n), { sam: more.includes('sam'), cap: more.includes('cap') }];
+        })
+      );
     sc.missions = [];
+    /* The air wing: whoever stands by from the start is an F/A-18F squadron's (its numbers begin with 1); the rest
+       get their type with their first mission — the two-seaters the strikes, the EA-18G the air defences — and keep
+       it. An aircraft that has its type goes where it does best. */
+    const wing = sc.aircraft,
+      used = new Set(wing.map(d => d.modex)),
+      retype = (d, type) => {
+        d.type = type;
+        const base = { fa18f: 100, ea18g: 500 }[type];
+        if (base === undefined || Math.floor(d.modex / 100) * 100 === base) return;
+        let k = base;
+        while (used.has(k)) k++;
+        used.add(k);
+        d.modex = k;
+      },
+      count1 = type => wing.filter(d => d.type === type).length;
+    for (const d of wing) if (d.modex < 200) d.type = 'fa18f';
     let last = -1;
     for (let n = 1; n <= E; n++) {
-      const all = sc.aircraft.map((d, i) => i).filter(i => (sc.aircraft[i].plan || []).includes(n)),
-        tk = all.find(i => (sc.aircraft[i].tanker || []).includes(n)),
-        rest = all.filter(i => i !== tk);
+      const all = wing.filter(d => (d.plan || []).includes(n)),
+        tk = all.find(d => (d.tanker || []).includes(n)),
+        rest = all.filter(d => d !== tk);
+      /* (a launch with an EA-18G in it has work for one, if any of the ways has) */
+      const wanted = w => WAYS[w].some(x => x[0] === 'sead' || x[0] === 'escort'),
+        g = rest.some(d => d.type === 'ea18g');
       let w = r(WAYS.length);
-      if (w === last && WAYS.length > 1) w = (w + 1) % WAYS.length;
+      for (let k = 0; k < WAYS.length && ((w === last && WAYS.length > 1) || (g && !wanted(w))); k++)
+        w = (w + 1) % WAYS.length;
       last = w;
-      if (tk !== undefined) sc.missions.push({ kind: 'tanker', ev: n, need: 1, ac: [tk] });
+      if (tk) sc.missions.push({ kind: 'tanker', ev: n, need: 1, ac: [wing.indexOf(tk)] });
       /* (a mission is known by its number in the list: support by that of the target it goes with) */
       const base = sc.missions.length;
       WAYS[w].forEach(([kind, need, more], i) => {
-        const target = WAYS[w].findIndex((x, j) => j > i && !['sead', 'escort'].includes(x[0]));
+        const target = WAYS[w].findIndex((x, j) => j > i && !['sead', 'escort', 'recon'].includes(x[0])),
+          best = MISSION.best(kind),
+          /* (only so many of the new types there are) */
+          may = best === 'fa18e' || count1(best) < { fa18f: 11, ea18g: 4 }[best],
+          ac = [];
+        for (let k = 0; k < need && rest.length; k++) {
+          const cost = d =>
+              d.type ? 1 - MISSION.suits(kind, d.type) + (d.type === best ? -0.1 : 0.02) : may ? 0 : 0.06,
+            d = rest.slice().sort((a, b) => cost(a) - cost(b) || wing.indexOf(a) - wing.indexOf(b))[0];
+          rest.splice(rest.indexOf(d), 1);
+          if (!d.type) retype(d, may ? best : 'fa18e');
+          ac.push(wing.indexOf(d));
+        }
         sc.missions.push({
           kind,
           ev: n,
           need,
-          ac: rest.splice(0, need),
+          ac,
           with: ['sead', 'escort'].includes(kind) && target >= 0 ? base + target + 1 : 0,
-          ...more,
+          sam: more.sam,
+          cap: more.cap,
         });
       });
     }
+    for (const d of wing) if (!d.type) d.type = 'fa18e';
+    /* the E-2D goes with every other launch, and comes back with it */
+    const e2d = { modex: 600, type: 'e2d', group: 'launch', at: 'S168', plan: [], sorties: {} };
+    for (let n = 1; n <= E; n += 2) {
+      e2d.plan.push(n);
+      if (sc.events[n - 1].back) e2d.sorties[n] = { fuel: 6 + r(3), gripe: null };
+      sc.missions.push({ kind: 'aew', ev: n, need: 1, ac: [wing.length] });
+    }
+    wing.push(e2d);
+    /* two helicopters: one on deck, one in the hangar. They fly when they are called for */
+    wing.push({ modex: 620, type: 'mh60s', group: 'stay', at: 'S128' });
+    wing.push({ modex: 621, type: 'mh60s', group: 'stay', below: true });
     /* the calls: an intercept above all, then help for those on the ground; from 2 on somebody stands on alert
        about the time a threat comes */
     sc.calls = [];
@@ -302,7 +318,21 @@ const SCENARIO = {
         stood = t;
       }
     }
+    /* … and what the helicopters are wanted for */
+    const lifts = Math.max(1, hard - 1 + (E > 2 ? 1 : 0)),
+      width = sc.limit - 1000 - 300;
+    for (let i = 0; i < lifts; i++) {
+      const boats = hard > 1 && i % 2 === 0;
+      sc.calls.push({
+        kind: boats ? 'boats' : 'medevac',
+        t: 300 + Math.floor((width * (i + 0.15 + chance(o) * 0.7)) / lifts / 10) * 10,
+        n: 1,
+        for: boats ? 260 : 360,
+      });
+    }
     sc.calls.sort((a, b) => a.t - b.t);
+    /* (the last of them are to be down before it ends: nothing is called for in this time) */
+    if (hard) sc.limit += 240;
     /* (the plain alert of the days without missions is one of these now) */
     if (sc.troubles) sc.troubles = sc.troubles.filter(x => x.kind !== 'alert');
     return sc;

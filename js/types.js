@@ -7,6 +7,8 @@ const TYPES = {
   fa18e: {
     key: 'fa18e',
     name: 'F/A-18E',
+    /* goes on any jet's mission */
+    jet: true,
     len: 18.3,
     span: 13.6,
     folded: 9.3,
@@ -39,6 +41,107 @@ const TYPES = {
       [-8.9, 3.4],
       [-8.4, 1.2],
       [-9.15, 0.9],
+    ],
+  },
+
+  /* the eyes in the air: wings that fold back along the body, and are wider than any other's when they are out.
+     `open`: the rectangles with its wings spread; `planOpen`: the plan view then; `bare`: it is not armed */
+  e2d: {
+    key: 'e2d',
+    name: 'E-2D',
+    bare: true,
+    len: 17.6,
+    span: 24.6,
+    folded: 10.7,
+    reach: 13.4,
+    taxi: 3,
+    tow: 1.5,
+    pull: 3,
+    turn: 20 * DEG,
+    boxes: [
+      [0, 8.8, 1.6],
+      [2.6, 1.2, 5.35],
+      [-3.4, 4.6, 3.3],
+      [-7.4, 1.3, 4],
+    ],
+    open: [
+      [0, 8.8, 1.6],
+      [1, 1.7, 12.3],
+      [-7.4, 1.3, 4],
+    ],
+    plan: [
+      [8.8, 0],
+      [7.6, 1.1],
+      [3.8, 1.3],
+      [3.8, 5.3],
+      [2.6, 5.3],
+      [2, 3.2],
+      [-7.6, 3.1],
+      [-7.6, 4],
+      [-8.8, 4],
+      [-8.8, 0],
+    ],
+    planOpen: [
+      [8.8, 0],
+      [7.6, 1.1],
+      [2.7, 1.3],
+      [2.2, 12.3],
+      [0.4, 12.3],
+      [-0.9, 1.5],
+      [-6.6, 1.2],
+      [-7, 4],
+      [-8.6, 4],
+      [-8.8, 0],
+    ],
+  },
+
+  /* the player's own helicopter: its blades folded back it takes little room and is towed; it takes off and lands
+     where it stands, if there is room for its rotor */
+  mh60s: {
+    key: 'mh60s',
+    name: 'MH-60S',
+    heli: true,
+    bare: true,
+    len: 16.2,
+    span: 16.4,
+    folded: 4.4,
+    reach: 15.2,
+    rotor: 8.2,
+    /* m from the point it is moved by to its mast: at the deck's edge its tail wheel has to stand on the deck */
+    mast: 3.6,
+    taxi: 1.5,
+    tow: 1.5,
+    pull: 3,
+    turn: 20 * DEG,
+    boxes: [
+      [4.9, 4.3, 1.6],
+      [-3.2, 3.9, 2.2],
+    ],
+    open: [
+      [3.6, 8.2, 8.2],
+      [-5.8, 1.3, 2.2],
+    ],
+    /* (with its blades laid back along the tail) */
+    plan: [
+      [9.2, 0],
+      [8.6, 1.3],
+      [6, 1.6],
+      [2.6, 1.7],
+      [1.2, 2.2],
+      [-6.2, 2.2],
+      [-7, 1.9],
+      [-6.8, 0],
+    ],
+    planOpen: [
+      [9.2, 0],
+      [8.6, 1.1],
+      [6, 1.5],
+      [2, 1.5],
+      [0.4, 0.9],
+      [-6, 0.7],
+      [-6.3, 1.9],
+      [-7, 1.9],
+      [-6.8, 0],
     ],
   },
 
@@ -75,7 +178,8 @@ const TYPES = {
     const T = TYPES[key],
       p = pad === undefined ? TYPES.PAD : pad,
       out = [];
-    for (const b of T.boxes) out.push(GEOM.box(b[0], 0, b[1] + p, (spread ? b[3] : b[2]) + p, x, y, h));
+    if (spread && T.open) for (const b of T.open) out.push(GEOM.box(b[0], 0, b[1] + p, b[2] + p, x, y, h));
+    else for (const b of T.boxes) out.push(GEOM.box(b[0], 0, b[1] + p, (spread ? b[3] : b[2]) + p, x, y, h));
     return out;
   },
 
@@ -84,14 +188,15 @@ const TYPES = {
     const T = TYPES[key],
       half = [],
       fold = T.folded / 2;
-    for (let i = 0; i < T.plan.length; i++) {
-      const p = T.plan[i];
+    const plan = (spread && T.planOpen) || T.plan;
+    for (let i = 0; i < plan.length; i++) {
+      const p = plan[i];
       if (p[2] !== 'tip' || spread) {
         half.push([p[0], p[1]]);
         continue;
       }
       /* the point where the fold line crosses the edge from / to the wing's root */
-      const q = T.plan[i + (T.plan[i - 1][2] === 'tip' ? 1 : -1)],
+      const q = plan[i + (plan[i - 1][2] === 'tip' ? 1 : -1)],
         t = (fold - q[1]) / (p[1] - q[1]);
       half.push([q[0] + (p[0] - q[0]) * t, fold]);
     }
@@ -101,3 +206,6 @@ const TYPES = {
     return out;
   },
 };
+/* the two-seaters take the room of the F/A-18E */
+TYPES.fa18f = { ...TYPES.fa18e, key: 'fa18f', name: 'F/A-18F' };
+TYPES.ea18g = { ...TYPES.fa18e, key: 'ea18g', name: 'EA-18G' };

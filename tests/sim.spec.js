@@ -1975,3 +1975,191 @@ test('a day with missions is the same twice, and one kept and read back in the m
   expect(last(play(b, 99999))).toBe(whole);
   expect(last(play(begin(), 99999))).toBe(whole);
 });
+
+/* ------------------------------------------------------------------ the other types (stage 9.2) */
+test('the types: an E-2D takes far more room with its wings out, a helicopter with its rotor turning', () => {
+  const wide = (type, open) => {
+    let y = 0;
+    for (const p of TYPES.foot(type, 0, 0, 0, open, 0)) for (let i = 1; i < p.length; i += 2) y = Math.max(y, p[i]);
+    return Math.round(y * 20) / 10;
+  };
+  expect(['fa18e', 'fa18f', 'ea18g', 'e2d', 'mh60s'].map(t => [wide(t, 0), wide(t, 1)])).toEqual([
+    [9.3, 13.6],
+    [9.3, 13.6],
+    [9.3, 13.6],
+    [10.7, 24.6],
+    [4.4, 16.4],
+  ]);
+  for (const t of ['e2d', 'mh60s'])
+    for (const s of [0, 1]) {
+      const o = TYPES.outline(t, s);
+      expect(o.length).toBeGreaterThan(10);
+      expect(o.every(Number.isFinite)).toBe(true);
+      /* (nothing of it is further from its middle than the ways allow for) */
+      for (const p of TYPES.foot(t, 0, 0, 0, s))
+        for (let i = 0; i < p.length; i += 2) expect(Math.hypot(p[i], p[i + 1])).toBeLessThanOrEqual(TYPES[t].reach);
+    }
+});
+const calls = (ac, more) =>
+  SIM.create({
+    seed: 3,
+    hard: 1,
+    open: true,
+    events: [{ open: 5000, close: 5300, end: 5450, back: null }],
+    aircraft: ac.map((d, i) => ({ modex: 200 + i, pilot: true, event: 0, ...d })),
+    missions: [],
+    limit: 6000,
+    ...more,
+  });
+test('a helicopter takes off where it stands once its rotor has room, comes back and lands on a spot', () => {
+  const S = calls([{ at: 'S200', type: 'mh60s' }, { at: 'S210' }], {
+    calls: [{ kind: 'medevac', t: 1, n: 1, for: 360 }],
+  });
+  run(S, 5);
+  const h = S.ac[0],
+    m = S.missions.list[0];
+  expect([m.kind, m.ac, h.state, h.why]).toEqual(['medevac', [0], 'parked', 'rotor blocked by 201']);
+  /* no catapult for it; it is towed */
+  expect(SIM.order(S, 0, 'C1')).toMatchObject({ ok: false });
+  expect(SIM.reach(S, 0).C1).toBeUndefined();
+  SIM.order(S, 1, 'S98');
+  run(S, 3);
+  expect(h.state).toBe('parked');
+  run(S, 60);
+  expect(h.state).toBe('airborne');
+  expect(m.gone.length).toBe(1);
+  expect(S.score.onTime).toBe(1);
+  /* it is back 7 minutes after the end of its launch, and is told where to land */
+  run(S, S.events[1].back - S.t + 1 - 30);
+  run(S, 25);
+  expect(h.state).toBe('hover');
+  expect(m.result).toBe('success');
+  expect(SIM.order(S, 0, 'S168').ok).toBe(true);
+  run(S, 40);
+  expect([h.state, h.at, h.spread]).toEqual(['parked', 'S168', 0]);
+  expect([S.score.traps, S.score.crunches]).toEqual([1, 0]);
+});
+test('a helicopter with nowhere to land waits, and lands as soon as there is a spot', () => {
+  const S = calls([{ at: 'S128', type: 'mh60s' }, { at: 'S98' }], {
+    calls: [{ kind: 'medevac', t: 1, n: 1, for: 60 }],
+  });
+  run(S, 60);
+  expect(S.ac[0].state).toBe('airborne');
+  const back = S.events[1].back;
+  run(S, back - S.t - 40);
+  SIM.order(S, 1, 'S128');
+  run(S, 39);
+  SIM.order(S, 0, 'S128');
+  S.ac[0].after = 'S128';
+  S.ac[0].found = false;
+  run(S, 20);
+  expect(S.ac[0].state).toBe('hover');
+  expect(radio(S, '200 cannot land')).toBe(true);
+  SIM.order(S, 0, 'S200');
+  run(S, 25);
+  expect([S.ac[0].state, S.ac[0].at]).toEqual(['parked', 'S200']);
+});
+test('an E-2D keeps its wings folded on a catapult until there is room beside it', () => {
+  const S = calls(
+    [
+      { at: 'C1', type: 'e2d', event: 1 },
+      { at: 'C2', event: 1 },
+    ],
+    { events: [{ open: 40, close: 900, end: 1000, back: null }] }
+  );
+  /* (they were put there: they are hooked up as if they had come) */
+  for (const a of S.ac) {
+    a.state = 'ready';
+    a.spread = a.id;
+  }
+  run(S, 39);
+  expect([S.ac[0].spread, S.ac[0].why]).toEqual([0, 'wings blocked by 201']);
+  run(S, 12);
+  expect(S.ac[0].spread).toBe(1);
+  run(S, 20);
+  expect(S.ac.map(a => a.state)).toEqual(['airborne', 'airborne']);
+});
+test('who flies what: each kind of mission has a type made for it, and some nothing else can fly', () => {
+  const S = calls(
+    [
+      { at: 'S98', type: 'fa18e', event: 1 },
+      { at: 'S128', type: 'ea18g' },
+      { at: 'S168', type: 'mh60s' },
+      { at: 'S200', type: 'e2d' },
+    ],
+    {
+      missions: [
+        { kind: 'sead', ev: 1, need: 1, ac: [0] },
+        { kind: 'aew', ev: 1, need: 1, ac: [] },
+      ],
+    }
+  );
+  const [sead, aew] = S.missions.list;
+  expect([0, 1, 2, 3].map(i => MISSION.could(S, i, sead.id))).toEqual([false, true, false, false]);
+  expect([0, 1, 2, 3].map(i => MISSION.could(S, i, aew.id))).toEqual([false, false, false, true]);
+  expect(MISSION.assign(S, 2, sead.id)).toEqual({ ok: false, why: 'SEAD needs an EA-18G' });
+  go(S, 0, 5010);
+  const plain = MISSION.odds(S, sead);
+  expect(plain.why).toBe('no EA-18G');
+  sead.gone[0][0] = 1;
+  expect(MISSION.odds(S, sead).p).toBeGreaterThan(plain.p + 0.15);
+  /* an E-2D in the air: better odds, and more time when a threat comes */
+  const p = MISSION.odds(S, sead).p;
+  S.ac[3].state = 'airborne';
+  expect(MISSION.odds(S, sead).p).toBeGreaterThan(p);
+  const m = MISSION.call(S, { kind: 'intercept', n: 1, for: 250 });
+  expect(m.by - S.t).toBeCloseTo(250 + MISSION.T.eyes[0], 5);
+});
+test('a pilot who was shot down: a helicopter goes for the pilot, with an escort — and fast boats that nobody meets fire', () => {
+  const S = calls([{ at: 'S128', type: 'mh60s' }, { at: 'S98' }, { at: 'S200' }], {
+    calls: [{ kind: 'boats', t: 1, n: 1, for: 100 }],
+  });
+  run(S, 3);
+  const h = S.ac[0];
+  /* it wants its guns first */
+  expect([h.load, h.arm]).toEqual(['guns', 0]);
+  h.down = { kind: 'major', left: 200, what: 'engine damage' };
+  run(S, 215);
+  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'not launched' });
+  expect(radio(S, 'MISSILES INBOUND')).toBe(true);
+  h.down = null;
+  const r = MISSION.call(S, { kind: 'rescue', n: 1, for: 300 });
+  r.cap = true;
+  const e = MISSION.call(S, { kind: 'csar', n: 1, for: 300, with: r.id });
+  expect([S.ac[r.ac[0]].type, S.ac[e.ac[0]].type]).toEqual(['mh60s', 'fa18e']);
+  go(S, 0);
+  expect(MISSION.odds(S, r).why).toBe('no escort');
+  go(S, e.ac[0]);
+  expect(MISSION.odds(S, r).why).toBe('');
+});
+test('the air wing of a day: everybody can fly what they are listed for, and no number is there twice', () => {
+  const F = load({ fast: true }),
+    seen = new Set();
+  for (let hard = 0; hard < 4; hard++)
+    for (let seed = 1; seed <= 12; seed++) {
+      const sc = F.SCENARIO.tasks(F.SCENARIO.day(seed, 2 + (seed % 3), hard)),
+        n = sc.aircraft.map(d => d.modex);
+      expect(new Set(n).size).toBe(n.length);
+      for (const d of sc.aircraft) seen.add(d.type);
+      for (const m of sc.missions) {
+        expect(m.ac.length).toBe(m.need);
+        for (const i of m.ac) expect(F.MISSION.suits(m.kind, sc.aircraft[i].type)).toBeGreaterThan(0.5);
+      }
+    }
+  expect([...seen].sort()).toEqual(['e2d', 'ea18g', 'fa18e', 'fa18f', 'mh60s']);
+});
+test('at the edge a helicopter stands with all its wheels on the deck', () => {
+  /* (its tail wheel is 7.1 m behind its mast, the main ones 1.7 m ahead of it and 1.35 m to a side: its file) */
+  const T = TYPES.mh60s;
+  for (const P of DECK.places) {
+    if (P.kind !== 'spot') continue;
+    const c = Math.cos(P.h),
+      n = Math.sin(P.h);
+    for (const [f, r] of [
+      [T.mast - 7.1, 0],
+      [T.mast + 1.7, 1.35],
+      [T.mast + 1.7, -1.35],
+    ])
+      expect(GEOM.inside(DECK.outline, P.x + f * c - r * n, P.y + f * n + r * c), P.id).toBe(true);
+  }
+});

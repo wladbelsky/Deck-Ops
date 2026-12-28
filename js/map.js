@@ -28,11 +28,41 @@ const MAP = (() => {
   let land = '',
     owner = null;
 
+  /* Where each mission's sign stands: at its target, or beside it if an earlier one is there already (it is asked of
+     all there are, so that a sign never moves once it is there); support goes to the target of the flight it
+     supports, and a threat is where it is */
+  let spots = {};
+  function lay(S) {
+    spots = {};
+    const taken = [];
+    /* (a threat that has been met leaves its sign where that was: it makes room for the others) */
+    const threat = m => !!MISSION.KINDS[m.kind].threat,
+      list = S.missions.list.filter(m => !m.with && m.kind !== 'alert5');
+    for (const m of [...list.filter(m => !threat(m)), ...list.filter(m => threat(m) && m.state === 'done')]) {
+      const p = MISSION.spot(S, m);
+      /* (one tanker and one E-2D are shown: theirs are the same place) */
+      const same = taken.find(q => q.kind === m.kind && (m.kind === 'tanker' || m.kind === 'aew'));
+      if (same) {
+        spots[m.id] = same.at;
+        continue;
+      }
+      let at = xy(p.b, p.r);
+      for (let i = 1; i < 14 && taken.some(q => Math.hypot(q.at[0] - at[0], q.at[1] - at[1]) < 24); i++)
+        at = xy(p.b + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.18, p.r);
+      spots[m.id] = at;
+      taken.push({ kind: m.kind, at });
+    }
+  }
+  const spot = (S, m) => {
+    if (spots[m.with || m.id]) return spots[m.with || m.id];
+    const p = MISSION.spot(S, m);
+    return xy(p.b, p.r);
+  };
+
   /* where a flight is now: { x, y, h (deg, 0 is up), back } or null when none of it is out */
   function flightAt(S, m) {
     if (!m.gone.length || !m.gone.some(([i]) => S.ac[i].state === 'airborne')) return null;
-    const p = MISSION.spot(S, m),
-      [tx, ty] = xy(p.b, p.r),
+    const [tx, ty] = spot(S, m),
       t0 = m.gone[0][1],
       at = m.state === 'planned' ? S.t + 200 : m.at,
       home = S.events[m.ev - 1].back,
@@ -50,6 +80,7 @@ const MAP = (() => {
     }
     const M = S.missions.list,
       out = [];
+    lay(S);
     out.push(`<path class="land" d="${land}"/>`);
     for (const r of [0.33, 0.66, 1]) out.push(`<circle class="ring" r="${R * r}"/>`);
     out.push('<path class="ring" d="M-150 0H150M0 -110V110"/><text class="north" y="-98">N</text>');
@@ -59,21 +90,20 @@ const MAP = (() => {
       if (m.kind === 'alert5') continue;
       const k = MISSION.KINDS[m.kind],
         ev = S.events[m.ev - 1],
-        p = MISSION.spot(S, m),
-        [x, y] = xy(p.b, p.r),
+        [x, y] = spot(S, m),
         now = m.ev === S.plan.n || k.urgent || m === mine,
         fly = flightAt(S, m);
       if (fly) flights.push([m, fly, x, y]);
       /* support goes where the flight it supports goes: that one carries the sign */
-      /* (and one tanker is enough: the present launch's) */
-      if (m.kind === 'tanker' && m.ev !== S.plan.n) continue;
+      /* (one tanker and one E-2D are enough: the present launch's) */
+      if ((m.kind === 'tanker' || m.kind === 'aew') && m.ev !== S.plan.n) continue;
       if (m.with || (m.state === 'done' && !fly && S.t > (m.gone.length ? m.at : ev.close) + 90)) continue;
       const tone =
         m.state === 'done' ? { success: 'ok', partial: 'warn', failed: 'bad' }[m.result] : k.urgent ? 'bad' : '';
       const says =
         m.state === 'done'
           ? { success: 'successful', partial: 'partly', failed: 'failed' }[m.result]
-          : m.kind === 'intercept'
+          : k.threat
             ? ''
             : m.state === 'flying'
               ? clockText(m.at)
@@ -81,13 +111,13 @@ const MAP = (() => {
                 ? `opens ${clockText(ev.open)}`
                 : `by ${clockText(m.by)}`;
       /* a threat comes nearer all the time: it is drawn where it is */
-      if (m.kind === 'intercept' && m.state !== 'done') {
+      if (k.threat && m.state !== 'done') {
         const q = MISSION.threat(S, m),
           [ax, ay] = xy(q.b, q.r);
         out.push(
           `<path class="line bad" d="M${f1(ax)} ${f1(ay)}L0 0"/>` +
             `<path class="threat" transform="translate(${f1(ax)} ${f1(ay)}) rotate(${f1((q.b * 180) / Math.PI + 180)})" d="M0 -5L4 5L0 3L-4 5Z"/>` +
-            `<text class="bad" x="${f1(ax)}" y="${f1(ay - 8)}">Threat ${clockText(Math.max(0, m.hit - S.t))}</text>`
+            `<text class="bad" x="${f1(ax)}" y="${f1(ay - 8)}">${m.kind === 'boats' ? 'Boats' : 'Threat'} ${clockText(Math.max(0, m.hit - S.t))}</text>`
         );
         continue;
       }
