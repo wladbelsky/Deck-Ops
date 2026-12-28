@@ -18,6 +18,9 @@ const VOYAGE = (() => {
     crew: 'rescue',
     retreat: 'cas',
   };
+  /* the signs of the crews, and of what they do by themselves */
+  const CREW = { fuel: 'fuel', arm: 'arm', fix: 'fix', tug: 'tug', cat: 'cat', land: 'down' },
+    JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat' };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const f1 = v => v.toFixed(1);
   const mark = (name, x, y, s, cls) =>
@@ -101,7 +104,7 @@ const VOYAGE = (() => {
       return (
         `<h2>${C.op.name}</h2><p class="aim">${C.op.text.join(' ')}</p>` +
         track(C) +
-        `<div class="state">${readiness(C)}${wing(C)}</div>` +
+        `<div class="state">${readiness(C)}${wing(C)}<button class="learn ${C.xp ? 'some' : ''}" data-do="crews">Crews${C.xp ? `<b>${C.xp}</b>` : ''}</button></div>` +
         (L && L.news && L.news.length
           ? `<ul class="news">${L.news
               .slice(0, 4)
@@ -115,6 +118,41 @@ const VOYAGE = (() => {
         (t !== undefined && t !== null ? `<p class="left">You left this shift at ${clockText(t)}</p>` : '')
       );
     },
+    /* the crews: what they have learnt, and what they do without being told */
+    crews(C) {
+      const buy = what => {
+        const n = CAMPAIGN.price(C, what);
+        return n
+          ? `<button class="buy" data-learn="${what}"${n > C.xp ? ' disabled' : ''}>${ICON('star')}${n}</button>`
+          : '';
+      };
+      return (
+        `<h2>Crews</h2><p class="xp">Experience: <b>${C.xp}</b> to spend. Every shift brings more, good ones most.</p>` +
+        '<div class="crews"><div><h3>Training</h3>' +
+        Object.entries(CAMPAIGN.CREWS)
+          .map(
+            ([k, c]) =>
+              `<div class="crew"><i class="c-${k}">${ICON(CREW[k])}</i><div><b>${c.name}</b><span>${cap(c.says)}</span></div>` +
+              `<em>${[1, 2, 3].map(i => `<u class="${C.skill[k] >= i ? 'on' : ''}"></u>`).join('')}</em>${buy(k) || '<small>Best</small>'}</div>`
+          )
+          .join('') +
+        `</div><div><h3>Initiative<small>${CAMPAIGN.MOST} at a time</small></h3>` +
+        Object.entries(CAMPAIGN.HELP)
+          .map(([k, h]) => {
+            const on = C.help[k];
+            return (
+              `<div class="crew ${on ? 'on' : ''}"><i>${ICON(JOB[k])}</i><div><b>${h.name}</b><span>${h.says}</span></div>` +
+              (on === undefined
+                ? buy(k)
+                : `<button class="switch ${on ? 'on' : ''}" data-assign="${k}">${on ? 'On' : 'Off'}</button>`) +
+              '</div>'
+            );
+          })
+          .join('') +
+        '<p class="note">Switch them during a shift with the buttons below the deck. An aircraft you send somewhere yourself is left to you.</p></div></div>'
+      );
+    },
+    JOB,
     /* it is over */
     over(C) {
       const T = C.total,
@@ -150,6 +188,7 @@ const VOYAGE = (() => {
               `<tr class="${l.n > 0 ? 'ok' : 'bad'}"><td>${l.n > 0 ? '+' : ''}${l.n}%</td><td>${cap(l.text)}</td></tr>`
           )
           .join('') +
+        (L.xp ? `<tr class="ok"><td>+${L.xp}</td><td>Experience for the crews</td></tr>` : '') +
         `</table>${readiness(C)}`
       );
     },

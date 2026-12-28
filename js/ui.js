@@ -417,6 +417,11 @@ const UI = (() => {
           .join('') +
         '</li>'
     );
+    /* what they do without being told (a deployment's: js/campaign.js) */
+    for (const k in S.help || {})
+      out.push(
+        `<li class="help ${S.help[k] ? 'on' : ''}${out.some(h => /class="help/.test(h)) ? '' : ' first'}" data-help="${k}" title="${CAMPAIGN.HELP[k].name}: ${S.help[k] ? 'on' : 'off'}. ${CAMPAIGN.HELP[k].says}">${ICON(VOYAGE.JOB[k])}</li>`
+      );
     set($('crew-list'), out.join(''));
   }
 

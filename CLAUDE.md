@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4 is under way; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5 waits for the user's word on its plan; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -130,7 +130,7 @@ The first eleven are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=26` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=27` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -472,10 +472,22 @@ No local Node: everything runs in the Playwright Docker image.
   A deployment and its shift that was left are kept beside the single shift (`SAVE.tour`, `kept(true)`); a shift of a
   deployment cannot be started again.
 - **Measured** with the handler (few runs: one takes a minute or two): easy always won with 100 % left, normal (5) always
-  with 85–100 %; hard: 4 of 5 won with 54–79 % left; the hardest: two won with 27 and 6 % left, one lost, two not played
-  to their end.
+  with 85–100 %; hard: 4 of 5 won with 54–79 % left; the hardest is harsh: 3 of 7 won, those lost end after a third to two thirds of
+  the shifts. Crews that learn (9.4) end the same deployment at 76 instead of 24 %, or last a shift longer.
 - Not done: what the ship's own equipment suffered is mended between two shifts; the operation is not seen on the
   tactical map; the length of a shift of 5–8 launches is 75–110 minutes at 1×.
+
+## The crews (9.4, built 2026-12-28)
+- **Experience** (`C.xp`): 1 to 4 for a shift (more for a good one, and for the special task), spent on the page "Crews"
+  (`VOYAGE.crews`, `CAMPAIGN.price`, `learn`). It belongs to the deployment.
+- **Training** (`CREWS`, three steps for 1, 2, 3): `SIM.speed(S, kind)` — how much faster fuel, weapons, repair crews,
+  tractor drivers, catapult and landing crews are (`S.skill`); a fourth tractor at the drivers' second step.
+- **Initiative** (`HELP`): five jobs the crews do without being told — the handler cut into jobs (`think(S, log, only)`,
+  `job`; `HANDLER.help(S)` twice a second from the page): `strike`, `park`, `bring`, `bridge`, `launch`. **Two at a time**
+  (`MOST`): all five together play exactly as the handler does, and the user does not want the game to play itself.
+  Switched in the menu or by the buttons beside the crews on deck. **An aircraft the player has sent somewhere is the
+  player's** (`a.mine`) until it has landed again or its order is cancelled (X).
+- Only in a deployment: a single shift has neither. The way home is not done by them.
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →
@@ -1080,10 +1092,14 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
     numbers, squadrons' and the ship's names are written by the game). Perhaps a little management of resources and
     upgrades. Perhaps a **permadeath mode**: with too much damage the ship sinks and all progress is lost — at least the
     resources; skins may stay. **A plan with proposals goes to the user before anything of it is built.**
+    Also there (the user, the same day): **aircraft are bought, and losses stay from one deployment to the next**. The
+    hardest difficulty is to be eased with it.
     **Readiness is split in two there** (agreed 2026-12-28; the user asked what it was: "a kind of HP?"): the ship's
     condition (hits, fires: at nought she sinks in the permadeath mode) and the command's confidence (missions: at
     nought the ship is called home).
-    **9.6, the words**: also the operations' descriptions — the user finds them "so-so".
+    **9.6, the words**: also the operations' descriptions — the user finds them "so-so" —; **"tug" in place of
+    "tractor"** everywhere; all texts of the crews' initiatives anew — and **how the initiatives work is looked at again:
+    do they get in the way of playing?**
     **It ends with the transit** (the user's idea, 2026-12-27; 2026-12-28: it belongs at the campaign's end):
     after a long operation (several shifts) the ship leaves for another station and the whole air wing comes
     aboard — every aircraft lands and has to be put somewhere: a puzzle of packing the deck and the hangar

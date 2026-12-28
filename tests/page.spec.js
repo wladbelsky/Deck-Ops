@@ -1185,3 +1185,64 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
   await expect(page.locator('[data-do="tour"]')).not.toContainText('shift');
   expect(errors).toEqual([]);
 });
+
+test('the crews: experience is spent in the menu, and what they do by themselves is switched on deck', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await page.click('[data-op="0"]');
+  await expect(page.locator('#menu .learn b')).toHaveText('2');
+  await page.click('[data-do="crews"]');
+  await expect(page.locator('#menu .crew')).toHaveCount(11);
+  await page.click('[data-learn="strike"]');
+  await expect(page.locator('[data-assign="strike"]')).toHaveText('On');
+  await expect(page.locator('#menu .buy:not(:disabled)')).toHaveCount(0);
+  /* (given: enough for three) */
+  await page.evaluate(() => {
+    __t.G.C.xp = 20;
+    MENU.draw();
+  });
+  for (const k of ['park', 'launch', 'tug', 'fuel']) await page.click(`[data-learn="${k}"]`);
+  await expect(page.locator('[data-assign="launch"]')).toHaveText('Off');
+  expect(
+    await page.evaluate(() => {
+      const s = document.querySelector('#menu .side');
+      return s.scrollHeight - s.clientHeight;
+    })
+  ).toBeLessThanOrEqual(1);
+  await page.click('[data-do="back"]');
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  const on = page.locator('#crew-list .help.on');
+  await expect(page.locator('#crew-list .help')).toHaveCount(3);
+  await expect(on).toHaveCount(2);
+  await page.click('[data-help="launch"]');
+  await expect(page.locator('#flash')).toContainText('at a time');
+  await page.click('[data-help="park"]');
+  await expect(on).toHaveCount(1);
+  await page.click('[data-help="launch"]');
+  await expect(on).toHaveCount(2);
+  expect(await page.evaluate(() => [__t.G.S.skill.tug, SAVE.tour().help])).toEqual([
+    1,
+    { strike: true, park: false, launch: true },
+  ]);
+  /* they work: somebody is sent to a catapult without a word from the player; whom the player sends is theirs */
+  const [sent, mine] = await page.evaluate(() => {
+    const S = __t.G.S;
+    __t.step(40);
+    const a = S.ac.find(a => a.move && (DECK.cats[a.move.to] || DECK.nodes[a.move.to].kind === 'hold'));
+    __t.G.sel = S.ac.find(b => b.state === 'parked' && b.at === 'S98').id;
+    __t.G.group = [__t.G.sel];
+    __t.G.rev++;
+    return [!!a, __t.G.sel];
+  });
+  expect(sent).toBe(true);
+  const spot = await page.evaluate(() => __t.at(DECK.nodes.S221.x, DECK.nodes.S221.y));
+  await page.mouse.click(...(Array.isArray(spot) ? spot : [spot.x, spot.y]));
+  expect(await page.evaluate(id => __t.G.S.ac[id].mine, mine)).toBe(true);
+  expect(errors).toEqual([]);
+});

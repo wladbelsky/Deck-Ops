@@ -235,9 +235,14 @@ const GAME = (() => {
     );
   }
 
+  /* one step of the rules; twice a second the crews do what is left to them (S.help) */
+  function tick() {
+    SIM.tick(G.S);
+    if (Math.round(G.S.t / SIM.DT) % 5 === 0) HANDLER.help(G.S);
+  }
   function step(sec) {
     const n = Math.round(sec / SIM.DT);
-    for (let i = 0; i < n && !G.S.over; i++) SIM.tick(G.S);
+    for (let i = 0; i < n && !G.S.over; i++) tick();
   }
   /* the handler's own day, for the end card: `ms` of work at a time (all of it with no limit) */
   function par(ms) {
@@ -303,6 +308,8 @@ const GAME = (() => {
       if (!to[i]) return said.push(`${a.modex}: no free spot`);
       const r = SIM.order(S, id, to[i], then ? { then: true } : undefined);
       G.played = true;
+      /* (from now on it is the player's: the crews leave it alone) */
+      if (r.ok) a.mine = true;
       if (!r.ok) said.push(`${a.modex}: ${r.why}`);
       else if (r.queued) said.push(`${a.modex}: queued, ${to[i] === 'HANGAR' ? 'hangar' : DECK.nodes[to[i]].name}`);
       else if (a.order && a.state === 'moving')
@@ -368,7 +375,12 @@ const GAME = (() => {
   };
   const ACTS = {
     hold: () => holdSel(),
-    cancel: () => each(SIM.cancel),
+    /* (and it is given back to the crews) */
+    cancel: () =>
+      each((S, id) => {
+        SIM.cancel(S, id);
+        S.ac[id].mine = false;
+      }),
     first: () => each(SIM.prefer),
     below: () => send('HANGAR'),
     tank: () => tank(),
@@ -432,6 +444,11 @@ const GAME = (() => {
     Object.assign(G, { events, hard, sky, rain });
     shift(seed);
     G.S = S;
+    /* (what was learnt or switched since it was left) */
+    if (G.C) {
+      S.skill = { ...G.C.skill };
+      S.help = { ...G.C.help };
+    }
     G.played = played;
     crunches = S.score.crunches;
     alarms = S.alarm;
@@ -467,7 +484,7 @@ const GAME = (() => {
     },
     /* take up the one that is kept; false: there is none */
     open() {
-      G.C = SAVE.tour();
+      G.C = CAMPAIGN.mend(SAVE.tour());
       if (G.C) TOUR.next();
       return !!G.C;
     },
@@ -485,6 +502,17 @@ const GAME = (() => {
     on() {
       TOUR.next();
       openMenu(G.C.state === 'won' || G.C.state === 'lost' ? 'over' : 'brief');
+    },
+    learn(what) {
+      if (CAMPAIGN.learn(G.C, what)) TOUR.changed();
+    },
+    assign(what) {
+      if (CAMPAIGN.assign(G.C.help, what)) TOUR.changed();
+    },
+    /* (the shift that comes next is dealt with it; one that was left takes it over when it goes on) */
+    changed() {
+      SAVE.tour(G.C);
+      TOUR.next();
     },
     leave: () => (G.C = null),
     end() {
@@ -597,6 +625,20 @@ const GAME = (() => {
     document.getElementById('info').addEventListener('click', e => {
       const b = e.target.closest('[data-act]');
       if (b) ACTS[b.dataset.act]();
+    });
+    /* what is left to the crews: on and off */
+    /* (pressed, not clicked: the list is written anew while the button is down) */
+    document.getElementById('crew-list').addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-help]');
+      if (!b) return;
+      const k = b.dataset.help;
+      if (!CAMPAIGN.assign(G.S.help, k))
+        return UI.flash(`${CAMPAIGN.MOST} initiatives at a time: switch one off first`);
+      if (G.C) {
+        G.C.help[k] = G.S.help[k];
+        SAVE.tour(G.C);
+      }
+      UI.flash(`${CAMPAIGN.HELP[k].name}: ${G.S.help[k] ? 'on' : 'off'}`);
     });
     document.getElementById('stack').addEventListener('click', e => {
       const li = e.target.closest('li[data-id]');
@@ -727,7 +769,7 @@ const GAME = (() => {
       if (!G.paused && !G.card && !G.S.over) {
         owed += dt * G.speed;
         while (owed >= SIM.DT) {
-          SIM.tick(G.S);
+          tick();
           owed -= SIM.DT;
           /* (a collision stops the clock at once, not a frame later) */
           if (G.S.score.crunches > crunches || G.S.alarm > alarms) owed = 0;

@@ -77,8 +77,13 @@ const HANDLER = (() => {
     }
   }
 
-  function think(S, log) {
-    if (S.transit) return pack(S, log);
+  /* `only`: { [job]: true } — the crews' own initiative (`help`): just these jobs are done, and never with an aircraft
+     the player has sent somewhere. The jobs: 'strike' (below, or off the landing area, with whoever flies no more),
+     'park' (who has landed and flies again goes where it is served), 'bring' (up from the hangar), 'launch' (to the
+     catapults), 'bridge' (into the wind and off it) */
+  function think(S, log, only) {
+    if (S.transit) return only ? undefined : pack(S, log);
+    let job = 'launch';
     const cycle = S.events.length > 1,
       promised = new Set();
     for (const a of S.ac) {
@@ -97,12 +102,14 @@ const HANDLER = (() => {
     for (const id in S.lift) if (S.lift[id].down) promised.add(id);
     /* the stack is told to wait */
     const wait = () => {
+      if (only && !only.bridge) return false;
       const r = SIM.delta(S);
       if (r.ok && log) log.push({ kind: 'delta' });
       return r.ok;
     };
     /* give an order if it begins now and is safe → where it goes first, or null */
     const go = (a, to) => {
+      if (only && (a.mine || !only[job])) return null;
       const c = SIM.check(S, a.id, to);
       if (!c.ok || !c.safe) return null;
       SIM.order(S, a.id, to === 'HANGAR' ? to : c.to);
@@ -203,7 +210,8 @@ const HANDLER = (() => {
          room for a launch (or the ship would turn in and out for ever at the edge of "short") */
       if (short && !(next && next.eta - S.t < 200)) want = false;
       if (!sh.fox && !soon && sh.room < Math.min(sh.max - 30, 450)) want = false;
-      if (want !== sh.fox && SIM.steer(S, want).ok && log) log.push({ kind: 'steer', into: want });
+      if (want !== sh.fox && !(only && !only.bridge) && SIM.steer(S, want).ok && log)
+        log.push({ kind: 'steer', into: want });
     }
 
     /* a catapult one can be sent to now: it works, nobody has it, nobody is parked ahead of it, and — on the waist —
@@ -223,6 +231,7 @@ const HANDLER = (() => {
     for (const a of S.ac) {
       if (a.helo || a.burn || a.order || !a.at) continue;
       const P = DECK.nodes[a.at];
+      job = P.kind === 'cat' ? 'launch' : 'park';
       /* it will not start, or its catapult is down for long: off the catapult */
       if (P.kind === 'cat' && (a.state === 'ready' || a.state === 'hookup')) {
         if (a.down) leave(a);
@@ -243,6 +252,7 @@ const HANDLER = (() => {
     }
 
     /* a spare nobody needs any more does not keep a catapult, or the place behind one */
+    job = 'launch';
     for (const a of S.ac) {
       if (!a.spare || a.event || a.order || !a.at) continue;
       const kind = DECK.nodes[a.at].kind;
@@ -278,6 +288,7 @@ const HANDLER = (() => {
     for (const a of byRank) {
       if (!idle(a) || !a.at || a.helo || a.burn || a.hung > 0) continue;
       const P = DECK.nodes[a.at];
+      job = 'launch';
       if (heli(a)) {
         /* it flies from where its rotor has room, and else keeps to the edge, out of the way */
         if (a.down && a.down.kind === 'major') go(a, 'HANGAR');
@@ -299,23 +310,28 @@ const HANDLER = (() => {
       }
       if (cycle && a.down && a.down.kind === 'major' && a.at !== 'T' && P.kind !== 'lift' && P.kind !== 'cat') {
         /* it needs the hangar, wherever it stands (burnt, bent): below, once no landing is near */
+        job = 'strike';
         if (quiet) go(a, 'HANGAR') || firstOf(a, ['E1', 'E2', 'E3']);
       } else if (a.at === 'T') {
         /* just landed */
+        job = below(a) ? 'strike' : 'park';
         if (!cycle) firstOf(a, BOW);
         else if (below(a)) firstOf(a, ['E2', 'E3', 'E1']) || firstOf(a, SIDE) || firstOf(a, AGAIN);
         /* (with every place of the turnaround taken: anywhere, but out of the wires) */
         else firstOf(a, AGAIN) || firstOf(a, SIDE) || firstOf(a, BOW);
       } else if (cycle && P.kind === 'lift' && below(a)) {
         /* on an elevator, and not wanted on deck */
+        job = 'strike';
         go(a, 'HANGAR');
       } else if (!flies(a)) {
         /* not flying: off the landing area */
+        job = 'strike';
         if (P.kind !== 'pack' && P.id[0] !== 'P') continue;
         if (!cycle) firstOf(a, SIDE);
         else firstOf(a, ['S221']) || firstOf(a, ['E3', 'E2', 'E1']) || firstOf(a, SIDE);
       } else if (P.kind === 'lift') {
         /* just come up */
+        job = 'bring';
         firstOf(a, UP) || firstSafe(a, AGAIN) || firstSafe(a, SIDE);
       } else if ((due(a) || (a.spare && needSpare)) && SIM.fit(a) && (a.pilot || !S.ship)) {
         /* to its catapult: the one of its own track, the one it waits behind, or the one with the shorter queue */
@@ -347,6 +363,7 @@ const HANDLER = (() => {
         }
       }
     }
+    job = 'bring';
     /* from below, once the first launch is away: those that fly, one elevator each */
     if (cycle && (S.plan.n > 1 || S.ac.some(a => a.state === 'hangar' && alert(a))))
       for (const a of S.ac) {
@@ -389,6 +406,10 @@ const HANDLER = (() => {
       const log = [];
       think(copy(S), log);
       return log;
+    },
+    /* the crews' own initiative, twice a second: the jobs that are on (S.help) */
+    help(S) {
+      if (S.help && !S.over && Object.values(S.help).some(Boolean)) think(S, null, S.help);
     },
     copy,
   };

@@ -354,6 +354,11 @@ const MENU = (() => {
       day: icon('<circle r="3.8"/>' + ray),
       night: icon('<path d="M3.5 5.6A6.6 6.6 0 1 1 1.6 -6.6 5.4 5.4 0 0 0 3.5 5.6z"/>'),
       clear: icon('<circle r="3.8"/>' + ray),
+      /* two arrows round: others in their place */
+      renew: icon(
+        '<path d="M-6.6 -1.4A6.8 6.8 0 0 1 5.6 -3.9M6.6 1.4A6.8 6.8 0 0 1 -5.6 3.9M6.3 -8V-3.6H1.9M-6.3 8V3.6H-1.9"/>',
+        'renew'
+      ),
       rain: icon(cloud + '<path d="M-3.4 5l-1.2 3M.4 5l-1.2 3M4.2 5L3 8"/>'),
       dealt: icon(
         '<rect x="-5.6" y="-5.6" width="11.2" height="11.2" rx="2.4"/><circle cx="-2.4" cy="-2.4" r=".7"/><circle cx="2.4" cy="2.4" r=".7"/><circle r=".7"/>'
@@ -411,7 +416,7 @@ const MENU = (() => {
           ]
         ) +
         VOYAGE.offer(api.tour.offers(level)) +
-        '<button class="back" data-do="reroll">Request new orders</button> ' +
+        `<button class="back again" data-do="reroll">${ICON.renew}Request new orders</button> ` +
         back
       );
     },
@@ -425,6 +430,7 @@ const MENU = (() => {
         back
       );
     },
+    crews: () => VOYAGE.crews(api.G.C) + back,
     abandon: () =>
       '<h2>Abandon the deployment?</h2><p>Its progress will be lost.</p>' +
       item('scuttle', 'Abandon', '', '') +
@@ -532,7 +538,7 @@ const MENU = (() => {
     const root = from[0] || page;
     $('menu').hidden = false;
     $('menu').className =
-      (root === 'pause' ? 'pause' : 'main') + (['offer', 'brief', 'over'].includes(page) ? ' wide' : '');
+      (root === 'pause' ? 'pause' : 'main') + (['offer', 'brief', 'crews', 'over'].includes(page) ? ' wide' : '');
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
     LESSONS.start($('menu-body'));
@@ -569,6 +575,7 @@ const MENU = (() => {
     reroll: () => (api.tour.reroll(), draw()),
     sail: () => api.tour.go(),
     abandon: () => open('abandon'),
+    crews: () => open('crews'),
     scuttle: () => {
       api.tour.end();
       from = [];
@@ -612,6 +619,8 @@ const MENU = (() => {
       from = ['main'];
       page = 'brief';
     } else if (d.level) level = Number(d.level);
+    else if (d.learn) api.tour.learn(d.learn);
+    else if (d.assign) api.tour.assign(d.assign);
     else if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
     else if (d.events) api.deal({ events: Number(d.events) });
     else if (d.hard) api.deal({ hard: Number(d.hard) });

@@ -39,7 +39,9 @@ const SIGNS = (() => {
     if (cat && a.dead) return sign('engine', 'bad');
     if (a.hung > 0) return sign('arm', 'bad', '', a.hung < 1 ? { part: 1 - a.hung } : null);
     if (cat && a.state === 'hookup')
-      return sign('cat', '', '', { part: clamp(1 - ((a.until - S.t) * SIM.weather(S).work) / K.HOOKUP, 0, 1) });
+      return sign('cat', '', '', {
+        part: clamp(1 - ((a.until - S.t) * SIM.weather(S).work * SIM.speed(S, 'cat')) / K.HOOKUP, 0, 1),
+      });
     if (cat) return a.why ? sign('hold', 'wait') : sign('check', 'ok');
     if (a.down)
       return sign('fix', 'bad', S.crew.fix.some(m => m.ac === a.id && S.t >= m.until) ? left(a.down.left) : '');

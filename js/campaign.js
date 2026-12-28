@@ -24,6 +24,39 @@ const CAMPAIGN = (() => {
     MEND = [3, 2, 2, 1],
     WING = { fa18e: [13, [200, 300, 400]], fa18f: [11, [100]], ea18g: [4, [500]], e2d: [1, [600]], mh60s: [2, [620]] };
 
+  /* Experience: what the crews learn from shift to shift, and what is left to them. A crew has three steps, each
+     dearer than the one before; an initiative is bought once and can be switched off on deck. */
+  const CREWS = {
+      fuel: { name: 'Fuel crews', says: 'walk and pump 12% faster' },
+      arm: { name: 'Weapons crews', says: 'walk and arm 12% faster' },
+      fix: { name: 'Repair crews', says: 'repair 15% faster, on deck and in the hangar' },
+      tug: { name: 'Tractor drivers', says: 'drive 20% faster; a fourth tractor at level 2' },
+      cat: { name: 'Catapult crews', says: 'connect and reset 15% faster' },
+      land: { name: 'Landing crew', says: 'clears the wires 15% faster, fewer bolters' },
+    },
+    HELP = {
+      strike: { name: 'Clear the deck', cost: 2, says: 'Aircraft that do not fly again go to the hangar' },
+      park: { name: 'Park for service', cost: 2, says: 'Landed aircraft go to a spot where crews work' },
+      bring: { name: 'Bring up', cost: 2, says: 'Aircraft of the next launch come up from the hangar' },
+      bridge: { name: 'Watch the wind', cost: 2, says: 'The ship turns into the wind and away from it in time' },
+      launch: { name: 'Fill the catapults', cost: 4, says: 'Aircraft that are ready go to a free catapult' },
+    },
+    STEPS = [1, 2, 3],
+    /* so many initiatives at once: all of them together would play the game by themselves */
+    MOST = 2;
+  const busy = help => Object.values(help || {}).filter(Boolean).length;
+  /* what the next step of a crew, or an initiative, costs: 0 — there is nothing more to learn */
+  const price = (C, what) =>
+    HELP[what] ? (C.help[what] === undefined ? HELP[what].cost : 0) : STEPS[C.skill[what]] || 0;
+  function learn(C, what) {
+    const n = price(C, what);
+    if (!n || n > C.xp) return false;
+    C.xp -= n;
+    if (HELP[what]) C.help[what] = busy(C.help) < MOST;
+    else C.skill[what]++;
+    return true;
+  }
+
   function begin(op, seed, hard) {
     const o = { rs: ((seed | 0) * 4099 + hard * 7 + 3) | 0 },
       r = n => Math.floor(chance(o) * n),
@@ -65,6 +98,10 @@ const CAMPAIGN = (() => {
       ready: 100,
       wing,
       ferry: [],
+      /* experience to spend; the crews' steps; the initiatives there are, each on or off */
+      xp: 2,
+      skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 },
+      help: {},
       last: null,
       state: 'running',
       total: { points: 0, max: 0, lost: 0, hits: 0, missions: 0, done: 0 },
@@ -73,7 +110,13 @@ const CAMPAIGN = (() => {
 
   /* ---- the next shift ---- */
   function shift(C) {
-    if (C.state === 'transit') return transit(C);
+    const sc = C.state === 'transit' ? transit(C) : next(C);
+    sc.skill = { ...C.skill };
+    sc.help = { ...C.help };
+    if (C.skill.tug > 1) sc.tugs = SIM.K.TUGS + 1;
+    return sc;
+  }
+  function next(C) {
     const s = C.shifts[C.at],
       /* (the first one is a little easier) */
       hard = C.at ? C.hard : Math.max(0, C.hard - 1),
@@ -249,10 +292,15 @@ const CAMPAIGN = (() => {
         lines.reduce((n, l) => n + l.n, 0)
       );
     C.ready = clamp(was + sum, 0, 100);
+    /* what the crews have learnt: from the work itself, from work done well, from the special task */
+    const xp = 1 + (share >= 0.5 ? 1 : 0) + (share >= 0.75 ? 1 : 0) + (C.shifts[C.at].task > 0.72 ? 1 : 0);
+    C.xp += xp;
+    /* (what was switched on deck stays so) */
+    if (S.help) for (const k in C.help) C.help[k] = !!S.help[k];
     C.total.missions += others.length + task.length;
     C.total.done += others.concat(task).filter(m => m.result === 'success').length;
     C.shifts[C.at].result = { points: c.points, max: c.max, ready: C.ready };
-    C.last = { lines, was, ready: C.ready, points: c.points, max: c.max, news: between(C) };
+    C.last = { lines, was, xp, ready: C.ready, points: c.points, max: c.max, news: between(C) };
     C.at++;
     if (C.ready <= 0) C.state = 'lost';
     else if (C.at >= C.shifts.length) C.state = 'transit';
@@ -301,5 +349,17 @@ const CAMPAIGN = (() => {
     hurt: C.wing.filter(w => !w.lost && w.down).length,
     lost: C.wing.filter(w => w.lost).length,
   });
-  return { LENGTH, begin, shift, close, grade, strength };
+  /* a deployment that was begun before there was anything to learn goes on with what it has earned since */
+  function mend(C) {
+    if (C && !C.skill)
+      Object.assign(C, { xp: 2 + 2 * C.at, skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 }, help: {} });
+    return C;
+  }
+  /* switch one on or off, in C.help or S.help: false — there are as many as there may be */
+  function assign(help, what) {
+    if (!help || help[what] === undefined || (!help[what] && busy(help) >= MOST)) return false;
+    help[what] = !help[what];
+    return true;
+  }
+  return { LENGTH, CREWS, HELP, STEPS, MOST, mend, assign, price, learn, begin, shift, close, grade, strength };
 })();

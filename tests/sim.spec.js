@@ -2311,3 +2311,95 @@ test('the way home: the whole wing comes aboard and is put away', () => {
   expect(CAMPAIGN.close(C, S).goals.length).toBe(4);
   expect(C.state).toBe('won');
 });
+
+/* ------------------------------------------------------------------ the crews (stage 9.4) */
+test('practised crews: they walk, pump, arm, mend, drive and connect faster, and more landings take the wire', () => {
+  const day = skill => SIM.create({ ...SCENARIO.day(3, 2, 1), skill, tugs: skill && skill.tug > 1 ? 4 : 3 }),
+    old = day(null),
+    best = day({ fuel: 3, arm: 3, fix: 3, tug: 3, cat: 3, land: 3 });
+  for (const k of ['fuel', 'arm', 'fix', 'tug', 'cat', 'land']) {
+    expect(SIM.speed(old, k)).toBe(1);
+    expect(SIM.speed(best, k)).toBeGreaterThan(1.3);
+  }
+  expect(SIM.weather(best).bolter).toBeLessThan(SIM.weather(old).bolter);
+  expect([SIM.tugsFree(old), SIM.tugsFree(best)]).toEqual([3, 4]);
+  /* one aircraft fuelled and armed from nothing */
+  const time = skill => {
+    const S = SIM.create({
+      seed: 1,
+      open: true,
+      skill,
+      events: [{ open: 5000, close: 5300, end: 5400, back: null }],
+      aircraft: [{ modex: 200, at: 'S168', event: 1, fuel: 0, arm: 0 }],
+      limit: 6000,
+    });
+    while (!SIM.fit(S.ac[0])) SIM.tick(S);
+    return S.t;
+  };
+  expect(time({ fuel: 3, arm: 3 })).toBeLessThan(time(null) * 0.8);
+});
+test('initiative: each does its own job and no other, and leaves alone what the player has sent somewhere', () => {
+  const F = load({ fast: true }),
+    /* what has been moved to where, over the first ten minutes */
+    seen = (help, mine) => {
+      const sc = F.SCENARIO.day(5, 2, 0);
+      sc.help = help;
+      const S = F.SIM.create(sc),
+        out = { below: 0, cat: 0, up: 0, fox: false, moved: new Set() };
+      if (mine) for (const a of S.ac) a.mine = true;
+      for (let i = 0; S.t < 900; i++) {
+        F.SIM.tick(S);
+        if (i % 5 === 0) F.HANDLER.help(S);
+        for (const a of S.ac) {
+          if (a.move) {
+            out.moved.add(a.id);
+            if (F.DECK.cats[a.move.to] || F.DECK.nodes[a.move.to].kind === 'hold') out.cat++;
+          }
+          if (a.state === 'lift' && a.below === false && a.event) out.up++;
+          if (a.state === 'lift' && !a.event) out.below++;
+        }
+        out.fox = out.fox || S.ship.fox;
+      }
+      return out;
+    };
+  const none = seen({}),
+    launch = seen({ launch: true }),
+    strike = seen({ strike: true }),
+    bridge = seen({ bridge: true });
+  expect([none.moved.size, none.fox]).toEqual([0, false]);
+  expect(launch.cat).toBeGreaterThan(0);
+  expect([launch.below, launch.fox]).toEqual([0, false]);
+  expect(strike.moved.size).toBeGreaterThan(0);
+  expect([strike.cat, strike.fox]).toEqual([0, false]);
+  expect([bridge.fox, bridge.moved.size]).toEqual([true, 0]);
+  expect(seen({ launch: true, strike: true }, true).moved.size).toBe(0);
+});
+test('experience: earned by shifts, spent on steps and initiatives, two of these at a time', () => {
+  const { OPERATION, CAMPAIGN, SIM: R } = FAST,
+    C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 1 }), 1, 1);
+  expect(C.xp).toBe(2);
+  /* one kept from before there was experience */
+  const old = JSON.parse(JSON.stringify(C));
+  delete old.xp;
+  delete old.skill;
+  delete old.help;
+  old.at = 2;
+  expect(CAMPAIGN.mend(old)).toMatchObject({ xp: 6, skill: { fuel: 0 }, help: {} });
+  expect(CAMPAIGN.learn(C, 'launch')).toBe(false);
+  expect(CAMPAIGN.learn(C, 'fuel')).toBe(true);
+  expect([C.xp, C.skill.fuel, CAMPAIGN.price(C, 'fuel')]).toEqual([1, 1, 2]);
+  let S = R.create(CAMPAIGN.shift(C));
+  expect(S.skill.fuel).toBe(1);
+  Object.assign(S.score, { points: 900, max: 1000 });
+  expect(CAMPAIGN.close(C, S).xp).toBeGreaterThanOrEqual(3);
+  C.xp = 99;
+  for (const k of ['strike', 'park', 'launch', 'tug', 'tug']) expect(CAMPAIGN.learn(C, k)).toBe(true);
+  expect(CAMPAIGN.learn(C, 'strike')).toBe(false);
+  expect(C.help).toEqual({ strike: true, park: true, launch: false });
+  expect(CAMPAIGN.assign(C.help, 'launch')).toBe(false);
+  expect(CAMPAIGN.assign(C.help, 'park')).toBe(true);
+  expect(CAMPAIGN.assign(C.help, 'launch')).toBe(true);
+  expect(CAMPAIGN.assign(C.help, 'bring')).toBe(false);
+  S = R.create(CAMPAIGN.shift(C));
+  expect([S.tugs, S.help]).toEqual([4, { strike: true, park: false, launch: true }]);
+});

@@ -221,6 +221,9 @@ const SIM = (() => {
       raid: null,
       /* the way home: nothing is launched, the whole wing comes aboard (js/campaign.js) */
       transit: !!sc.transit,
+      /* the crews' experience, and what is done without asking: { [job]: is it on } (js/handler.js, `help`) */
+      skill: sc.skill ? { ...sc.skill } : null,
+      help: sc.help ? { ...sc.help } : null,
       special: sc.special || null,
       alarm: 0,
       /* the event the deck works for now */
@@ -333,6 +336,8 @@ const SIM = (() => {
         bingo: false,
         burn: false,
         helo: false,
+        /* the player has said where it goes: nobody else moves it (js/handler.js, `help`) */
+        mine: false,
         /* served before the others */
         first: false,
         eta: d.eta || 0,
@@ -483,7 +488,7 @@ const SIM = (() => {
     }
     if (best < 0) return mv;
     const T = K.TUG,
-      wait = Math.max(ROUTE.START, bd < 2 ? 0 : T.hook + (bd * T.round) / T.fast);
+      wait = Math.max(ROUTE.START, bd < 2 ? 0 : T.hook + (bd * T.round) / (T.fast * speed(S, 'tug')));
     mv.total += wait - mv.segs[0].dur;
     mv.segs[0].dur = mv.fetch.wait = wait;
     return mv;
@@ -599,7 +604,7 @@ const SIM = (() => {
       /* it had not left its catapult yet: it is hooked up again */
       if (kindAt(a) === 'cat') {
         a.state = 'hookup';
-        a.until = S.t + K.HOOKUP / weather(S).work;
+        a.until = S.t + K.HOOKUP / (weather(S).work * speed(S, 'cat'));
         a.spread = 1;
       }
     } else if (seg.k === 'turn') {
@@ -1054,6 +1059,11 @@ const SIM = (() => {
   }
 
   /* --- the crews --- */
+  /* How practised the crews are (a deployment's: js/campaign.js, `S.skill`: { fuel, arm, fix, tug, cat, land }, 0 … 3):
+     how many times as fast as on the first day */
+  const LEARN = { fuel: 0.12, arm: 0.12, fix: 0.15, tug: 0.2, cat: 0.15, land: 0.15 };
+  const speed = (S, kind) => 1 + ((S.skill && S.skill[kind]) || 0) * (LEARN[kind] || 0);
+
   const served = a => a.state === 'parked' && SERVED[kindAt(a)] === 1;
   /* is it too near the fire for anybody to work on it */
   const nearFire = (S, a) => {
@@ -1102,7 +1112,7 @@ const SIM = (() => {
       post = POST[kind];
     team.x = a.x + post[0] * c - post[1] * n;
     team.y = a.y + post[0] * n + post[1] * c;
-    team.t1 = S.t + Math.hypot(team.x - team.fx, team.y - team.fy) / (K.WALK * weather(S).work);
+    team.t1 = S.t + Math.hypot(team.x - team.fx, team.y - team.fy) / (K.WALK * weather(S).work * speed(S, kind));
     team.until = team.t1 + K.RIG;
   }
   function crews(S) {
@@ -1136,7 +1146,7 @@ const SIM = (() => {
       for (const team of teams) {
         if (team.ac === null || S.t < team.until) continue;
         const a = S.ac[team.ac],
-          rate = kind === 'hangar' ? 1 : work;
+          rate = kind === 'hangar' ? speed(S, 'fix') : work * speed(S, kind);
         if (a.burn) {
           S.fire.left -= DT;
           if (S.fire.left <= 0) out(S);
@@ -1402,7 +1412,7 @@ const SIM = (() => {
         if (a.pilot && a.rec >= 0 && !a.event && !a.spare) a.pilot = false;
         if (DECK.nodes[to].kind === 'cat') {
           a.state = 'hookup';
-          a.until = S.t + K.HOOKUP / weather(S).work;
+          a.until = S.t + K.HOOKUP / (weather(S).work * speed(S, 'cat'));
           unfold(S, a);
         } else {
           a.state = 'parked';
@@ -1475,7 +1485,7 @@ const SIM = (() => {
         a.x = cat.x + (cat.ex - cat.x) * s;
         a.y = cat.y + (cat.ey - cat.y) * s;
         if (f >= 1) {
-          S.cat[a.at] = S.t + K.RESET;
+          S.cat[a.at] = S.t + K.RESET / speed(S, 'cat');
           const late = a.t0 > S.events[a.event - 1].close;
           say(S, `${a.modex} launched from catapult ${cat.n}` + (late ? ' (late)' : ''), 'ok');
           a.emerg = false;
@@ -1540,7 +1550,9 @@ const SIM = (() => {
         if (f >= 1) {
           put(a, 'T');
           a.state = 'trapped';
-          a.until = S.t + K.FOLD;
+          a.until = S.t + K.FOLD / speed(S, 'land');
+          /* (whatever was asked of it before it flew is done with) */
+          a.mine = false;
           S.score.traps++;
           recOf(S, a).traps++;
           say(S, `${a.modex} landed`, 'ok');
@@ -1557,7 +1569,7 @@ const SIM = (() => {
             /* it stands in the wires until a tractor can take it, and does not run */
             a.tyre = false;
             a.dead = true;
-            a.until = S.t + K.TYRE;
+            a.until = S.t + K.TYRE / speed(S, 'land');
             if (!a.down) a.down = { kind: 'minor', left: K.FIX.minor, what: 'burst tyre' };
             say(S, `${a.modex} burst a tyre on landing. A tractor can move it in ${clockText(K.TYRE)}`, 'bad');
           }
@@ -1816,7 +1828,8 @@ const SIM = (() => {
       rain,
       night,
       sea,
-      bolter: K.BOLTER + (rain ? K.WX.rain[0] : 0) + (night ? K.WX.night[0] : 0) + sea * K.WX.sea,
+      bolter:
+        (K.BOLTER + (rain ? K.WX.rain[0] : 0) + (night ? K.WX.night[0] : 0) + sea * K.WX.sea) / speed(S, 'land') ** 1.5,
       work: 1 - (rain ? K.WX.rain[1] : 0) - (night ? K.WX.night[1] : 0),
     };
   }
@@ -2189,6 +2202,7 @@ const SIM = (() => {
     ignite,
     dismiss,
     packed,
+    speed,
     heli,
     /* has a helicopter room to land or take off there */
     pad,
