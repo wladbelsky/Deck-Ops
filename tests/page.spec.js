@@ -2207,3 +2207,99 @@ test('a shift in the snow: chosen in the menu, flakes and a white deck in 3D, ic
   expect(seen.spraying - seen.before).toBeGreaterThanOrEqual(2);
   expect(errors).toEqual([]);
 });
+
+test('the north in 3D: ice goes by and keeps out of the way of the ship, the lights are seen on a clear night', async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60 * 1000);
+  const errors = await open(page, 'noloop&seed=2&gl=webgl2&missions=1');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    MENU.close();
+    __t.G.card = null;
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+  const seen = await page.evaluate(() => {
+    const S = __t.G.S,
+      wx = more => ({ night: false, snow: false, north: true, sea: 0, squalls: [], ...more }),
+      out = {},
+      look = w => {
+        S.wx = w;
+        for (let i = 0; i < 2; i++) __t.render();
+        return NORTH.count;
+      },
+      /* where the floes are: [x, z, half across] */
+      floes = () => {
+        const list = [],
+          m = new THREE.Matrix4(),
+          p = new THREE.Vector3(),
+          q = new THREE.Quaternion(),
+          k = new THREE.Vector3();
+        DECK3D.scene.traverse(o => {
+          if (!o.isInstancedMesh || !o.at || o.at.length < 50) return;
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, m);
+            m.decompose(p, q, k);
+            if (k.x > 0.5) list.push([p.x, p.z, k.z]);
+          }
+        });
+        return list;
+      };
+    out.south = look(wx({ north: false }));
+    out.day = look(wx());
+    const a = floes();
+    /* (in the ship's own lane there is none, from the stem to well astern) */
+    out.near = a.filter(([x, z, r]) => x > -900 && x < 330 && Math.abs(z) < 28 + r * 0.9).length;
+    out.all = a.length;
+    /* ten seconds on they have gone by, about a hundred meters aft */
+    SEA.step(10);
+    __t.render();
+    const b = floes();
+    const way = a
+      .map(([x, z]) =>
+        Math.min(
+          ...b
+            .filter(q => Math.abs(q[1] - z) < 1)
+            .map(q => x - q[0])
+            .filter(d => d > 20 && d < 200)
+        )
+      )
+      .filter(Number.isFinite)
+      .sort((x, y) => x - y);
+    out.gone = way[Math.floor(way.length / 2)];
+    out.speed = SEA.hull.speed * 10;
+    out.night = look(wx({ night: true }));
+    out.snowy = look(wx({ night: true, snow: true, squalls: [{ from: -500, to: 1e5 }] }));
+    return out;
+  });
+  expect(seen.south).toEqual({ floes: 0, lights: false });
+  expect(seen.day.floes).toBeGreaterThan(60);
+  expect(seen.day.lights).toBe(false);
+  expect(seen.near).toBe(0);
+  expect(seen.gone).toBeGreaterThan(seen.speed * 0.8);
+  expect(seen.gone).toBeLessThan(seen.speed * 1.2);
+  expect(seen.night.lights).toBe(true);
+  expect(seen.snowy.lights).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('an operation in the north has a flake on its card', async ({ page }) => {
+  await page.goto('/index.html?noloop&view=board&seed=5');
+  const at = await page.evaluate(() => {
+    for (let seed = 1; ; seed++) {
+      const three = OPERATION.offer(seed, 1),
+        i = three.findIndex(o => o.north);
+      if (i >= 0 && three.filter(o => o.north).length === 1) return [seed, i];
+    }
+  });
+  await page.goto('/index.html?noloop&view=board&seed=' + at[0]);
+  await page.evaluate(() => {
+    SAVE.ship(HOME.create());
+    MENU.open('main');
+    MENU.open('offer');
+  });
+  await expect(page.locator('#menu .ops button')).toHaveCount(3);
+  await expect(page.locator('#menu .ops .cold')).toHaveCount(1);
+  await expect(page.locator(`#menu [data-op="${at[1]}"] .cold`)).toHaveAttribute('title', /In the north/);
+});

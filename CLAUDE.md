@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → deck3d → app → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -135,7 +135,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=59` (`models.html` has its own: `v=36`).
+change the user will look at. Current: `v=60` (`models.html` has its own: `v=36`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1330,6 +1330,13 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   (`lie`, `LIE`), more toward the edges, less where they land, none on the catapults' tracks, and on each aircraft as much as
   it has caught (`p.frost`, asked for by every mesh: `onObjectUpdate`). Two of the crew spray it (`deice` in `js/deck3d.js`).
   `?snow` to look at. A single shift has it now and then, a deployment only in the north (7.10.2).
+- **The north** (7.10.2, pushed 2026-12-29): three places of our own (`NORTH` in `js/operation.js`), one operation in five, a flake on its
+  card (`op.north`). `weather` in `js/campaign.js`: snow for rain, about half of the shifts at night besides those dealt, falling
+  more often (not on Easy). A single shift with snow is there, too; `?north`. **Drawn** by `wx.north`: a low sun (`LOW`), a colder
+  sky (`dayNorth`, `nightNorth`) and sea (`SEA.cold`), and `js/north.js`: some 600 floes and a few bergs that lie still in the
+  sea's frame and are pushed out of the ships' lanes (`aside`), no lamps and no shadows on them; on a clear night the northern
+  lights, a wall 5.5 km off with two curtains in noise. **Not measured** on the UHD 770 (nor is the snow): with the next
+  optimizing. Low graphics have a third of the floes.
   - Not done: no splashes thrown up and no spray behind what moves, no water running off, no wipers; nothing but
     the sky and the lamps is mirrored (no aircraft in the puddles); the ship does not pitch.
 - **Measured** (2026-12-28, UHD 770, WebGPU, the Browser pane at 1920 × 1080 — the 3D view 1920 × 797; seed 1

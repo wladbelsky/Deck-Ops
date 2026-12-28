@@ -3396,3 +3396,56 @@ test('snow lies on the deck and goes again; it falls now and then in a single sh
   const K = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 5, 3, HOME.create());
   for (K.at = 0; K.at < K.shifts.length; K.at++) expect(CAMPAIGN.shift(K).wx.snow).toBe(false);
 });
+test('the north: one operation in five, told with its own names; snow for rain and more shifts at night', () => {
+  const { OPERATION: O, CAMPAIGN, HOME } = FAST;
+  let north = 0,
+    all = 0,
+    some = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const three = O.offer(seed, 1 + (seed % 3));
+    if (three.some(o => o.north)) some++;
+    for (const op of three) {
+      all++;
+      expect(O.NORTH.includes(op.place)).toBe(op.north);
+      expect(O.PLACES.includes(op.place)).toBe(!op.north);
+      if (!op.north) continue;
+      north++;
+      /* (no town or strait of the south in it) */
+      expect(op.text.join(' ')).not.toMatch(
+        /Hadrin|Corvin|Merrow|Tarsk|Olvena|Dunmere|Sable|Vesna|Karstow|Ebbing|Orlen/
+      );
+    }
+  }
+  expect(north / all).toBeGreaterThan(0.13);
+  expect(north / all).toBeLessThan(0.27);
+  expect(some / 200).toBeGreaterThan(0.35);
+  expect(some / 200).toBeLessThan(0.65);
+  /* the weather of the shifts */
+  const count = cold => {
+    const n = { shifts: 0, night: 0, falls: 0, snow: 0, north: 0 };
+    for (let seed = 1; seed < 30; seed++) {
+      const C = CAMPAIGN.begin({ ...O.make('nofly', { rs: seed }), north: cold }, seed, 2, HOME.create());
+      for (C.at = 0; C.at < C.shifts.length; C.at++) {
+        const wx = CAMPAIGN.shift(C).wx;
+        n.shifts++;
+        if (wx.night) n.night++;
+        if (wx.squalls.length) n.falls++;
+        if (wx.snow) n.snow++;
+        if (wx.north) n.north++;
+      }
+    }
+    return n;
+  };
+  const N = count(true),
+    S = count(false);
+  expect([N.snow, N.north]).toEqual([N.shifts, N.shifts]);
+  expect([S.snow, S.north]).toEqual([0, 0]);
+  expect(N.night).toBeGreaterThan(S.night * 1.3);
+  expect(N.falls).toBeGreaterThan(S.falls);
+  /* an easy deployment there: the look of it, and nothing that makes it harder */
+  const E = CAMPAIGN.begin({ ...O.make('nofly', { rs: 3 }), north: true }, 3, 0, HOME.create());
+  for (E.at = 0; E.at < E.shifts.length; E.at++) {
+    const wx = CAMPAIGN.shift(E).wx;
+    expect([wx.north, wx.squalls.length]).toEqual([true, 0]);
+  }
+});

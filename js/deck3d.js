@@ -104,6 +104,11 @@ const DECK3D = (() => {
     daySnow: { top: 0xa6b0b8, mid: 0xc6cdd2, low: 0x868f96, sun: 0xeef3f8, power: 0.75, hemi: 1.75, env: 0.95 },
     nightSnow: { top: 0x0a0d12, mid: 0x161b22, low: 0x070a0e, sun: 0xa7b6cc, power: 0.32, hemi: 0.5, env: 0.26 },
   };
+  /* a clear sky in the north: the sun is low, and the light warm at the horizon */
+  Object.assign(SKY, {
+    dayNorth: { top: 0x5583ad, mid: 0xbfd0da, low: 0x5a6872, sun: 0xffe0b8, power: 3, hemi: 1.45, env: 1 },
+    nightNorth: { top: 0x050b14, mid: 0x11202a, low: 0x050a0e, sun: 0x9db4d6, power: 0.95, hemi: 0.55, env: 0.32 },
+  });
   /* the color of the drops, by day and at night */
   const DROP = { day: 0xd3dce1, night: 0x8f8c84, daySnow: 0xf6f9fb, nightSnow: 0xbdbcb8 };
   /* what no rain wets, by the material's name: it is under glass, or gives light itself */
@@ -150,6 +155,8 @@ const DECK3D = (() => {
   const WHEEL = 0.38;
   /* the sun as it stands when the ship heads into the wind; the point of her middle line she turns about */
   const SUN = [15, 54.6, -40],
+    /* how high it stands in the north */
+    LOW = 19,
     PIVOT = 100;
   /* the board's colors, for what is painted on the deck and written over it */
   const COL = {
@@ -354,20 +361,20 @@ const DECK3D = (() => {
   }
   /* what shines is shone on by the sky there is: written anew as it closes, in eight steps (a night's is the
      day's, faint: `env`) */
-  function mirror(gloom, snow) {
+  function mirror(gloom, snow, north) {
     const k = Math.round(gloom * 8) / 8,
-      key = k + (snow ? 's' : '');
+      key = k + (snow ? 's' : '') + (north ? 'n' : '');
     if (!air || air.k === key) return;
     air.k = key;
-    paint(blend(SKY.day, snow ? SKY.daySnow : SKY.dayRain, k, {}));
+    paint(blend(north ? SKY.dayNorth : SKY.day, snow ? SKY.daySnow : SKY.dayRain, k, {}));
     air.gen.fromScene(air.place, 0, 0.1, 9000, { renderTarget: air.map });
   }
   /* day, or a night shift; gloom: how far a squall has closed the sky, 0 … 1 */
-  const under = { night: null, gloom: 0, snow: false };
-  function mood(night, gloom, snow) {
+  const under = { night: null, gloom: 0, snow: false, north: false };
+  function mood(night, gloom, snow, north) {
     const n = night ? 'night' : 'day',
-      sky = blend(SKY[n], SKY[n + (snow ? 'Snow' : 'Rain')], gloom, hues);
-    mirror(gloom, snow);
+      sky = blend(SKY[n + (north ? 'North' : '')], SKY[n + (snow ? 'Snow' : 'Rain')], gloom, hues);
+    mirror(gloom, snow, north);
     paint(sky);
     sun.color.set(sky.sun);
     sun.intensity = sky.power;
@@ -376,11 +383,16 @@ const DECK3D = (() => {
     SEA.sky(sky.top, sky.mid);
     SEA.light(sunDir, sky.sun, (night ? 0.12 : 1) * (1 - 0.85 * gloom));
     lit = (night ? 0.3 : 1) * (1 - 0.3 * gloom);
+    SEA.cold = north ? 1 : 0;
     SEA.dusk(night ? 0.12 : 1 - 0.35 * gloom);
     if (under.night !== night) LAMPS.night(night);
     under.night = night;
     under.gloom = gloom;
     under.snow = snow;
+    if (under.north !== north) {
+      under.north = north;
+      sunlight();
+    }
   }
 
   /* ---- the weather: the squall's sky, the rain, the wet deck (js/rain.js) ---- */
@@ -399,11 +411,17 @@ const DECK3D = (() => {
   }
   function weather(S) {
     const W = RAIN.at(S.wx, now),
-      night = !!(S.wx && S.wx.night);
+      night = !!(S.wx && S.wx.night),
+      north = !!(S.wx && S.wx.north);
     /* (the sky is painted anew only when it can be seen to have changed) */
     const end = W.gloom === 0 || W.gloom === 1;
-    if (under.night !== night || under.snow !== W.snow || Math.abs(W.gloom - under.gloom) > (end ? 0 : 0.01))
-      mood(night, W.gloom, W.snow);
+    if (
+      under.night !== night ||
+      under.snow !== W.snow ||
+      under.north !== north ||
+      Math.abs(W.gloom - under.gloom) > (end ? 0 : 0.01)
+    )
+      mood(night, W.gloom, W.snow, north);
     /* it rains no faster when the game runs fast, and hangs in the air while it is paused */
     drip = still ? now : drip + (gdt > 0 ? frameSec : 0);
     RAIN.show(W, hues.mid, hue.set(DROP[(night ? 'night' : 'day') + (W.snow ? 'Snow' : '')]), drip);
@@ -1720,9 +1738,12 @@ const DECK3D = (() => {
     if (!anew && h === helm.h) return;
     helm.h = h;
     SEA.turn(h, PIVOT, anew);
+    sunlight();
+  }
+  function sunlight() {
     const r = Math.hypot(SUN[0], SUN[2]),
-      az = Math.atan2(SUN[2], SUN[0]) - h;
-    sunDir.set(Math.cos(az) * r, SUN[1], Math.sin(az) * r).normalize();
+      az = Math.atan2(SUN[2], SUN[0]) - (helm.h || 0);
+    sunDir.set(Math.cos(az) * r, under.north ? LOW : SUN[1], Math.sin(az) * r).normalize();
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 672);
     SEA.light(sunDir);
   }
@@ -2329,9 +2350,9 @@ const DECK3D = (() => {
   /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops, how many
      escorts are seen */
   const FINE = {
-    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4 },
-    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8 },
-    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8 },
+    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35 },
+    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7 },
+    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8, ice: 1 },
   };
   let level3 = 'high';
   const ratio = () => Math.min(FINE[level3].ratio, (window.devicePixelRatio || 1) * Math.min(1, FINE[level3].ratio));
@@ -2344,6 +2365,7 @@ const DECK3D = (() => {
     if (ready) {
       RAIN.share(FINE[name].drops);
       FLEET.few(FINE[name].ships);
+      NORTH.share(FINE[name].ice);
     }
   }
 
@@ -2396,6 +2418,8 @@ const DECK3D = (() => {
         RAIN.share(FINE[level3].drops);
         RAID.make(scene, T.ordnance.nodes.harm);
         FLEET.make(scene, level);
+        NORTH.make(scene, sun, hemi, level, FLEET.haze);
+        NORTH.share(FINE[level3].ice);
         HARBOR.make(scene);
         FLEET.few(FINE[level3].ships);
         fight.eye = camera.position;
@@ -2544,6 +2568,8 @@ const DECK3D = (() => {
     blaze(S);
     HARBOR.draw(!!(V && V.port), (V && V.port) || 0, now);
     FLEET.draw(S, helm.h || 0, now, dt, fight, gdt);
+    /* (the lights are seen on a clear night) */
+    NORTH.draw(under.north && !HARBOR.seen, under.night ? (1 - under.gloom) ** 2 : 0, now);
     RAID.draw(S, now, gdt, fight);
     if (dt) SEA.step(dt);
     if (!look()) return false;

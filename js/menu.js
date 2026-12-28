@@ -121,7 +121,8 @@ const REEL = (() => {
       { night: false, squalls: [] },
       { night: true, squalls: [{ from: -200, to: 1e5 }] },
       { night: false, squalls: [{ from: -200, to: 1e5 }] },
-      { night: false, squalls: [{ from: -400, to: 1e5 }], snow: true },
+      { night: false, squalls: [{ from: -400, to: 1e5 }], snow: true, north: true },
+      { night: true, squalls: [], north: true },
     ];
   let S = null,
     owed = 0,

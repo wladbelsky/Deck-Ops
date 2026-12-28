@@ -368,7 +368,7 @@ const VOYAGE = (() => {
       list
         .map(
           (op, i) =>
-            `<button data-op="${i}"><i>${ICON(SIGN[op.kind])}</i><b>${op.name.replace('Operation ', '')}</b><em>${op.aim}</em>` +
+            `<button data-op="${i}"><i>${ICON(SIGN[op.kind])}</i><b>${op.name.replace('Operation ', '')}${op.north ? `<u class="cold" title="In the north: snow, ice, and more shifts at night">${ICON('snow')}</u>` : ''}</b><em>${op.aim}</em>` +
             `<p>${op.text.join(' ')}</p><span>${ICON('star')}${op.task.name}</span></button>`
         )
         .join('') +

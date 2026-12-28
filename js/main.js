@@ -81,12 +81,13 @@ const GAME = (() => {
     let sc = SCENARIO[KIND](seed, G.events, G.hard);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
-    if (!sc.wind || (G.sky === 'dealt' && G.rain === 'dealt')) return sc;
+    if (!sc.wind || (G.sky === 'dealt' && G.rain === 'dealt' && !query.has('north'))) return sc;
     sc.wx = { night: false, sea: 0, squalls: [], ...sc.wx };
     if (G.sky !== 'dealt') sc.wx.night = G.sky === 'night';
     if (G.rain === 'clear') sc.wx.squalls = [];
     if (G.rain === 'rain' || G.rain === 'snow') sc.wx.squalls = [{ from: -100, to: sc.limit || 3600 }];
-    if (G.rain !== 'dealt') sc.wx.snow = G.rain === 'snow';
+    if (G.rain !== 'dealt') sc.wx.snow = sc.wx.north = G.rain === 'snow';
+    if (query.has('north')) sc.wx.north = true;
     return sc;
   }
   function shift(seed) {

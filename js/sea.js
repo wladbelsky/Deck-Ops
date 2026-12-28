@@ -80,6 +80,9 @@ const SEA = {
   },
   // the water's own color, the light that comes through a crest, water full of air, foam in the sun
   COL: { deep: 0x0b3048, through: 0x1a6a74, milk: 0x5b9aa6, foam: 0xdde5e8 },
+  // … and in the north; `cold`: how much of that it is, 0 … 1
+  COLD: { deep: 0x0c222c, through: 0x2c5c63, milk: 0x86a9ad, foam: 0xe4ebee },
+  cold: 0,
   /* the ship's water. FULL: the way (m/s) at which it is as written here, less of it slower. SKIRT: the wash
      along her side, m wide at the stem and at the stern; SIDE: how much of it is left abaft her shoulders.
      WIDE: the churned water's half breadth astern, × hers — at the stern, and more by the root of the distance
@@ -321,7 +324,10 @@ const SEA = {
      (the churned water astern more so: it glowed) */
   dusk(k) {
     for (const n of ['deep', 'through', 'milk', 'foam'])
-      this.U[n].value.set(this.COL[n]).multiplyScalar(n === 'milk' ? k ** 1.5 : k);
+      this.U[n].value
+        .set(this.COL[n])
+        .lerp(new THREE.Color(this.COLD[n]), this.cold)
+        .multiplyScalar(n === 'milk' ? k ** 1.5 : k);
   },
 
   /* a field of soft noise that tiles: N × N numbers 0…1, `octaves` lattices from `base` cells a side, seeded */

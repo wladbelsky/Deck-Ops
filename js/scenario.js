@@ -200,6 +200,8 @@ const SCENARIO = {
       /* (now and then it is snow; from a stream of its own: the day stays what it was) */
       snow: squalls.length > 0 && chance({ rs: (sc.seed | 0) * 9973 + 5 }) < 0.2,
     };
+    /* (and then the sea is a northern one) */
+    sc.wx.north = sc.wx.snow;
     return sc;
   },
 

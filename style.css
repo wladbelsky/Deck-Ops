@@ -4558,3 +4558,13 @@ body {
 .phone #menu .pick div:has(button:nth-child(4)) svg {
   display: none;
 }
+#menu .ops .cold {
+  margin-left: 9px;
+  text-decoration: none;
+}
+#menu .ops .cold .ic {
+  width: 17px;
+  height: 17px;
+  color: #bfe3f7;
+  vertical-align: -2px;
+}

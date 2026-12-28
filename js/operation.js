@@ -18,6 +18,9 @@ const OPERATION = (() => {
       'the Kestrel Shoals',
       'Lower Aldmark',
     ],
+    /* in the north: snow for rain, more nights, ice on the water (`north` of an operation) */
+    NORTH = ['the Skerrow Fjords', 'Cape Isvik', 'the Varn Islands'],
+    NORTHERN = ['Isvik', 'Skerrow', 'Varnes', 'Holm Bay'],
     TOWNS = [
       'Hadrin',
       'Corvin',
@@ -463,17 +466,24 @@ const OPERATION = (() => {
   const cap = s => s[0].toUpperCase() + s.slice(1);
   /* an operation of that kind: { kind, name, aim, place, text: [sentences], task } */
   function make(kind, o) {
-    const K = KINDS[kind],
-      place = one(PLACES, o),
+    /* (one in five is there; from a stream of its own, so that the others stay what they were) */
+    const cold = { rs: (o.rs * 31 + 907) | 0 },
+      north = chance(cold) < 0.2,
+      K = KINDS[kind],
+      usual = one(PLACES, o),
+      town = one(TOWNS, o),
+      place = north ? one(NORTH, cold) : usual,
       fill = {
         place,
-        town: one(TOWNS, o),
+        town: north ? one(NORTHERN, cold) : town,
         enemy: one(ENEMY, o),
         strait: one(['the Orlen Strait', 'the Narrows of Vesna', 'the Hadrin Channel'], o),
       };
     /* (a place is not told twice in one breath: the town and the strait are others) */
+    if (north) fill.strait = 'the Varn Narrows';
     return {
       kind,
+      north,
       name: 'Operation ' + one(K.names, o),
       aim: K.aim,
       place,
@@ -491,5 +501,5 @@ const OPERATION = (() => {
     while (out.length < 3 && pool.length) out.push(make(pool.splice(Math.floor(chance(o) * pool.length), 1)[0], o));
     return out;
   }
-  return { KINDS, PLACES, TOWNS, TARGETS, offer, make, target };
+  return { KINDS, NORTH, PLACES, TOWNS, TARGETS, offer, make, target };
 })();

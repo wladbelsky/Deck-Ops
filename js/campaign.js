@@ -171,8 +171,7 @@ const CAMPAIGN = (() => {
       /* (the first one is a little easier) */
       hard = C.at ? C.hard : Math.max(0, C.hard - 1),
       sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard), C.op, s.special);
-    /* (it snows in the north only) */
-    if (sc.wx) sc.wx.snow = false;
+    weather(C, sc, s);
     man(C, sc);
     if (C.at) stand(C, sc);
     if (C.ferry.length) arrive(C, sc);
@@ -183,6 +182,20 @@ const CAMPAIGN = (() => {
       for (const d of sc.aircraft) if (d.group === 'recover') delete d.hung;
     }
     return sc;
+  }
+  /* what the place makes of the day's weather: it snows in the north only, where it falls more often and more of the shifts
+     are at night. The first shift, and an easy deployment, have the look of it and no more than was dealt */
+  function weather(C, sc, s) {
+    const north = !!C.op.north;
+    if (!north && !sc.wx) return;
+    const wx = (sc.wx = { night: false, sea: 0, squalls: [], ...sc.wx, snow: north, north }),
+      o = { rs: (s.seed * 4409 + 71) | 0 };
+    if (!north) return;
+    if (chance(o) < 0.55) wx.night = true;
+    if (C.hard && !wx.squalls.length && chance(o) < 0.5) {
+      const from = 240 + Math.floor(chance(o) * 14) * 60;
+      wx.squalls.push({ from, to: from + 240 + Math.floor(chance(o) * 5) * 60 });
+    }
   }
   /* who of the wing stands in which place of the scenario: those that fly first get theirs first; a badly damaged one
      stands in the hangar, where it is mended. A place that nobody is left for is empty (`gone`) */
@@ -392,7 +405,7 @@ const CAMPAIGN = (() => {
       events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
       limit: 180 + well.length * 75 + 900,
       wind: { from, kt: 12, base: (from + 100) % 360, room: 3600 },
-      wx: { night: false, sea: C.hard > 1 ? 1 : 0, squalls: [] },
+      wx: { night: false, sea: C.hard > 1 ? 1 : 0, squalls: [], snow: !!C.op.north, north: !!C.op.north },
       aircraft,
     };
   }

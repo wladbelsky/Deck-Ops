@@ -218,6 +218,7 @@ const SIM = (() => {
         ? {
             night: !!sc.wx.night,
             snow: !!sc.wx.snow,
+            north: !!sc.wx.north,
             sea: sc.wx.sea | 0,
             squalls: (sc.wx.squalls || []).map(q => ({ ...q })),
           }
