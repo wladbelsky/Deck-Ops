@@ -59,11 +59,48 @@ const BOARD = (() => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     /* (the panels at the right side and along the foot are kept clear of the deck) */
     const z = PREFS.now.text,
-      w = W - 200 * z,
-      h = H - 46 * z;
-    k = Math.min(w / (VIEW.x1 - VIEW.x0), h / (VIEW.y1 - VIEW.y0));
-    ox = (w - k * (VIEW.x1 - VIEW.x0)) / 2 - VIEW.x0 * k;
-    oy = (h - k * (VIEW.y1 - VIEW.y0)) / 2 - VIEW.y0 * k;
+      B = document.body.classList,
+      /* (a telephone: its bar above, its buttons at the left, what is selected below — js/touch.js) */
+      [l, t, r1, b] = B.contains('phone')
+        ? [62, 48, 10, 60]
+        : B.contains('fingers')
+          ? [0, 0, 200 * z, 62 * z]
+          : [0, 0, 200 * z, 46 * z],
+      w = W - l - r1,
+      h = H - t - b;
+    base = Math.min(w / (VIEW.x1 - VIEW.x0), h / (VIEW.y1 - VIEW.y0));
+    at0 = [
+      l + (w - base * (VIEW.x1 - VIEW.x0)) / 2 - VIEW.x0 * base,
+      t + (h - base * (VIEW.y1 - VIEW.y0)) / 2 - VIEW.y0 * base,
+    ];
+    place();
+  }
+  /* The plan enlarged (two fingers): `zoom` times, `off` px beside where it would stand; 1 — the whole of it. It is not
+     moved further than its own edge to the middle of what is seen */
+  let base = 1,
+    zoom = 1,
+    at0 = [0, 0],
+    off = [0, 0];
+  function place() {
+    k = base * zoom;
+    if (zoom === 1) off = [0, 0];
+    const cx = W / 2,
+      cy = H / 2;
+    ox = clamp(at0[0] + off[0], cx - VIEW.x1 * k, cx - VIEW.x0 * k);
+    oy = clamp(at0[1] + off[1], cy - VIEW.y1 * k, cy - VIEW.y0 * k);
+    off = [ox - at0[0], oy - at0[1]];
+  }
+  function move(dx, dy) {
+    if (zoom === 1) return;
+    off = [off[0] + dx, off[1] + dy];
+    place();
+  }
+  /* f times larger; what was under (x − dx, y − dy) is under (x, y) then */
+  function grow(f, x, y, dx, dy) {
+    const deck = [(x - dx - ox) / k, (y - dy - oy) / k];
+    zoom = clamp(zoom * f, 1, 7);
+    off = [x - deck[0] * base * zoom - at0[0], y - deck[1] * base * zoom - at0[1]];
+    place();
   }
 
   function path(flat, open) {
@@ -807,6 +844,8 @@ const BOARD = (() => {
 
   /* (the next landing and what is wrong right now are written by the page, at the board's top left) */
   function drawNotes(S) {
+    /* (a telephone has its buttons there) */
+    if (document.body.classList.contains('phone')) return;
     const size = Math.max(10, k * 2.6),
       x = 14,
       rows = [],
@@ -835,8 +874,20 @@ const BOARD = (() => {
       cv = canvas;
       g = cv.getContext('2d');
       fit();
+      /* (panels come and go round it) */
+      new ResizeObserver(() => cv.clientWidth && fit()).observe(cv);
     },
     fit,
+    /* fingers: the plan moved by px, or made f times larger about a point; the whole of it again; how large it is */
+    move,
+    grow,
+    whole() {
+      zoom = 1;
+      place();
+    },
+    get zoom() {
+      return zoom;
+    },
     /* V: { sel, group, hover: { ac } | { place }, reach, preview, next, foul, landing, clock } — what the game has
        worked out; `group`: the ids chosen together; `clock`: seconds of the page's own time, for what blinks */
     draw(S, V) {

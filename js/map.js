@@ -161,12 +161,37 @@ const MAP = (() => {
     return `<svg viewBox="-150 -106 300 212">${out.join('')}</svg>`;
   }
 
+  /* enlarged by fingers: `z` times, `off` px beside its place */
+  let z = 1,
+    off = [0, 0];
+  function put() {
+    const box = el.firstElementChild,
+      w = box.offsetWidth,
+      h = box.offsetHeight;
+    off = [clamp(off[0], w * (1 - z), 0), clamp(off[1], h * (1 - z), 0)];
+    box.style.transformOrigin = '0 0';
+    box.style.transform = z === 1 ? '' : `translate(${f1(off[0])}px, ${f1(off[1])}px) scale(${z.toFixed(3)})`;
+  }
   return {
+    move(dx, dy) {
+      off = [off[0] + dx, off[1] + dy];
+      put();
+    },
+    grow(f, x, y, dx, dy) {
+      const n = clamp(z * f, 1, 5);
+      off = [x - ((x - dx - off[0]) * n) / z, y - ((y - dy - off[1]) * n) / z];
+      z = n;
+      put();
+    },
     /* `on`: is it open. Drawn again only when it looks different */
     show(S, on, sel) {
       el = el || document.getElementById('map');
       on = on && !!S.missions;
-      if (el.hidden === on) el.hidden = !on;
+      if (el.hidden === on) {
+        el.hidden = !on;
+        z = 1;
+        put();
+      }
       if (!on) return;
       const html = draw(S, sel);
       if (html !== was) el.firstElementChild.innerHTML = was = html;

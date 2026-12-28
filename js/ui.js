@@ -518,7 +518,7 @@ const UI = (() => {
       out = [],
       add = (tone, icon, head, time, text, to) =>
         out.push(
-          `<li class="${tone}"${to === undefined ? '' : typeof to === 'number' ? ` data-ac="${to}"` : ` data-place="${to}"`}>` +
+          `<li class="${tone}" title="${head}${text ? '. ' + text : ''}"${to === undefined ? '' : typeof to === 'number' ? ` data-ac="${to}"` : ` data-place="${to}"`}>` +
             `${ICON(icon)}<div><b>${head}</b>${time ? `<time>${time}</time>` : ''}${text ? `<span>${text}</span>` : ''}</div></li>`
         );
     /* the next landing, and whether it would find the landing area clear */
@@ -714,7 +714,25 @@ const UI = (() => {
     return ['', ''];
   }
   const act = (what, key, icon, text, on) =>
-    `<button data-act="${what}" class="${on ? 'go' : ''}">${ICON(icon)}${text}<kbd>${key}</kbd></button>`;
+    `<button data-act="${what}" title="${text}" class="${on ? 'go' : ''}">${ICON(icon)}${text}<kbd>${key}</kbd></button>`;
+  /* what can be asked of an aircraft: the same buttons in its panel and in a telephone's strip */
+  function acts(S, a, air) {
+    return air
+      ? SIM.tanker(S) && a.state !== 'hover'
+        ? act('tank', 'T', 'tanker', 'Send to tanker')
+        : ''
+      : (a.state === 'moving' || a.order
+          ? act('hold', 'H', a.order && a.order.hold ? 'go' : 'hold', a.order && a.order.hold ? 'Continue' : 'Stop') +
+            act('cancel', 'X', 'cancel', 'Cancel order')
+          : '') +
+          (need(a) ? act('first', 'P', 'first', 'Serve first', a.first) : '') +
+          (SIM.onDeck(a) && a.state !== 'moving' && !(a.hung > 0)
+            ? act('below', '', 'hangar', 'To hangar').replace('<kbd></kbd>', '')
+            : '') +
+          (a.mine && Object.values(S.help || {}).some(Boolean)
+            ? act('crews', '', 'tug', 'Leave to crews').replace('<kbd></kbd>', '')
+            : '');
+  }
   function info(S, sel, group) {
     const el = $('info');
     if (group && group.length > 1) {
@@ -769,29 +787,7 @@ const UI = (() => {
               : `<li class="${a.pilot ? 'ok' : ''}">${ICON('pilot')}<span>${a.pilot ? 'Pilot aboard' : 'No pilot'}</span></li>`) +
             '</ul>') +
         `<p class="${tone}">${say}</p>` +
-        (mine
-          ? '<div class="acts">' +
-            (air
-              ? SIM.tanker(S) && a.state !== 'hover'
-                ? act('tank', 'T', 'tanker', 'Send to tanker')
-                : ''
-              : (a.state === 'moving' || a.order
-                  ? act(
-                      'hold',
-                      'H',
-                      a.order && a.order.hold ? 'go' : 'hold',
-                      a.order && a.order.hold ? 'Continue' : 'Stop'
-                    ) + act('cancel', 'X', 'cancel', 'Cancel order')
-                  : '') +
-                (need(a) ? act('first', 'P', 'first', 'Serve first', a.first) : '') +
-                (SIM.onDeck(a) && a.state !== 'moving' && !(a.hung > 0)
-                  ? act('below', '', 'hangar', 'To hangar').replace('<kbd></kbd>', '')
-                  : '') +
-                (a.mine && Object.values(S.help || {}).some(Boolean)
-                  ? act('crews', '', 'tug', 'Leave to crews').replace('<kbd></kbd>', '')
-                  : '')) +
-            '</div>'
-          : '')
+        (mine ? '<div class="acts">' + acts(S, a, air) + '</div>' : '')
     );
   }
   const need = a => (a.event || a.spare) && (!SIM.fit(a) || (a.down && a.down.kind === 'minor'));
@@ -914,6 +910,18 @@ const UI = (() => {
 
   return {
     status,
+    brief,
+    /* the strip of a telephone: what it is doing, its fuel and weapons, what can be asked of it */
+    strip(S, a) {
+      const st = brief(S, a),
+        air = ['inbound', 'final', 'hover'].includes(a.state),
+        gone = a.helo || ['airborne', 'stroke', 'diverted', 'lost', 'spool'].includes(a.state);
+      return {
+        says: `<span class="${st.tone}">${st.icon ? ICON(st.icon) : ''}${st.text}</span>${bar('fuel', a.fuel / SIM.K.FULL, 'Fuel ' + a.fuel.toFixed(1))}${air ? '' : bar('arm', a.arm, 'Weapons ' + Math.round(a.arm * 100) + '%')}`,
+        acts: gone ? '' : acts(S, a, air),
+      };
+    },
+    left,
     /* everything but the board, from the state */
     update(G, V) {
       const S = G.S;

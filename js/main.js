@@ -45,6 +45,12 @@ const GAME = (() => {
     part: 1,
     /* the deck is cut away in 3D: the hangar is looked into */
     below: false,
+    /* fingers: the next orders are queued; a tap adds an aircraft to those selected; the place a first tap has shown */
+    queue: false,
+    many: false,
+    aim: null,
+    /* a telephone: the panel that is slid out */
+    drawer: '',
   };
   const V = {
     sel: null,
@@ -163,6 +169,11 @@ const GAME = (() => {
     below(S, v);
     MAP.show(S, G.map && !G.card, G.sel);
     UI.update(G, v);
+    hand(v);
+    dock(v);
+    const all = document.getElementById('whole'),
+      large = !G.three && BOARD.zoom > 1 && !G.card;
+    if (all.hidden === large) all.hidden = !large;
   }
   function map() {
     G.map = !G.map && !!G.S.missions;
@@ -222,7 +233,12 @@ const GAME = (() => {
           render();
           LOADING.hide(NOLOOP);
         } else if (NOLOOP) LOADING.hide(true);
-        if (first && G.three && !MENU.main) UI.flash('Drag to rotate, right button to move, wheel to zoom');
+        if (first && G.three && !MENU.main)
+          UI.flash(
+            TOUCH.used || TOUCH.able
+              ? 'One finger rotates, two fingers move and zoom'
+              : 'Drag to rotate, right button to move, wheel to zoom'
+          );
         return G.three;
       },
       e => {
@@ -271,6 +287,12 @@ const GAME = (() => {
   const none = () => {
     G.sel = null;
     G.group = [];
+    letGo();
+  };
+  const letGo = () => {
+    if (G.aim) G.hover = null;
+    G.aim = null;
+    G.queue = G.many = false;
   };
   /* choose an aircraft; `add`: with those chosen already (again: no longer) */
   function choose(id, add) {
@@ -335,6 +357,101 @@ const GAME = (() => {
     else if (p && G.sel !== null) send(p.place, shift);
     else none();
   }
+  /* The same with fingers. There is no hovering: the first tap on a place shows the way there, as the mouse does over it,
+     the second sends (PREFS.taps: or the first). A finger that stays on an aircraft adds it, and so do the taps after it */
+  function tap(p) {
+    if (G.drawer) G.drawer = '';
+    if (p && p.ac !== undefined) {
+      G.hover = G.aim = null;
+      choose(p.ac, G.many);
+      if (G.sel === null) letGo();
+    } else if (p && G.sel !== null) {
+      if (PREFS.now.taps === 1 || G.aim === p.place) return sendAimed(p.place);
+      G.hover = { place: p.place };
+      G.aim = p.place;
+    } else none();
+  }
+  function sendAimed(place) {
+    const ids = G.group.length ? G.group.slice() : [G.sel],
+      sel = G.sel,
+      queue = G.queue;
+    G.hover = null;
+    send(place, queue);
+    /* (one order after another is queued for the same aircraft) */
+    if (queue) Object.assign(G, { group: ids, sel, queue });
+  }
+  function stay(p) {
+    if (!p || p.ac === undefined) return tap(p);
+    G.hover = G.aim = null;
+    if (!G.group.includes(p.ac)) choose(p.ac, true);
+    G.many = G.sel !== null;
+  }
+  /* What fingers have instead of Shift and the right button, while an aircraft is selected */
+  function hand(v) {
+    const b = document.getElementById('hand'),
+      on = TOUCH.used && G.sel !== null && !G.card;
+    if (b.hidden === on) b.hidden = !on;
+    if (!on) return;
+    const some = TOUCH.phone && G.group.length < 2 ? UI.strip(G.S, G.S.ac[G.sel]) : null,
+      n = G.group.length,
+      a = G.S.ac[G.sel],
+      to = G.aim && (G.aim === 'HANGAR' ? 'Hangar' : DECK.nodes[G.aim].name),
+      r = G.aim && v.reach && v.reach[G.aim],
+      w = v.preview,
+      /* (green: now, amber: it would wait or meet somebody, red: taken) */
+      tone = !r || !(r.ok || r.wait) ? 'bad' : r.ok && !(w && (w.meet || w.noTug || !w.ok)) ? 'ok' : 'warn',
+      html =
+        `<b>${n > 1 ? n + ' aircraft' : a.modex}</b>${some ? some.says : ''}` +
+        (to
+          ? `<button data-hand="send" class="${tone}">${ICON('go')}<span>${G.queue ? 'Queue' : 'Send'}: ${to}</span></button>`
+          : `<em>${G.many ? 'Tap aircraft to add them' : G.queue ? 'Tap a spot to queue it' : 'Tap a spot'}</em>`) +
+        (some ? some.acts : '') +
+        `<button data-hand="queue" title="Queue the next orders" class="${G.queue ? 'on' : ''}">${ICON('clock')}<span>Queue</span></button>` +
+        `<button data-hand="many" title="Add more aircraft" class="${G.many ? 'on' : ''}">${ICON('jet')}<span>Add</span></button>` +
+        `<button data-hand="none" title="Deselect">${ICON('cancel')}</button>`;
+    if (was !== html) b.innerHTML = was = html;
+  }
+  /* A telephone has no room for the panels: a button for each at the left edge, which says the most of it, and slides it
+     out (`G.drawer`) */
+  let docked = '';
+  function dock(v) {
+    const D = document.getElementById('dock'),
+      on = TOUCH.phone && !G.card,
+      open = on && G.drawer ? G.drawer : '';
+    if (D.hidden === on) D.hidden = !on;
+    if (document.body.dataset.drawer !== open) document.body.dataset.drawer = open;
+    if (!on) return;
+    const S = G.S,
+      ev = S.events[S.plan.n - 1],
+      wait = ev && S.t < ev.open ? ev.open - S.t : 0,
+      wod = S.ship ? SIM.wod(S) : null,
+      b = (id, icon, text, tone, title) =>
+        `<button data-drawer="${id}" title="${title}" class="${tone}${G.drawer === id ? ' on' : ''}">${ICON(icon)}<span>${text}</span></button>`,
+      html =
+        b('launch', 'up', ev ? UI.left(wait || Math.max(0, ev.close - S.t)) : '', wait ? '' : 'ok', 'Launches') +
+        b(
+          'land',
+          'down',
+          v.next ? UI.left(v.next.eta - S.t) : '',
+          v.landing && v.foul.length ? 'bad' : '',
+          'Landings'
+        ) +
+        b('crews', 'fix', `${SIM.tugsFree(S)}/${S.tugs}`, SIM.tugsFree(S) ? '' : 'warn', 'Crews, tugs and elevators') +
+        (wod ? b('wind', 'wind', wod.ok ? 'OK' : 'No', wod.ok ? 'ok' : 'warn', 'Wind and landings') : '') +
+        b('radio', 'radio', '', '', 'Radio log') +
+        b('hints', 'hint', '', G.hint ? 'on' : '', 'Hints');
+    if (docked !== html) D.innerHTML = docked = html;
+    document.getElementById('log-list').classList.toggle('all', open === 'radio');
+    const pace = document.getElementById('pace');
+    if (pace.textContent !== G.speed + '×') pace.textContent = G.speed + '×';
+  }
+  let was = '';
+  const HAND = {
+    send: () => G.aim && sendAimed(G.aim),
+    queue: () => (G.queue = !G.queue),
+    many: () => (G.many = !G.many),
+    none: () => none(),
+  };
   function setSpeed(v) {
     G.speed = v;
     G.paused = false;
@@ -396,9 +513,19 @@ const GAME = (() => {
     below: () => send('HANGAR'),
     tank: () => tank(),
   };
+  /* a telephone's browser takes a sixth of the height for itself: a shift is played on the whole screen, lying on its
+     side. (Refused, it goes on as it is) */
+  function whole() {
+    if (!TOUCH.phone || NOLOOP || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    document.documentElement
+      .requestFullscreen({ navigationUI: 'hide' })
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .catch(() => {});
+  }
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
     const menu = MENU.main;
+    whole();
     MENU.close();
     REEL.stop();
     G.card = null;
@@ -619,14 +746,67 @@ const GAME = (() => {
       e.preventDefault();
       if (!DECK3D.dragged()) none();
     });
+    /* fingers: the same on the plan and in 3D */
+    TOUCH.watch(canvas, {
+      tap: (x, y) => tap(BOARD.pick(G.S, x, y)),
+      hold: (x, y) => stay(BOARD.pick(G.S, x, y)),
+      drag: BOARD.move,
+      pinch: BOARD.grow,
+    });
+    TOUCH.watch(canvas3, {
+      tap: (x, y) => tap(DECK3D.pick(G.S, x, y)),
+      hold: (x, y) => stay(DECK3D.pick(G.S, x, y)),
+      drag: DECK3D.turn,
+      pinch(f, x, y, dx, dy) {
+        DECK3D.pan(dx, dy);
+        DECK3D.nearer(f);
+      },
+    });
+    TOUCH.watch(document.getElementById('map'), {
+      click: true,
+      drag: MAP.move,
+      pinch: MAP.grow,
+    });
+    TOUCH.tips(document.body);
+    document.getElementById('whole').addEventListener('click', BOARD.whole);
+    document.getElementById('hand').addEventListener('click', e => {
+      const b = e.target.closest('[data-hand]');
+      if (b) return HAND[b.dataset.hand]();
+      const act = e.target.closest('[data-act]');
+      if (act) ACTS[act.dataset.act]();
+    });
+    document.getElementById('dock').addEventListener('click', e => {
+      const b = e.target.closest('[data-drawer]');
+      if (!b) return;
+      if (b.dataset.drawer === 'hints') {
+        G.hint = !G.hint;
+        G.rev++;
+      } else G.drawer = G.drawer === b.dataset.drawer ? '' : b.dataset.drawer;
+    });
+    document.getElementById('hint').addEventListener('click', () => {
+      G.hint = !G.hint;
+      G.rev++;
+    });
+    /* one button for the speeds: the next one, and round again */
+    document
+      .getElementById('pace')
+      .addEventListener('click', () => setSpeed(SPEEDS[(SPEEDS.indexOf(G.speed) + 1) % SPEEDS.length]));
+    const shaped = () => {
+      TOUCH.shape();
+      /* (held upright it asks to be turned, and nothing goes on behind that) */
+      if (TOUCH.upright) G.paused = true;
+      BOARD.fit();
+    };
+    TOUCH.change = shaped;
+    shaped();
+    window.addEventListener('resize', shaped);
     document.getElementById('below').addEventListener('click', () => (G.below = !G.below));
     const strike = document.getElementById('strike');
-    strike.addEventListener('mouseenter', () => (G.hover = { place: 'HANGAR' }));
+    strike.addEventListener('mouseenter', () => TOUCH.used || (G.hover = { place: 'HANGAR' }));
     strike.addEventListener('mouseleave', () => (G.hover = null));
     strike.addEventListener('click', e => {
-      if (G.sel !== null && G.S.ac[G.sel].state !== 'hangar') send('HANGAR', e.shiftKey);
+      if (G.sel !== null && G.S.ac[G.sel].state !== 'hangar') send('HANGAR', e.shiftKey || G.queue);
     });
-    window.addEventListener('resize', BOARD.fit);
     window.addEventListener('keydown', e => {
       if (LOADING.on) return;
       if (MENU.page) return MENU.key(e);
@@ -683,7 +863,11 @@ const GAME = (() => {
     });
     /* what is left to the crews: on and off */
     /* (pressed, not clicked: the list is written anew while the button is down) */
-    document.getElementById('crew-list').addEventListener('pointerdown', e => {
+    /* (with a finger when it lets go: one that stays only reads what it is) */
+    const crews = document.getElementById('crew-list');
+    crews.addEventListener('pointerdown', e => e.pointerType === 'mouse' && switched(e));
+    crews.addEventListener('pointerup', e => e.pointerType !== 'mouse' && !TOUCH.tipped && switched(e));
+    const switched = e => {
       const b = e.target.closest('[data-help]');
       if (!b) return;
       const k = b.dataset.help;
@@ -694,10 +878,10 @@ const GAME = (() => {
         SAVE.tour(G.C);
       }
       UI.flash(`${CAMPAIGN.HELP[k].name}: ${G.S.help[k] ? 'on' : 'off'}`);
-    });
+    };
     document.getElementById('stack').addEventListener('click', e => {
       const li = e.target.closest('li[data-id]');
-      if (li) choose(Number(li.dataset.id), e.shiftKey);
+      if (li) choose(Number(li.dataset.id), e.shiftKey || G.many);
     });
     /* what is wrong: a click shows where */
     document.getElementById('trouble').addEventListener('click', e => {
@@ -728,7 +912,7 @@ const GAME = (() => {
     for (const id of ['launch-list', 'recover-list', 'crew-list'])
       document.getElementById(id).addEventListener('click', e => {
         const li = e.target.closest('[data-id]');
-        if (li) choose(Number(li.dataset.id), e.shiftKey);
+        if (li) choose(Number(li.dataset.id), e.shiftKey || G.many);
       });
     document.getElementById('card').addEventListener('click', e => {
       if (e.target.id === 'card-again') closeCard(G.seed);

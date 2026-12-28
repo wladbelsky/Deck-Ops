@@ -624,6 +624,19 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      /* (only where there are fingers) */
+      (TOUCH.able || TOUCH.used
+        ? row(
+            'Move orders',
+            'taps',
+            PREFS.now.taps,
+            [
+              [2, 'Two taps'],
+              [1, 'One tap'],
+            ],
+            PREFS.now.taps === 2 ? 'The first tap shows the path, the second sends' : ''
+          )
+        : '') +
       row('Full screen', 'full', !!document.fullscreenElement, [
         [false, 'Off'],
         [true, 'On'],

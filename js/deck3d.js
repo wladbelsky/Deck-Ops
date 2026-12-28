@@ -47,6 +47,7 @@
      wait; red: no), the way to the place under the pointer and who is in it, the ways of those under way, the
      orders that wait, the handler's hints, the fire's ring; and **words over the scene** (`tags`): every
      aircraft's number and what it is doing or lacks.
+   Fingers: `turn(dx, dy)`, `pan(dx, dy)`, `nearer(f)`, called by the page (js/touch.js tells it the gestures).
    The mouse: a click is the page's (choose, send); drag to look round, drag with the right button (or with
    Shift) to move over the deck, the wheel to come nearer. */
 const DECK3D = (() => {
@@ -1760,7 +1761,7 @@ const DECK3D = (() => {
     const c = canvas.getBoundingClientRect();
     shut = [];
     for (const el of document.querySelectorAll(
-      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #alarm'
+      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #alarm, #hand, #dock button, .phone .panel'
     )) {
       const r = el.getBoundingClientRect();
       if (r.width) shut.push([r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top]);
@@ -2152,9 +2153,31 @@ const DECK3D = (() => {
     }
     return true;
   }
+  /* the eye goes round by so many pixels of a hand's way; the deck goes with the hand: a pixel is so many meters where
+     the eye looks; f times nearer */
+  function turn(dx, dy) {
+    aim = null;
+    C.az += dx * 0.005;
+    C.el += dy * 0.005;
+  }
+  function pan(dx, dy) {
+    aim = null;
+    const k = (2 * C.d * Math.tan((camera.fov * DEG) / 2)) / canvas.clientHeight,
+      ca = Math.cos(C.az),
+      sa = Math.sin(C.az),
+      on = (dy * k) / Math.max(0.25, Math.sin(C.el));
+    C.tgt.x += -sa * dx * k - ca * on;
+    C.tgt.z += ca * dx * k - sa * on;
+  }
+  function nearer(f) {
+    aim = null;
+    C.d = clamp(C.d / f, 8, 1400);
+  }
   function mouse() {
     let drag = null;
     canvas.addEventListener('pointerdown', e => {
+      /* (fingers are js/touch.js's) */
+      if (e.pointerType !== 'mouse') return;
       drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey, far: 0 };
       moved = false;
       canvas.setPointerCapture(e.pointerId);
@@ -2170,18 +2193,8 @@ const DECK3D = (() => {
       aim = null;
       drag.x = e.clientX;
       drag.y = e.clientY;
-      if (!drag.pan) {
-        C.az += dx * 0.005;
-        C.el += dy * 0.005;
-        return;
-      }
-      /* the deck goes with the pointer: a pixel is so many meters where the eye looks */
-      const k = (2 * C.d * Math.tan((camera.fov * DEG) / 2)) / canvas.clientHeight,
-        ca = Math.cos(C.az),
-        sa = Math.sin(C.az),
-        on = (dy * k) / Math.max(0.25, Math.sin(C.el));
-      C.tgt.x += -sa * dx * k - ca * on;
-      C.tgt.z += ca * dx * k - sa * on;
+      if (drag.pan) pan(dx, dy);
+      else turn(dx, dy);
     });
     canvas.addEventListener('pointerup', () => (drag = null));
     canvas.addEventListener('pointercancel', () => (drag = null));
@@ -2435,6 +2448,9 @@ const DECK3D = (() => {
     },
     quality,
     dress,
+    turn,
+    pan,
+    nearer,
     /* look at a place on deck, from no further than where it can be seen well */
     look(x, z) {
       aim = { el: Math.max(C.el, 0.35), d: Math.min(C.d, 170), x, z };

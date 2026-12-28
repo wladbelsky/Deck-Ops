@@ -683,6 +683,7 @@ test('the settings hold: the text, the limit of the frame rate, the view the gam
     view: '3d',
     text: 1.3,
     hints: false,
+    taps: 2,
   });
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--zoom'))).toBe('1.3');
   /* frames are drawn no oftener than the limit says */

@@ -132,10 +132,18 @@ const PREFS = (() => {
       view: ['3d', 'board'],
       text: [1, 1.15, 1.3],
       hints: [false, true],
+      /* fingers: how many taps on a spot send an aircraft there (the first one shows the way) */
+      taps: [2, 1],
     },
     now = {};
   const old = SAVE.read(KEY) || {};
-  for (const k in MAY) now[k] = MAY[k].includes(old[k]) ? old[k] : MAY[k][0];
+  /* a telephone begins with what it can do well (js/touch.js knows one the same way, but is read later) */
+  const small =
+      typeof matchMedia === 'function' &&
+      matchMedia('(pointer: coarse)').matches &&
+      Math.min(screen.width, screen.height) <= 520,
+    first = small ? { quality: 'low', fps: 30, view: 'board' } : {};
+  for (const k in MAY) now[k] = MAY[k].includes(old[k]) ? old[k] : k in first ? first[k] : MAY[k][0];
   return {
     MAY,
     now,

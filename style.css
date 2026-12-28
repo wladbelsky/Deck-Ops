@@ -3263,3 +3263,524 @@ body.menu #map {
   color: #ff8a7d;
   vertical-align: -5px;
 }
+/* ---- fingers (js/touch.js) ---- */
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#board,
+#map,
+#map svg {
+  touch-action: none;
+}
+#hand {
+  position: absolute;
+  bottom: 56px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(12, 19, 25, 0.95);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+#hand[hidden],
+#whole[hidden],
+#tip[hidden] {
+  display: none;
+}
+#hand b {
+  font-size: 18px;
+}
+#hand em {
+  padding: 0 8px;
+  color: var(--dim);
+  font-style: normal;
+}
+#hand button,
+#whole {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid #33424e;
+  border-radius: 6px;
+  background: #16222b;
+  color: var(--text);
+  font: inherit;
+}
+#hand button.on {
+  border-color: var(--launch);
+  color: var(--launch);
+}
+#hand button.ok {
+  border-color: var(--ok);
+  background: #17382a;
+}
+#hand button.warn {
+  border-color: var(--warn);
+  background: #3a2f14;
+}
+#hand button.bad {
+  border-color: var(--bad);
+  background: #3a1d1a;
+}
+#whole {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+#tip {
+  position: fixed;
+  z-index: 60;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 9px 13px;
+  border: 1px solid #51626e;
+  border-radius: 6px;
+  background: #0b1319;
+  color: #fff;
+  font-size: 15px;
+  pointer-events: none;
+}
+
+/* ---- a tablet: whatever is pressed is as large as a finger (T2) ---- */
+#hint,
+#pace,
+#turn {
+  display: none;
+}
+#dock {
+  display: flex;
+}
+#dock[hidden] {
+  display: none;
+}
+.fingers kbd {
+  display: none;
+}
+.fingers #hint {
+  display: block;
+}
+.fingers .brand {
+  display: none;
+}
+.fingers #top {
+  gap: 10px;
+  padding: 5px 12px;
+}
+.fingers #top button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 13px;
+}
+.fingers #timeline {
+  height: 42px;
+}
+.fingers #panels {
+  height: 262px;
+}
+.fingers .panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.fingers .panel h2 button {
+  min-width: 44px;
+  height: 40px;
+  font-size: 15px;
+}
+.fingers .panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+}
+.fingers .panel h2 em {
+  margin-left: auto;
+}
+.fingers .panel h2 em + em {
+  margin-left: 6px;
+}
+.fingers .flight .one {
+  height: 40px;
+}
+.fingers .rows li,
+.fingers .flight .for {
+  align-items: center;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+.fingers .acts button,
+.fingers #bridge button {
+  height: 44px;
+  padding: 0 12px;
+}
+.fingers #stack li {
+  min-height: 40px;
+  box-sizing: border-box;
+  align-content: center;
+}
+.fingers #crew-list li {
+  height: 44px;
+  box-sizing: border-box;
+}
+.fingers #crew-list li.help {
+  min-width: 46px;
+  justify-content: center;
+}
+.fingers #trouble li {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.fingers #hints button,
+.fingers #below,
+.fingers #strike,
+.fingers #map > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.fingers #below {
+  bottom: 66px;
+}
+.fingers #strike {
+  bottom: 118px;
+}
+.fingers #hand {
+  bottom: 68px;
+}
+.fingers #flash {
+  bottom: 130px;
+}
+.fingers button,
+.fingers canvas,
+.fingers li {
+  -webkit-tap-highlight-color: transparent;
+}
+.fingers #whole {
+  top: auto;
+  bottom: 118px;
+}
+.fingers #menu .side {
+  justify-content: safe center;
+}
+
+/* ---- a telephone lying on its side: the deck has the whole screen (T3) ---- */
+.phone {
+  --l: max(4px, env(safe-area-inset-left));
+  --r: max(6px, env(safe-area-inset-right));
+}
+.phone main {
+  position: absolute;
+  inset: 0;
+}
+.phone #top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  gap: 6px;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 2px var(--r) 0 var(--l);
+  border: 0;
+  background: linear-gradient(rgba(10, 16, 21, 0.92), rgba(10, 16, 21, 0.55));
+  zoom: 1;
+}
+.phone #top button {
+  height: 40px;
+}
+.phone #timeline,
+.phone #hint,
+.phone #speeds [data-speed] {
+  display: none;
+}
+.phone #pace {
+  display: block;
+}
+.phone #clock {
+  min-width: 58px;
+  font-size: 20px;
+}
+.phone #score {
+  margin: 0 auto 0 8px;
+  font-size: 16px;
+}
+.phone #dock {
+  position: absolute;
+  top: 48px;
+  bottom: 4px;
+  left: var(--l);
+  z-index: 4;
+  flex-direction: column;
+  gap: 4px;
+  width: 52px;
+}
+.phone #dock button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 40px;
+  max-height: 58px;
+  padding: 0;
+  background: rgba(16, 24, 32, 0.9);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.phone #dock button .ic {
+  width: 19px;
+  height: 19px;
+}
+.phone #dock span:empty {
+  display: none;
+}
+.phone #dock .ok {
+  color: var(--ok);
+}
+.phone #dock .warn {
+  color: var(--warn);
+}
+.phone #dock .bad {
+  color: var(--bad);
+}
+.phone #dock .on {
+  border-color: var(--launch);
+  background: #2a2616;
+  color: var(--launch);
+}
+/* the panels, one at a time, beside those buttons */
+.phone #panels {
+  display: contents;
+}
+.phone .panel,
+.phone #crew,
+.phone #side,
+.phone #radio {
+  position: absolute;
+  top: 48px;
+  bottom: 4px;
+  left: calc(var(--l) + 56px);
+  right: auto;
+  z-index: 5;
+  display: none;
+  width: min(370px, 52vw);
+  box-sizing: border-box;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(14, 21, 27, 0.97);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  zoom: 1;
+}
+.phone[data-drawer='launch'] .panel:nth-child(1),
+.phone[data-drawer='land'] .panel:nth-child(2),
+.phone[data-drawer='crews'] #crew,
+.phone[data-drawer='wind'] #side,
+.phone[data-drawer='radio'] #radio {
+  display: block;
+}
+.phone.menu .panel,
+.phone.menu #crew,
+.phone.menu #side,
+.phone.menu #radio {
+  display: none;
+}
+.phone #stack {
+  display: none;
+}
+.phone #bridge {
+  width: auto;
+  border: 0;
+  background: none;
+}
+.phone #crew-list {
+  flex-direction: column;
+}
+/* (there is room here for what a sign says) */
+.phone #crew-list li {
+  height: auto;
+  min-height: 40px;
+  padding: 4px 8px;
+  white-space: normal;
+}
+.phone #crew-list li:not(.lifts)::after {
+  content: attr(title);
+  color: var(--dim);
+  font-size: 13px;
+}
+.phone #crew-list li.help.on::after {
+  color: inherit;
+}
+.phone #crew-list li.help {
+  justify-content: flex-start;
+}
+.phone #log-list {
+  padding: 0;
+  background: none;
+  font-size: 14px;
+}
+/* what is wrong: at the right, small */
+.phone #trouble {
+  top: 50px;
+  right: var(--r);
+  left: auto;
+  align-items: flex-end;
+  max-width: 230px;
+  zoom: 1;
+}
+.phone #trouble li {
+  min-height: 40px;
+  padding: 3px 9px 3px 7px;
+}
+.phone #trouble li:nth-child(n + 5) {
+  display: none;
+}
+/* (what can wait is a sign and a time there: a finger that stays reads the rest) */
+.phone #trouble li.warn b,
+.phone #trouble li.warn span,
+.phone #trouble li.ok b {
+  display: none;
+}
+.phone.three #hints {
+  bottom: 112px;
+}
+.phone #hints {
+  right: var(--r);
+  bottom: 62px;
+  max-height: 46vh;
+  overflow-y: auto;
+  zoom: 1;
+}
+/* what is selected: one strip along the foot */
+.phone #hand {
+  bottom: 4px;
+  left: calc(var(--l) + 56px);
+  right: var(--r);
+  gap: 5px;
+  max-width: none;
+  padding: 3px 4px 3px 10px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  transform: none;
+}
+.phone #hand > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.phone #hand .g {
+  flex: none;
+  width: 34px;
+}
+.phone #hand em {
+  overflow: hidden;
+  flex: 1;
+  padding: 0 4px;
+  text-overflow: ellipsis;
+}
+.phone #hand button {
+  flex: none;
+  padding: 0 10px;
+}
+.phone #hand button[data-act] {
+  gap: 0;
+  font-size: 0;
+}
+.phone #hand button[data-hand='queue'] span,
+.phone #hand button[data-hand='many'] span {
+  display: none;
+}
+.phone #hand button[data-hand='none'] {
+  margin-left: auto;
+}
+.phone #hand button .ic {
+  width: 19px;
+  height: 19px;
+}
+.phone #strike {
+  display: none;
+}
+.phone #below {
+  right: var(--r);
+  bottom: 62px;
+  left: auto;
+}
+.phone #whole {
+  top: 50px;
+  bottom: auto;
+  left: calc(var(--l) + 58px);
+}
+.phone #flash {
+  bottom: 64px;
+}
+.phone #paused {
+  top: 50px;
+  padding: 3px 12px;
+}
+.phone #alarm {
+  top: 50px;
+  z-index: 4;
+}
+.phone #map {
+  top: 48px;
+  right: var(--r);
+  bottom: 4px;
+  left: calc(var(--l) + 56px);
+  z-index: 6;
+  width: auto;
+  transform: none;
+}
+.phone #map > div,
+.phone #map svg {
+  height: 100%;
+  max-height: none;
+}
+.phone #card-body {
+  padding: 12px 18px;
+}
+.phone.menu #dock,
+.phone.menu #hand,
+.phone.menu #whole {
+  display: none;
+}
+.upright #turn {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 26px;
+  background: #0d151c;
+  font-size: 20px;
+}
+#turn i {
+  width: 62px;
+  height: 112px;
+  border: 4px solid var(--launch);
+  border-radius: 12px;
+  animation: turn 2.6s ease-in-out infinite;
+}
+@keyframes turn {
+  0%,
+  25% {
+    transform: none;
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}

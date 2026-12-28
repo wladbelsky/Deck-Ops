@@ -1,0 +1,439 @@
+// Fingers (js/touch.js): a page with a touch screen, two fingers by the browser's own protocol
+const { test, expect } = require('@playwright/test');
+
+test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+
+async function open(page, query) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('/index.html?noloop&seed=5&' + query);
+  await page.evaluate(() => {
+    MENU.close();
+    __t.G.card = null;
+    __t.render();
+  });
+  const cdp = await page.context().newCDPSession(page),
+    send = (type, list) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: list.map(([x, y], id) => ({ x, y, id })) });
+  return {
+    errors,
+    tap: async (x, y) => {
+      await send('touchStart', [[x, y]]);
+      await send('touchEnd', []);
+      await page.evaluate(() => __t.render());
+    },
+    hold: async (x, y, ms = 600) => {
+      await send('touchStart', [[x, y]]);
+      await page.waitForTimeout(ms);
+      await send('touchEnd', []);
+      await page.evaluate(() => __t.render());
+    },
+    /* fingers from their places to others, in ten steps */
+    move: async (from, to) => {
+      await send('touchStart', from);
+      for (let i = 1; i <= 10; i++)
+        await send(
+          'touchMove',
+          from.map(([x, y], n) => [x + ((to[n][0] - x) * i) / 10, y + ((to[n][1] - y) * i) / 10])
+        );
+      await send('touchEnd', []);
+      await page.evaluate(() => __t.render());
+    },
+    /* a place or an aircraft on the page */
+    at: what =>
+      page.evaluate(what => {
+        const r = document.getElementById('board').getBoundingClientRect(),
+          P = typeof what === 'number' ? BOARD.where(__t.G.S, __t.G.S.ac[what]) : DECK.nodes[what],
+          [x, y] = BOARD.screen(P.x, P.y);
+        return [r.left + x, r.top + y];
+      }, what),
+    now: () =>
+      page.evaluate(() => {
+        const G = __t.G;
+        return { sel: G.sel, group: G.group.length, aim: G.aim, queue: G.queue, many: G.many };
+      }),
+  };
+}
+/* aircraft on deck that can be sent somewhere, and a free spot at the bow */
+const parked = page =>
+  page.evaluate(() => __t.G.S.ac.filter(a => a.state === 'parked' && !a.helo && !SIM.heli(a)).map(a => a.id));
+
+test('fingers on the plan: the first tap on a spot shows the way, the second sends', async ({ page }) => {
+  const T = await open(page, 'view=board'),
+    [one, two] = await parked(page);
+  await T.tap(...(await T.at(one)));
+  expect(await T.now()).toMatchObject({ sel: one, group: 1, aim: null });
+  await expect(page.locator('#hand')).toBeVisible();
+  await T.tap(...(await T.at('B3')));
+  expect(await T.now()).toMatchObject({ sel: one, aim: 'B3' });
+  await expect(page.locator('[data-hand="send"]')).toContainText('Send: Bow 3');
+  expect(await page.evaluate(id => __t.G.S.ac[id].order || __t.G.S.ac[id].move, one)).toBeNull();
+  /* another spot: that one is shown */
+  await T.tap(...(await T.at('B2')));
+  expect((await T.now()).aim).toBe('B2');
+  await T.tap(...(await T.at('B2')));
+  expect(await T.now()).toMatchObject({ sel: null, aim: null });
+  expect(await page.evaluate(id => __t.G.S.ac[id].order || __t.G.S.ac[id].move, one)).toMatchObject({ to: 'B2' });
+  await expect(page.locator('#hand')).toBeHidden();
+  /* the button does what the second tap does; what is queued leaves the aircraft selected */
+  await T.tap(...(await T.at(two)));
+  await page.tap('[data-hand="queue"]');
+  await T.tap(...(await T.at('B6')));
+  await page.evaluate(() => __t.render());
+  await page.tap('[data-hand="send"]');
+  await page.evaluate(() => __t.render());
+  expect(await T.now()).toMatchObject({ sel: two, queue: true, aim: null });
+  /* beside the ship: let go */
+  await T.tap(60, 300);
+  expect(await T.now()).toMatchObject({ sel: null, queue: false });
+  expect(T.errors).toEqual([]);
+});
+
+test('fingers: a long press selects several; with one tap set, one tap sends', async ({ page }) => {
+  const T = await open(page, 'view=board'),
+    [one, two, three] = await parked(page);
+  await T.hold(...(await T.at(one)));
+  expect(await T.now()).toMatchObject({ sel: one, many: true });
+  await T.tap(...(await T.at(two)));
+  await T.tap(...(await T.at(three)));
+  expect((await T.now()).group).toBe(3);
+  await T.tap(...(await T.at(two)));
+  expect((await T.now()).group).toBe(2);
+  await expect(page.locator('#hand b')).toHaveText('2 aircraft');
+  await page.tap('[data-hand="none"]');
+  expect(await T.now()).toMatchObject({ sel: null, group: 0, many: false });
+  await page.evaluate(() => PREFS.set('taps', 1));
+  await T.tap(...(await T.at(one)));
+  await T.tap(...(await T.at('B2')));
+  expect(await page.evaluate(id => __t.G.S.ac[id].order || __t.G.S.ac[id].move, one)).toMatchObject({ to: 'B2' });
+  expect(T.errors).toEqual([]);
+});
+
+test('two fingers enlarge the plan about the point between them and move it; one moves it then', async ({ page }) => {
+  const T = await open(page, 'view=board'),
+    [x, y] = await T.at('B3');
+  /* one finger on the whole plan moves nothing, and selects nothing */
+  await T.move([[x, y]], [[x + 80, y + 40]]);
+  expect(await T.at('B3')).toEqual([x, y]);
+  expect((await T.now()).sel).toBeNull();
+  await T.move(
+    [
+      [x - 40, y],
+      [x + 40, y],
+    ],
+    [
+      [x - 120, y],
+      [x + 120, y],
+    ]
+  );
+  expect(await page.evaluate(() => BOARD.zoom)).toBeCloseTo(3, 1);
+  const near = await T.at('B3');
+  expect(Math.hypot(near[0] - x, near[1] - y)).toBeLessThan(6);
+  await T.move([[600, 300]], [[500, 340]]);
+  const on = await T.at('B3');
+  expect(on[0] - near[0]).toBeCloseTo(-100, 0);
+  expect(on[1] - near[1]).toBeCloseTo(40, 0);
+  /* what is under a finger is still what is drawn there */
+  const [one] = await parked(page);
+  /* (nobody taps in the same hundredth of a second: the browser takes that for the drag's end) */
+  await page.waitForTimeout(300);
+  await page.tap('#whole');
+  await page.evaluate(() => __t.render());
+  expect(await T.at('B3')).toEqual([x, y]);
+  await expect(page.locator('#whole')).toBeHidden();
+  const a = await T.at(one);
+  await T.move(
+    [
+      [a[0] - 30, a[1]],
+      [a[0] + 30, a[1]],
+    ],
+    [
+      [a[0] - 90, a[1]],
+      [a[0] + 90, a[1]],
+    ]
+  );
+  await T.tap(...(await T.at(one)));
+  expect((await T.now()).sel).toBe(one);
+  /* however hard it is pulled, some of the deck is seen */
+  for (let i = 0; i < 6; i++) await T.move([[1100, 400]], [[60, 80]]);
+  expect(await page.evaluate(() => BOARD.screen(341, 76)[0])).toBeGreaterThan(300);
+  expect(T.errors).toEqual([]);
+});
+
+test('a finger that stays on a button reads what it says and does not press it', async ({ page }) => {
+  const T = await open(page, 'view=board'),
+    box = await page.locator('#pause').boundingBox(),
+    at = [box.x + box.width / 2, box.y + box.height / 2],
+    was = await page.evaluate(() => __t.G.paused);
+  await T.hold(...at);
+  await expect(page.locator('#tip')).toHaveText('Pause');
+  expect(await page.evaluate(() => __t.G.paused)).toBe(was);
+  await expect(page.locator('#tip')).toBeHidden({ timeout: 4000 });
+  await T.tap(...at);
+  expect(await page.evaluate(() => __t.G.paused)).toBe(!was);
+  expect(T.errors).toEqual([]);
+});
+
+test('fingers on the map: it is enlarged and moved, and a mission is still tapped', async ({ page }) => {
+  const T = await open(page, 'view=board&missions=1');
+  await page.tap('#open-map');
+  await page.evaluate(() => __t.render());
+  const b = await page.locator('#map').boundingBox(),
+    x = b.x + b.width / 2,
+    y = b.y + b.height / 2,
+    wide = () => page.evaluate(() => document.querySelector('#map svg').getBoundingClientRect().width);
+  const was = await wide();
+  await T.move(
+    [
+      [x - 30, y],
+      [x + 30, y],
+    ],
+    [
+      [x - 60, y],
+      [x + 60, y],
+    ]
+  );
+  expect((await wide()) / was).toBeCloseTo(2, 1);
+  const spot = await page.evaluate(() => {
+    const m = document.getElementById('map').getBoundingClientRect();
+    for (const e of document.querySelectorAll('#map [data-mission] circle')) {
+      const r = e.getBoundingClientRect(),
+        p = [r.x + r.width / 2, r.y + r.height / 2];
+      if (p[0] > m.left + 5 && p[0] < m.right - 40 && p[1] > m.top + 40 && p[1] < m.bottom - 5)
+        return [...p, Number(e.closest('[data-mission]').dataset.mission)];
+    }
+    return null;
+  });
+  expect(spot).not.toBeNull();
+  await page.evaluate(() => (__t.G.tab = -1));
+  await T.tap(spot[0], spot[1]);
+  expect(await page.evaluate(id => __t.G.tab !== -1 && !!MISSION.get(__t.G.S, id), spot[2])).toBe(true);
+  /* closed and opened again: the whole of it */
+  await page.evaluate(() => {
+    __t.G.map = false;
+    __t.render();
+    __t.G.map = true;
+    __t.render();
+  });
+  expect(await wide()).toBeCloseTo(was, 0);
+  expect(T.errors).toEqual([]);
+});
+
+test('fingers in 3D: one turns, two come nearer and move, a tap selects and shows the way', async ({ page }) => {
+  test.setTimeout(2 * 60 * 1000);
+  const T = await open(page, 'gl=webgl2');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  await page.evaluate(() => {
+    DECK3D.cam(-1.6, 0.9, 260, 160, 0);
+    __t.render();
+  });
+  const C = () => page.evaluate(() => ({ az: DECK3D.C.az, d: DECK3D.C.d, x: DECK3D.C.tgt.x }));
+  let was = await C();
+  await T.move([[500, 300]], [[600, 300]]);
+  let now = await C();
+  expect(now.az - was.az).toBeCloseTo(0.5, 1);
+  expect(now.d).toBeCloseTo(was.d, 5);
+  was = now;
+  await T.move(
+    [
+      [450, 300],
+      [550, 300],
+    ],
+    [
+      [420, 300],
+      [620, 300],
+    ]
+  );
+  now = await C();
+  expect(was.d / now.d).toBeCloseTo(2, 1);
+  expect(Math.abs(now.x - was.x)).toBeGreaterThan(1);
+  await page.evaluate(() => {
+    DECK3D.cam(-1.6, 1.1, 260, 160, 0);
+    __t.render();
+    __t.render();
+  });
+  const [one] = await parked(page),
+    /* (a point of the deck on the page) */
+    at = await page.evaluate(id => {
+      const a = __t.G.S.ac[id],
+        p = __t.at3(a.x, a.y);
+      return Array.isArray(p) ? p : [p.x, p.y];
+    }, one);
+  await T.tap(...at);
+  expect((await T.now()).sel).toBe(one);
+  const to = await page.evaluate(() => {
+    const P = DECK.nodes.B2,
+      p = __t.at3(P.x, P.y);
+    return Array.isArray(p) ? p : [p.x, p.y];
+  });
+  await T.tap(...to);
+  expect(await T.now()).toMatchObject({ sel: one, aim: 'B2' });
+  await page.screenshot({ path: 'review/touch-3d.png' });
+  expect(T.errors).toEqual([]);
+});
+
+/* whatever is pressed is as large as a finger, nothing runs out of its panel, nothing lies on something else */
+const small = page =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        'button, #stack li, #trouble li, .rows li:not(.flight), .flight .for, .flight .one, #crew-list li'
+      ),
+    ]
+      .filter(e => e.offsetParent)
+      .map(e => [e.id || e.className || e.textContent, e.getBoundingClientRect()])
+      .filter(([, r]) => Math.min(r.width, r.height) < 39.5)
+      .map(([n, r]) => `${n} ${Math.round(r.width)}×${Math.round(r.height)}`)
+  );
+const boxes = (page, list) =>
+  page.evaluate(
+    list =>
+      list
+        .map(q => [q, document.querySelector(q)])
+        .filter(([, e]) => e && e.offsetParent && e.getBoundingClientRect().width)
+        .map(([q, e]) => {
+          const r = e.getBoundingClientRect();
+          return [q, r.left, r.top, r.right, r.bottom];
+        }),
+    list
+  );
+const crossed = list => {
+  const out = [];
+  list.forEach((a, i) =>
+    list
+      .slice(i + 1)
+      .forEach(
+        b => a[1] < b[3] - 1 && b[1] < a[3] - 1 && a[2] < b[4] - 1 && b[2] < a[4] - 1 && out.push(a[0] + ' on ' + b[0])
+      )
+  );
+  return out;
+};
+const wrong = page =>
+  page.evaluate(() => {
+    const S = __t.G.S;
+    S.help = { park: true, launch: false };
+    __t.step(280);
+    S.catDown.C1 = S.t + 200;
+    S.lift.E1.down = S.t + 90;
+    __t.G.sel = S.ac.find(a => a.state === 'parked' && a.event).id;
+    __t.G.group = [__t.G.sel];
+    TOUCH.used = true;
+    __t.G.rev++;
+    __t.render();
+  });
+
+for (const [w, h] of [
+  [1180, 820],
+  [1024, 768],
+]) {
+  test.describe(() => {
+    test.use({ viewport: { width: w, height: h } });
+    test(`a tablet, ${w} × ${h}: everything is as large as a finger, and there is a button for every key`, async ({
+      page,
+    }) => {
+      const T = await open(page, 'view=board&missions=1');
+      await wrong(page);
+      expect(await small(page)).toEqual([]);
+      expect(
+        crossed(await boxes(page, ['#top', '#bridge', '#stack', '#trouble', '#hand', '#crew-list', '#panels']))
+      ).toEqual([]);
+      expect(await page.evaluate(() => [...document.querySelectorAll('kbd')].filter(e => e.offsetParent).length)).toBe(
+        0
+      );
+      expect(
+        await page.evaluate(
+          () => document.getElementById('info').scrollHeight - document.getElementById('info').clientHeight
+        )
+      ).toBeLessThan(2);
+      await page.tap('#hint');
+      await page.evaluate(() => __t.render());
+      await expect(page.locator('#hints')).toBeVisible();
+      expect(T.errors).toEqual([]);
+    });
+  });
+}
+for (const [w, h] of [
+  [932, 420],
+  [800, 360],
+]) {
+  test.describe(() => {
+    test.use({ viewport: { width: w, height: h } });
+    test(`a telephone on its side, ${w} × ${h}: the deck has the screen, the panels slide out one at a time`, async ({
+      page,
+    }) => {
+      const T = await open(page, 'view=board&missions=1');
+      await wrong(page);
+      const free = ['#top', '#dock', '#hand', '#trouble'];
+      expect(await small(page)).toEqual([]);
+      expect(crossed(await boxes(page, free))).toEqual([]);
+      /* the whole deck and the hangar, clear of the bars */
+      const deck = await page.evaluate(() => [...BOARD.screen(0, -40), ...BOARD.screen(333, 73)]),
+        [top, dock, hand] = await boxes(page, ['#top', '#dock', '#hand']);
+      expect(deck[0]).toBeGreaterThan(dock[3]);
+      expect(deck[1]).toBeGreaterThan(top[4]);
+      expect(deck[2]).toBeLessThan(w);
+      expect(deck[3]).toBeLessThan(hand[2]);
+      expect(deck[2] - deck[0]).toBeGreaterThan(w * 0.65);
+      for (const [name, q] of [
+        ['launch', '.panel:nth-child(1)'],
+        ['land', '.panel:nth-child(2)'],
+        ['crews', '#crew'],
+        ['wind', '#side'],
+        ['radio', '#radio'],
+      ]) {
+        await page.tap(`[data-drawer="${name}"]`);
+        await page.evaluate(() => __t.render());
+        await expect(page.locator(q)).toBeVisible();
+        expect(await small(page), name).toEqual([]);
+        const all = await boxes(page, ['.panel:nth-child(1)', '.panel:nth-child(2)', '#crew', '#side', '#radio']);
+        expect(all.length, name).toBe(1);
+        expect(all[0][4]).toBeLessThanOrEqual(h);
+        expect(
+          await page.evaluate(q => {
+            const e = document.querySelector(q);
+            return e.scrollWidth - e.clientWidth;
+          }, q),
+          name
+        ).toBeLessThan(2);
+      }
+      /* the crews say in words what they do; one of their own jobs is switched on there */
+      await page.tap('[data-drawer="crews"]');
+      await page.evaluate(() => __t.render());
+      await page.tap('[data-help="launch"]');
+      expect(await page.evaluate(() => __t.G.S.help.launch)).toBe(true);
+      /* a tap on the deck shuts the panel */
+      await T.tap(w - 30, h / 2 + 40);
+      expect(await page.evaluate(() => [__t.G.drawer, document.body.dataset.drawer])).toEqual(['', '']);
+      /* one button for the speeds */
+      for (const v of [2, 4, 8, 1]) {
+        await page.tap('#pace');
+        expect(await page.evaluate(() => __t.G.speed)).toBe(v);
+      }
+      expect(T.errors).toEqual([]);
+    });
+  });
+}
+test.describe(() => {
+  test.use({ viewport: { width: 420, height: 932 } });
+  test('a telephone held upright asks to be turned, and the game waits', async ({ page }) => {
+    await open(page, 'view=board');
+    await expect(page.locator('#turn')).toBeVisible();
+    await page.evaluate(() => (__t.G.paused = false));
+    await page.setViewportSize({ width: 932, height: 420 });
+    await expect(page.locator('#turn')).toBeHidden();
+    await page.setViewportSize({ width: 420, height: 932 });
+    await expect(page.locator('#turn')).toBeVisible();
+    expect(await page.evaluate(() => __t.G.paused)).toBe(true);
+  });
+  test('a telephone begins with low graphics, 30 frames and the plan; what is chosen holds', async ({ page }) => {
+    await page.goto('/index.html?noloop');
+    expect(await page.evaluate(() => [PREFS.now.quality, PREFS.now.fps, PREFS.now.view])).toEqual(['low', 30, 'board']);
+    await page.evaluate(() => PREFS.set('quality', 'high'));
+    await page.reload();
+    expect(await page.evaluate(() => [PREFS.now.quality, PREFS.now.fps])).toEqual(['high', 30]);
+  });
+});

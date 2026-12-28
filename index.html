@@ -2,9 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
     <title>Deck Ops</title>
-    <link rel="stylesheet" href="style.css?v=33" />
+    <link rel="stylesheet" href="style.css?v=35" />
   </head>
   <body>
     <header id="top">
@@ -16,9 +17,11 @@
         <button data-speed="2" title="Speed 2× (2)">2×</button>
         <button data-speed="4" title="Speed 4× (3)">4×</button>
         <button data-speed="8" title="Speed 8× (4)">8×</button>
+        <button id="pace" title="Speed">1×</button>
       </div>
       <div id="timeline"></div>
       <div id="score"></div>
+      <button id="hint" title="Hints (Q)">Hints</button>
       <button id="open-map" title="Tactical map (M)">Map</button>
       <button id="view" title="3D or 2D plan (V)">3D</button>
       <button id="open-menu" title="Menu (Esc)">Menu</button>
@@ -29,6 +32,9 @@
       <div id="tags" hidden></div>
       <button id="below" hidden></button>
       <button id="strike" hidden></button>
+      <button id="whole" hidden>Whole deck</button>
+      <nav id="dock" hidden></nav>
+      <div id="hand" hidden></div>
       <div id="paused" hidden>PAUSED</div>
       <div id="alarm" hidden></div>
       <div id="map" hidden><div></div><button title="Close (M)">×</button></div>
@@ -68,38 +74,40 @@
       </div>
     </div>
     <div id="loading" hidden></div>
+    <div id="turn"><i></i><p>Turn your phone sideways</p></div>
 
     <script src="lib/three.min.js"></script>
-    <script src="js/core.js?v=33"></script>
-    <script src="js/geom.js?v=33"></script>
-    <script src="js/types.js?v=33"></script>
-    <script src="js/deck.js?v=33"></script>
-    <script src="js/route.js?v=33"></script>
-    <script src="js/sim.js?v=33"></script>
-    <script src="js/mission.js?v=33"></script>
-    <script src="js/operation.js?v=33"></script>
-    <script src="js/scenario.js?v=33"></script>
-    <script src="js/campaign.js?v=33"></script>
-    <script src="js/home.js?v=33"></script>
-    <script src="js/handler.js?v=33"></script>
-    <script src="js/save.js?v=33"></script>
-    <script src="js/icons.js?v=33"></script>
-    <script src="js/signs.js?v=33"></script>
-    <script src="js/raid.js?v=33"></script>
-    <script src="js/board.js?v=33"></script>
-    <script src="js/map.js?v=33"></script>
-    <script src="js/ui.js?v=33"></script>
-    <script src="js/glb.js?v=33"></script>
-    <script src="js/sea.js?v=33"></script>
-    <script src="js/tow.js?v=33"></script>
-    <script src="js/lamps.js?v=33"></script>
-    <script src="js/rain.js?v=33"></script>
-    <script src="js/crests.js?v=33"></script>
-    <script src="js/paint.js?v=33"></script>
-    <script src="js/deck3d.js?v=33"></script>
-    <script src="js/lessons.js?v=33"></script>
-    <script src="js/voyage.js?v=33"></script>
-    <script src="js/menu.js?v=33"></script>
-    <script src="js/main.js?v=33"></script>
+    <script src="js/core.js?v=35"></script>
+    <script src="js/geom.js?v=35"></script>
+    <script src="js/types.js?v=35"></script>
+    <script src="js/deck.js?v=35"></script>
+    <script src="js/route.js?v=35"></script>
+    <script src="js/sim.js?v=35"></script>
+    <script src="js/mission.js?v=35"></script>
+    <script src="js/operation.js?v=35"></script>
+    <script src="js/scenario.js?v=35"></script>
+    <script src="js/campaign.js?v=35"></script>
+    <script src="js/home.js?v=35"></script>
+    <script src="js/handler.js?v=35"></script>
+    <script src="js/save.js?v=35"></script>
+    <script src="js/icons.js?v=35"></script>
+    <script src="js/signs.js?v=35"></script>
+    <script src="js/raid.js?v=35"></script>
+    <script src="js/board.js?v=35"></script>
+    <script src="js/touch.js?v=35"></script>
+    <script src="js/map.js?v=35"></script>
+    <script src="js/ui.js?v=35"></script>
+    <script src="js/glb.js?v=35"></script>
+    <script src="js/sea.js?v=35"></script>
+    <script src="js/tow.js?v=35"></script>
+    <script src="js/lamps.js?v=35"></script>
+    <script src="js/rain.js?v=35"></script>
+    <script src="js/crests.js?v=35"></script>
+    <script src="js/paint.js?v=35"></script>
+    <script src="js/deck3d.js?v=35"></script>
+    <script src="js/lessons.js?v=35"></script>
+    <script src="js/voyage.js?v=35"></script>
+    <script src="js/menu.js?v=35"></script>
+    <script src="js/main.js?v=35"></script>
   </body>
 </html>

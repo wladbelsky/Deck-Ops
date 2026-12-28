@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed together (the user tests them on the telephone and reports); T4, the menu, is next; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → map → ui → glb → sea → tow → lamps → rain → crests → paint → deck3d → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → deck3d → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -103,6 +103,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
+| `js/touch.js` | `TOUCH`: what fingers do, told as gestures (`watch(el, { tap, hold, drag, pinch })`), and what a `title` says to a finger that stays (`tips`). The mouse is not heard here; read "Fingers" below |
 | `js/map.js` | `MAP.show(S, on, sel)`: the tactical map (key M), SVG, north up |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; which view is shown (`G.three`, key V, the button `#view`, `?view=3d`, `?gl=webgl2`) and the loading screen while the 3D deck is made (`#loading`); a click is the same in both views (`act` on what `BOARD.pick` or `DECK3D.pick` says), the hangar's button in 3D (`#below`); `G.part` — how much of the rules' next step has gone by; `window.__t` for the tests (`__t.view(on)` → a promise, `__t.at3(x, y)` — a point of the deck on the page in 3D) |
@@ -131,7 +132,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=33` (`models.html` has its own: `v=15`).
+change the user will look at. Current: `v=35` (`models.html` has its own: `v=15`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -616,6 +617,32 @@ in 9.6). The radio starts with the aircraft's number or, when the
 clock stops for it, with the alarm in capitals and a colon (`EMERGENCY FUEL: …` — the page shows what stands before
 the colon). A refusal (`why`) begins in lower case: the page puts the number before it. `js/handler.js` looks for
 "track" in `a.why`. A test reads the radio, the panels and the tips through four days for the old turns.
+
+## Fingers (T1–T3, built 2026-12-28)
+The plan the user agreed to, a stop after each: **T1** gestures; **T2** a tablet (targets of 44 px and more, no key names,
+panels put otherwise, a button for whatever only a key does, touch noticed by the game); **T3** a telephone, landscape
+only (held upright it asks to be turned): the deck on the whole screen, launches, recoveries and crews in panels that
+slide out, what is selected in a narrow strip below; **T4** the menu's pages on a small screen, low graphics and 30 fps on
+a telephone to begin with. The user tests on GitHub Pages with an **iQOO Neo 10** (no tablet: emulation), so a telephone
+begins on the **plan**, not in 3D.
+- **The same on the plan and in 3D** (`tap`, `stay`, `hand` in `js/main.js`): a tap selects; **the first tap on a place shows
+  the way there, the second sends** (there is no hovering; `PREFS.taps` 1: the first one sends); a long press on an aircraft
+  selects several; a tap beside the deck lets go. One finger turns the 3D camera (and moves an enlarged plan), two enlarge
+  and move the plan, the 3D view and the map. `#hand`: the strip with Send, Queue (in place of Shift; the aircraft stays
+  selected), Add, and deselect; there only while something is selected, and only once a finger has touched the page.
+- A long press on anything with a `title` shows it (`#tip`) and does not press it.
+- The mouse is as it was: `js/touch.js` hears only fingers and pens, and stops the mouse events a browser plays after them.
+- **The page's shape** (`TOUCH.shape`): `fingers` on the body where there are fingers (`?touch` anywhere), `phone` when its
+  shorter side is 520 px or less, `upright` when that one is held upright (`#turn`; the game is paused). `TOUCH.phone`.
+- **A tablet (T2)** is the usual page with everything pressed 40–44 px high and no key names; what only a key did has a
+  button ("Hints").
+- **A telephone (T3)**: the deck has the whole screen (`BOARD.fit` keeps clear of the bars), a thin bar above, `#dock` at
+  the left — a button for each panel that says the most of it: launches, landings, crews, wind, radio, hints —, one panel
+  slid out at a time (`G.drawer`, `data-drawer` on the body), and `#hand` along the foot with all of the selected aircraft
+  (`UI.strip`). Incidents that can wait are a sign and a time. A shift asks for the full screen and lies on its side
+  (`whole` in `js/main.js`). It begins with low graphics, 30 fps and the plan (`js/save.js`).
+- The menu's pages only scroll on a telephone until T4.
+- Tests: `tests/touch.spec.js`, with real touch events through the browser's own protocol (`Input.dispatchTouchEvent`).
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
