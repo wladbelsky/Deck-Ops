@@ -3,7 +3,8 @@
 Every store is a part of its own that lies along x through its own origin, nose to +x, and says where it is
 held (`hang`, as in ordnance.py): `sparrow` (the long missile, carried half sunk in a well under the body),
 `winder` (the short one, on a rail), `mk82` (a plain bomb of 500 lb), `bombs3` (three of them on a rack that
-hangs from one pylon), `tank370` (a wing's drop tank) and `tank600` (the great one on the center line). They lie
+hangs from one pylon), `tank370` (a wing's drop tank), `tank600` (the great one on the center line) and `jampod` (the pod that jams
+radars, with a windmill on its nose). They lie
 in cradles on one `stand`. An aircraft whose stores these are says so: its scene's `armory` is this file's
 name."""
 
@@ -11,7 +12,7 @@ COLL = "ordnance60"
 L = 0.0
 STAGES = ["stand", "finish"]
 POSES = {"rest": {}}
-SHOW = ("sparrow", "winder", "mk82", "bombs3", "tank370", "tank600")
+SHOW = ("sparrow", "winder", "mk82", "bombs3", "tank370", "tank600", "jampod")
 R82 = 0.1365
 
 
@@ -57,6 +58,18 @@ def tank600(m):
         m.spin((x, 0, 0), (-1, 0, 0), [(0, 0.385), (0.03, 0.392)], 22, capA=False, capB=False)
 
 
+def jampod(m):
+    """The pod that jams radars, 4.1 m: a white body, dark caps its aerials look through, a windmill that
+    drives it."""
+    r = 0.25
+    m.use(mat("store60", 0xDADBD5, 0.45))
+    m.spin((1.45, 0, 0), (-1, 0, 0), [(0, r * 0.8), (0.3, r), (2.7, r), (3.0, r * 0.82)], 16, capA=False, capB=False)
+    m.use(mat("radome60", 0x2A2B2C, 0.55))
+    m.spin((2.0, 0, 0), (-1, 0, 0), [(0, 0.05), (0.1, r * 0.4), (0.3, r * 0.65), (0.55, r * 0.8)], 16, capB=False)
+    m.spin((-1.55, 0, 0), (-1, 0, 0), [(0, r * 0.82), (0.3, r * 0.62), (0.5, r * 0.3), (0.55, 0.01)], 16, capA=False)
+    prop(m, (2.02, 0, 0), 0.17)
+
+
 def sparrow(m):
     """The long missile, 3.66 m: wings at its middle, fins at its tail."""
     missile(m, 3.66, 0.1015, (0.3, -0.42, 0.3), (-1.38, -1.8, 0.2))
@@ -82,6 +95,7 @@ def build_stand():
         ("bombs3", bombs3, 0.4, R82, 0.36, 0.3, 0.3, (0.0, 0.0)),
         ("tank370", tank370, -0.85, 0.33, 0.47, 0.0, 0.9, (0.2, 0.33)),
         ("tank600", tank600, -2.15, 0.4, 0.54, 0.0, 1.1, (0.0, 0.4)),
+        ("jampod", jampod, -3.3, 0.25, 0.4, 0.0, 0.8, (0.1, 0.25)),
     )
     m = Mesh()
     for name, fn, z, r, y, drop, dx, hang in rows:

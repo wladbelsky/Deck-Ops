@@ -26,6 +26,8 @@ MODELS = {
     "f35c": ["f35c"],
     # the wing of the 1960s: the F/A-18's cockpit file gives the glass, the seats and whoever sits there
     "f4b": ["fa18e_cockpit", "f4b"],
+    "a6a": ["fa18e_cockpit", "a6a"],
+    "ea6a": ["fa18e_cockpit", "ea6a", "a6a"],
     "ordnance60": ["ordnance", "ordnance60"],
     "mh60s": ["figure", "mh60s"],
     "tractor": ["figure", "tractor"],

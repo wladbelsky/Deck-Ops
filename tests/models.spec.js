@@ -402,11 +402,11 @@ test('the F-4B: its size, outer wings that fold up, two seats, stores of its own
   expect(N.rail2R.extras.roll).toBe(-90);
   expect(N.rail1L.extras.roll).toBe(-90);
   expect(N.wellR.at[0]).toBeLessThan(N.cheekR.at[0] - 3);
-  for (const k of ['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600']) {
+  for (const k of ['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600', 'jampod']) {
     expect(ord.nodes[k].extras.hang, k).toHaveLength(2);
     expect(ord.nodes[k].extras.axis, k).toEqual([1, 0, 0]);
   }
-  expect(ord.scene.show).toEqual(['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600']);
+  expect(ord.scene.show).toEqual(['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600', 'jampod']);
   /* nothing of them moves: they lie in their cradles, on the deck */
   expect(ord.tris).toBeLessThan(6000);
   expect(ord.bytes).toBeLessThan(5e5);
@@ -416,12 +416,124 @@ test('the F-4B: its size, outer wings that fold up, two seats, stores of its own
   expect(words(F).shown('squadron').trim()).toBe('SKUAS');
 });
 
+test('the A-6A: its size, outer wings that fold up and inward, two seats side by side, a canopy that slides', () => {
+  const ord = file('ordnance60.glb'),
+    F = file('a6a.glb'),
+    N = F.nodes,
+    size = F.hi.map((v, i) => v - F.lo[i]),
+    span = (pts, k) => [Math.min(...pts.map(q => q[k])), Math.max(...pts.map(q => q[k]))];
+  whole(F, 'a6a', ord);
+  /* 16.69 m long, 16.15 m across, 4.93 m to the fin's tip; the middle of its length at x = 0 */
+  expect(Math.abs(size[0] - 16.69)).toBeLessThan(0.2);
+  expect(Math.abs(size[2] - 16.15)).toBeLessThan(0.3);
+  expect(Math.abs(F.hi[1] - 4.93)).toBeLessThan(0.15);
+  expect(Math.abs(F.hi[0] + F.lo[0])).toBeLessThan(0.2);
+  expect(F.tris).toBeLessThan(25000);
+  for (const k of ['wing', 'slat', 'slat2', 'flap', 'flap2', 'brakeUp', 'brakeDn', 'stab', 'gear']) {
+    for (const side of 'LR') expect(N[k + side], k + side).toBeTruthy();
+  }
+  for (const k of ['rud', 'noseGear', 'bar', 'hook', 'canopy', 'pilot', 'bn', 'pylons', 'names']) expect(N[k], k).toBeTruthy();
+  /* it rolled by spoilers: no ailerons. The outer panels are parts of their own, from 3.86 m out, and carry
+     their own slat, flap and the two leaves of the brake at the tip */
+  expect(N.ailR).toBeUndefined();
+  for (const k of ['slat2R', 'flap2R', 'brakeUpR', 'brakeDnR']) expect(N[k].parent, k).toBe('wingR');
+  expect(Math.abs(N.wingR.at[2] - 3.86)).toBeLessThan(0.05);
+  /* folded they lean in over the body: 7.7 m across, and higher than the fin */
+  const out = posed(F, 'wingR', 0),
+    up = posed(F, 'wingR', F.scene.poses.parked.wing);
+  expect(span(out, 2)[1]).toBeGreaterThan(8);
+  expect(span(up, 2)[1]).toBeLessThan(4.1);
+  expect(span(up, 2)[0]).toBeGreaterThan(1.2);
+  expect(span(up, 2)[0]).toBeLessThan(2.6);
+  expect(span(up, 1)[1]).toBeGreaterThan(F.hi[1]);
+  /* the brake's leaves open away from each other */
+  expect(F.scene.poses.landing.brakeUp).toBeLessThan(-30);
+  expect(F.scene.poses.landing.brakeDn).toBeGreaterThan(30);
+  const leaf = posed(F, 'brakeUpR', F.scene.poses.landing.brakeUp),
+    flat = posed(F, 'brakeUpR', 0);
+  expect(span(leaf, 1)[1]).toBeGreaterThan(span(flat, 1)[1] + 0.3);
+  /* the canopy slides aft along the body, which stands nose high on deck: its pose is meters */
+  expect(N.canopy.extras.slide).toBeTruthy();
+  expect(N.canopy.extras.axis[0]).toBeLessThan(-0.99);
+  expect(N.canopy.extras.axis[1]).toBeLessThan(-0.02);
+  expect(N.canopy.extras.axis[1]).toBeGreaterThan(-0.06);
+  expect(Math.abs(N.canopy.extras.axis[2])).toBeLessThan(1e-6);
+  /* nose high: the nose leg is a long one, and the wing's fold leans with the body */
+  expect(N.noseGear.at[1]).toBeGreaterThan(1.05);
+  expect(N.wingR.extras.axis[1]).toBeLessThan(-0.02);
+  expect(F.scene.poses.open.canopy).toBeGreaterThan(1);
+  expect(F.scene.poses.open.canopy).toBeLessThan(2);
+  /* two aboard, side by side: the pilot to port */
+  const seat = k => {
+    const a = F.J.accessors[N[k].prims[0].attributes.POSITION];
+    return (a.min[2] + a.max[2]) / 2 + N[k].at[2];
+  };
+  expect(seat('pilot')).toBeLessThan(-0.25);
+  expect(seat('bn')).toBeGreaterThan(0.25);
+  expect(F.scene.show).toEqual(['pilot', 'bn', 'canopy', 'pylons']);
+  /* launched by its nose wheel: the bar is the nose leg's; in flight the wheels are not seen */
+  expect(N.bar.parent).toBe('noseGear');
+  expect(F.scene.poses.launch.bar).toBeGreaterThan(10);
+  expect(F.scene.hidden.flight).toEqual(['noseGear', 'bar', 'gearL', 'gearR']);
+  expect(Math.abs(N.gearR.extras.axis[1])).toBeGreaterThan(0.3);
+  /* five places for stores: two under each inner wing, inside the fold, and one under the body */
+  expect(F.scene.armory).toBe('ordnance60');
+  expect(F.scene.hard).toEqual(['center', 'inL', 'inR', 'outL', 'outR']);
+  expect(Object.keys(F.scene.loadouts)).toEqual(['strike', 'heavy', 'ferry', 'clean']);
+  expect(N.outR.at[2]).toBeGreaterThan(N.inR.at[2] + 0.8);
+  expect(N.outR.at[2]).toBeLessThan(3.86);
+  expect(Math.abs(N.center.at[2])).toBeLessThan(1e-6);
+  expect(words(F).shown('number')).toBe('504');
+  expect(words(F).shown('squadron').trim()).toBe('BITTERNS');
+});
+
+test('the EA-6A: the A-6A with a pod on its fin, pods of its own trade and another squadron', () => {
+  const ord = file('ordnance60.glb'),
+    A = file('a6a.glb'),
+    F = file('ea6a.glb'),
+    N = F.nodes,
+    size = F.hi.map((v, i) => v - F.lo[i]);
+  whole(F, 'ea6a', ord);
+  /* the pod stands on the fin's top and reaches aft of the tail: 16.9 m long, 5.25 m high; as wide as the A-6A */
+  expect(Math.abs(size[0] - 16.9)).toBeLessThan(0.2);
+  expect(Math.abs(size[2] - 16.15)).toBeLessThan(0.3);
+  expect(F.hi[1]).toBeGreaterThan(A.hi[1] + 0.2);
+  expect(F.hi[1]).toBeLessThan(5.3);
+  expect(Math.abs(F.hi[0] + F.lo[0])).toBeLessThan(0.2);
+  expect(F.tris).toBeLessThan(25000);
+  /* the same parts on the same places (its middle is 0.1 m further aft, as it is longer), the same poses */
+  expect(Object.keys(N).sort()).toEqual(Object.keys(A.nodes).sort());
+  for (const k of Object.keys(N)) {
+    expect(N[k].parent, k).toBe(A.nodes[k].parent);
+    const dx = N[k].at[0] - A.nodes[k].at[0];
+    /* (a part with no pivot of its own stands at the model's middle in both) */
+    expect(Math.min(Math.abs(dx - 0.105), Math.abs(dx)), k).toBeLessThan(1e-3);
+    for (const i of [1, 2]) expect(Math.abs(N[k].at[i] - A.nodes[k].at[i]), k).toBeLessThan(1e-3);
+  }
+  expect(Object.keys(F.scene.poses)).toEqual(Object.keys(A.scene.poses));
+  for (const [name, pose] of Object.entries(F.scene.poses)) {
+    expect(Object.keys(pose), name).toEqual(Object.keys(A.scene.poses[name]));
+    for (const k of Object.keys(pose)) expect(Math.abs(pose[k] - A.scene.poses[name][k]), name + ' ' + k).toBeLessThan(0.01);
+  }
+  expect(F.scene.hidden).toEqual(A.scene.hidden);
+  expect(F.scene.show).toEqual(A.scene.show);
+  expect(F.scene.hard).toEqual(A.scene.hard);
+  /* it carries no bombs: pods that jam and tanks, out of the same file */
+  expect(F.scene.armory).toBe('ordnance60');
+  expect(Object.keys(F.scene.loadouts)).toEqual(['jamming', 'escort', 'clean']);
+  for (const set of Object.values(F.scene.loadouts)) {
+    for (const k of Object.values(set)) expect(['jampod', 'tank370']).toContain(k);
+  }
+  expect(words(F).shown('number')).toBe('613');
+  expect(words(F).shown('squadron').trim()).toBe('WRYNECKS');
+});
+
 test('a skin in layers: the livery is a picture of its own, and another can take its place', () => {
   const be = (raw, i) => ((raw[i] << 24) | (raw[i + 1] << 16) | (raw[i + 2] << 8) | raw[i + 3]) >>> 0,
     size = raw => [be(raw, 16), be(raw, 20)],
     other = /glass|window|canopy|rubber|hub|blade|spinner|dome|marks|lamp/,
     show = fs.readFileSync(path.join(root, 'js/show.js'), 'utf8');
-  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'mh60s']) {
+  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'mh60s']) {
     const F = file(name + '.glb'),
       paint = F.J.materials.filter(m => m.name === 'paint');
     expect(paint.length, name).toBe(1);
@@ -706,7 +818,7 @@ test('the words a model shows are not in the baked shadows', () => {
   /* a plate lies a few millimeters off the skin, and the bake once found every one of them in the dark: the
      F-35C's light number read as nearly black */
   const escorts = ['destroyer', 'cruiser', 'frigate', 'supply'].flatMap(k => [k, k + '_near']),
-    all = ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'mh60s', 'tractor', 'ship', ...escorts];
+    all = ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'mh60s', 'tractor', 'ship', ...escorts];
   for (const name of all) {
     const c = shades(file(name + '.glb'), 'names');
     expect(c.length, name).toBeGreaterThan(0);

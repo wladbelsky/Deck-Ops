@@ -120,7 +120,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/airframes.js` | `MODELS.fa18e()` → `{ parts: [{ name, parent, pivot, axis, groups: [{ mat, pos, nrm, col }] }], lo, hi, tris, poses }`. Model space: x forward, y up, z to starboard, the middle of its length at x = 0, the wheels on y = 0. `poses` (`parked`, `spread`, `launch`, `flight`): degrees by the kind of part (`wing` the folding panel, `flap`, `ail`, `slat`, `slat2`, `stab`, `rud`, `canopy`, `bar`, `hook`). **Pure** |
 | `js/glb.js` | `GLB.load(url)` → `{ root, nodes, extras, materials, scene, tris, lo, hi }`: our own small reader of a `.glb` (the bundle has no glTF loader and the second PC has no Node to rebuild it — the user may still prefer three.js's own). It reads what Blender's exporter writes for us and no more: one buffer, meshes, named nodes, metallic-roughness materials with their pictures, `extras`. `GLB.write(g, word, text)` writes a word a model shows anew (`number`, `squadron`, `ship`; `GLB.number(g, n)` is the side number), `GLB.hang(g, point, armory, store)` hangs a store out of the weapons' file on a hard point and `GLB.arm(g, armory, set)` a whole set, `GLB.tint(g, name, hex)` sets the color of a material by its name (a shirt), `GLB.skin(g, url)` puts another livery on the material `paint` (a promise; nothing given — the file's own again), `GLB.copy(g, { own, mats })` is another of the same model for a scene that shows many — it shares the geometry and the materials but for the parts named in `own` (`names`: `GLB.write` moves their uv) and the materials named in `mats` (a shirt, a skin), and has nodes and `extras` of its own; a material worn by a picture may have no livery under it and uv of its own for the wear (`TEXCOORD_1` → `uv1`, `occlusionTexture.texCoord`): the deck's paint |
 | `js/sea.js` | `SEA`: the sea, for the showroom now and the game later — fishy's sea (`../fishy/js/water.js`, `wake.js`) taken as the basis (the user, 2026-12-27). `SEA.ship({ outline, stern, stem, speed })` first (the ship that steams through it: her waterline as [x, half breadth] points), then `SEA.mesh({ sky: { top, mid }, sun, light })` → a flat mesh, level at its own y = 0; `SEA.step(dt)` runs its clock and moves the sea past the ship; `SEA.turn(head, pivot, anew)` turns the scene in the sea's frame — the ship on another heading — about a point of her middle line; `SEA.height(x, z)` the same sea asked from JS (its three longest waves); `SEA.sky`, `SEA.light`, `SEA.dusk(k)` (how much light is on the water: its own colors and its foam, 0.2 at night), `SEA.amp` (the sea's state). One seeded table of a dozen waves for JS and TSL (`WAVES`), each fading as a pixel outgrows it; the water's color modeled by the waves' slope against a lowered sun, the sky mirrored by Fresnel, the sun's path, haze to the horizon; foam where crests pile up (`FOAM`), torn by a lace, older foam trailing — and **from afar** (the user found it a static of dashes there) only the waves a pixel can show say where it breaks, a whitecap is the whole heart of its patch and old foam a veil (`LOOK.heart`, `unseen`, `veil`). **The ship's water is analytic in her frame** (`WAKE`), and astern it is written about her track, which bends when she turns (`trail`: where her stern has been; `track` → `off`, 24 offsets 50 m apart, and `live`, how far astern it runs before it comes back alongside): the wash along her waterline, the bow wave's ridge, the churned band astern that thins into lace and a slick, her foam graded by its thickness over water milky with air (`wk.air`, `COL.milk`, `LOOK.film`, `milk` — it was one flat white), the Kelvin waves from stem and stern. Her shadow lies on it (a lighting model that gives out the shadow alone; the color is made in `outputNode` — a uniform met only inside the lighting model is written once in r187, and the sea stood still). Noise is three seeded 256² tiles (`chance`), no files |
-| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `f4b`, `ordnance60`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colors, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship= &x= &z= &alone`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
+| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `f4b`, `a6a`, `ea6a`, `ordnance60`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colors, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship= &x= &z= &alone`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
 | `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
@@ -134,7 +134,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=53` (`models.html` has its own: `v=24`).
+change the user will look at. Current: `v=53` (`models.html` has its own: `v=34`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -374,7 +374,7 @@ No local Node: everything runs in the Playwright Docker image.
   two launches at `hard` 1–3 (no touch, no diversion, no supplies lost, ≥ 70 % of the points; for the whole picture see
   `tools/balance.js` below). In `deck([...])` a place given as a
   string is an aircraft with its pilot in it; one given as an object has nobody in it unless it says so. A test deck is made with `open: true` so that the shift does not end by
-  itself. `tests/page.spec.js` — the page (its last test: V shows the deck in 3D and V again the board, an aircraft stands in the scene where the rules have it, one below is under the deck, a click on an aircraft and on a place gives the order, the hangar's button sends one below, a press that turns the camera chooses nothing, the day goes on under it, one that has left its catapult is seen climbing away — on WebGL 2; and a night shift's lamps, with a set of lights that never changes); `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses; every file made in Blender: its parts by name, an axis for whatever a pose turns, the two sides mirrored, what it offers to take off or to paint, the words it shows — written anew and read back off the plates' uv — its hard points and that every set of stores names stores the weapons' file has; the E-2D and the F-35C by sizes written in the test — the rules have no such types yet — with their wings folded each its own way; the F-4B the same way, with its outer wings, its two seats and the stores of its time, which are a file of their own; the skin in layers: a livery and a wear that are two pictures, a template of every livery in `assets/skins/`, every skin the showroom offers of the same size; the words of every model out of the baked shadows; the ship: `tools/blender/deck.json` is the deck as it is now, the flight deck flat on y = 0 from the stern to the bow and as wide as `DECK` has it, every elevator the platform the rules have and sliding down to the hangar, every catapult's deflector on a hinge across its track and its shuttle on the track, the island on its place, the worn paint, the number and the name written anew).
+  itself. `tests/page.spec.js` — the page (its last test: V shows the deck in 3D and V again the board, an aircraft stands in the scene where the rules have it, one below is under the deck, a click on an aircraft and on a place gives the order, the hangar's button sends one below, a press that turns the camera chooses nothing, the day goes on under it, one that has left its catapult is seen climbing away — on WebGL 2; and a night shift's lamps, with a set of lights that never changes); `tests/repo.spec.js` — the repository; `tests/models.spec.js` — the models (size as `TYPES` has it, whole skins, parts and poses; every file made in Blender: its parts by name, an axis for whatever a pose turns, the two sides mirrored, what it offers to take off or to paint, the words it shows — written anew and read back off the plates' uv — its hard points and that every set of stores names stores the weapons' file has; the E-2D and the F-35C by sizes written in the test — the rules have no such types yet — with their wings folded each its own way; the F-4B the same way, with its outer wings, its two seats and the stores of its time, which are a file of their own; the A-6A with wings that fold inward, two side by side and a canopy that slides, and the EA-6A as the same aircraft with a pod on its fin, the same parts on the same places; the skin in layers: a livery and a wear that are two pictures, a template of every livery in `assets/skins/`, every skin the showroom offers of the same size; the words of every model out of the baked shadows; the ship: `tools/blender/deck.json` is the deck as it is now, the flight deck flat on y = 0 from the stern to the bow and as wide as `DECK` has it, every elevator the platform the rules have and sliding down to the hangar, every catapult's deflector on a hinge across its track and its shuttle on the track, the island on its place, the worn paint, the number and the name written anew).
 - `tools/balance.js [days a cell] [first seed] [launches] [difficulties] [bad]` (run it with `node` inside the
   image; it shares the days out between the processors and loads the rules with `load({ fast: true })` — in
   Node's own context, several times faster than the bare one the tests use): the handler plays every length of
@@ -720,6 +720,9 @@ to last, the next build makes everything anew.
   `skin_emblem`, `skin_end`, `skin_material`; see "The skin" below), the letters (`write`), the plates that
   carry them (`plate_on`, `decal_obj`) and the words the game writes anew (`glyph_image`, `letters`,
   `words_obj`), `shot` (a picture to look at), `save`.
+- `tools/blender/overlay.py` — not part of a build: a drawing laid over an orthographic picture of the model
+  (`load`, `shoot`, `overlay`, `section`), to compare the two view by view. **Do it for every aircraft that has
+  drawings, before showing it**: the A-6A took four cuts because its lines were read off a drawing by eye.
 - `tools/blender/build.py` — `MODELS` says which files make a model; its head says how to run it (in the open
   Blender over the MCP connection: `load("mh60s")["build"]()`, then `["save"]()`; headless was never tried). The
   files are run in one namespace, the library first; a model's own file sets `COLL` (its name: the collection,
@@ -745,7 +748,9 @@ to last, the next build makes everything anew.
 | F-35C | `f35c`; 1.0 MB | 9 806 | 21 + 6 | 15.7 × 13.1 × 4.4 m (9.5 m folded): a nose and a body with the intakes' trunks at its sides (`hull`) and a rounded spine on its back that carries the canopy's line aft to the nozzle (`S_top`, `S_hw`; `F_top` is the shoulders beside it, `back(s)` the center line's height — the user found a flat back wrong), a dark tinted canopy with nobody seen under it, whose glass ends on the spine in a shallow point (`CAN_TRI`: from above a chevron about five times as wide as long — the user found a longer one too sharp, twice — the skin beside it in the canopy's own surface), outer panels that fold up (`wingL/R` with `ail`, `slat2` and the hard point `out`), `flap`, `slat`, `stab` that turn whole, canted fins with `rud`, `noseGear`, `gear`, `hook`, `pylons` that come off (`SHOW`) with `in` and `mid`; sets `clean`, `missiles`, `strike`; dark gray with lighter edges, low-contrast marks |
 | E-2D | `e2d`; 1.1 MB | 10 768 | 15 | 17.6 × 24.6 × 5.6 m (the propellers' 10.7 m folded): `dome` — the dish, turns about its mast; `propL/R`, eight blades each; `wingL/R` fold aft along the fuselage onto their leading edges by one turn about a tilted axis (`wing_fold`, as the helicopter's blades), with `flap` and `ail` on them; four fins; `noseGear`, `gear`, `hook`, `names`; its own atlas layout and `uv_of` |
 | F-4B | `fa18e_cockpit`, `f4b`; 1.3 MB | 13 724 | 24 + 13 hard points | the first of the 1960s' wing (see "The 1960s" below): 17.75 × 11.71 × 4.96 m (8.4 m folded); a nose, a body with a trunk at either side that becomes an engine, a tail that runs on over the two nozzles (three skins of `hull`); `wingL/R` — the outer panels from 4.2 m out, leaning up 12°, their leading edge a step forward, folding up — with `slat2`; `slat`, `flap`, `ail` on the inner wing; `stabL/R` leaning down 23° and turning whole; `rud`; `canopy`, `canopy2`, `pilot`, `rio`; `gearL/R` fold inward, `noseGear` aft; `hook`; `pylons`; sets `fighter`, `strike`, `ferry`, `clean` of the stores of its own time |
-| Weapons, 1960s | `ordnance`, `ordnance60`; 0.2 MB | 3 832 | 7 | `stand` with `sparrow`, `winder`, `mk82`, `bombs3` (three on a rack for one pylon), `tank370`, `tank600`; nothing moves |
+| A-6A | `fa18e_cockpit`, `a6a`; 1.4 MB | 15 121 | 28 + 5 hard points | 16.69 × 16.15 × 4.97 m (7.7 m wide and 6.2 m high folded), **standing nose high** (2°): an egg of a radome, black as it was then, a low bubble of glass over two seats side by side (`pilot` to port, `bn`), a great bent fueling probe ahead of it, a keel under the nose with an engine at either side of it — its intake a tall oval that leans against the keel, top outboard, and leans back, with a thick lip; its nozzle under the wing —, the wing's root run forward over the trunk, a back that stays high to the fin and an underside that rises to the tail; **`wingL/R` — the outer panels from 3.86 m out, folding up and inward 118°** — each with `slat2`, `flap2` and the two leaves of the brake at its tip (`brakeUp`, `brakeDn`); `slat`, `flap` on the inner wing, no ailerons; `stabL/R`, `rud`; **`canopy` slides aft** (a pose gives meters); `noseGear` with the launch bar `bar`, `gearL/R` (hidden in flight), `hook`; `pylons`; hard points `inL/R`, `outL/R`, `center`; sets `strike`, `heavy`, `ferry`, `clean`; **its atlas is 92 px a meter** (`KX`), the wing being too long for 110 |
+| EA-6A | `fa18e_cockpit`, `ea6a`, `a6a`; 1.4 MB | 15 385 | 28 + 5 hard points | the A-6A sent to jam radars (`VARIANT` "E"): 16.9 × 16.15 × 5.25 m with the receivers' pod on the fin's top; the same parts, places and poses; more aerials; sets `jamming`, `escort`, `clean` of `jampod` and `tank370`; the squadron WRYNECKS, number 613, the fin's cap dark red and white |
+| Weapons, 1960s | `ordnance`, `ordnance60`; 0.3 MB | 4 364 | 8 | `stand` with `sparrow`, `winder`, `mk82`, `bombs3` (three on a rack for one pylon), `tank370`, `tank600`, `jampod` (the pod that jams radars, a windmill on its nose); nothing moves |
 | MH-60S | `figure`, `mh60s`; 1.3 MB | 14 344 | 13 | the game's frame (`TYPES.mh60`: the mast at x = 0); `rotor` and `tailRotor` to spin about their shafts, `blade1`…`blade4` on the rotor, each on its own hinge (pose `folded` lays them aft along the tail), `stab`, `doorL`/`doorR` that slide (the cabin's door is behind the main leg, the gunner's window ahead of it), `glass`, `crew` (two pilots), an atlas of its own in layers, `names` |
 | Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colors and baked shadows, no atlas |
 | Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colors (`TINTS`) |
@@ -920,9 +925,12 @@ to last, the next build makes everything anew.
     do not luff; the town is boxes with window bands; the land ends in straight walls; no roads on the hills;
     nothing is lit (the lamps are
     places only); the water is the open sea's, only lower.
-- **The 1960s** (plan 12; begun 2026-12-28 on the second PC with the F-4B — in the showroom only, it waits for
-  the user): the wing of a ship of another era, made ahead of time. To come, one at a time: F-8E, A-4E, A-6A,
-  E-1B, SH-3A, perhaps a KA-3B; then the ship, whose deck is agreed on as numbers first (`deck60.json`).
+- **The 1960s** (plan 12; begun 2026-12-28 on the second PC with the F-4B, which the user saw and had
+  pushed — in the showroom only): the wing of a ship of another era, made ahead of time. To come, one at a time: A-4E, E-1B, SH-3A,
+  perhaps a KA-3B (**no F-8E**: the user saw one built, 2026-12-28, and had it taken out for the A-6; the others
+  they looked through and kept). The A-6A and the EA-6A made from it are built the same day, in the showroom
+  only; the user saw them through four cuts and had them pushed. Then the ship, whose deck is agreed on as
+  numbers first (`deck60.json`).
   - **The look of the time**: light gull gray over white (all that looks down, the body's sides below the
     wing's line, the control surfaces from above, the rudder), a black nose, bare metal round the nozzles, the
     squadron's colors on the fin's cap. Names of our own: the squadron SKUAS, the ship HALVARD.
@@ -942,6 +950,61 @@ to last, the next build makes everything anew.
     Hard points: `cheekL/R` and `wellL/R` (the four wells under the body: a `sparrow` lies half sunk in
     each), `center`, `inL/R` with a rail at either side (`rail1`, `rail2`: `roll` ±90, a `winder` each),
     `outL/R`. No launch bar: it was launched by a bridle.
+  - **The A-6A** (`a6a.py`, the same pattern; asked for by the user in place of the F-8E): the body is three
+    skins of `hull` — the nose, the middle with a trunk at either side (`T_*`: intake at station 2.75, nozzle
+    at 9.0), the tail. **Its lines are measured off drawings of the real aircraft and checked by laying the
+    drawings over the model in every view** (the user found the first nose too long and the intakes round, the
+    second "still not right" and sent three drawings, the third "not like it from the front: the real intakes
+    stand at an angle" and its cabin too high: "lay the drawings over it in every projection" —
+    `tools/blender/overlay.py` does that, and is there for the aircraft to come):
+    - the radome is an egg 1.7 m long whose point is below its middle, and fuller above than below;
+    - **from the windscreen to the wing the body is wide above and a keel below** (`F_nd`: how full a section
+      is under its widest), and **a trunk leans against the keel at either side**: at the lip an oval 1.2 m
+      long and 0.54 wide, its top 30° outboard of its foot (`T_lean`; a section's shape may lean now: an
+      eighth number, `sup` in `lib.py`), its foot under the keel; the mouth leans back 20° too (`RAKE`), the
+      foot ahead of the top; half a meter aft the trunk is a round lobe that hangs a little below the keel;
+      **just ahead of an intake the keel's side is nearly flat** (`F_nd` 1.12 at stations 2.4 to 3.0: the
+      body is scalloped there), so that the whole lip stands 4 cm clear of the nose — fuller, the lip's inboard
+      side was 8 cm inside it (the user: "the intakes clip into the nose"); and the lip begins on the trunk's
+      own first frame: begun inside the trunk, the two skins lay in one another and showed a ragged seam;
+    - **the glass is low**: the body's edge under it (`F_top`) sinks from the windscreen's foot (station 1.74)
+      to station 2.8 and rises aft of it to the glass's end (4.08), so the glass is 0.9 m high at the most and
+      as wide as the body (`CAN_hw`); `TOPLINE` is the height of the glass and of the back behind it, `CAN_h`
+      what is left of it over the sill. The second cut had the sill sinking all the way aft, and the cabin
+      stood 0.5 m too high at its end;
+    - behind the glass a short fairing (to `FAIR`, 5.8) runs into the back, which is the body's own top from
+      there, sinks slowly and stays 3 m up to the fin; the underside rises to the tail;
+    - **the wing's root runs forward to the body**: inboard of z = 2.1 (`GLOVE`) the leading edge goes forward
+      1.41 m a meter, a fixed fillet over the trunk; the slat begins there.
+    Under the glass the body's shoulders are square (`F_nu`), so that a wide canopy stands
+    on them; the two sit over a dark deck at the body's top.
+    **All of it is written with the body level, its belly 0.95 m up; the last step leans it nose high about the
+    main wheels** (`tilt` at the head of `build_finish`: a shear of `TILT` = 0.035 of every part, its pivot and
+    its axis; `lean(s, y)` is a level height as it stands, `sd(pts)` the same for the side view's paint) — so a
+    node's place in the file is the leaned one, the canopy slides along (−0.9994, −0.035, 0), and the nose
+    wheels are made `DROP` lower than the deck. Level, the fin's top would be 5.24 m up, where the real
+    aircraft is 4.93 high on its wheels: that is what the lean is for.
+    **The wing is at mid height and meets the body 0.86 m out, at stations 3.1 (with the root's fillet) to 8.65** (level: its leading
+    edge at station 3.76 + 0.529 z, its chord 4.78 m on the center line and 1.51 at the tip; height 2.35);
+    **the outer panels are nodes of their own from z = 3.86** (`wingR` at x 1.095, y 2.444). The fin: root
+    leading edge at station 12.78, height 2.95, tip at 15.0 and 5.24, trailing edge from station 16.6 to 16.3;
+    the rudder is the last quarter between heights 3.2 and 4.95 — level heights: on the model `lean` adds
+    0.035 × (7.35 − station), which is −0.2 to −0.3 m on the fin. **`KX` = 92, `KY` = 98, `Y_TOP` = 5.35** (the
+    side view reaches up to the EA-6A's pod): whoever paints on its livery in meters has to know
+    (`js/paint.js`).
+    The brake's leaves are in `UNSHADED`: baked shut, their insides were black. The squadron is BITTERNS, the
+    number 504. The main wheels' folding angle is worked out where `POSES` is written (`GEAR_TURN`): worked out
+    during the build, a file saved after a fresh `load` carried the placeholder.
+  - **The EA-6A** (`ea6a.py` sets `VARIANT` = "E" and `a6a.py` makes it, as the three F/A-18s are made; the
+    user chose it over the four-seat EA-6B "for simplicity"): `EW` adds the pod on the fin (stations 14.4 to
+    16.9, its middle at height 5.26 with the body level — 4.98 as it stands —, 0.27 m in radius, dark caps), aerials, its own sets of stores, squadron
+    and colors. Longer by the pod, its middle is 0.105 m further aft: every node's x differs by that from the
+    A-6A's, nothing else.
+  - Not done on the A-6A: the intakes have a lip but no depth behind the mouth; the windscreen is one pane with no posts; the wheels' wells are lines and the wheels are
+    simply not drawn in flight; the brakes on the body's sides are lines; the spoilers do not rise; no
+    cockpit panels, only a hood; the bombs' rack is three bombs, where the real one carried six.
+  - **A model taken out of `MODELS` leaves its collection in the open file**, and no build clears it: the next
+    model's parts then get names ending in `.001` and nothing is joined. Remove the collection by hand first.
   - Not done on the F-4B: the intakes are flat dark mouths with no lips or ramps; the wells are lines in the
     skin, not hollows; the cockpits have a floor and seats but no panels; the ailerons turn both ways (the
     real ones only went down, with spoilers above); the main wheels' wells stay open in flight; no bridle
@@ -1423,9 +1486,9 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     ship and other aircraft (the F-4E was their example; the carrier's own Phantoms were the F-4B and F-4J), and the rest
     of a wing of that time (A-4, A-6, F-8, E-1 or E-2A, SH-3), all real types made in Blender. It takes the place of the
     first idea, a smaller deck with vertical landings (the user agreed).
-    **The F-4B is built** (2026-12-28: "The 1960s" in the models' section), with the stores of its time; it waits for the user.
-    **Its models are made ahead of time on the second PC** (the user, 2026-12-28), after the escorts and the port: F-4B, F-8E,
-    A-4E, A-6A, E-1B, SH-3A, perhaps a KA-3B, and the ship — proposed: a Midway-like deck of some 295 m, three catapults,
+    **The F-4B is built** (2026-12-28: "The 1960s" in the models' section), with the stores of its time; pushed.
+    **Its models are made ahead of time on the second PC** (the user, 2026-12-28), after the escorts and the port: F-4B, A-6A and the EA-6A (built; in place of the F-8E, which the user dropped),
+    A-4E, E-1B, SH-3A, perhaps a KA-3B, and the ship — proposed: a Midway-like deck of some 295 m, three catapults,
     three elevators, one in the middle of the deck. **Its deck is agreed on as numbers first** (`tools/blender/deck60.json`):
     the rules are built on the same file.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.

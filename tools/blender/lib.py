@@ -712,12 +712,16 @@ def wheel(m, c, r, w, n=28):
 # off the middle is there on both sides. Their smooth union is the skin's section; the same number of points
 # on every one, closer where it bends, makes the rings a skin is lofted through.
 def sup(Y, Z, p):
-    cy, cz, a, bu, bd, nu, nd = p
-    dy = Y - cy
+    cy, cz, a, bu, bd, nu, nd = p[:7]
+    dy, dz = Y - cy, Z - cz
+    if len(p) > 7 and p[7]:
+        # an eighth number leans the shape: degrees its top stands outboard of its foot
+        c, s = math.cos(p[7] * DEG), math.sin(p[7] * DEG)
+        dy, dz = dy * c + dz * s, dz * c - dy * s
     up = dy >= 0
     b = np.where(up, bu, bd)
     n = np.where(up, nu, nd)
-    g = (np.abs((Z - cz) / a) ** n + (np.abs(dy) / b) ** n) ** (1 / n)
+    g = (np.abs(dz / a) ** n + (np.abs(dy) / b) ** n) ** (1 / n)
     return (1 - g) * min(a, 0.5 * (bu + bd))
 
 
@@ -743,9 +747,13 @@ TH = math.pi / 2 + (math.pi / 2) * (0.15 * _u + 0.85 * _u**3)
 def outline_of(pr, oy, nr=420):
     """The starboard half of a section made of the shapes `pr`, densely: [(y, z)] from the top's middle to the
     bottom's, found along rays from (oy, 0)."""
-    rmax = 1.15 * max(
-        math.hypot(abs(p[1]) + p[2], max(abs(p[0] + p[3] - oy), abs(p[0] - p[4] - oy))) for p in pr if p[2] >= 0.01
-    )
+    def reach(p):
+        if len(p) > 7 and p[7]:
+            r = max(p[2], p[3], p[4])
+            return math.hypot(abs(p[1]) + r, abs(p[0] - oy) + r)
+        return math.hypot(abs(p[1]) + p[2], max(abs(p[0] + p[3] - oy), abs(p[0] - p[4] - oy)))
+
+    rmax = 1.15 * max(reach(p) for p in pr if p[2] >= 0.01)
     r = np.linspace(0, rmax, nr)
     cy, cz = np.cos(TH)[:, None], np.sin(TH)[:, None]
     ins = field(oy + cy * r, cz * r, pr) >= 0
