@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → deck3d → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → deck3d → app → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -104,6 +104,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/touch.js` | `TOUCH`: what fingers do, told as gestures (`watch(el, { tap, hold, drag, pinch })`), and what a `title` says to a finger that stays (`tips`). The mouse is not heard here; read "Fingers" below |
+| `js/app.js`, `sw.js`, `manifest.webmanifest` | `APP`: the game installed from the browser and played without a network; read "The app" below |
 | `js/map.js` | `MAP.show(S, on, sel)`: the tactical map (key M), SVG, north up |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; which view is shown (`G.three`, key V, the button `#view`, `?view=3d`, `?gl=webgl2`) and the loading screen while the 3D deck is made (`#loading`); a click is the same in both views (`act` on what `BOARD.pick` or `DECK3D.pick` says), the hangar's button in 3D (`#below`); `G.part` — how much of the rules' next step has gone by; `window.__t` for the tests (`__t.view(on)` → a promise, `__t.at3(x, y)` — a point of the deck on the page in 3D) |
@@ -132,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=35` (`models.html` has its own: `v=15`).
+change the user will look at. Current: `v=38` (`models.html` has its own: `v=15`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -641,8 +642,21 @@ begins on the **plan**, not in 3D.
   slid out at a time (`G.drawer`, `data-drawer` on the body), and `#hand` along the foot with all of the selected aircraft
   (`UI.strip`). Incidents that can wait are a sign and a time. A shift asks for the full screen and lies on its side
   (`whole` in `js/main.js`). It begins with low graphics, 30 fps and the plan (`js/save.js`).
-- The menu's pages only scroll on a telephone until T4.
+- The menu's pages only scroll on a telephone until T4 — but for Colors (the user, on the telephone: the ship was not to be
+  seen at all): a narrow panel, the 3D deck read for it whatever the view, the ship in the middle of what is free
+  (`beside` in `js/menu.js`). **The full screen is offered as the page opens** (`#offer`, `offer()` in `js/main.js`; the
+  user's idea), with "Install as an app" beside it where the browser would; "Not now" holds until the next visit: **under Chrome's bars the user's
+  iQOO leaves the page only about 760 × 260 px**, 794 × 357 without them.
 - Tests: `tests/touch.spec.js`, with real touch events through the browser's own protocol (`Input.dispatchTouchEvent`).
+
+## The app (built 2026-12-28, asked for before T4)
+- Installed from the browser (its own menu, or Settings → App → Install where the browser offers it), it opens on the whole
+  screen, lying on its side. Icons: `assets/icons/`, drawn by `tools/icons.js` (run in the image).
+- **`sw.js` has no list of files and no version of its own**: it reads the page for its scripts and `js/deck3d.js` for the
+  models. The page is asked of the network first (four seconds), what carries `?v=N` is read from what is kept. So a push
+  with a new `?v=N` is seen at the next start; **a file that changes without a new number is not** — bump it, models too.
+  The models (14 MB) are kept for offline once it is installed, or as they are read.
+- Registered over https only: nothing is kept on localhost (`?sw` there, for the tests, `tests/app.spec.js`).
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its

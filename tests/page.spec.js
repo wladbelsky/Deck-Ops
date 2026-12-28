@@ -1451,3 +1451,19 @@ test('permadeath: a ship that sinks is gone, a new one is made, and its colors a
   ).toEqual(['MERIDIAN', true, true, 'SEA FOXES', 'sand', 1, 0]);
   expect(errors).toEqual([]);
 });
+
+test('the loading screen names the ship: the first one, or the one the player has', async ({ page }) => {
+  await page.goto('/index.html?noloop&view=board');
+  const head = () =>
+    page.evaluate(() => {
+      const el = document.getElementById('loading');
+      LOADING.show();
+      const t = el.querySelector('.head p').textContent;
+      LOADING.hide();
+      return t;
+    });
+  expect(await head()).toBe('Flight deck Meridian · 97');
+  await page.evaluate(() => SAVE.ship(HOME.commission(null, { name: 'ORCA', number: 7 })));
+  await page.reload();
+  expect(await head()).toBe('Flight deck ORCA · 7');
+});

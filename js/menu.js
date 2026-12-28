@@ -42,7 +42,7 @@ const LOADING = (() => {
         `<path class="frame" d="M${x} -50V-46M${x} 40V44"/>` + (x % 100 ? '' : `<text x="${x}" y="51">${x}</text>`);
     el.innerHTML =
       '<div class="trim"></div><div class="load">' +
-      '<div class="head"><div class="mark">DECK OPS</div><p>Flight deck <b>${H.name}</b> · ${H.number}</p></div>' +
+      `<div class="head"><div class="mark">DECK OPS</div><p>Flight deck <b>${H.name}</b> · ${H.number}</p></div>` +
       '<svg viewBox="-8 -52 372 106" aria-hidden="true">' +
       frames +
       `<path class="ghost" d="${pts(DECK.outline)}"/>` +
@@ -287,6 +287,11 @@ const REEL = (() => {
     told = 0;
     dark(false);
   }
+  /* a telephone: into the middle of what the panel leaves free (its edge is aslant) */
+  function beside() {
+    const r = document.querySelector('#menu > .deck').getBoundingClientRect();
+    return clamp((r.right - r.height * 0.084) / innerWidth / 2, 0, 0.45);
+  }
   function pose(dt, three, draw) {
     around += dt * (still.what === 'ship' ? 5 : 11);
     /* (by the clock of the scene, so that the sea goes by) */
@@ -297,9 +302,17 @@ const REEL = (() => {
     }
     if (three) {
       const a = still.S.ac[0];
-      DECK3D.cam(around, still.el, still.d, a ? a.x : 166, a ? a.y : 0);
+      DECK3D.cam(around, still.el, still.d * (TOUCH.phone && !a ? 1.3 : 1), a ? a.x : 166, a ? a.y : 0);
     }
-    draw(still.S, { part: owed / SIM.DT, bare: true, aside: 0.29, group: [], foul: [], sel: null, hover: null });
+    draw(still.S, {
+      part: owed / SIM.DT,
+      bare: true,
+      aside: TOUCH.phone ? beside() : 0.29,
+      group: [],
+      foul: [],
+      sel: null,
+      hover: null,
+    });
   }
   const dark = on => document.getElementById('menu-dark').classList.toggle('on', on);
 
@@ -600,6 +613,10 @@ const MENU = (() => {
     },
     settings: () =>
       '<h2>Settings</h2>' +
+      /* (only where the browser offers it) */
+      (APP.can
+        ? '<div class="pick by-app"><label>App</label><div><button data-do="install">Install</button></div><em>Opens on the whole screen, plays offline</em></div>'
+        : '') +
       row('Graphics', 'quality', PREFS.now.quality, [
         ['low', 'Low'],
         ['medium', 'Medium'],
@@ -663,7 +680,8 @@ const MENU = (() => {
         ? ' wide'
         : page === 'looks'
           ? ' wide paint'
-          : '');
+          : '') +
+      (page === 'main' || page === 'pause' ? '' : ' sub');
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
     LESSONS.start($('menu-body'));
@@ -711,6 +729,7 @@ const MENU = (() => {
           ? DO.commission()
           : open('port'),
     commission: () => ((draft = null), open('commission')),
+    install: () => APP.install(),
     harden: () => open('harden'),
     hardened: () => (api.tour.port('harden'), goBack()),
     launch: () => {
@@ -720,7 +739,7 @@ const MENU = (() => {
       draw();
     },
     orders: () => open('offer'),
-    looks: () => open('looks'),
+    looks: () => (open('looks'), api.model()),
     reroll: () => (api.tour.reroll(), draw()),
     sail: () => api.tour.go(),
     abandon: () => open('abandon'),
@@ -836,6 +855,8 @@ const MENU = (() => {
     open,
     close,
     draw,
+    /* the browser would install the game now, or no longer: Settings has a line for it */
+    told: () => page === 'settings' && draw(),
     key,
     get page() {
       return page;

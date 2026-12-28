@@ -3784,3 +3784,126 @@ body {
     transform: rotate(-90deg);
   }
 }
+/* the menu there: no title over a page, and beside what is painted a panel as narrow as it can be */
+.phone #menu .side {
+  box-sizing: border-box;
+  padding: 10px 0 14px calc(18px + env(safe-area-inset-left));
+}
+.phone #menu.sub .head {
+  display: none;
+}
+.phone #menu.sub #menu-body {
+  margin-top: 0;
+}
+.phone #menu.sub h2 {
+  margin-top: 0;
+}
+.phone #menu.paint > .deck {
+  width: calc(30vh + 424px + env(safe-area-inset-left));
+}
+.phone #menu.paint .side {
+  width: calc(430px + env(safe-area-inset-left));
+  zoom: 1;
+}
+.phone #menu.paint #menu-cam {
+  display: none;
+}
+.phone #menu.paint h2 {
+  display: none;
+}
+.phone #menu .tabs {
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.phone #menu .tabs button {
+  height: 40px;
+  padding: 0 6px;
+  font-size: 13.5px;
+}
+.phone #menu .dye {
+  grid-template-columns: 58px 1fr;
+  min-height: 42px;
+}
+.phone #menu .dye label {
+  font-size: 13px;
+}
+.phone #menu .dye > div {
+  gap: 3px;
+}
+.phone #menu .dye button {
+  width: 32px;
+  height: 36px;
+}
+.phone #menu .dye > div:has(.badge) {
+  grid-template-columns: repeat(9, 37px);
+  gap: 3px 2px;
+}
+.phone #menu .dye button.badge,
+.phone #menu .dye button.badge.none {
+  width: 37px;
+  height: 37px;
+}
+.phone #menu .dye input {
+  width: 190px;
+  height: 38px;
+  box-sizing: border-box;
+}
+.phone #menu .crest img {
+  width: 104px;
+  height: 104px;
+}
+.phone #menu .crest {
+  gap: 14px;
+}
+.phone #menu .deeds {
+  grid-template-columns: 1fr;
+}
+/* asked as the page opens, over everything, also over "turn your phone": the full screen turns it by itself */
+#offer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-content: center;
+  background: rgba(6, 11, 15, 0.86);
+  font-family: Bahnschrift, 'DIN Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
+}
+#offer[hidden],
+#offer button[hidden] {
+  display: none;
+}
+#offer > div {
+  display: grid;
+  gap: 10px;
+  width: min(340px, 86vw);
+  padding: 18px 22px 20px;
+  border: 1px solid #33424e;
+  border-top: 3px solid var(--launch);
+  background: #111a21;
+}
+#offer h2 {
+  margin: 0;
+  color: var(--launch);
+  font-size: 24px;
+  font-weight: 600;
+}
+#offer p {
+  margin: 0 0 6px;
+  color: var(--dim);
+  font-size: 16px;
+}
+#offer button {
+  height: 46px;
+  font-size: 18px;
+}
+#offer-yes {
+  border-color: var(--launch);
+  background: var(--launch);
+  color: #1a1405;
+  font-weight: 600;
+}
+@media (max-height: 320px) {
+  #offer p {
+    display: none;
+  }
+}

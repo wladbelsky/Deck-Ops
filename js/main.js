@@ -513,14 +513,38 @@ const GAME = (() => {
     below: () => send('HANGAR'),
     tank: () => tank(),
   };
-  /* a telephone's browser takes a sixth of the height for itself: a shift is played on the whole screen, lying on its
-     side. (Refused, it goes on as it is) */
+  /* Where there are fingers the game is played on the whole screen (a telephone's browser takes a third of the height for
+     itself), lying on its side. It is offered as the page opens (`#offer`); whoever does not want it is not asked again
+     until the next visit, and a shift does not take it by itself then */
+  let refused = false;
+  const small = () =>
+    (TOUCH.able || TOUCH.used) &&
+    !APP.on &&
+    !document.fullscreenElement &&
+    !!document.documentElement.requestFullscreen;
   function whole() {
-    if (!TOUCH.phone || NOLOOP || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    if (NOLOOP || refused || !small()) return;
     document.documentElement
       .requestFullscreen({ navigationUI: 'hide' })
       .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
       .catch(() => {});
+  }
+  function offer() {
+    const el = document.getElementById('offer'),
+      /* (the browser may say only later that it would install the game) */
+      app = document.getElementById('offer-app');
+    app.hidden = !APP.can;
+    if (el.dataset.told || NOLOOP || !small()) return;
+    el.dataset.told = 'yes';
+    el.hidden = false;
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      el.hidden = true;
+      if (b.id === 'offer-no') refused = true;
+      else if (b.id === 'offer-app') APP.install();
+      else whole();
+    });
   }
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
@@ -953,6 +977,15 @@ const GAME = (() => {
         openMenu('main');
       },
       apply,
+      /* what is painted has to be seen: the 3D deck is read for it, whatever the shifts are played in */
+      model() {
+        if (NOLOOP || DECK3D.ready) return;
+        const was = G.three;
+        view3d(true).then(() => {
+          G.three = was;
+          shown();
+        });
+      },
     });
     /* (a page that is left may never be heard of again) */
     const off = () => !NOLOOP && !MENU.main && keep();
@@ -991,6 +1024,11 @@ const GAME = (() => {
     apply();
     DECK3D.dress(TOUR.home());
     openMenu(NOLOOP ? 'new' : 'main');
+    APP.changed = () => {
+      MENU.told();
+      offer();
+    };
+    offer();
     if (NOLOOP) {
       if (query.get('view') === '3d') view3d(true);
       return;

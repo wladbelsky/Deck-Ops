@@ -437,3 +437,70 @@ test.describe(() => {
     expect(await page.evaluate(() => [PREFS.now.quality, PREFS.now.fps])).toEqual(['high', 30]);
   });
 });
+for (const [w, h] of [
+  [794, 357],
+  [760, 260],
+]) {
+  test.describe(() => {
+    test.use({ viewport: { width: w, height: h } });
+    test(`a telephone, ${w} × ${h}: what is painted has room beside the colors`, async ({ page }) => {
+      const errors = [];
+      page.on('pageerror', e => errors.push(String(e)));
+      await page.goto('/index.html?noloop&view=board&seed=5');
+      await page.evaluate(() => {
+        SAVE.ship(HOME.create());
+        MENU.open('main');
+        MENU.open('looks');
+      });
+      for (const part of ['ship', 'fa18e', 'mh60s']) {
+        await page.tap(`[data-part="${part}"]`);
+        const seen = await page.evaluate(() => {
+          const s = document.querySelector('#menu .side');
+          return {
+            edge: document.querySelector('#menu > .deck').getBoundingClientRect().right / innerWidth,
+            cut: s.scrollWidth - s.clientWidth,
+            wide: Math.max(...[...s.querySelectorAll('button, input')].map(e => e.getBoundingClientRect().right)),
+            side: s.getBoundingClientRect().right,
+          };
+        });
+        expect(seen.edge, part).toBeLessThan(0.63);
+        expect(seen.cut, part).toBeLessThan(2);
+        expect(seen.wide, part).toBeLessThanOrEqual(seen.side);
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
+test('the full screen is offered as the page opens; not now is not now', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.addInitScript(() => {
+    window.asked = 0;
+    Element.prototype.requestFullscreen = function () {
+      window.asked++;
+      return Promise.resolve();
+    };
+  });
+  await page.goto('/index.html?view=board&seed=5');
+  await expect(page.locator('#offer')).toBeVisible();
+  await expect(page.locator('#offer-app')).toBeHidden();
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    e.prompt = async () => {};
+    window.dispatchEvent(e);
+  });
+  await expect(page.locator('#offer-app')).toBeVisible();
+  await page.tap('#offer-no');
+  await expect(page.locator('#offer')).toBeHidden();
+  /* a shift does not take it all the same */
+  await page.tap('[data-do="new"]');
+  await page.tap('#card-go');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await page.evaluate(() => window.asked)).toBe(0);
+  await page.goto('/index.html?view=board&seed=5');
+  await page.tap('#offer-yes');
+  expect(await page.evaluate(() => window.asked)).toBe(1);
+  await expect(page.locator('#offer')).toBeHidden();
+  expect(errors).toEqual([]);
+});
