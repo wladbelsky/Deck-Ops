@@ -1,6 +1,7 @@
 {
   "name": "deck-ops-tests",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Automated tests and tooling for Deck Ops (the game itself has no build step)",
   "scripts": {
     "test": "playwright test",

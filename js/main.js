@@ -120,14 +120,14 @@ const GAME = (() => {
     if (S.score.crunches > crunches) {
       crunches = S.score.crunches;
       G.paused = true;
-      UI.flash('Collision on deck — the clock is stopped');
+      UI.flash('Collision on deck');
     }
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
     if (S.alarm > alarms) {
       alarms = S.alarm;
       const said = S.log.filter(l => l.tone === 'bad').pop();
       G.paused = true;
-      UI.flash((said ? said.text.split(':')[0] : 'Trouble') + ' — the clock is stopped');
+      UI.flash(said ? said.text.split(':')[0] : 'Incident');
     }
     if (S.over && !G.card) {
       G.card = 'end';
@@ -157,11 +157,10 @@ const GAME = (() => {
         if (b.className !== cls) b.className = cls;
       },
       who = G.group.length > 1 ? 'them' : a ? a.modex : '';
-    const look = G.below ? 'close the deck' : 'look inside';
-    put('below', `HANGAR ${n} of ${S.bays} · ${look} <kbd>G</kbd>`, G.below ? 'on' : '', three);
-    if (a && a.state === 'hangar') put('strike', `${who}: click an elevator or a place on deck for it`, 'note', three);
-    else if (r && r.ok) put('strike', `Send ${who} below`, 'ok', three);
-    else put('strike', 'No way below for it now', 'full', three && !!r);
+    put('below', `${ICON('hangar')}Hangar ${n}/${S.bays}<kbd>G</kbd>`, G.below ? 'on' : '', three);
+    if (a && a.state === 'hangar') put('strike', `${who}: click an elevator or a spot on deck`, 'note', three);
+    else if (r && r.ok) put('strike', `${who} to hangar`, 'ok', three);
+    else put('strike', 'No path to the hangar', 'full', three && !!r);
   }
   /* the deck in 3D, or the board again. The 3D deck is made when it is first asked for (its files are some
      8 MB); until it is ready the board is drawn with the loading screen over it, and it stays the view if the
@@ -198,8 +197,7 @@ const GAME = (() => {
           render();
           LOADING.hide(NOLOOP);
         } else if (NOLOOP) LOADING.hide(true);
-        if (first && G.three && !MENU.main)
-          UI.flash('Click as on the board · drag: look round · right button: move · wheel');
+        if (first && G.three && !MENU.main) UI.flash('Drag to rotate, right button to move, wheel to zoom');
         return G.three;
       },
       e => {
@@ -277,22 +275,22 @@ const GAME = (() => {
       said = [];
     ids.forEach((id, i) => {
       const a = S.ac[id];
-      if (!to[i]) return said.push(`${a.modex}: no place left`);
+      if (!to[i]) return said.push(`${a.modex}: no free spot`);
       const r = SIM.order(S, id, to[i], then ? { then: true } : undefined);
       G.played = true;
       if (!r.ok) said.push(`${a.modex}: ${r.why}`);
-      else if (r.queued) said.push(`${a.modex}: then ${to[i] === 'HANGAR' ? 'below' : DECK.nodes[to[i]].name}`);
+      else if (r.queued) said.push(`${a.modex}: queued, ${to[i] === 'HANGAR' ? 'hangar' : DECK.nodes[to[i]].name}`);
       else if (a.order && a.state === 'moving')
         /* under way and no way to the new place from here: it goes on, and the order waits where it stops */
-        said.push(`${a.modex} goes on to ${DECK.nodes[a.move.to].name} first: no way from here now`);
+        said.push(`${a.modex} goes to ${DECK.nodes[a.move.to].name} first: no path from here`);
       else if (a.order && a.state !== 'hangar')
         said.push(
           `${a.modex} waits: ` +
             (a.order.why === 'occupied'
-              ? 'the place is taken'
+              ? 'the spot is taken'
               : a.order.why === 'tractor'
-                ? 'no tractor is free'
-                : 'the way is blocked')
+                ? 'no free tractor'
+                : 'the path is blocked')
         );
     });
     G.rev++;
@@ -315,9 +313,9 @@ const GAME = (() => {
     for (const id of chosen()) {
       const a = G.S.ac[id],
         held = SIM.hold(G.S, id);
-      if (held) UI.flash(`${a.modex} is held — H again lets it go`);
-      else if (a.state === 'moving') UI.flash(`${a.modex} goes on`);
-      else if (a.order) UI.flash(`${a.modex} goes on once its way is clear`);
+      if (held) UI.flash(`${a.modex} stopped`);
+      else if (a.state === 'moving') UI.flash(`${a.modex} continues`);
+      else if (a.order) UI.flash(`${a.modex} continues when the path is clear`);
     }
     G.rev++;
   }
@@ -331,13 +329,25 @@ const GAME = (() => {
   /* the holding pattern, on and off */
   const delta = () => {
     const on = !G.S.marshal;
-    ask(SIM.marshal(G.S, on), on ? 'The stack holds — D calls it in' : 'The stack is called in');
+    ask(SIM.marshal(G.S, on), on ? 'Landings on hold' : 'Landings resumed');
   };
   const tank = () => {
-    if (G.sel === null) return UI.flash('Choose one that is in the stack first');
+    if (G.sel === null) return UI.flash('Select an aircraft waiting to land');
     ask(SIM.tank(G.S, G.sel));
   };
   /* on with the shift there is, or with another day */
+  /* what can be asked of all that are chosen, by a key or by a button */
+  const each = f => {
+    for (const id of chosen()) f(G.S, id);
+    G.rev++;
+  };
+  const ACTS = {
+    hold: () => holdSel(),
+    cancel: () => each(SIM.cancel),
+    first: () => each(SIM.prefer),
+    below: () => send('HANGAR'),
+    tank: () => tank(),
+  };
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
     const menu = MENU.main;
@@ -475,14 +485,9 @@ const GAME = (() => {
       else if (e.code === 'KeyD') delta();
       else if (e.code === 'KeyT') tank();
       else if (G.sel === null) return;
-      else if (e.code === 'KeyX') {
-        for (const id of chosen()) SIM.cancel(G.S, id);
-        G.rev++;
-      } else if (e.code === 'KeyH') holdSel();
-      else if (e.code === 'KeyP') {
-        for (const id of chosen()) SIM.prefer(G.S, id);
-        G.rev++;
-      }
+      else if (e.code === 'KeyX') ACTS.cancel();
+      else if (e.code === 'KeyH') ACTS.hold();
+      else if (e.code === 'KeyP') ACTS.first();
     });
     document.getElementById('pause').addEventListener('click', () => (G.paused = !G.paused));
     document.getElementById('speeds').addEventListener('click', e => {
@@ -496,8 +501,28 @@ const GAME = (() => {
     });
     document.getElementById('bridge').addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (b && !b.disabled) ({ steer, delta, tank })[b.id]();
+      if (b && !b.disabled) ({ steer, delta })[b.id]();
     });
+    /* the card of what is chosen: the same as the keys */
+    document.getElementById('info').addEventListener('click', e => {
+      const b = e.target.closest('[data-act]');
+      if (b) ACTS[b.dataset.act]();
+    });
+    document.getElementById('stack').addEventListener('click', e => {
+      const li = e.target.closest('li[data-id]');
+      if (li) choose(Number(li.dataset.id), e.shiftKey);
+    });
+    /* what is wrong: a click shows where */
+    document.getElementById('trouble').addEventListener('click', e => {
+      const li = e.target.closest('li');
+      if (!li) return;
+      const a = li.dataset.ac === undefined ? null : G.S.ac[li.dataset.ac],
+        at = a && (SIM.onDeck(a) || a.state === 'trapped') ? a : li.dataset.place ? DECK.nodes[li.dataset.place] : null;
+      if (a && G.sel !== a.id) choose(a.id);
+      if (at && G.three && DECK3D.ready) DECK3D.look(at.x, at.y);
+    });
+    /* the radio: its last words, or a longer list of them */
+    document.getElementById('log-list').addEventListener('click', e => e.currentTarget.classList.toggle('all'));
     document.getElementById('launch-head').addEventListener('click', e => {
       const b = e.target.closest('[data-ev]');
       if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n ? 0 : Number(b.dataset.ev);

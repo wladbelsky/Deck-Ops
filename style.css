@@ -808,6 +808,552 @@ main {
   color: var(--text);
 }
 
+/* ---- the panels of a shift (8.2): signs and bars, few words ---- */
+.ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ic.jet {
+  width: 22px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+time {
+  font-variant-numeric: tabular-nums;
+}
+.g {
+  display: inline-block;
+  flex: none;
+  width: 38px;
+  height: 5px;
+  border-radius: 1px;
+  background: rgba(154, 166, 178, 0.22);
+  text-decoration: none;
+  overflow: hidden;
+}
+.g s {
+  display: block;
+  height: 100%;
+  background: var(--recover);
+}
+.g.fuel s {
+  background: var(--fuel);
+}
+.g.arm s {
+  background: var(--arm);
+}
+#panels {
+  grid-template-columns: 1.1fr 1fr 1fr;
+  height: 164px;
+}
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+.panel h2 em {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 14px;
+}
+.rows li {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 7px;
+}
+.rows li > .ic {
+  color: var(--dim);
+}
+.rows span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rows i {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rows li.ok > .ic {
+  color: var(--ok);
+}
+.rows li.warn > .ic {
+  color: var(--warn);
+}
+.rows li.bad > .ic {
+  color: var(--bad);
+}
+.rows .two {
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+}
+.ic.off {
+  color: var(--bad);
+}
+.ic.dim {
+  color: var(--dim);
+}
+/* what is chosen */
+#info .none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--dim);
+}
+#info .none .jet {
+  width: 40px;
+  height: 32px;
+  opacity: 0.45;
+}
+#info .who {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+#info .who b {
+  font-size: 24px;
+  line-height: 1;
+}
+#info .who.launch b {
+  color: var(--launch);
+}
+#info .who.recover b {
+  color: var(--recover);
+}
+#info .who span {
+  color: var(--dim);
+}
+#info .who em {
+  margin-left: auto;
+}
+#info .at {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  white-space: nowrap;
+}
+#info .at .then {
+  width: 13px;
+  color: var(--launch);
+}
+#info .meters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#info .meters li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+}
+#info .meters li.ok {
+  color: var(--ok);
+}
+#info .meters li.bad {
+  color: var(--bad);
+}
+#info .meters .g {
+  width: 64px;
+}
+#info p {
+  min-height: 19px;
+  margin: 8px 0 0;
+  color: var(--text);
+  font-weight: 600;
+}
+#info p.ok {
+  color: var(--ok);
+}
+#info p.warn {
+  color: var(--warn);
+}
+#info p.bad {
+  color: var(--bad);
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.acts button,
+#bridge button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.acts button.go {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.acts kbd,
+#bridge kbd {
+  font-size: 11px;
+  opacity: 0.75;
+}
+/* the right side: the bridge, and under it those that come back */
+#side {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  zoom: var(--zoom);
+  pointer-events: none;
+}
+#side > * {
+  pointer-events: auto;
+}
+#bridge {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 12px;
+  width: 312px;
+  padding: 8px 11px;
+  background: rgba(14, 22, 29, 0.94);
+  font-size: 13px;
+  zoom: 1;
+}
+#bridge > div {
+  flex-direction: row;
+  align-items: center;
+}
+#bridge .wod {
+  display: flex;
+  gap: 8px;
+}
+#bridge .wod b {
+  font-size: 15px;
+}
+#bridge .wod.ok b {
+  color: var(--ok);
+}
+#bridge .wod.warn b {
+  color: var(--warn);
+}
+#bridge .compass {
+  width: 38px;
+  height: 38px;
+}
+#bridge .room {
+  display: flex;
+  gap: 7px;
+  margin-left: auto;
+  color: var(--dim);
+}
+#bridge .room .g {
+  width: 46px;
+  margin: 0;
+}
+#bridge .sky {
+  display: flex;
+  gap: 7px;
+  width: 100%;
+  color: #a9c4da;
+}
+#bridge .sky:empty {
+  display: none;
+}
+#bridge p {
+  width: 100%;
+  margin: 0;
+}
+#bridge p button {
+  flex: 1;
+  justify-content: center;
+}
+#stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#stack[hidden] {
+  display: none;
+}
+#stack li {
+  display: grid;
+  grid-template-columns: 24px 34px 52px 34px;
+  align-items: center;
+  gap: 0 7px;
+  padding: 4px 9px;
+  border-right: 3px solid var(--recover);
+  background: rgba(14, 22, 29, 0.88);
+  font-size: 13px;
+  cursor: pointer;
+}
+#stack li:hover {
+  background: #1f2d38;
+}
+#stack .jet {
+  color: var(--recover);
+}
+#stack .g {
+  width: 34px;
+}
+#stack time,
+#stack span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#stack li.warn {
+  border-color: var(--warn);
+}
+#stack li.warn .jet,
+#stack li.warn span {
+  color: var(--warn);
+}
+#stack li.bad {
+  border-color: var(--bad);
+}
+#stack li.bad .jet,
+#stack li.bad span {
+  color: var(--bad);
+}
+#stack li.sel {
+  outline: 1.5px solid #fff;
+}
+#stack em {
+  display: flex;
+  grid-column: 2 / 5;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+#stack em .ic {
+  width: 12px;
+}
+/* what is wrong: a sign, a time, what to do */
+#trouble {
+  max-width: 300px;
+  gap: 5px;
+  font-size: 13px;
+  pointer-events: none;
+}
+#trouble li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 11px 5px 9px;
+  background: rgba(14, 22, 29, 0.92);
+  pointer-events: auto;
+}
+#trouble li[data-ac],
+#trouble li[data-place] {
+  cursor: pointer;
+}
+#trouble li[data-ac]:hover,
+#trouble li[data-place]:hover {
+  background: #1f2d38;
+}
+#trouble li .ic {
+  width: 20px;
+  height: 20px;
+}
+#trouble li.ok {
+  border-color: var(--ok);
+}
+#trouble li.ok .ic,
+#trouble li.ok b {
+  color: var(--ok);
+}
+#trouble li.warn .ic {
+  color: var(--warn);
+}
+#trouble li.bad .ic {
+  color: var(--bad);
+}
+#trouble li b {
+  margin-right: 10px;
+  letter-spacing: 0;
+}
+#trouble li time {
+  font-weight: 600;
+}
+#trouble li span {
+  display: block;
+  color: #c3ced8;
+}
+/* the crews: a strip along the deck's foot; the radio: its last words */
+#crew {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  zoom: var(--zoom);
+}
+#crew-list {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#crew-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 3px;
+  background: rgba(14, 22, 29, 0.9);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#crew-list li[data-id] {
+  cursor: pointer;
+}
+#crew-list li.idle {
+  color: var(--dim);
+}
+#crew-list li.sel {
+  outline: 1.5px solid #fff;
+}
+#crew-list li span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#crew-list .g {
+  width: 26px;
+}
+#crew-list li.lifts {
+  margin: 0;
+}
+#crew-list li.lifts b {
+  min-width: 0;
+  padding: 0 2px;
+}
+#below {
+  bottom: calc(50px * var(--zoom));
+}
+#strike {
+  bottom: calc(50px * var(--zoom) + 40px);
+}
+#below,
+#strike {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  zoom: var(--zoom);
+}
+#below[hidden],
+#strike[hidden] {
+  display: none;
+}
+#radio {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 330px;
+  zoom: var(--zoom);
+}
+#log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 3px;
+  background: rgba(14, 22, 29, 0.82);
+  list-style: none;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+#log-list:empty {
+  display: none;
+}
+#log-list li {
+  display: flex;
+  gap: 9px;
+}
+#log-list li:nth-child(n + 2) {
+  opacity: 0.72;
+}
+#log-list.all li {
+  opacity: 1;
+}
+#log-list time {
+  color: var(--dim);
+}
+#log-list li.ok span {
+  color: var(--ok);
+}
+#log-list li.warn span {
+  color: var(--warn);
+}
+#log-list li.bad span {
+  color: var(--bad);
+}
+#hints {
+  right: 12px;
+  bottom: calc(112px * var(--zoom));
+}
+#hints li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+}
+#flash {
+  bottom: 56px;
+}
+body.menu #side,
+body.menu #crew,
+body.menu #radio {
+  display: none;
+}
+@media (max-width: 1400px) {
+  .rows {
+    gap: 1px 8px;
+  }
+  .rows li {
+    gap: 6px;
+    padding: 5px 4px;
+  }
+  .rows .g {
+    width: 24px;
+  }
+  #radio {
+    width: 270px;
+  }
+}
+
 /* ---- the menus (js/menu.js) ---- */
 :root {
   --zoom: 1;
@@ -815,7 +1361,6 @@ main {
 #top,
 #panels,
 #trouble,
-#bridge,
 #hints,
 #card-body,
 #menu .side {

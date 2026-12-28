@@ -38,6 +38,7 @@ const BOARD = (() => {
   };
   let cv,
     g,
+    flame = null,
     k = 1,
     ox = 0,
     oy = 0,
@@ -54,9 +55,13 @@ const BOARD = (() => {
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    k = Math.min(W / (VIEW.x1 - VIEW.x0), H / (VIEW.y1 - VIEW.y0));
-    ox = (W - k * (VIEW.x1 - VIEW.x0)) / 2 - VIEW.x0 * k;
-    oy = (H - k * (VIEW.y1 - VIEW.y0)) / 2 - VIEW.y0 * k;
+    /* (the panels at the right side and along the foot are kept clear of the deck) */
+    const z = PREFS.now.text,
+      w = W - 200 * z,
+      h = H - 46 * z;
+    k = Math.min(w / (VIEW.x1 - VIEW.x0), h / (VIEW.y1 - VIEW.y0));
+    ox = (w - k * (VIEW.x1 - VIEW.x0)) / 2 - VIEW.x0 * k;
+    oy = (h - k * (VIEW.y1 - VIEW.y0)) / 2 - VIEW.y0 * k;
   }
 
   function path(flat, open) {
@@ -497,8 +502,9 @@ const BOARD = (() => {
       /* an order that waits says so on a catapult too: one that is to leave it does not launch */
       const cat = (a.state === 'hookup' || a.state === 'ready') && !a.order;
       if (a.helo) label(clockText(Math.ceil(S.helo.until - S.t)), cx, cy, small, COL.ink, 'center', true);
-      else if (a.burn) label('ON FIRE', cx, cy, small, COL.bad, 'center', true);
-      else if (a.state === 'trapped' && a.dead)
+      else if (a.burn) {
+        /* (its sign says it) */
+      } else if (a.state === 'trapped' && a.dead)
         label('TYRE ' + clockText(Math.ceil(a.until - S.t)), cx, cy, small, COL.bad, 'center', true);
       else if (cat && a.dead) label('ENGINE FAULT', cx, cy, small, COL.bad, 'center', true);
       else if (a.hung > 0 && !air) {
@@ -587,31 +593,34 @@ const BOARD = (() => {
         x = sx(f.x),
         y = sy(f.y),
         left = S.fire.t0 + SIM.K.SPREAD - S.t,
-        r = (5 + Math.sin(V.clock * 9) * 0.8) * k,
-        glow = g.createRadialGradient(x, y, 0, x, y, r * 1.7);
-      glow.addColorStop(0, 'rgba(255,214,120,0.95)');
-      glow.addColorStop(0.45, 'rgba(255,140,50,0.7)');
-      glow.addColorStop(1, 'rgba(236,95,85,0)');
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(x, y, r * 1.7, 0, TAU);
-      g.fill();
+        /* (a sign like the others of the plan: a flame on a round plate, at the aircraft's shoulder) */
+        r = Math.max(9, 3.6 * k) * (1 + 0.05 * Math.sin(V.clock * 6)),
+        bx = x + 5.5 * k,
+        by = y - 6.5 * k;
       g.beginPath();
       g.arc(x, y, SIM.K.NEAR * k, 0, TAU);
+      g.fillStyle = 'rgba(236,95,85,0.10)';
+      g.fill();
       g.setLineDash([5, 4]);
       g.lineWidth = 1.5;
       g.strokeStyle = COL.bad;
       g.stroke();
       g.setLineDash([]);
-      label(
-        left > 0 ? 'FIRE — clear this ring: ' + clockText(Math.ceil(left)) : 'FIRE',
-        x,
-        y - (SIM.K.NEAR + 2.5) * k,
-        size,
-        COL.bad,
-        'center',
-        true
-      );
+      g.beginPath();
+      g.arc(bx, by, r, 0, TAU);
+      g.fillStyle = '#1a1210';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = COL.bad;
+      g.stroke();
+      g.save();
+      g.translate(bx, by);
+      g.scale(r / 13, r / 13);
+      g.fillStyle = COL.fire;
+      g.fill(flame || (flame = new Path2D(ICON.path('fire'))));
+      g.restore();
+      if (left > 0)
+        label(clockText(Math.ceil(left)), x, y - (SIM.K.NEAR + 2.5) * k, size * 1.2, COL.bad, 'center', true);
     }
     /* where the helicopter is coming down, and when */
     const Hc = S.helo;
@@ -697,27 +706,21 @@ const BOARD = (() => {
   /* (the next landing and what is wrong right now are written by the page, at the board's top left) */
   function drawNotes(S) {
     const size = Math.max(10, k * 2.6),
-      x = sx(VIEW.x0 + 3);
-    let y = sy(28);
-    for (const [key, text] of [
+      x = 14,
+      rows = [],
+      z = PREFS.now.text;
+    rows.push(
       ['launch', 'to launch'],
-      ['recover', 'coming back'],
+      ['recover', 'returning'],
       ['spare', 'spare'],
       ['stay', 'not flying'],
-      ...(S.helo ? [['helo', 'helicopter']] : []),
-      ['fuel', 'fuel crew'],
-      ['arm', 'weapons crew'],
-      ['fix', 'repair crew'],
-      ['tug', 'tractor'],
-      ['text', 'pilot aboard'],
-    ]) {
+      ...(S.helo ? [['helo', 'helicopter']] : [])
+    );
+    /* (the crews' colours are those of the strip under it) */
+    let y = H - 58 * z - rows.length * size * 1.45;
+    for (const [key, text] of rows) {
       g.fillStyle = COL[key];
-      if (key === 'tug') g.fillRect(x, y - size * 0.3, size, size * 0.6);
-      else if (key === 'fuel' || key === 'arm' || key === 'fix' || key === 'text') {
-        g.beginPath();
-        g.arc(x + size / 2, y, size * 0.36, 0, TAU);
-        g.fill();
-      } else g.fillRect(x, y - size / 2, size, size);
+      g.fillRect(x, y - size / 2, size, size);
       label(text, x + size * 1.4, y, size, COL.dim, 'left');
       y += size * 1.45;
     }

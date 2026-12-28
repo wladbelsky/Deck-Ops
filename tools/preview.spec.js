@@ -506,3 +506,55 @@ test('the loading screen, the main menu with its pages, a paused shift', async (
   await page.evaluate(() => (__t.step(30), __t.menu('pause')));
   await snap('130-menu-pause');
 });
+
+test('the panels of a shift with everything wrong at once, on three screens and in 3D', async ({ page }) => {
+  test.setTimeout(5 * 60 * 1000);
+  const worst = pick =>
+    page.evaluate(pick => {
+      const G = __t.G,
+        S = G.S;
+      for (let i = 0; S.t < 430 && !S.over; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+      }
+      const on = S.ac.filter(a => SIM.onDeck(a) && !a.move && a.at),
+        air = S.ac.filter(a => a.state === 'inbound');
+      S.fire = { ac: on[0].id, t0: S.t, left: SIM.K.FIRE, spread: false };
+      on[0].burn = true;
+      on[1].hung = 1;
+      on[2].down = { kind: 'major', left: 150, what: 'an engine that surged' };
+      S.catDown.C2 = S.t + 200;
+      S.lift.E3.down = S.t + 180;
+      S.mob = S.t + 60;
+      if (air[1]) air[1].emerg = true;
+      if (air[2]) air[2].after = 'F87';
+      S.wx = { night: false, sea: 1, squalls: [{ from: 900, to: 1200 }] };
+      const a =
+        pick === 'air' ? air[0] : pick === 'down' ? on[2] : S.ac.find(a => a.event === 2 && SIM.onDeck(a) && !a.down);
+      if (pick) {
+        G.sel = a.id;
+        G.group = [a.id];
+      }
+      G.rev++;
+      __t.render();
+    }, pick);
+  for (const [n, w, h, pick] of [
+    [140, 1280, 720, 'down'],
+    [141, 1600, 900, 'work'],
+    [142, 1920, 1080, ''],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/index.html?noloop&hard=3&seed=1');
+    await page.click('#card-go');
+    await worst(pick);
+    await page.screenshot({ path: out(`${n}-panels-${w}`) });
+  }
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/index.html?noloop&hard=3&seed=1&gl=webgl2');
+  await page.click('#card-go');
+  await worst('air');
+  await page.evaluate(() => __t.view(true));
+  await page.waitForTimeout(3300);
+  await page.evaluate(() => __t.render());
+  await page.screenshot({ path: out('143-panels-3d') });
+});

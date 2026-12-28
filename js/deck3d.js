@@ -2165,6 +2165,10 @@ const DECK3D = (() => {
       return ready;
     },
     quality,
+    /* look at a place on deck, from no further than where it can be seen well */
+    look(x, z) {
+      aim = { el: Math.max(C.el, 0.35), d: Math.min(C.d, 170), x, z };
+    },
     /* the camera as a shift begins */
     home() {
       aim = null;
