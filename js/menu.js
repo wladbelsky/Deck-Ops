@@ -392,6 +392,8 @@ const MENU = (() => {
     level = 1,
     /* what is being painted: 'ship', or a type */
     part = 'ship',
+    /* a new ship while it is being made: { name, number, perma } */
+    draft = null,
     going = 0;
   /* small drawings: an aircraft from above (its nose to the right), and what the sky does */
   let plan = '';
@@ -455,12 +457,46 @@ const MENU = (() => {
       item('settings', 'Settings') +
       item('end', 'End shift') +
       item('leave', 'Main menu', 'progress will be saved'),
+    commission() {
+      const H = api.tour.ship();
+      if (!draft) draft = { ...HOME.after(H || { name: '', number: 96, fleet: [] }), perma: false };
+      return (
+        VOYAGE.commission(H, draft, H && H.sunk ? api.tour.news : null) +
+        row(
+          'Permadeath',
+          'perma',
+          draft.perma,
+          [
+            [false, 'Off'],
+            [true, 'On'],
+          ],
+          draft.perma
+            ? 'At 0% condition the ship sinks for good. This cannot be changed later'
+            : 'At 0% condition the ship is repaired for most of its funds'
+        ) +
+        '<button id="card-go" class="go" data-do="launch">Commission the ship' +
+        jet() +
+        '</button>' +
+        back +
+        VOYAGE.fleet(H)
+      );
+    },
     port: () =>
       VOYAGE.port(api.tour.home(), api.tour.news) +
       '<button id="card-go" class="go" data-do="orders">Choose an operation' +
       jet() +
-      '</button>' +
-      back,
+      '</button><div class="foot">' +
+      back +
+      '<button class="back" data-do="commission">New ship</button>' +
+      (api.tour.home().perma
+        ? ''
+        : `<button class="back" data-do="harden">${VOYAGE.skull()}Turn on permadeath</button>`) +
+      '</div>',
+    harden: () =>
+      `<h2 class="harden">${VOYAGE.skull()}Turn on permadeath?</h2>` +
+      '<p>At 0% condition the ship sinks for good, with its aircraft, funds and upgrades. Free repairs end. This cannot be turned off again.</p>' +
+      item('hardened', 'Turn it on', '', '') +
+      item('back', 'Leave it off', '', 'first'),
     looks: () => VOYAGE.looks(api.tour.home(), part) + back,
     offer() {
       return (
@@ -497,11 +533,15 @@ const MENU = (() => {
     },
     crews: () => VOYAGE.crews(api.G.C || api.tour.home()) + back,
     abandon: () =>
-      '<h2>Abandon the deployment?</h2><p>The ship returns to port. Lost aircraft stay lost.</p>' +
+      '<h2>Abandon the deployment?</h2><p>The ship returns to port. Damage and losses stay, also those of a shift you left.</p>' +
       item('scuttle', 'Abandon', '', '') +
       item('back', 'Keep it', '', 'first'),
     over: () =>
-      VOYAGE.over(api.G.C) + '<button id="card-go" class="go" data-do="finish">Into port' + jet() + '</button>',
+      VOYAGE.over(api.G.C) +
+      '<button id="card-go" class="go" data-do="finish">' +
+      (api.G.C.perma && api.G.C.cause === 'hull' ? 'New ship' : 'Into port') +
+      jet() +
+      '</button>',
     new() {
       const G = api.G,
         S = G.S,
@@ -604,7 +644,11 @@ const MENU = (() => {
     $('menu').hidden = false;
     $('menu').className =
       (root === 'pause' ? 'pause' : 'main') +
-      (['port', 'offer', 'brief', 'crews', 'over'].includes(page) ? ' wide' : page === 'looks' ? ' wide paint' : '');
+      (['port', 'offer', 'brief', 'crews', 'over', 'commission'].includes(page)
+        ? ' wide'
+        : page === 'looks'
+          ? ' wide paint'
+          : '');
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
     LESSONS.start($('menu-body'));
@@ -646,7 +690,20 @@ const MENU = (() => {
     new: () => (api.tour.leave(), api.deal({}), open('new')),
     /* a deployment there is goes on; else one is chosen */
     tour: () =>
-      open(api.tour.open() ? (api.G.C.state === 'won' || api.G.C.state === 'lost' ? 'over' : 'brief') : 'port'),
+      api.tour.open()
+        ? open(api.G.C.state === 'won' || api.G.C.state === 'lost' ? 'over' : 'brief')
+        : api.tour.ashore()
+          ? DO.commission()
+          : open('port'),
+    commission: () => ((draft = null), open('commission')),
+    harden: () => open('harden'),
+    hardened: () => (api.tour.port('harden'), goBack()),
+    launch: () => {
+      api.tour.commission(draft);
+      from = ['main'];
+      page = 'port';
+      draw();
+    },
     orders: () => open('offer'),
     looks: () => open('looks'),
     reroll: () => (api.tour.reroll(), draw()),
@@ -658,7 +715,8 @@ const MENU = (() => {
     finish: () => {
       api.tour.end();
       from = ['main'];
-      page = 'port';
+      draft = null;
+      page = api.tour.ashore() ? 'commission' : 'port';
       draw();
     },
     rules: () => ((leaf = 0), open('rules')),
@@ -692,6 +750,7 @@ const MENU = (() => {
       from = ['main'];
       page = 'brief';
     } else if (d.level) level = Number(d.level);
+    else if (d.perma) draft.perma = d.perma === 'true';
     else if (d.learn) api.tour.learn(d.learn);
     else if (d.assign) api.tour.assign(d.assign);
     else if (d.port) api.tour.port(d.port, d.id);
@@ -754,7 +813,8 @@ const MENU = (() => {
       $('menu').addEventListener('change', e => {
         const w = e.target.dataset.write;
         if (!w) return;
-        api.tour.write(part === 'ship' ? '' : part, w, e.target.value);
+        if (page === 'commission') draft[w] = HOME.fit(w, e.target.value, draft[w]);
+        else api.tour.write(part === 'ship' ? '' : part, w, e.target.value);
         draw();
       });
     },

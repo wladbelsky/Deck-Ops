@@ -25,11 +25,14 @@ const HOME = (() => {
   /* ---- how she and her aircraft look (stage 9.5.3): nothing of it is sold, some of it is opened by deeds ---- */
   const DEEDS = {
       win: { name: 'Win a deployment', ok: H => H.log.some(l => l.state === 'won') },
-      three: { name: 'Win three deployments', ok: H => H.log.filter(l => l.state === 'won').length > 2 },
+      /* (the ships before this one count; one that has just sunk is among them already) */
+      three: { name: 'Win three deployments', ok: H => H.fleet.reduce((n, f) => n + f.won, H.sunk ? 0 : wins(H)) > 2 },
       clean: { name: 'Win without losing an aircraft', ok: H => H.log.some(l => l.state === 'won' && l.lost === 0) },
       whole: { name: 'Win without a hit on the ship', ok: H => H.log.some(l => l.state === 'won' && l.hits === 0) },
       hard: { name: 'Win on Hard', ok: H => H.log.some(l => l.state === 'won' && l.hard > 1) },
       hardest: { name: 'Win on Hardest', ok: H => H.log.some(l => l.state === 'won' && l.hard > 2) },
+      veteran: { name: 'Fly an aircraft to five stars', ok: H => H.wing.some(w => CAMPAIGN.stars(w.sorties) > 4) },
+      perma: { name: 'Win with permadeath on', ok: H => H.log.some(l => l.state === 'won' && l.perma) },
     },
     /* colors: of an aircraft's whole paint, of its fins and their stripes, of the ship. `hex` null: as it was made;
        `deed`: what opens it */
@@ -43,6 +46,8 @@ const HOME = (() => {
         navy: { name: 'Navy blue', hex: 0x2c3f5e, deed: 'clean' },
         white: { name: 'White', hex: 0xc4c9cb, deed: 'hard' },
         black: { name: 'Black', hex: 0x202327, deed: 'hardest' },
+        crimson: { name: 'Crimson', hex: 0x6e2226, deed: 'veteran' },
+        bronze: { name: 'Bronze', hex: 0x8c6c33, deed: 'perma' },
       },
       tail: {
         none: { name: 'As the aircraft', hex: null },
@@ -54,6 +59,7 @@ const HOME = (() => {
         orange: { name: 'Orange', hex: 0xb4541a, deed: 'three' },
         violet: { name: 'Violet', hex: 0x46306b, deed: 'clean' },
         white: { name: 'White', hex: 0xcfd4d6, deed: 'whole' },
+        teal: { name: 'Teal', hex: 0x1d5f66, deed: 'veteran' },
       },
       ship: {
         gray: { name: 'Standard gray', hex: null },
@@ -63,6 +69,7 @@ const HOME = (() => {
         sand: { name: 'Sand', hex: 0x9a8a6c, deed: 'three' },
         white: { name: 'White', hex: 0xc9ced0, deed: 'whole' },
         black: { name: 'Black', hex: 0x24282c, deed: 'hardest' },
+        rust: { name: 'Rust red', hex: 0x6b3a30, deed: 'perma' },
       },
       lines: {
         yellow: { name: 'Yellow', hex: null },
@@ -161,6 +168,9 @@ const HOME = (() => {
       .trim()
       .slice(0, most)
       .trim();
+  /* a ship's name or number as it can be written, or what it was */
+  const fit = (what, text, was) =>
+    (what === 'name' ? clean(text, 10) : Number(String(text).replace(/\D/g, '').slice(0, 2))) || was;
   function rename(H, type, text) {
     const t = clean(text, type ? SQUADRONS[type].most : 10);
     if (!t) return false;
@@ -169,7 +179,7 @@ const HOME = (() => {
     return true;
   }
   function renumber(H, text) {
-    const n = Number(String(text).replace(/\D/g, '').slice(0, 2));
+    const n = fit('number', text, 0);
     if (!(n > 0)) return false;
     H.number = n;
     return true;
@@ -179,6 +189,11 @@ const HOME = (() => {
   function create() {
     return {
       v: 1,
+      /* permadeath: chosen when the ship is made, or turned on in port, for good; `sunk`: it is gone, another has to be made; `fleet`: the ships
+         before this one, the last first: [{ name, number, perma, end: 'sunk' | 'retired', op, tours, won, shifts }] */
+      perma: false,
+      sunk: false,
+      fleet: [],
       name: 'MERIDIAN',
       number: 97,
       funds: 150,
@@ -195,6 +210,55 @@ const HOME = (() => {
       code: '',
       look: looks(),
     };
+  }
+  /* permadeath for a ship there is: on, and never off again */
+  const harden = H => !H.perma && !H.sunk && (H.perma = true);
+  const wins = H => H.log.filter(l => l.state === 'won').length;
+  const NAMES = [
+    'MERIDIAN',
+    'HALCYON',
+    'ALBATROSS',
+    'SOLSTICE',
+    'NORTHSTAR',
+    'TEMPEST',
+    'LONGWATCH',
+    'AURORA',
+    'PILGRIM',
+    'CORSAIR',
+    'LODESTAR',
+    'EVENTIDE',
+  ];
+  /* what the next ship might be called: a name none of them has had */
+  function after(H) {
+    const had = [H, ...H.fleet].map(f => f.name);
+    return {
+      name: NAMES.find(n => !had.includes(n)) || NAMES[H.fleet.length % NAMES.length],
+      number: (H.number % 99) + 1,
+    };
+  }
+  const record = (H, end) => ({
+    name: H.name,
+    number: H.number,
+    perma: H.perma,
+    end,
+    op: H.log.length ? H.log[0].op : '',
+    tours: H.log.length,
+    won: wins(H),
+    shifts: H.log.reduce((n, l) => n + l.shifts, 0),
+  });
+  /* a new ship in place of `was` (null: the very first): the deeds, what the squadrons have done and how they look go over
+     to it, nothing else. One that has never sailed leaves no trace */
+  function commission(was, { name, number, perma }) {
+    const H = create();
+    if (was) {
+      const { deeds, merits, look } = JSON.parse(JSON.stringify(was));
+      Object.assign(H, { deeds, merits, look });
+      H.fleet = was.sunk || !was.log.length ? was.fleet : [record(was, 'retired'), ...was.fleet];
+    }
+    rename(H, '', name);
+    renumber(H, number);
+    H.perma = !!perma;
+    return H;
   }
   /* a side number of a type that nobody has */
   function number(wing, type) {
@@ -215,6 +279,7 @@ const HOME = (() => {
       op: C.op.name,
       kind: C.op.kind,
       hard: C.hard,
+      perma: H.perma,
       state: C.state === 'won' || C.state === 'lost' ? C.state : 'left',
       cause: C.cause || '',
       points: C.total.points,
@@ -225,8 +290,9 @@ const HOME = (() => {
       of: C.shifts.length,
     });
     H.log.length = Math.min(H.log.length, 30);
+    H.sunk = H.perma && C.cause === 'hull';
     let lent = 0;
-    while (jets(H.wing) < LEAST) {
+    while (!H.sunk && jets(H.wing) < LEAST) {
       H.wing.push({ type: 'fa18e', modex: number(H.wing, 'fa18e'), shifts: 0, sorties: 0 });
       lent++;
     }
@@ -234,15 +300,20 @@ const HOME = (() => {
     /* the money: what was earned on the way, and the thanks for a deployment that was won */
     H.funds = (C.funds || 0) + CAMPAIGN.bonus(C);
     H.escorts = C.escorts || 0;
-    if (C.cause === 'hull') {
+    if (H.sunk) {
+      H.funds = H.hull = 0;
+      H.fleet.unshift(record(H, 'sunk'));
+      news.push({ tone: 'bad', text: `${H.name} is lost` });
+    } else if (C.cause === 'hull') {
       /* out of action: she is mended enough to sail again, for most of what there is */
       const cost = Math.max(Math.min(H.funds, 100), Math.round(H.funds * 0.7));
       H.funds -= cost;
       H.hull = 60;
       news.push({ tone: 'bad', text: `The ship is repaired to 60% for ${cost} funds` });
     } else {
-      H.hull = Math.max(40, C.hull);
-      if (C.hull < 40) news.push({ tone: 'ok', text: 'The command repairs the ship to 40%' });
+      /* (with permadeath nobody repairs it for nothing) */
+      H.hull = H.perma ? C.hull : Math.max(40, C.hull);
+      if (C.hull < 40 && !H.perma) news.push({ tone: 'ok', text: 'The command repairs the ship to 40%' });
     }
     for (const t in C.merits || {}) {
       const was = H.merits[t] || 0,
@@ -259,6 +330,7 @@ const HOME = (() => {
   function mend(H) {
     if (H && H.funds === undefined) Object.assign(H, { funds: 150, up: {}, escorts: 2 });
     if (H) for (const w of H.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
+    if (H && !H.fleet) Object.assign(H, { perma: false, sunk: false, fleet: [] });
     if (H && H.look) {
       if (!H.merits) Object.assign(H, { merits: {}, code: '' });
       /* (a color or an emblem there is no more: the first one) */
@@ -341,6 +413,10 @@ const HOME = (() => {
     mending,
     repair,
     create,
+    after,
+    fit,
+    commission,
+    harden,
     take,
     number,
     jets,

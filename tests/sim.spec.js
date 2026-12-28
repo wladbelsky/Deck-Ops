@@ -2682,3 +2682,54 @@ test('stars: an aircraft earns them by its sorties, a new one has none, and the 
   }
   expect(HOME.mend(H).wing.every(w => w.sorties === 3)).toBe(true);
 });
+
+test('permadeath: at 0% the ship is gone with all it had; what it has done stays, and another is made', () => {
+  const { OPERATION, CAMPAIGN, HOME } = FAST,
+    end = (H, cause, hull) => {
+      const C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 1 }), 1, 2, H);
+      expect(C.perma).toBe(H.perma);
+      Object.assign(C, { state: cause ? 'lost' : 'won', cause, hull, funds: 400, merits: { fa18e: 20 } });
+      return HOME.take(H, C);
+    };
+  let H = HOME.commission(null, { name: 'orca', number: '7', perma: true });
+  expect([H.name, H.number, H.perma, H.sunk, H.fleet]).toEqual(['ORCA', 7, true, false, []]);
+  /* it is won: the deed of a ship that could have sunk, and nobody repairs it for nothing */
+  end(H, '', 20);
+  expect([H.sunk, H.hull, H.deeds.perma]).toEqual([false, 20, true]);
+  HOME.improve(H, 'guns');
+  HOME.dye(H, 'fa18e', 'emblem', 'bull');
+  /* called home is no end */
+  end(H, 'trust', 20);
+  expect(H.sunk).toBe(false);
+  end(H, '', 20);
+  const news = end(H, 'hull', 0);
+  expect([H.sunk, H.funds, H.fleet.length]).toEqual([true, 0, 1]);
+  expect(news.some(n => /ORCA is lost/.test(n.text))).toBe(true);
+  expect(H.fleet[0]).toMatchObject({ name: 'ORCA', end: 'sunk', tours: 4, won: 2, perma: true });
+  /* (its two wins are two, not four) */
+  expect(H.deeds.three).toBeUndefined();
+  /* the next one */
+  const to = HOME.after(H);
+  expect(to).toEqual({ name: 'MERIDIAN', number: 8 });
+  const N = HOME.commission(H, { ...to, perma: false });
+  expect([N.funds, N.up, N.xp, N.wing.length, N.log.length, N.hull]).toEqual([150, {}, 2, 20, 0, 100]);
+  expect([N.deeds, N.merits, N.look]).toEqual([H.deeds, H.merits, H.look]);
+  expect(N.look).not.toBe(H.look);
+  expect(N.fleet).toEqual(H.fleet);
+  /* without permadeath the same damage is repaired; one given up for another is retired */
+  end(N, 'hull', 0);
+  expect([N.sunk, N.hull]).toEqual([false, 60]);
+  H = HOME.commission(N, { name: 'TERN', number: 5, perma: true });
+  expect(H.fleet.map(f => [f.name, f.end])).toEqual([
+    ['MERIDIAN', 'retired'],
+    ['ORCA', 'sunk'],
+  ]);
+  /* one that has never sailed leaves no trace */
+  expect(HOME.commission(H, { name: 'GULL', number: 6 }).fleet.length).toBe(2);
+  /* turned on for a ship there is: once, with all it has */
+  const all = JSON.stringify({ ...N, perma: true });
+  expect([HOME.harden(N), HOME.harden(N), JSON.stringify(N) === all]).toEqual([true, false, true]);
+  /* a ship kept from before there was a choice */
+  for (const k of ['perma', 'sunk', 'fleet']) delete N[k];
+  expect(HOME.mend(N)).toMatchObject({ perma: false, sunk: false, fleet: [] });
+});

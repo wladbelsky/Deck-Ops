@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, under way; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -131,7 +131,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=31` (`models.html` has its own: `v=14`).
+change the user will look at. Current: `v=32` (`models.html` has its own: `v=14`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -540,6 +540,13 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   - **The stars on a crest** (the user, 2026-12-28): how much this one aircraft has flown — `w.sorties`, one for each mission
     it was launched for; 1…5 stars at 2, 5, 10, 20, 35 (`CAMPAIGN.RANKS`), none on a new one. Also in the panel of the chosen
     aircraft and in the news after a shift. `sell` takes the one that has flown least. Aircraft of a single shift have none.
+- **9.5.4, permadeath and deeds, is built** (page `commission`, `VOYAGE.commission`, `HOME.commission(was, { name, number,
+  perma })`): **a ship is made** the first time, when the last one has sunk, or from the port ("New ship": the old one is
+  retired). Permadeath is chosen there, or turned on later in port (the user; `HOME.harden`), for good. With it a ship at 0 condition sinks (`H.sunk`; aircraft, funds, upgrades,
+  training gone) and the command repairs nothing for free. **Deeds, merits, colors and names of the squadrons go over to the
+  next ship**; `H.fleet` is the list of earlier ships, shown on that page. Two deeds more: five stars on an aircraft, a win
+  with permadeath on. A deployment abandoned in the middle of a shift is closed with what has happened in it (`TOUR.end`),
+  so nobody leaves to undo a hit or a loss. Not done: the sinking is told on the last page, not seen.
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →

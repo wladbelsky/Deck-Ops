@@ -79,13 +79,21 @@ const VOYAGE = (() => {
     `<div class="ready ${v > 60 ? 'ok' : v > 30 ? 'warn' : 'bad'}" title="${tip}"><label>${name}</label><u><s style="width:${v}%"></s></u><b>${v}%</b></div>`;
   const scales = C =>
     '<div class="scales">' +
-    bar('Ship condition', C.hull, 'Hits, fires and collisions lower it. At 0% the ship is out of action') +
+    bar(
+      'Ship condition',
+      C.hull,
+      `Hits, fires and collisions lower it. At 0% the ship ${C.perma ? 'sinks, for good' : 'is out of action'}`
+    ) +
     bar(
       'Command confidence',
       C.trust,
       'Failed missions and losses lower it, good shifts win it back. At 0% the ship is called home'
     ) +
     '</div>';
+  const perma = H =>
+    H.perma
+      ? '<small class="perma" title="At 0% condition the ship sinks for good">' + ICON('skull') + 'Permadeath</small>'
+      : '';
   const wing = C => {
     const s = CAMPAIGN.strength(C);
     return (
@@ -98,6 +106,7 @@ const VOYAGE = (() => {
 
   return {
     SIGN,
+    skull: () => ICON('skull'),
     track,
     /* the port: what there is, and what can be had for money (H: js/home.js) */
     port(H, news) {
@@ -108,11 +117,11 @@ const VOYAGE = (() => {
         few = HOME.jets(H.wing) <= HOME.LEAST,
         fix = HOME.mending(H);
       return (
-        `<h2>${H.name}<small class="money">${F(H.funds)}</small></h2>` +
+        `<h2>${H.name}${perma(H)}<small class="money">${F(H.funds)}</small></h2>` +
         (news && news.length
           ? `<ul class="news">${news.map(n => `<li class="${n.tone}">${n.text}</li>`).join('')}</ul>`
           : '') +
-        `<div class="state">${bar('Ship condition', H.hull, 'Repair the ship before it sails: at 0% a deployment is lost')}` +
+        `<div class="state">${bar('Ship condition', H.hull, H.perma ? 'Repair the ship before it sails: at 0% it sinks for good' : 'Repair the ship before it sails: at 0% a deployment is lost')}` +
         (fix
           ? `<button class="buy wide" data-port="repair" data-id=""${H.funds < 2 ? ' disabled' : ''}>Repair ${F(Math.min(fix, H.funds))}</button>`
           : '') +
@@ -227,11 +236,37 @@ const VOYAGE = (() => {
           : crest())
       );
     },
+    /* a new ship is made: D — what is written so far { name, number, perma }; H — the ship before it, or null */
+    commission(H, D, news) {
+      const input = (label, key, most) =>
+        `<div class="dye"><label for="w-${key}">${label}</label><input id="w-${key}" data-write="${key}" value="${D[key]}" maxlength="${most}" autocomplete="off" spellcheck="false"></div>`;
+      return (
+        '<h2>New ship</h2>' +
+        (news && news.length
+          ? `<ul class="news">${news.map(n => `<li class="${n.tone}">${n.text}</li>`).join('')}</ul>`
+          : '') +
+        (H
+          ? `<p class="aim">${H.sunk ? '' : `${H.name} is retired with its aircraft, funds and upgrades. `}Deeds, colors and emblems stay with you.</p>`
+          : '') +
+        input('Name', 'name', 10) +
+        input('Number', 'number', 2)
+      );
+    },
+    fleet: H =>
+      H && H.fleet.length
+        ? `<h3>Earlier ships</h3><ul class="fleet">${H.fleet
+            .slice(0, 5)
+            .map(
+              f =>
+                `<li class="${f.end}"><b>${f.name} ${f.number}</b><span>${f.end === 'sunk' ? `lost in ${f.op}` : 'retired'}, ${f.won} of ${f.tours} deployment${f.tours === 1 ? '' : 's'} won</span></li>`
+            )
+            .join('')}</ul>`
+        : '',
     /* the ship that is to sail: H (js/home.js) */
     ship(H) {
       const n = t => H.wing.filter(w => w.type === t).length;
       return (
-        `<p class="own"><b>${H.name}</b> ${ICON('jet')}${H.wing.length} aircraft: ` +
+        `<p class="own"><b>${H.name}</b>${perma(H)} ${ICON('jet')}${H.wing.length} aircraft: ` +
         ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s']
           .filter(n)
           .map(t => `${n(t)} ${TYPES[t].name}`)
@@ -319,8 +354,8 @@ const VOYAGE = (() => {
         L = C.last,
         row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
       return (
-        `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : C.cause === 'hull' ? 'Out of action' : 'Called home'}</p>` +
-        `<p class="aim">${won ? 'The deployment is over, and everybody is on the way home.' : C.cause === 'hull' ? 'Too badly damaged to go on. The ship is towed to port.' : 'The command has lost its confidence. Another ship takes over.'}</p>` +
+        `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : C.cause === 'hull' ? (C.perma ? 'Lost at sea' : 'Out of action') : 'Called home'}</p>` +
+        `<p class="aim">${won ? 'The deployment is over, and everybody is on the way home.' : C.cause === 'hull' ? (C.perma ? 'The fires could not be stopped, and the ship sank. The crew was saved.' : 'Too badly damaged to go on. The ship is towed to port.') : 'The command has lost its confidence. Another ship takes over.'}</p>` +
         track(C) +
         '<table>' +
         row('Shifts', `${C.shifts.filter(s => s.result).length} of ${C.shifts.length}`) +

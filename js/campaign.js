@@ -138,6 +138,7 @@ const CAMPAIGN = (() => {
       merits: {},
       up: { ...own.up },
       escorts: own.escorts || 0,
+      perma: !!own.perma,
       last: null,
       state: 'running',
       total: { points: 0, max: 0, lost: 0, hits: 0, missions: 0, done: 0 },

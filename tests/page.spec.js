@@ -1116,6 +1116,10 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
   await page.addInitScript(() => (window.$side = () => document.querySelector('#menu .side')));
   await page.goto('/index.html?view=board&seed=5');
   await page.click('[data-do="tour"]');
+  /* the first time a ship has to be made */
+  await expect(page.locator('[data-write="name"]')).toHaveValue('MERIDIAN');
+  expect(await cut()).toEqual([]);
+  await page.click('[data-do="launch"]');
   await expect(page.locator('#menu .money')).toContainText('150');
   expect(await cut()).toEqual([]);
   await page.click('[data-port="buy"][data-id="fa18e"]');
@@ -1211,6 +1215,7 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/index.html?view=board&seed=5');
   await page.click('[data-do="tour"]');
+  await page.click('[data-do="launch"]');
   await page.click('[data-do="orders"]');
   await page.click('[data-op="0"]');
   await expect(page.locator('#menu .learn b')).toHaveText('2');
@@ -1365,4 +1370,75 @@ test('every emblem has its picture, and none is like another', async ({ page }) 
   expect(seen.art).toEqual(seen.ids);
   expect(seen.spare).toEqual([]);
   expect(seen.urls).toBe(16);
+});
+
+test('permadeath: a ship that sinks is gone, a new one is made, and its colors and deeds stay', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const spare = () =>
+    page.evaluate(() => {
+      const s = document.querySelector('#menu .side');
+      return s.scrollHeight - s.clientHeight;
+    });
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await page.locator('[data-write="name"]').fill('orca-7');
+  await page.locator('[data-write="name"]').press('Enter');
+  await page.locator('[data-write="number"]').fill('12');
+  await page.locator('[data-write="number"]').press('Enter');
+  await page.click('[data-perma="true"]');
+  await expect(page.locator('#menu .by-perma em')).toContainText('sinks for good');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('ORCA-7');
+  await page.click('[data-do="launch"]');
+  await expect(page.locator('#menu h2')).toContainText('ORCA-7');
+  await expect(page.locator('#menu .perma')).toHaveCount(1);
+  await page.click('[data-do="orders"]');
+  await page.click('[data-op="0"]');
+  /* the last hit */
+  await page.evaluate(() => {
+    const H = SAVE.ship(),
+      C = SAVE.tour(),
+      S = SIM.create(CAMPAIGN.shift(C));
+    H.deeds.win = true;
+    H.look.sq.fa18e.name = 'SEA FOXES';
+    H.look.sq.fa18e.paint = 'sand';
+    SAVE.ship(H);
+    C.hull = 1;
+    S.score.hits = 3;
+    CAMPAIGN.close(C, S);
+    SAVE.tour(C);
+  });
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .verdict')).toHaveText('Lost at sea');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="finish"]');
+  await expect(page.locator('#menu h2')).toContainText('New ship');
+  await expect(page.locator('#menu .news')).toContainText('ORCA-7 is lost');
+  await expect(page.locator('#menu .fleet .sunk')).toContainText('ORCA-7 12');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  /* there is no way round it */
+  await page.click('[data-do="back"]');
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu h2')).toContainText('New ship');
+  await page.click('[data-do="launch"]');
+  await expect(page.locator('#menu .money')).toContainText('150');
+  await expect(page.locator('#menu .perma')).toHaveCount(0);
+  /* it can be turned on in port, and not off again */
+  await page.click('[data-do="harden"]');
+  await page.click('#menu-body .item[data-do="back"]');
+  await expect(page.locator('#menu .perma')).toHaveCount(0);
+  await page.click('[data-do="harden"]');
+  await page.click('[data-do="hardened"]');
+  await expect(page.locator('#menu .perma')).toHaveCount(1);
+  await expect(page.locator('[data-do="harden"]')).toHaveCount(0);
+  expect(await spare()).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() => {
+      const H = SAVE.ship();
+      return [H.name, H.perma, H.deeds.win, H.look.sq.fa18e.name, H.look.sq.fa18e.paint, H.fleet.length, H.log.length];
+    })
+  ).toEqual(['MERIDIAN', true, true, 'SEA FOXES', 'sand', 1, 0]);
+  expect(errors).toEqual([]);
 });

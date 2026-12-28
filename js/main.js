@@ -471,7 +471,14 @@ const GAME = (() => {
                 : '');
     },
     /* the ship that sails: the one that is kept, or a new one */
-    home: () => HOME.mend(SAVE.ship()) || HOME.create(),
+    home: () => TOUR.ship() || HOME.create(),
+    /* … or null; `ashore`: there is none, or it has sunk, and one has to be made */
+    ship: () => HOME.mend(SAVE.ship()),
+    ashore: () => (H => !H || H.sunk)(TOUR.ship()),
+    commission(draft) {
+      TOUR.news = [];
+      TOUR.dress(HOME.commission(TOUR.ship(), draft));
+    },
     /* the ship is painted and named: at once in the 3D scene, too */
     dye(type, part, id) {
       const H = TOUR.home();
@@ -544,8 +551,11 @@ const GAME = (() => {
     leave: () => (G.C = null),
     /* over, or given up: what is left of it is the ship's */
     end() {
-      const C = G.C || CAMPAIGN.mend(SAVE.tour());
+      const C = G.C || CAMPAIGN.mend(SAVE.tour()),
+        k = SAVE.kept(true);
       if (C) {
+        /* (a shift that was left in the middle: what has happened in it has happened) */
+        if (k && C.state === 'running') CAMPAIGN.close(C, k.load());
         const H = TOUR.home();
         TOUR.news = HOME.take(H, C);
         SAVE.ship(H);
