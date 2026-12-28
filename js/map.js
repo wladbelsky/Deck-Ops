@@ -152,6 +152,11 @@ const MAP = (() => {
         [ax, ay] = xy(b, 0.14);
       out.push(`<path class="line bad hot" d="M${f1(ax)} ${f1(ay)}L0 0"/><circle class="bad hot" r="9"/>`);
     }
+    /* the ships that sail with her, in a ring round her */
+    for (let i = 0; i < (S.escorts || 0); i++) {
+      const [ex, ey] = xy((S.ship ? S.ship.h : 0) * DEG + (TAU * (i + 0.5)) / S.escorts, 0.11 + 0.03 * (i % 2));
+      out.push(`<circle class="escort" cx="${f1(ex)}" cy="${f1(ey)}" r="1.4"/>`);
+    }
     out.push(`<path class="ship" transform="rotate(${f1(S.ship ? S.ship.h : 0)})" d="M0 -7L2 -3V6H-2V-3Z"/>`);
     return `<svg viewBox="-150 -106 300 212">${out.join('')}</svg>`;
   }

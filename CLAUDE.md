@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.1, the two scales and the kept ship, built (waits for the user); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.1 pushed, 9.5.2, the port, built (waits for the user); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -131,7 +131,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=28` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=29` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -389,7 +389,7 @@ No local Node: everything runs in the Playwright Docker image.
   the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
   handler or to the rules, and look at the days it names.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; `108`–`111`: a night shift — the ship, a launch, a landing, the pack; `112`–`115`: rain, by day and at night; `116`–`130`: the loading screen, the menu, its pages, a paused shift; `140`–`143`: the panels with everything wrong at once, on three screens and in 3D; `150`–`152`: missions, the map, the end card; `153`–`156`: an attack on the ship; `157`–`159`: the other types; `161`–`166`: a deployment; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; `108`–`111`: a night shift — the ship, a launch, a landing, the pack; `112`–`115`: rain, by day and at night; `116`–`130`: the loading screen, the menu, its pages, a paused shift; `140`–`143`: the panels with everything wrong at once, on three screens and in 3D; `150`–`152`: missions, the map, the end card; `153`–`156`: an attack on the ship; `157`–`159`: the other types; `160`–`166`: the port, a deployment; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -505,8 +505,20 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   success; they stop some missiles; they can be hit and sunk; drawn when 7.8 is done).
 - **9.5.1 is built**: `js/home.js` (`HOME.create`, `take(H, C)` — what a deployment leaves of her, also one that was given
   up; never fewer than 14 jets: the command lends the rest), kept by `SAVE.ship`; `CAMPAIGN.begin(op, seed, hard, H)`
-  sails with her. A shift that costs 12 or more of her condition may cost a crew a step of training (`GRAVE`). Until
-  there is a port she is repaired for nothing between deployments.
+  sails with her. A shift that costs 12 or more of her condition may cost a crew a step of training (`GRAVE`).
+- **9.5.2, the port, is built** (`VOYAGE.port`; `HOME.buy`, `sell`, `improve`, `hire`, `repair`; page `port` in the menu, where
+  "Deployment" leads when none is under way, and every deployment ends). **Funds**: a shift brings its points / 100 (+10 %
+  a difficulty), a deployment that is won 50 + 25 a difficulty (`CAMPAIGN.bonus`); one begins with 150. Prices:
+  `CAMPAIGN.PRICE` (F/A-18E 60 … F-35C 220), steps of an upgrade 80, 140, 220, a percent of condition 1.2. Sold for half.
+  A replacement in the middle of a deployment is paid for too. Out of action: repaired to 60 % for 70 % of the money.
+  - **The F-35C** (`TYPES.f35c`, `STORES.f35c`): 96 % on every jet mission, recon and SEAD too. It has no cockpit to look into.
+  - **Upgrades** (`S.up`): `guns` (+7 % missiles stopped), `dam` (fires, repairs, harm), `radar` (+25 s), `cats` (breakdowns
+    −25 %), `lift` (15 % faster), `hangar` (two bays and two aircraft; `SIM.bays`: they stand closer, in 3D more slantwise).
+  - **Escorts** (`S.escorts`, `ESCORT` in `js/mission.js`): 5 % each to stop a threat nobody has met (a half success) and
+    5 % to take a missile, 40 % of which sink one. Drawn as dots on the tactical map only, until 7.8. None in a single shift.
+  - **Measured** (the handler, training and buying): a deployment brings about 180 (easy), 320–550 (normal), 600–670
+    (hard), up to 1850 (hardest); everything together costs some 5000–6000. All of easy, normal and the four of hard were
+    won, the hardest 2 of 3.
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →

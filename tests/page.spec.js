@@ -1116,6 +1116,12 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
   await page.addInitScript(() => (window.$side = () => document.querySelector('#menu .side')));
   await page.goto('/index.html?view=board&seed=5');
   await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .money')).toContainText('150');
+  expect(await cut()).toEqual([]);
+  await page.click('[data-port="buy"][data-id="fa18e"]');
+  await expect(page.locator('#menu .money')).toContainText('90');
+  await expect(page.locator('[data-port="buy"][data-id="f35c"]')).toBeDisabled();
+  await page.click('[data-do="orders"]');
   for (const n of [0, 1, 2, 3]) {
     await page.click(`[data-level="${n}"]`);
     await expect(page.locator('#menu [data-op]')).toHaveCount(3);
@@ -1182,6 +1188,9 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
   await page.click('#card-tour');
   await expect(page.locator('#menu .verdict')).toBeVisible();
   await page.click('[data-do="finish"]');
+  await expect(page.locator('#menu .crew')).toHaveCount(13);
+  expect(await cut()).toEqual([]);
+  await page.click('[data-do="back"]');
   await expect(page.locator('[data-do="tour"]')).not.toContainText('shift');
   /* the ship is kept, with what happened */
   expect(await page.evaluate(() => [SAVE.ship().log.length, SAVE.ship().log[0].state, SAVE.tour()])).toEqual([
@@ -1190,7 +1199,7 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
     null,
   ]);
   await page.click('[data-do="tour"]');
-  await expect(page.locator('#menu .own')).toContainText('Meridian');
+  await expect(page.locator('#menu h2')).toContainText(/meridian/i);
   expect(errors).toEqual([]);
 });
 
@@ -1202,6 +1211,7 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/index.html?view=board&seed=5');
   await page.click('[data-do="tour"]');
+  await page.click('[data-do="orders"]');
   await page.click('[data-op="0"]');
   await expect(page.locator('#menu .learn b')).toHaveText('2');
   await page.click('[data-do="crews"]');

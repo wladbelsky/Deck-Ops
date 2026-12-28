@@ -21,6 +21,16 @@ const VOYAGE = (() => {
   /* the signs of the crews, and of what they do by themselves */
   const CREW = { fuel: 'fuel', arm: 'arm', fix: 'fix', tug: 'tug', cat: 'cat', land: 'down' },
     JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat' };
+  /* … of the ship's parts, and what each type is for */
+  const PART = { guns: 'escort', dam: 'fix', radar: 'aew', cats: 'cat', lift: 'lift', hangar: 'hangar' },
+    DOES = {
+      fa18e: 'Intercept, patrol, escort',
+      fa18f: 'Strike, CAS, recon',
+      mh60s: 'Rescue, medevac, boats',
+      ea18g: 'SEAD',
+      e2d: 'Early warning',
+      f35c: 'Every mission of a jet',
+    };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const f1 = v => v.toFixed(1);
   const mark = (name, x, y, s, cls) =>
@@ -89,12 +99,59 @@ const VOYAGE = (() => {
   return {
     SIGN,
     track,
+    /* the port: what there is, and what can be had for money (H: js/home.js) */
+    port(H, news) {
+      const F = n => `${ICON('funds')}${n}`,
+        buy = (what, id, n, no) =>
+          `<button class="buy" data-port="${what}" data-id="${id}"${n > H.funds || no ? ' disabled' : ''}${no ? ` title="${no}"` : ''}>${F(n)}</button>`,
+        full = HOME.room(H) < 1 ? 'No room aboard' : '',
+        few = HOME.jets(H.wing) <= HOME.LEAST,
+        fix = HOME.mending(H);
+      return (
+        `<h2>${H.name}<small class="money">${F(H.funds)}</small></h2>` +
+        (news && news.length
+          ? `<ul class="news">${news.map(n => `<li class="${n.tone}">${n.text}</li>`).join('')}</ul>`
+          : '') +
+        `<div class="state">${bar('Ship condition', H.hull, 'Repair the ship before it sails: at 0% a deployment is lost')}` +
+        (fix
+          ? `<button class="buy wide" data-port="repair" data-id=""${H.funds < 2 ? ' disabled' : ''}>Repair ${F(Math.min(fix, H.funds))}</button>`
+          : '') +
+        `<button class="learn ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
+        `<div class="crews"><div><h3>Air wing<small>${H.wing.length} of ${HOME.room(H) + H.wing.length}</small></h3>` +
+        Object.entries(CAMPAIGN.PRICE)
+          .map(([t, n]) => {
+            const have = H.wing.filter(w => w.type === t).length,
+              T = TYPES[t];
+            return (
+              `<div class="crew"><i>${ICON(T.heli ? 'helo' : t === 'e2d' ? 'aew' : 'jet')}</i><div><b>${T.name}</b><span>${DOES[t]}</span></div><strong>${have}</strong>` +
+              `<button class="sell" data-port="sell" data-id="${t}" title="Sell one for ${Math.round(n / 2)}"${!have || (T.jet && few) ? ' disabled' : ''}>${ICON('minus')}</button>` +
+              buy('buy', t, n, full) +
+              '</div>'
+            );
+          })
+          .join('') +
+        `<div class="crew"><i>${ICON('ship')}</i><div><b>Escorts</b><span>Stop threats, take missiles</span></div><strong>${H.escorts}</strong>` +
+        (HOME.escort(H) ? buy('hire', '', HOME.escort(H)) : '<small>Most</small>') +
+        '</div></div><div><h3>The ship</h3>' +
+        Object.entries(HOME.UP)
+          .map(([k, u]) => {
+            const n = HOME.step(H, k),
+              has = H.up[k] || 0;
+            return (
+              `<div class="crew"><i>${ICON(PART[k])}</i><div><b>${u.name}</b><span>${u.says}</span></div>` +
+              `<em>${Array.from({ length: u.most }, (_, i) => `<u class="${has > i ? 'on' : ''}"></u>`).join('')}</em>${n ? buy('improve', k, n) : '<small>Best</small>'}</div>`
+            );
+          })
+          .join('') +
+        '</div></div>'
+      );
+    },
     /* the ship that is to sail: H (js/home.js) */
     ship(H) {
       const n = t => H.wing.filter(w => w.type === t).length;
       return (
         `<p class="own"><b>${H.name}</b> ${ICON('jet')}${H.wing.length} aircraft: ` +
-        ['fa18e', 'fa18f', 'ea18g', 'e2d', 'mh60s']
+        ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s']
           .filter(n)
           .map(t => `${n(t)} ${TYPES[t].name}`)
           .join(', ') +
@@ -190,6 +247,7 @@ const VOYAGE = (() => {
         row('Missions', `${T.done} of ${T.missions} successful`) +
         row('Aircraft lost', T.lost) +
         row('Hits on the ship', T.hits) +
+        row('Funds earned', `${C.earned || 0}${CAMPAIGN.bonus(C) ? ` and ${CAMPAIGN.bonus(C)} for the success` : ''}`) +
         row('Ship condition', C.hull + '%') +
         row('Command confidence', C.trust + '%') +
         '</table>' +
@@ -211,6 +269,7 @@ const VOYAGE = (() => {
           )
           .join('') +
         (L.xp ? `<tr class="ok"><td>+${L.xp}</td><td>Experience</td><td>Crews</td></tr>` : '') +
+        (L.fund ? `<tr class="ok"><td>+${L.fund}</td><td>Funds</td><td>Port</td></tr>` : '') +
         `</table>${scales(C)}`
       );
     },

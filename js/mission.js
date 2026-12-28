@@ -135,9 +135,12 @@ const MISSION = (() => {
     },
   };
   /* how well a type does a kind of mission: 0 — not at all */
+  const ALL = 0.96;
   const suits = (kind, type) => {
     const k = KINDS[kind];
     if (!k) return 1;
+    /* (the F-35C does whatever a jet does, everything as well) */
+    if (type === 'f35c') return k.only && !TYPES[k.only].jet ? 0 : ALL / k.base;
     if (k.only) return k.only === type ? 1 : 0;
     return TYPES[type].jet ? (k.by && k.by[type]) || 1 : 0;
   };
@@ -147,6 +150,8 @@ const MISSION = (() => {
     return k.only || ['fa18e', 'fa18f', 'ea18g'].find(t => suits(kind, t) === 1);
   };
   /* an E-2D in the air: threats are seen earlier, and everybody is led better */
+  /* how far the ship herself has been improved (js/home.js) */
+  const up = (S, what) => (S.up && S.up[what]) || 0;
   const eyes = S => S.ac.some(a => a.type === 'e2d' && a.state === 'airborne');
   const T = {
     /* an intercept: s from the call to the missiles, and how long before them it must be off to meet the threat */
@@ -439,6 +444,7 @@ const MISSION = (() => {
       roll(S) < o.risk + (result === 'failed' ? 0.12 : 0)
     )
       down(S, S.ac[m.gone[Math.floor(roll(S) * m.gone.length)][0]]);
+    if (KINDS[m.kind].threat && result !== 'success' && escorts(S, m)) return;
     if (m.kind === 'intercept' && result === 'failed') raid(S, m.hit, 2 + Math.floor(roll(S) * 3), m);
     else if (m.kind === 'intercept' && result === 'partial') raid(S, m.hit, 1, m);
     else if (m.kind === 'boats' && result === 'failed') raid(S, m.hit, 2, m);
@@ -511,6 +517,7 @@ const MISSION = (() => {
       n = c.n || 2;
     /* (seen from the air: there is more time) */
     if (KINDS[c.kind].threat && eyes(S)) c = { ...c, for: c.for + T.eyes[0], seen: true };
+    if (KINDS[c.kind].threat && up(S, 'radar')) c = { ...c, for: c.for + 25 * up(S, 'radar') };
     /* (nobody to send) */
     if (KINDS[c.kind].only === 'mh60s' && !S.ac.some(a => heliOk(S, a))) return null;
     if (c.kind === 'alert5') {
@@ -658,7 +665,7 @@ const MISSION = (() => {
       shots = [];
     for (let i = 0; i < n; i++) {
       const at = t0 + i * T.gap,
-        hit = roll(S) > T.guns,
+        hit = roll(S) > T.guns + 0.07 * up(S, 'guns'),
         sam = i % 2 === 0;
       /* `t`: when it hits, or is stopped; dx, b: along the ship, and off the beam (rad) */
       shots.push({
@@ -685,10 +692,28 @@ const MISSION = (() => {
     S.raid = { t: t0, side, x: 90 + 160 * roll(S), shots, told: false, i: 0 };
     M.raids = (M.raids || 0) + 1;
   }
+  /* The escorts (`S.escorts`): each has a small chance to stop a threat that nobody has met — which is worth half —,
+     and takes some of the missiles, which may sink it */
+  const ESCORT = { stops: 0.05, takes: 0.05, sinks: 0.4 };
+  function escorts(S, m) {
+    if (!S.escorts || roll(S) >= S.escorts * ESCORT.stops) return false;
+    SIM.say(S, `The escorts stopped the ${m.kind === 'boats' ? 'boats' : 'threat'}`, 'ok');
+    return true;
+  }
+  function taken(S) {
+    if (!S.escorts || roll(S) >= S.escorts * ESCORT.takes) return false;
+    const sunk = roll(S) < ESCORT.sinks;
+    if (sunk) {
+      S.escorts--;
+      S.score.escorts++;
+    }
+    SIM.say(S, sunk ? 'ESCORT SUNK: it was hit by a missile' : 'An escort was hit, it stays afloat', 'bad');
+    return true;
+  }
   /* what a hit puts out of order: whatever still works, by chance */
   function strike(S, shot) {
     const M = S.missions,
-      long = T.out[0] + (T.out[1] - T.out[0]) * roll(S),
+      long = (T.out[0] + (T.out[1] - T.out[0]) * roll(S)) * (1 - 0.2 * up(S, 'dam')),
       pool = [];
     for (const id in DECK.cats) if (!(S.catDown[id] > S.t)) pool.push(['cat', id]);
     for (const id in S.lift) if (!S.lift[id].down) pool.push(['lift', id]);
@@ -748,8 +773,9 @@ const MISSION = (() => {
       else if (KINDS[m.kind].threat && m.state === 'planned' && S.t >= m.hit - T.warn - 4) {
         if (m.gone.length) resolve(S, m);
         else {
-          done(S, m, 'failed', 'not launched');
-          raid(S, m.hit, m.kind === 'boats' ? 2 : 3 + Math.floor(roll(S) * 2), m);
+          const saved = escorts(S, m);
+          done(S, m, saved ? 'partial' : 'failed', saved ? 'not launched, the escorts were lucky' : 'not launched');
+          if (!saved) raid(S, m.hit, m.kind === 'boats' ? 2 : 3 + Math.floor(roll(S) * 2), m);
           /* (whoever was listed for it has nothing to meet any more) */
           const ev = S.events[m.ev - 1];
           ev.close = Math.min(ev.close, S.t);
@@ -766,7 +792,8 @@ const MISSION = (() => {
       }
       while (R.i < R.shots.length && S.t >= R.shots[R.i].t) {
         const s = R.shots[R.i++];
-        if (s.hit) strike(S, s);
+        if (s.hit && taken(S)) s.off = true;
+        else if (s.hit) strike(S, s);
         else SIM.say(S, 'Missile shot down', 'ok');
       }
       if (R.i >= R.shots.length && S.t > R.shots[R.shots.length - 1].t + 8) S.raid = null;

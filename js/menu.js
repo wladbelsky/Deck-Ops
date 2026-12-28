@@ -398,6 +398,12 @@ const MENU = (() => {
       item('settings', 'Settings') +
       item('end', 'End shift') +
       item('leave', 'Main menu', 'progress will be saved'),
+    port: () =>
+      VOYAGE.port(api.tour.home(), api.tour.news) +
+      '<button id="card-go" class="go" data-do="orders">Choose an operation' +
+      jet() +
+      '</button>' +
+      back,
     offer() {
       return (
         '<h2>New deployment</h2>' +
@@ -431,13 +437,13 @@ const MENU = (() => {
         back
       );
     },
-    crews: () => VOYAGE.crews(api.G.C) + back,
+    crews: () => VOYAGE.crews(api.G.C || api.tour.home()) + back,
     abandon: () =>
       '<h2>Abandon the deployment?</h2><p>The ship returns to port. Lost aircraft stay lost.</p>' +
       item('scuttle', 'Abandon', '', '') +
       item('back', 'Keep it', '', 'first'),
     over: () =>
-      VOYAGE.over(api.G.C) + '<button id="card-go" class="go" data-do="finish">Main menu' + jet() + '</button>',
+      VOYAGE.over(api.G.C) + '<button id="card-go" class="go" data-do="finish">Into port' + jet() + '</button>',
     new() {
       const G = api.G,
         S = G.S,
@@ -539,7 +545,8 @@ const MENU = (() => {
     const root = from[0] || page;
     $('menu').hidden = false;
     $('menu').className =
-      (root === 'pause' ? 'pause' : 'main') + (['offer', 'brief', 'crews', 'over'].includes(page) ? ' wide' : '');
+      (root === 'pause' ? 'pause' : 'main') +
+      (['port', 'offer', 'brief', 'crews', 'over'].includes(page) ? ' wide' : '');
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
     LESSONS.start($('menu-body'));
@@ -572,21 +579,18 @@ const MENU = (() => {
     new: () => (api.tour.leave(), api.deal({}), open('new')),
     /* a deployment there is goes on; else one is chosen */
     tour: () =>
-      open(api.tour.open() ? (api.G.C.state === 'won' || api.G.C.state === 'lost' ? 'over' : 'brief') : 'offer'),
+      open(api.tour.open() ? (api.G.C.state === 'won' || api.G.C.state === 'lost' ? 'over' : 'brief') : 'port'),
+    orders: () => open('offer'),
     reroll: () => (api.tour.reroll(), draw()),
     sail: () => api.tour.go(),
     abandon: () => open('abandon'),
     crews: () => open('crews'),
-    scuttle: () => {
-      api.tour.end();
-      from = [];
-      page = 'main';
-      draw();
-    },
+    /* over, or given up: into port */
+    scuttle: () => DO.finish(),
     finish: () => {
       api.tour.end();
-      from = [];
-      page = 'main';
+      from = ['main'];
+      page = 'port';
       draw();
     },
     rules: () => ((leaf = 0), open('rules')),
@@ -622,6 +626,7 @@ const MENU = (() => {
     } else if (d.level) level = Number(d.level);
     else if (d.learn) api.tour.learn(d.learn);
     else if (d.assign) api.tour.assign(d.assign);
+    else if (d.port) api.tour.port(d.port, d.id);
     else if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
     else if (d.events) api.deal({ events: Number(d.events) });
     else if (d.hard) api.deal({ hard: Number(d.hard) });

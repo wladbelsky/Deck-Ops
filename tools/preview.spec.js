@@ -703,6 +703,8 @@ test('a deployment in pictures', async ({ page }) => {
     }, t);
   await page.goto('/index.html?view=board&seed=5');
   await page.click('[data-do="tour"]');
+  await shot('160-port');
+  await page.click('[data-do="orders"]');
   await page.click('[data-level="2"]');
   await shot('161-operations');
   await page.click('[data-op="1"]');

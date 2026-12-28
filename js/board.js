@@ -6,6 +6,8 @@ const BOARD = (() => {
   const VIEW = { x0: -80, x1: 341, y0: -52, y1: 76 };
   /* the hangar as the board shows it: a strip of bays, an aircraft in each, nose up */
   const HANGAR = { x0: 30, x1: 303, y0: 49, y1: 73, first: 46, step: 26.8, y: 61.5 };
+  /* the i-th bay on the strip under the deck: closer together when there are more than ten */
+  const bay = (S, i) => (S.bays > 10 ? 43 + (i * 247) / (S.bays - 1) : HANGAR.first + i * HANGAR.step);
   const COL = {
     sea: '#0d1a24',
     deck: '#3a4148',
@@ -161,7 +163,7 @@ const BOARD = (() => {
   /* where an aircraft is drawn: on deck, on the approach, in its bay; null: nowhere */
   function pose(S, a, out) {
     if (a.state === 'hangar') {
-      out.x = HANGAR.first + a.bay * HANGAR.step;
+      out.x = bay(S, a.bay);
       out.y = HANGAR.y;
       out.h = -Math.PI / 2;
       out.spread = 0;
@@ -346,7 +348,7 @@ const BOARD = (() => {
       'left'
     );
     for (let i = 0; i < S.bays; i++) {
-      shape('fa18e', HANGAR.first + i * HANGAR.step, HANGAR.y, -Math.PI / 2, 0);
+      shape('fa18e', bay(S, i), HANGAR.y, -Math.PI / 2, 0);
       g.globalAlpha = 0.18;
       g.strokeStyle = COL.paint;
       g.lineWidth = 1;

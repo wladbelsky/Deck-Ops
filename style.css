@@ -2961,3 +2961,51 @@ body.menu #map {
   display: grid;
   grid-template-columns: 180px 1fr;
 }
+/* ---- the port (9.5.2) ---- */
+#menu h2 .money {
+  float: right;
+  font-size: 25px;
+  letter-spacing: 0.02em;
+}
+#menu .money .ic {
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+#menu .crew strong {
+  min-width: 20px;
+  font-size: 18px;
+  text-align: right;
+}
+#menu .crew .buy {
+  width: 66px;
+}
+#menu .buy.wide {
+  width: auto;
+  padding: 6px 14px;
+}
+#menu .sell {
+  width: 30px;
+  padding: 6px 0;
+  border: 1px solid #51626e;
+  border-radius: 2px;
+  background: none;
+  color: var(--dim);
+  cursor: pointer;
+}
+#menu .sell:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+#menu .sell .ic {
+  width: 12px;
+  height: 12px;
+}
+#menu .state + .crews h3 {
+  margin-top: 12px;
+}
+#map .escort {
+  fill: #9fb2c0;
+  stroke: none;
+}

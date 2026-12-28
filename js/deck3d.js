@@ -56,6 +56,7 @@ const DECK3D = (() => {
     fa18e: 'assets/models/fa18e.glb?v=7',
     fa18f: 'assets/models/fa18f.glb?v=4',
     ea18g: 'assets/models/ea18g.glb?v=4',
+    f35c: 'assets/models/f35c.glb?v=4',
     e2d: 'assets/models/e2d.glb?v=2',
     mh60: 'assets/models/mh60s.glb?v=4',
     tractor: 'assets/models/tractor.glb?v=4',
@@ -73,6 +74,7 @@ const DECK3D = (() => {
     harm: { tip: 'aam2', out: 'harm', mid: 'harm', cheek: 'aam', centre: 'tank' },
     ship: { tip: 'aam2', out: 'aam', mid: 'harm', in: 'harm', cheek: 'aam', centre: 'tank' },
     ea18g: { harm: 'jamming', fighter: 'escort' },
+    f35c: { fighter: 'missiles', harm: 'missiles', strike: 'strike', ship: 'strike', tanker: 'clean' },
   };
   const DECOR = 'assets/models/hangar.glb?v=1';
   /* what a file is, said while it is read */
@@ -81,6 +83,7 @@ const DECK3D = (() => {
     fa18e: 'aircraft',
     fa18f: 'aircraft',
     ea18g: 'aircraft',
+    f35c: 'aircraft',
     e2d: 'early warning aircraft',
     mh60: 'helicopter',
     tractor: 'tractors',
@@ -118,7 +121,9 @@ const DECK3D = (() => {
      flown; the courses it comes on and leaves on (rad), and for how long it is seen leaving */
   const HELO = { in: 26, over: 4, hover: 12, sink: 2.5, acc: 2.5, rise: 0.06, from: 0.45, to: -0.5, for: 24 };
   /* the engines' nozzles on the F/A-18 (aft, up, to a side): where the flames of full power stand */
-  const NOZZLE = [-8.45, 1.9, 0.62];
+  const NOZZLE = [-8.45, 1.9, 0.62],
+    /* (the F-35C has one) */
+    NOZZLE1 = [-7.6, 1.75, 0];
   /* the wires: how far behind the aircraft's middle its hook takes one, how high it lies, how fast one that was
      let go runs back (m/s), and the first of the three a hook can reach from where the rules put it down */
   const WIRE = { hook: 6.9, y: 0.1, back: 34, first: 2, thick: 0.09 };
@@ -467,7 +472,7 @@ const DECK3D = (() => {
   }
   /* how far down an elevator is at the time t, 0 … 1 */
   function down(L, t) {
-    const f = clamp((L.until - t) / SIM.K.LIFT, 0, 1);
+    const f = clamp((L.until - t) / (L.sec || SIM.K.LIFT), 0, 1);
     return L.phase === 'idle' ? 0 : L.phase === 'lower' ? 1 - f : L.phase === 'raise' ? f : 1;
   }
   /* where the rules have an aircraft: { x, y, z, h, pitch } — on deck, on an elevator, in its bay, on the last
@@ -478,10 +483,10 @@ const DECK3D = (() => {
     out.pitch = out.roll = 0;
     out.y = 0;
     if (a.state === 'hangar') {
-      out.x = SIM.K.BAY.first + a.bay * SIM.K.BAY.step;
+      out.x = SIM.bays(S).first + a.bay * SIM.bays(S).step;
       out.y = -deep;
       out.z = HANGAR.z;
-      out.h = HANGAR.h;
+      out.h = slant(S);
       return out;
     }
     if (a.state === 'inbound' || a.state === 'final') {
@@ -609,11 +614,13 @@ const DECK3D = (() => {
   /* The way below between the elevator `id` and a bay: over the lane along the starboard side, its corners
      rounded → { len, at(f, out) }, f = 0 on the elevator, 1 in the bay */
   const rolls = {};
-  function rollWay(id, bay) {
-    const key = id + '|' + bay;
+  /* how far they are turned in their bays: the closer together, the more */
+  const slant = S => HANGAR.h - Math.max(0, S.bays - 10) * 3.8 * DEG;
+  function rollWay(S, id, bay) {
+    const key = id + '|' + bay + '|' + S.bays;
     if (rolls[key]) return rolls[key];
     const E = DECK.nodes[id],
-      x = SIM.K.BAY.first + bay * SIM.K.BAY.step,
+      x = SIM.bays(S).first + bay * SIM.bays(S).step,
       far = Math.abs(x - E.x) > 26,
       back = x < E.x ? -1 : 1,
       pts = [
@@ -621,7 +628,7 @@ const DECK3D = (() => {
         [E.x, E.y > 0 ? HANGAR.lane + 4 : HANGAR.z - 3, E.h],
       ];
     if (far) pts.push([E.x + back * 8, HANGAR.lane, 0], [x - back * 9, HANGAR.lane, 0]);
-    pts.push([x, HANGAR.z, HANGAR.h]);
+    pts.push([x, HANGAR.z, slant(S)]);
     /* every half metre, then the mean of those near it: no corners */
     let P = [];
     for (let i = 1; i < pts.length; i++) {
@@ -677,7 +684,7 @@ const DECK3D = (() => {
     }
     if (!to || bay === undefined || bay < 0) return (p.roll = null);
     if (!p.roll || p.roll.to !== to) {
-      const way = rollWay(L.id, bay),
+      const way = rollWay(S, L.id, bay),
         sec = Math.max(K.STOW, way.len / HANGAR.roll),
         t0 = to > 0 ? L.until - K.STOW : Math.max(now, end - sec);
       p.roll = { to, bay, way, t0, sec: to > 0 ? sec : Math.max(0.1, end - t0) };
@@ -748,6 +755,7 @@ const DECK3D = (() => {
     p.helo = a.type === 'mh60';
     /* (the player's own: js/sim.js has it take off and land) */
     p.heli = SIM.heli(a);
+    p.single = a.type === 'f35c';
     p.rev = 0;
     /* (it rolls about its own length, then lifts its nose, then is turned to its heading) */
     p.g.root.rotation.order = 'YZX';
@@ -792,7 +800,8 @@ const DECK3D = (() => {
       }
       p.flame = [-1, 1].map(side => {
         const f = new THREE.Mesh(flame.g, flame.m);
-        f.position.set(NOZZLE[0], NOZZLE[1], side * NOZZLE[2]);
+        const at = p.single ? NOZZLE1 : NOZZLE;
+        f.position.set(at[0], at[1], side * at[2]);
         f.renderOrder = 3;
         p.g.root.add(f);
         return f;
@@ -932,9 +941,11 @@ const DECK3D = (() => {
         load = !has
           ? 'clean'
           : S.missions
-            ? a.type === 'ea18g'
-              ? STORES.ea18g[a.load] || 'escort'
-              : a.load
+            ? a.type === 'f35c'
+              ? STORES.f35c[a.load] || 'missiles'
+              : a.type === 'ea18g'
+                ? STORES.ea18g[a.load] || 'escort'
+                : a.load
             : ev && ev.tanker === a.id
               ? 'tanker'
               : a.id % 3

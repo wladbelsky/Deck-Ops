@@ -224,6 +224,9 @@ const SIM = (() => {
       /* the crews' experience, and what is done without asking: { [job]: is it on } (js/handler.js, `help`) */
       skill: sc.skill ? { ...sc.skill } : null,
       help: sc.help ? { ...sc.help } : null,
+      /* what the ship has been improved by, step by step (js/home.js); the ships that sail with her */
+      up: sc.up ? { ...sc.up } : null,
+      escorts: sc.escorts || 0,
       special: sc.special || null,
       alarm: 0,
       /* the event the deck works for now */
@@ -256,6 +259,7 @@ const SIM = (() => {
         lost: 0,
         scorched: 0,
         fires: 0,
+        escorts: 0,
         /* what the missions brought; hits on the ship; aircraft shot down (js/mission.js) */
         mission: 0,
         hits: 0,
@@ -388,6 +392,10 @@ const SIM = (() => {
   }
 
   /* is there a bay for one more below */
+  /* s an elevator takes between the decks (an improved one is faster) */
+  const liftSec = S => K.LIFT * (1 - 0.15 * ((S.up && S.up.lift) || 0));
+  /* where the bays are along the ship: with more of them they stand closer together */
+  const bays = S => (S.bays > K.BAYS ? { first: 80, step: 161 / (S.bays - 1) } : K.BAY);
   const room = S => S.ac.filter(a => a.state === 'hangar' || a.state === 'lift').length < S.bays;
   /* … the one nearest to the elevator `id` */
   function freeBay(S, id) {
@@ -397,7 +405,7 @@ const SIM = (() => {
     let best = 0,
       bd = Infinity;
     for (let i = 0; i < S.bays; i++) {
-      const d = Math.abs(K.BAY.first + i * K.BAY.step - x);
+      const d = Math.abs(bays(S).first + i * bays(S).step - x);
       if (used[i] || d >= bd) continue;
       bd = d;
       best = i;
@@ -703,7 +711,7 @@ const SIM = (() => {
     for (const id in S.lift) {
       const t =
         ROUTE.ideal(S, { type: a.type, at: id, h: DECK.nodes[id].h, pilot: a.pilot }, to) +
-        (free(S, id, a) ? 0 : K.LIFT * 2 + K.STOW) +
+        (free(S, id, a) ? 0 : liftSec(S) * 2 + K.STOW) +
         (S.lift[id].down ? S.lift[id].down - S.t : 0);
       if (t < bt) {
         bt = t;
@@ -725,7 +733,7 @@ const SIM = (() => {
       return false;
     }
     L.phase = 'lower';
-    L.until = S.t + K.LIFT;
+    L.until = S.t + (L.sec = liftSec(S));
     L.ac = a.id;
     a.state = 'lift';
     a.below = false;
@@ -749,7 +757,7 @@ const SIM = (() => {
       return false;
     }
     L.phase = 'lower';
-    L.until = S.t + K.LIFT;
+    L.until = S.t + (L.sec = liftSec(S));
     L.ac = a.id;
     a.call = L.id;
     a.order = null;
@@ -774,7 +782,7 @@ const SIM = (() => {
         } else {
           L.ac = null;
           L.phase = 'raise';
-          L.until = S.t + K.LIFT;
+          L.until = S.t + (L.sec = liftSec(S));
         }
       } else if (L.phase === 'stow') {
         a.state = 'hangar';
@@ -783,7 +791,7 @@ const SIM = (() => {
         say(S, `${a.modex} is in the hangar`);
         L.ac = null;
         L.phase = 'raise';
-        L.until = S.t + K.LIFT;
+        L.until = S.t + (L.sec = liftSec(S));
         /* whoever waits below for this elevator rides it up at once */
         let w = null;
         for (const o of S.ac)
@@ -800,7 +808,7 @@ const SIM = (() => {
         }
       } else if (L.phase === 'load') {
         L.phase = 'raise';
-        L.until = S.t + K.LIFT;
+        L.until = S.t + (L.sec = liftSec(S));
       } else {
         L.phase = 'idle';
         L.ac = null;
@@ -1868,7 +1876,7 @@ const SIM = (() => {
     a.burn = true;
     S.score.fires++;
     a.down = { kind: 'major', left: K.FIX.major, what: 'fire damage' };
-    S.fire = { ac: a.id, t0: S.t, left: K.FIRE, spread: false };
+    S.fire = { ac: a.id, t0: S.t, left: K.FIRE * (1 - 0.2 * ((S.up && S.up.dam) || 0)), spread: false };
     for (const m of S.crew.fix) send(S, 'fix', m, null);
   }
   /* one crew of a kind is gone: one that is idle, if there is one */
@@ -1884,6 +1892,7 @@ const SIM = (() => {
         /* a catapult is down for a while: whoever is on it waits, or is taken to another */
         if (S.ac.some(a => a.state === 'stroke' && a.at === T.cat)) continue;
         T.done = true;
+        T.for *= 1 - 0.25 * ((S.up && S.up.cats) || 0);
         S.catDown[T.cat] = S.t + T.for;
         say(S, `Catapult ${DECK.cats[T.cat].n} is out of order until ${clockText(S.t + T.for)}`, 'bad');
       } else if (T.kind === 'lift') {
@@ -2204,6 +2213,7 @@ const SIM = (() => {
     ignite,
     dismiss,
     packed,
+    bays,
     speed,
     heli,
     /* has a helicopter room to land or take off there */

@@ -471,7 +471,14 @@ const GAME = (() => {
                 : '');
     },
     /* the ship that sails: the one that is kept, or a new one */
-    home: () => SAVE.ship() || HOME.create(),
+    home: () => HOME.mend(SAVE.ship()) || HOME.create(),
+    /* what there is to say in port; what is bought there */
+    news: [],
+    port(what, id) {
+      const H = TOUR.home();
+      if (HOME[what](H, id)) SAVE.ship(H);
+      TOUR.news = [];
+    },
     offers: hard => OPERATION.offer(TOUR.seed, hard),
     reroll: () => (TOUR.seed = 1 + Math.floor(Math.random() * 99999)),
     begin(hard, i) {
@@ -506,10 +513,14 @@ const GAME = (() => {
       openMenu(G.C.state === 'won' || G.C.state === 'lost' ? 'over' : 'brief');
     },
     learn(what) {
-      if (CAMPAIGN.learn(G.C, what)) TOUR.changed();
+      if (G.C) return CAMPAIGN.learn(G.C, what) && TOUR.changed();
+      const H = TOUR.home();
+      if (CAMPAIGN.learn(H, what)) SAVE.ship(H);
     },
     assign(what) {
-      if (CAMPAIGN.assign(G.C.help, what)) TOUR.changed();
+      if (G.C) return CAMPAIGN.assign(G.C.help, what) && TOUR.changed();
+      const H = TOUR.home();
+      if (CAMPAIGN.assign(H.help, what)) SAVE.ship(H);
     },
     /* (the shift that comes next is dealt with it; one that was left takes it over when it goes on) */
     changed() {
@@ -522,7 +533,7 @@ const GAME = (() => {
       const C = G.C || CAMPAIGN.mend(SAVE.tour());
       if (C) {
         const H = TOUR.home();
-        HOME.take(H, C);
+        TOUR.news = HOME.take(H, C);
         SAVE.ship(H);
       }
       G.C = null;

@@ -2438,6 +2438,7 @@ test('the ship between deployments: the lost stay lost, the learnt stays learnt,
   /* and off again with what there is */
   C = CAMPAIGN.begin(op, 4, 1, H);
   expect([C.wing.length, C.skill.arm, C.trust, C.hull]).toEqual([H.wing.length, 2, 100, 100]);
+  expect([C.funds, C.escorts]).toEqual([H.funds, H.escorts]);
   C.skill.arm = 1;
   expect(H.skill.arm).toBe(2);
   expect(JSON.parse(JSON.stringify(H))).toEqual(H);
@@ -2461,4 +2462,113 @@ test('a ship badly hit may lose a crew: a step of its training is gone', () => {
   expect(gone).toBeGreaterThan(5);
   expect(gone).toBeLessThan(27);
   expect(light).toBe(0);
+});
+test('the port: aircraft are bought and sold, the ship is improved, repaired and escorted, for what there is', () => {
+  const { HOME, CAMPAIGN } = FAST,
+    H = HOME.create();
+  expect(HOME.buy(H, 'f35c')).toBe(false);
+  expect(HOME.buy(H, 'fa18f')).toBe(true);
+  expect([H.funds, H.wing.length, new Set(H.wing.map(w => w.modex)).size]).toEqual([75, 21, 21]);
+  H.funds = 5000;
+  while (HOME.buy(H, 'f35c'));
+  expect([H.wing.length, HOME.room(H)]).toEqual([HOME.MOST, 0]);
+  /* a bigger hangar: room for two more */
+  expect(HOME.improve(H, 'hangar')).toBe(true);
+  expect(HOME.room(H)).toBe(2);
+  for (const k in HOME.UP) while (HOME.improve(H, k));
+  expect(Object.values(H.up)).toEqual(
+    Object.keys(HOME.UP)
+      .map(k => HOME.UP[k].most)
+      .sort((a, b) => a - b)
+  );
+  /* each escort is dearer than the one before, and there are no more than eight */
+  H.funds = 5000;
+  const paid = [];
+  for (let was = H.funds; HOME.hire(H); was = H.funds) paid.push(was - H.funds);
+  expect([H.escorts, paid.length]).toEqual([8, 6]);
+  expect(paid).toEqual(paid.slice().sort((a, b) => a - b));
+  /* sold for half; never below what can fly a deployment */
+  const jets = HOME.jets(H.wing);
+  while (HOME.sell(H, 'f35c') || HOME.sell(H, 'fa18e') || HOME.sell(H, 'fa18f') || HOME.sell(H, 'ea18g'));
+  expect(jets).toBeGreaterThan(HOME.LEAST);
+  expect(HOME.jets(H.wing)).toBe(HOME.LEAST);
+  /* repaired as far as the money goes */
+  H.hull = 40;
+  H.funds = 30;
+  expect(HOME.repair(H)).toBe(true);
+  expect([H.hull, H.funds]).toEqual([65, 0]);
+  expect(HOME.repair(H)).toBe(false);
+  expect(CAMPAIGN.PRICE.f35c).toBeGreaterThan(2 * CAMPAIGN.PRICE.ea18g);
+});
+test('a ship out of action comes home for most of her money; a deployment that was won pays', () => {
+  const { OPERATION, CAMPAIGN, HOME } = FAST,
+    end = (state, cause, funds, hull) => {
+      const H = HOME.create(),
+        C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 1 }), 1, 2, H);
+      Object.assign(C, { state, cause, funds, hull });
+      HOME.take(H, C);
+      return [H.funds, H.hull];
+    };
+  expect(end('lost', 'hull', 400, 0)).toEqual([120, 60]);
+  expect(end('lost', 'hull', 40, 0)).toEqual([0, 60]);
+  expect(end('lost', 'trust', 400, 70)).toEqual([400, 70]);
+  expect(end('won', '', 400, 20)).toEqual([500, 40]);
+});
+test('the F-35C flies every jet mission equally well, and nothing of a helicopter or an E-2D', () => {
+  const { MISSION } = FAST,
+    p = k => Math.round(1000 * MISSION.KINDS[k].base * MISSION.suits(k, 'f35c'));
+  const jets = Object.keys(MISSION.KINDS).filter(k => !['mh60s', 'e2d'].includes(MISSION.KINDS[k].only));
+  expect(jets.length).toBeGreaterThan(12);
+  expect(new Set(jets.map(p)).size).toBe(1);
+  for (const k of ['rescue', 'medevac', 'boats', 'evac', 'airlift', 'aew']) expect(MISSION.suits(k, 'f35c')).toBe(0);
+  expect(p('intercept')).toBeGreaterThan(1000 * MISSION.KINDS.intercept.base);
+});
+test('what is bought works: defence and escorts stop more, a bigger hangar holds more, elevators are faster', () => {
+  const raids = more => {
+    let hits = 0,
+      stopped = 0,
+      sunk = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const S = flight(
+        [
+          { at: 'S221', event: 0 },
+          { at: 'S98', event: 0 },
+        ],
+        [],
+        {
+          seed,
+          calls: [{ kind: 'intercept', t: 1, n: 1, for: 60 }],
+          ...more,
+        }
+      );
+      run(S, 220);
+      hits += S.score.hits;
+      stopped += +(S.missions.list[0].result === 'partial');
+      sunk += S.score.escorts;
+    }
+    return { hits, stopped, sunk };
+  };
+  const bare = raids({}),
+    guns = raids({ up: { guns: 3 } }),
+    eight = raids({ escorts: 8 });
+  expect([bare.stopped, bare.sunk]).toEqual([0, 0]);
+  expect(guns.hits).toBeLessThan(bare.hits * 0.85);
+  /* eight of them: about two threats in five, and somebody pays for it */
+  expect(eight.stopped).toBeGreaterThan(12);
+  expect(eight.stopped).toBeLessThan(36);
+  expect(eight.hits).toBeLessThan(bare.hits * 0.6);
+  expect(eight.sunk).toBeGreaterThan(3);
+  /* a hangar of fourteen bays, none outside of it */
+  const S = SIM.create({ ...SCENARIO.day(2, 2, 0), bays: 14, up: { lift: 3 } }),
+    B = SIM.bays(S);
+  expect(B.first + 13 * B.step).toBeLessThan(245);
+  const old = SIM.create(SCENARIO.day(2, 2, 0)),
+    down = T => {
+      const a = T.ac.find(a => a.at === 'S98');
+      SIM.order(T, a.id, 'HANGAR');
+      while (a.state !== 'hangar' && !T.over) SIM.tick(T);
+      expect(a.state).toBe('hangar');
+      return T.t;
+    };
+  expect(down(S)).toBeLessThan(down(old));
 });

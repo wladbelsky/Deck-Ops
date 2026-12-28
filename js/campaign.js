@@ -28,7 +28,7 @@ const CAMPAIGN = (() => {
     NIGHT = 2,
     GRAVE = 12,
     /* the chance that a lost aircraft is replaced between two shifts, and how many of the badly damaged are mended */
-    AGAIN = [0.9, 0.65, 0.5, 0.4],
+    AGAIN = [0.7, 0.5, 0.4, 0.3],
     MEND = [3, 2, 2, 1],
     WING = { fa18e: [10, [200, 300, 400]], fa18f: [5, [100]], ea18g: [2, [500]], e2d: [1, [600]], mh60s: [2, [620]] };
 
@@ -83,6 +83,10 @@ const CAMPAIGN = (() => {
     }
     return list;
   }
+  /* what an aircraft costs; what a shift and a deployment that is won bring in */
+  const PRICE = { fa18e: 60, fa18f: 75, mh60s: 50, ea18g: 100, e2d: 140, f35c: 220 };
+  const pay = (C, S) => Math.max(0, Math.round((S.score.points / 100) * (1 + 0.1 * C.hard)));
+  const bonus = C => (C.state === 'won' ? 50 + 25 * C.hard : 0);
   /* H: the player's ship (js/home.js) as she sails; without her: a new one */
   function begin(op, seed, hard, H) {
     const o = { rs: ((seed | 0) * 4099 + hard * 7 + 3) | 0 },
@@ -127,6 +131,10 @@ const CAMPAIGN = (() => {
       xp: own.xp,
       skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0, ...own.skill },
       help: { ...own.help },
+      funds: own.funds || 0,
+      earned: 0,
+      up: { ...own.up },
+      escorts: own.escorts || 0,
       last: null,
       state: 'running',
       total: { points: 0, max: 0, lost: 0, hits: 0, missions: 0, done: 0 },
@@ -138,6 +146,9 @@ const CAMPAIGN = (() => {
     const sc = C.state === 'transit' ? transit(C) : next(C);
     sc.skill = { ...C.skill };
     sc.help = { ...C.help };
+    sc.up = { ...C.up };
+    sc.escorts = C.escorts || 0;
+    if (C.up && C.up.hangar) sc.bays = SIM.K.BAYS + 2 * C.up.hangar;
     if (C.skill.tug > 1) sc.tugs = SIM.K.TUGS + 1;
     return sc;
   }
@@ -170,7 +181,12 @@ const CAMPAIGN = (() => {
             if (!TYPES[w.type].jet || !TYPES[d.type].jet) return Infinity;
             if (need.some(k => MISSION.suits(k, w.type) < 0.5)) return Infinity;
           }
-          return (nurse && !hurt(w) ? 50 : 0) + (w.type !== d.type ? 20 : 0) + w.shifts + w.tail / 100;
+          return (
+            (nurse && !hurt(w) ? 50 : 0) +
+            (w.type === 'f35c' ? (need.length ? -5 : 40) : w.type !== d.type ? 20 : 0) +
+            w.shifts +
+            w.tail / 100
+          );
         },
         w = free.slice().sort((a, b) => cost(a) - cost(b) || a.tail - b.tail)[0];
       if (!w || cost(w) === Infinity) {
@@ -268,6 +284,10 @@ const CAMPAIGN = (() => {
       long = S.events.filter(e => !e.alert).length,
       k = WEIGH[C.hard] * Math.min(1, 2.4 / Math.max(1, long)),
       M = S.missions ? S.missions.list : [];
+    const fund = pay(C, S);
+    C.funds += fund;
+    C.earned += fund;
+    C.escorts = S.escorts;
     C.total.points += c.points;
     C.total.max += c.max;
     C.total.lost += c.down;
@@ -284,7 +304,7 @@ const CAMPAIGN = (() => {
     if (C.state === 'transit') {
       const goals = SIM.packed(S);
       C.state = 'won';
-      C.last = { transit: true, goals, points: c.points, max: c.max, lines: [], hull: C.hull, trust: C.trust };
+      C.last = { transit: true, goals, points: c.points, max: c.max, lines: [], hull: C.hull, trust: C.trust, fund };
       return C.last;
     }
     /* the special task counts as a whole */
@@ -307,10 +327,11 @@ const CAMPAIGN = (() => {
     add(COST.half * others.filter(m => m.result === 'partial').length * k, 'missions half done');
     add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down');
     add(COST.divert * c.diverts * k, 'aircraft diverted');
+    add(-3 * (c.escorts || 0) * k, c.escorts > 1 ? `${c.escorts} escorts sunk` : 'an escort sunk');
     const share = c.points / Math.max(1, c.max);
     if (share >= 0.65) add(share >= 0.85 ? 7 : 4, share >= 0.85 ? 'an excellent shift' : 'a good shift');
     /* what was done to the ship herself (a hit is a hit: it does not count for less in a long shift) */
-    const w = WEIGH[C.hard];
+    const w = WEIGH[C.hard] * (1 - 0.12 * ((C.up && C.up.dam) || 0));
     add(HULL.hit * c.hits * w, c.hits > 1 ? `${c.hits} hits on the ship` : 'a hit on the ship', 'hull');
     add(HULL.fire * (c.fires || 0) * w, c.fires > 1 ? `${c.fires} fires on deck` : 'a fire on deck', 'hull');
     add(
@@ -335,7 +356,7 @@ const CAMPAIGN = (() => {
     C.total.done += others.concat(task).filter(m => m.result === 'success').length;
     C.shifts[C.at].result = { points: c.points, max: c.max, hull: C.hull, trust: C.trust };
     const now = { hull: C.hull, trust: C.trust };
-    C.last = { lines, xp, ...now, points: c.points, max: c.max, news: between(C, harm) };
+    C.last = { lines, xp, fund, ...now, points: c.points, max: c.max, news: between(C, harm) };
     C.at++;
     if (now.hull <= 0 || now.trust <= 0) {
       C.state = 'lost';
@@ -364,7 +385,9 @@ const CAMPAIGN = (() => {
     for (const w of hurt.slice(MEND[C.hard])) news.push({ tone: 'warn', text: `${w.modex} is still under repair` });
     for (const w of C.wing.slice()) {
       if (!w.lost || w.out || C.ferry.length > 1 || C.at + 1 >= C.shifts.length) continue;
-      if (chance(o) > AGAIN[C.hard]) continue;
+      /* (it is paid for) */
+      if (C.funds < PRICE[w.type] || chance(o) > AGAIN[C.hard]) continue;
+      C.funds -= PRICE[w.type];
       /* (this one is answered for: a new number of the same squadron) */
       w.out = true;
       const base = Math.floor(w.modex / 100) * 100;
@@ -373,7 +396,10 @@ const CAMPAIGN = (() => {
       const tail = C.wing.length;
       C.wing.push({ tail, type: w.type, modex: n, down: null, lost: false, out: false, shifts: 0 });
       C.ferry.push(tail);
-      news.push({ tone: 'ok', text: `${n}, a new ${TYPES[w.type].name}, lands at the start of the next shift` });
+      news.push({
+        tone: 'ok',
+        text: `${n}, a new ${TYPES[w.type].name}, lands at the start of the next shift (${PRICE[w.type]} funds)`,
+      });
     }
     return news;
   }
@@ -399,6 +425,7 @@ const CAMPAIGN = (() => {
     if (C && !C.skill)
       Object.assign(C, { xp: 2 + 2 * C.at, skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 }, help: {} });
     /* (from when there was one scale) */
+    if (C && C.funds === undefined) Object.assign(C, { funds: 0, earned: 0, up: {}, escorts: 0 });
     if (C && C.trust === undefined) Object.assign(C, { hull: 100, trust: C.ready, cause: '' });
     return C;
   }
@@ -408,5 +435,23 @@ const CAMPAIGN = (() => {
     help[what] = !help[what];
     return true;
   }
-  return { LENGTH, CREWS, HELP, STEPS, MOST, mend, assign, price, learn, wing, begin, shift, close, grade, strength };
+  return {
+    LENGTH,
+    CREWS,
+    HELP,
+    STEPS,
+    MOST,
+    mend,
+    assign,
+    price,
+    learn,
+    wing,
+    begin,
+    shift,
+    close,
+    PRICE,
+    bonus,
+    grade,
+    strength,
+  };
 })();
