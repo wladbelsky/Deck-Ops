@@ -219,7 +219,6 @@ const DECK3D = (() => {
     gdt = 0,
     ink = null,
     layer = null,
-    tagN = 0,
     moved = false,
     /* the sea's level and the hangar's deck, m under the flight deck: the ship's file says */
     level = -19.5,
@@ -1563,58 +1562,100 @@ const DECK3D = (() => {
     return [(spot.x * 0.5 + 0.5) * canvas.clientWidth, (0.5 - spot.y * 0.5) * canvas.clientHeight];
   }
   /* a word at a point of the scene; cls: how it looks (the page's style sheet), html: what it says */
-  function tag(x, y, z, cls, html) {
+  /* what is to be written this frame: { id, rank, cls, html, x, y } — x, y on the canvas, the foot of the label.
+     rank: 0 comes first; whoever comes later makes room */
+  const asked = [],
+    tags = new Map();
+  let shut = [],
+    shutAt = -1;
+  function tag(x, y, z, cls, html, o) {
     if (!layer) return;
     const at = screen(x, y, z),
       w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (!at || at[0] < -60 || at[1] < -30 || at[0] > w + 60 || at[1] > h + 30) return;
-    let el = layer.children[tagN];
-    if (!el) {
-      el = document.createElement('div');
-      layer.appendChild(el);
-    }
-    tagN++;
-    if (el.says !== html) el.innerHTML = el.says = html;
-    if (el.className !== 'tag ' + cls) el.className = 'tag ' + cls;
-    el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
+    if (!at || at[0] < -10 || at[1] < 0 || at[0] > w + 10 || at[1] > h + 10) return;
+    const id = (o && o.id) || cls + ':' + html.replace(/\d+/g, '');
+    asked.push({ id, rank: o ? o.rank : cls.startsWith('note') ? 1 : 6, cls, html, x: at[0], y: at[1] });
   }
-  /* what an aircraft is doing or lacks, in a word, as the board says it under each: [the word, how it is meant
-     ('' | 'ok' | 'wait' | 'bad'), bars: [fuel, weapons] as shares when that is what it lacks] */
-  function word(S, a) {
-    const air = a.state === 'inbound' || a.state === 'final',
-      cat = (a.state === 'hookup' || a.state === 'ready') && !a.order,
-      left = t => clockText(Math.ceil(t - S.t));
-    if (a.helo) return [S.helo ? left(S.helo.until) : '', ''];
-    if (a.burn) return ['ON FIRE', 'bad'];
-    if (a.state === 'hangar') {
-      const EL = id => DECK.lifts[id].name;
-      if (a.down && S.crew.hangar.some(m => m.ac === a.id)) return ['MENDED IN ' + clockText(a.down.left), 'bad'];
-      if (a.down) return ['DOWN', 'bad'];
-      if (a.call) return [EL(a.call) + ' IS COMING', ''];
-      if (a.order) return ['WAITS FOR ' + EL(a.order.to), 'wait'];
-      return (a.event || a.spare) && !SIM.fit(a) ? ['BRING UP', 'wait'] : ['', ''];
+  /* the panels that lie over the deck: nothing is written under them (looked at twice a second) */
+  function panels() {
+    const t = performance.now();
+    if (t - shutAt < 500 && !still) return shut;
+    shutAt = t;
+    const c = canvas.getBoundingClientRect();
+    shut = [];
+    for (const el of document.querySelectorAll(
+      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #alarm'
+    )) {
+      const r = el.getBoundingClientRect();
+      if (r.width) shut.push([r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top]);
     }
-    if (SIM.fetching(S, a) > 1) return ['TRACTOR ' + clockText(Math.ceil(SIM.fetching(S, a))), ''];
-    if (a.state === 'trapped' && a.dead) return ['TYRE ' + left(a.until), 'bad'];
-    if (cat && a.dead) return ['ENGINE FAULT', 'bad'];
-    if (a.hung > 0 && !air) return ['HUNG WEAPON', 'bad'];
-    if (cat && a.state === 'hookup') return ['HOOKING UP', ''];
-    if (cat) return a.why ? ['HOLD', 'wait'] : ['READY', 'ok'];
-    if (air) return [(a.emerg ? 'EMERGENCY FUEL ' : '') + left(a.eta), a.emerg ? 'bad' : ''];
-    if (a.down) return ['DOWN', 'bad'];
-    if (a.order && a.state !== 'moving' && a.state !== 'hangar') {
-      const why = a.order.why,
-        said = a.order.hold ? 'HELD' : why === 'occupied' ? 'WAITS' : why === 'tractor' ? 'NO TRACTOR' : 'BLOCKED';
-      return [said, 'wait'];
-    }
-    if (a.state === 'parked' && !a.at) return ['STOPPED', 'wait'];
-    if ((a.event || a.spare) && a.state === 'parked' && !SIM.fit(a))
-      return ['', '', [clamp((a.fuel - 2) / (SIM.K.FULL - 2), 0, 1), clamp(a.arm, 0, 1)]];
-    return ['', ''];
+    return shut;
   }
-
-  /* ---- everything the player is told on the deck and over it ---- */
+  /* Labels do not lie on one another: the one that matters more stays where its aircraft is, another goes up over
+     it — a thin line down to its own aircraft — and, with no room in four steps, is left out. */
+  function settle() {
+    if (!layer) return;
+    const put = panels().slice(),
+      free = r => put.every(q => r[0] >= q[2] || q[0] >= r[2] || r[1] >= q[3] || q[1] >= r[3]);
+    asked.sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
+    for (const el of tags.values()) el.used = false;
+    for (const q of asked) {
+      let el = tags.get(q.id);
+      if (el && el.used) continue;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'tag off';
+        layer.appendChild(el);
+        tags.set(q.id, el);
+      }
+      if (el.says !== q.html || el.kind !== q.cls) {
+        el.innerHTML = el.says = q.html;
+        el.className = 'tag ' + q.cls;
+        el.kind = q.cls;
+        el.w = el.offsetWidth;
+        el.h = el.offsetHeight;
+      }
+      const step = el.h + 3;
+      let up = -1;
+      for (let i = 0; i < 5 && up < 0; i++) {
+        const y1 = q.y - i * step;
+        if (free([q.x - el.w / 2 - 1, y1 - el.h, q.x + el.w / 2 + 1, y1])) up = i;
+      }
+      /* (what is chosen or burns is written whatever it lies on) */
+      if (up < 0 && q.rank > 1) continue;
+      if (up < 0) {
+        up = 0;
+        /* (… but beside a panel, not under it: on the side the deck is) */
+        for (const s of shut)
+          if (q.x - el.w / 2 < s[2] && s[0] < q.x + el.w / 2 && q.y - el.h < s[3] && s[1] < q.y)
+            q.x = s[0] + s[2] < canvas.clientWidth ? s[2] + el.w / 2 + 3 : s[0] - el.w / 2 - 3;
+      }
+      const y = q.y - up * step;
+      put.push([q.x - el.w / 2 - 1, y - el.h, q.x + el.w / 2 + 1, y]);
+      el.used = true;
+      if (el.shown !== true) {
+        el.style.visibility = 'visible';
+        el.shown = true;
+      }
+      if (el.up !== up) {
+        el.up = up;
+        el.style.setProperty('--line', up * step + 'px');
+      }
+      el.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    }
+    for (const [id, el] of tags) {
+      if (el.used) el.idle = 0;
+      else if (el.shown !== false) {
+        el.style.visibility = 'hidden';
+        el.shown = false;
+      } else if ((el.idle = (el.idle || 0) + 1) > 600) {
+        el.remove();
+        tags.delete(id);
+      }
+    }
+    asked.length = 0;
+  }
   /* the picture moved aside, a share of its width: the menu stands on the left of it */
   let aside = 0;
   function shift(k) {
@@ -1627,12 +1668,13 @@ const DECK3D = (() => {
     else camera.clearViewOffset();
   }
   function marks(S, V) {
-    ink.n = tagN = 0;
+    ink.n = 0;
+    asked.length = 0;
     V = V || {};
     /* (behind the menu nothing is painted and nothing written) */
     if (V.bare) {
       ink.mesh.visible = false;
-      if (layer) for (const el of layer.children) el.className = 'tag off';
+      settle();
       return;
     }
     const one = V.sel !== null && V.sel !== undefined ? [V.sel] : [],
@@ -1655,8 +1697,21 @@ const DECK3D = (() => {
       const sh = outline('fa18e', 0, P.x, P.y, P.h),
         c = !r ? COL.white : r.ok ? COL.ok : r.wait ? COL.wait : COL.bad;
       /* (with nothing chosen the place under the pointer is only hinted at) */
-      tint(c, !r ? 0.12 : hot ? 0.5 : xray && P.kind !== 'lift' ? 0.03 : r.ok ? 0.2 : 0.08);
-      fill(sh);
+      /* (filled: what it wants — fuel, weapons, repair — is done there; an outline alone: it is not) */
+      const does = r && V.sel !== null && V.sel !== undefined ? SIGNS.serves(S, S.ac[V.sel], P) : null;
+      tint(
+        c,
+        !r
+          ? 0.12
+          : hot
+            ? 0.5
+            : xray && P.kind !== 'lift'
+              ? 0.03
+              : does === false
+                ? 0
+                : (does ? 1.7 : 1) * (r.ok ? 0.2 : 0.08)
+      );
+      if (does !== false || hot) fill(sh);
       tint(c, !r ? 0.6 : hot ? 1 : r.ok ? 0.85 : 0.5);
       line(sh.pts, hot ? 0.5 : 0.3, true, r && !r.ok ? [1.4, 1] : null);
       if (hot || (r && near && P.kind !== 'spot' && P.kind !== 'lift')) tag(P.x, 0.3, P.y, 'place', P.name);
@@ -1710,8 +1765,8 @@ const DECK3D = (() => {
           tr[tr.length - 1],
           'note wait',
           pv.meet
-            ? `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
-            : 'no tractor free: it would wait'
+            ? `${ICON('warn')}${pv.meet.with.modex} ${clockText(Math.ceil(pv.meet.t))}`
+            : ICON('tug') + 'No free tractor'
         );
     }
     /* what the handler would do now */
@@ -1732,7 +1787,7 @@ const DECK3D = (() => {
       if (!a || !b) continue;
       tint(COL.bad, 1);
       line([a.x, a.z, b.x, b.z], 0.5, false, [1.2, 0.9]);
-      tag((a.x + b.x) / 2, 4, (a.z + b.z) / 2, 'note bad', '! ' + Math.ceil(w.in) + ' s');
+      tag((a.x + b.x) / 2, 4, (a.z + b.z) / 2, 'note bad', ICON('warn') + clockText(Math.ceil(w.in)));
     }
     /* the fire: the ring inside which whatever stands is scorched */
     if (S.fire) {
@@ -1740,7 +1795,6 @@ const DECK3D = (() => {
         left = S.fire.t0 + SIM.K.SPREAD - S.t;
       tint(COL.bad, 1);
       circle(f.x, f.y, SIM.K.NEAR, 0.5, [2, 1.5]);
-      tag(f.x, 9, f.y, 'note bad', left > 0 ? 'FIRE — clear this ring: ' + clockText(Math.ceil(left)) : 'FIRE');
     }
     /* where the helicopter is coming down, and when */
     const Hc = S.helo;
@@ -1755,8 +1809,8 @@ const DECK3D = (() => {
         P.y,
         'note ' + (late ? 'bad' : 'wait'),
         late
-          ? 'HELO WAITS ' + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
-          : 'HELO ' + clockText(Math.ceil(Hc.at - S.t))
+          ? ICON('helo') + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
+          : ICON('helo') + clockText(Math.ceil(Hc.at - S.t))
       );
     }
 
@@ -1780,22 +1834,41 @@ const DECK3D = (() => {
         tint(hot ? COL.bad : COL.white, sel || hot ? 0.95 : 0.45, p.y);
         circle(p.x, p.z, 9.9, sel || hot ? 0.6 : 0.35);
       }
-      const [said, tone, bars] = word(S, a),
+      const T = SIGNS.of(S, a),
+        tone = T.tone,
         full = near || sel || over || hot || tone === 'bad' || air;
       /* (from far off the numbers would lie on one another: only those that matter are written) */
       if (C.d > 520 && !(sel || over || hot || tone === 'bad')) continue;
-      let html = `<b>${a.helo ? 'HELO' : a.modex}</b>`;
-      if (full && said) html += `<span>${said}</span>`;
+      let html = `<b>${a.helo ? '' : a.modex}</b>`;
+      if (full && T.icon) html += ICON(T.icon);
+      if (full && !T.pilot) html += ICON('pilot');
+      if (full && T.time) html += `<time>${T.time}</time>`;
+      const bars = T.bars || (T.part === null ? null : [T.part]);
       if (full && bars)
-        for (const [i, k] of ['fuel', 'arm'].entries())
-          html += `<i class="${k}" style="--f:${Math.round(bars[i] * 100)}%"></i>`;
-      tag(p.x, p.y + 6.2, p.z, [SIM.role(a), tone, sel ? 'sel' : ''].join(' ').trim(), html);
+        html += `<u>${bars.map((f, i) => `<i class="${T.bars ? ['fuel', 'arm'][i] : ''}" style="--f:${Math.round(clamp(f, 0, 1) * 100)}%"></i>`).join('')}</u>`;
+      tag(p.x, p.y + 6.2, p.z, [SIM.role(a), tone, sel ? 'sel' : ''].join(' ').trim(), html, {
+        id: 'a' + a.id,
+        rank:
+          sel || over || hot
+            ? 0
+            : a.burn
+              ? 1
+              : tone === 'bad'
+                ? 2
+                : tone === 'wait'
+                  ? 3
+                  : air
+                    ? 3
+                    : full && (T.icon || T.bars)
+                      ? 4
+                      : 5,
+      });
     }
+    settle();
 
     ink.pos.needsUpdate = ink.col.needsUpdate = true;
     ink.mesh.geometry.setDrawRange(0, ink.n);
     ink.mesh.visible = ink.n > 0;
-    if (layer) for (let i = tagN; i < layer.children.length; i++) layer.children[i].className = 'tag off';
   }
 
   /* ---- what is under the pointer ---- */

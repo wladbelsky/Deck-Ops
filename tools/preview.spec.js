@@ -557,4 +557,18 @@ test('the panels of a shift with everything wrong at once, on three screens and 
   await page.waitForTimeout(3300);
   await page.evaluate(() => __t.render());
   await page.screenshot({ path: out('143-panels-3d') });
+  /* nearer: the signs over the aircraft; with one chosen that wants fuel, the places where it gets it are filled */
+  await page.evaluate(() => {
+    const G = __t.G,
+      a = G.S.ac.find(a => a.event === 2 && SIM.onDeck(a) && !a.down && !a.burn);
+    G.sel = a.id;
+    G.group = [a.id];
+    G.S.fire = null;
+    for (const o of G.S.ac) o.burn = false;
+    G.rev++;
+    DECK3D.cam(-118, 27, 150, 190, 8);
+    __t.render();
+  });
+  await page.waitForTimeout(3200);
+  await page.screenshot({ path: out('144-signs-3d') });
 });

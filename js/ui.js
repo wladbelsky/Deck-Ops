@@ -570,11 +570,11 @@ const UI = (() => {
     if (a.dead && SIM.onDeck(a)) return ['Tow it to a parking spot', 'bad'];
     if (a.state === 'hangar') {
       if (a.down) return ['Under repair', 'warn'];
-      return need ? ['Bring it up to load fuel and weapons', 'warn'] : ['Click an elevator to bring it up', ''];
+      return need ? ['Bring it up: crews work at filled spots', 'warn'] : ['Click an elevator to bring it up', ''];
     }
     if (a.down && !minor) return ['Send it to the hangar for repair', 'bad'];
     if (a.state === 'ready' && a.why) return [cap(a.why), 'warn'];
-    if (still && (need || a.down) && !SIM.served(a)) return ['Crews cannot work here', 'warn'];
+    if (still && (need || a.down) && !SIM.served(a)) return ['Move it: crews work at filled spots', 'warn'];
     if (a.down) return ['Waiting for the repair crew', 'warn'];
     if (need) return ['Being fuelled and armed', ''];
     if (flies && !a.pilot && a.event) {

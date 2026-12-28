@@ -473,7 +473,7 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
   expect(await page.evaluate(id => __t.G.S.ac[id].move.to, k2.id)).toBe('F87');
   /* every aircraft on deck has its number written over it */
   await page.evaluate(() => __t.render());
-  expect(await page.locator('#tags .tag:not(.off) b').allTextContents()).toContain('202');
+  expect(await page.locator('#tags .tag:visible b').allTextContents()).toContain('202');
   /* the hangar is under the deck: a button sends the chosen one below … */
   await page.mouse.click(...k2.at);
   await page.evaluate(() => __t.render());
@@ -855,4 +855,46 @@ test('no word is cut through whole days with everything going wrong, whoever is 
     return [...out];
   });
   expect(cut).toEqual([]);
+});
+
+test('in 3D no label lies on another or under a panel, from wherever one looks, with everything wrong at once', async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60 * 1000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, 'noloop&seed=1&hard=3&gl=webgl2');
+  await page.click('#card-go');
+  await worst(page);
+  await page.evaluate(() => __t.view(true));
+  for (const cam of [
+    [-131, 23, 330, 170, 0],
+    [-90, 12, 200, 120, 10],
+    [178, 8, 90, 205, 4],
+    [60, 60, 240, 150, 0],
+  ]) {
+    const seen = await page.evaluate(cam => {
+      DECK3D.cam(...cam);
+      __t.render();
+      const box = el => el.getBoundingClientRect(),
+        tags = [...document.querySelectorAll('#tags .tag')]
+          .filter(el => el.style.visibility === 'visible')
+          .map(el => [el.textContent, box(el)]),
+        walls = [...document.querySelectorAll('#bridge, #stack li, #trouble li, #crew-list, #log-list, #below')]
+          .filter(el => box(el).width)
+          .map(el => [el.id || el.textContent, box(el)]),
+        on = (p, q) => p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1,
+        bad = [];
+      tags.forEach(([a, p], i) => {
+        for (const [b, q] of [...tags.slice(i + 1), ...walls]) if (on(p, q)) bad.push(`${a} on ${b}`);
+      });
+      const a = __t.G.S.ac[__t.G.sel],
+        at = __t.at3(a.x, a.y),
+        c = box(document.getElementById('deck3d')),
+        there = !!at && at[0] > c.left + 20 && at[0] < c.right - 20 && at[1] > c.top + 60 && at[1] < c.bottom - 20;
+      return { n: tags.length, bad, sel: !there || tags.some(([t]) => t.includes(String(a.modex))) };
+    }, cam);
+    expect(seen.bad).toEqual([]);
+    expect(seen.n).toBeGreaterThan(4);
+    expect(seen.sel, 'the chosen one is named wherever it is in sight').toBe(true);
+  }
 });

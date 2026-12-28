@@ -1731,3 +1731,36 @@ test('a shift that is packed away and taken out again plays on just the same', (
   expect(back).toEqual(odd);
   expect(back.f).toBe(back.e);
 });
+
+test('every sign over an aircraft has its drawing, and a place is shown as serving where the crews do work', () => {
+  const { SIM, SCENARIO, HANDLER, SIGNS, ICON, DECK } = load({ fast: true }),
+    seen = new Set(),
+    odd = new Set();
+  let asked = 0;
+  for (const seed of [1, 2, 3, 5]) {
+    const S = SIM.create(SCENARIO.day(seed, 2, 3));
+    for (let i = 0; i < 16000 && !S.over; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      if (i % 50) continue;
+      for (const a of S.ac) {
+        const T = SIGNS.of(S, a);
+        if (T.icon) {
+          seen.add(T.icon);
+          if (!ICON.path(T.icon)) odd.add('no drawing: ' + T.icon);
+        }
+        if (!['', 'ok', 'wait', 'bad'].includes(T.tone)) odd.add('tone: ' + T.tone);
+        for (const f of [...(T.bars || []), T.part === null ? 0 : T.part]) if (!(f >= 0)) odd.add('a bar of ' + f);
+        /* (fuel, weapons and a small repair: the rules' own word for where that is done) */
+        if (a.state !== 'parked' || !a.at || a.hung > 0 || S.fire || (a.down && a.down.kind === 'major')) continue;
+        const does = SIGNS.serves(S, a, DECK.nodes[a.at]);
+        if (does === null) continue;
+        asked++;
+        if (does !== SIM.served(a)) odd.add(`${a.at}: ${does}`);
+      }
+    }
+  }
+  expect([...odd]).toEqual([]);
+  expect(asked).toBeGreaterThan(100);
+  for (const icon of ['fix', 'up', 'cat', 'tug', 'check', 'arm']) expect([...seen]).toContain(icon);
+});

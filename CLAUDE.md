@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → scenario → handler → save → icons → board → ui → glb → sea → tow → lamps → rain → deck3d → lessons → menu → main`
+`core → geom → types → deck → route → sim → scenario → handler → save → icons → signs → board → ui → glb → sea → tow → lamps → rain → deck3d → lessons → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -96,6 +96,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the colour of the words |
+| `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; which view is shown (`G.three`, key V, the button `#view`, `?view=3d`, `?gl=webgl2`) and the loading screen while the 3D deck is made (`#loading`); a click is the same in both views (`act` on what `BOARD.pick` or `DECK3D.pick` says), the hangar's button in 3D (`#below`); `G.part` — how much of the rules' next step has gone by; `window.__t` for the tests (`__t.view(on)` → a promise, `__t.at3(x, y)` — a point of the deck on the page in 3D) |
@@ -123,7 +124,7 @@ The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=21` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=22` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -431,6 +432,19 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
 
+## Signs on the deck (8.3, built 2026-12-28)
+- **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
+  tone, a time, how far the work is, or its fuel and weapons as bars —, drawn by `BOARD.drawAircraft` as a small
+  plate and by `js/deck3d.js` as a label. A new state is added there, and its drawing to `js/icons.js` (a test asks
+  for every one through four days).
+- **Where an aircraft is served** (`SIGNS.serves(S, a, place)`): with one chosen that wants fuel, weapons or a repair,
+  the places where it gets them are filled, the others only outlined — the colour still says whether it can go.
+  A hung weapon fills the deck's edge, a major fault the elevators.
+- **Labels in 3D do not lie on each other** (`tag` asks, `settle` places): by rank — what is chosen, pointed at or
+  about to collide, a fire, what is wrong, what waits, the rest —; one that finds its place taken goes up over it,
+  a line down to its aircraft, or is left out after four steps. Nothing is written under a panel; the chosen and
+  the burning one are moved beside it. `rank` 0 and 1 are always written.
+
 ## The models made in Blender (built 2026-12-27 on the second PC; wait for the user)
 The user compared the F/A-18E written as formulas with the same aircraft made in Blender, chose Blender, said to
 finish it and go on to the other models (7.3), looked at those and asked for changes, twice (both lists are in
@@ -695,9 +709,8 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   where the helicopter comes down.
 - **Words over the scene** (`#tags`: a layer of the page over the canvas, `tag`): every aircraft's number in
   its role's colour and — near by (under 260 m), or when it is chosen, pointed at or in trouble — what it is
-  doing or lacks (`word`: the board's own words — READY, HOLD, WAITS, BLOCKED, HELD, NO TRACTOR, DOWN, HUNG
-  WEAPON, the time to the ramp — and two bars for fuel and weapons); places' names; "would meet N in 0:09";
-  the seconds to a collision. **`word` says again what `BOARD.drawAircraft` says**: change both together.
+  doing or lacks, as a sign (`SIGNS.of`, the same as the board's: "Signs on the deck" above); places' names; whom
+  a way would meet and when; the time to a collision.
 - **The camera** (`C`: az, el, d, the point looked at): drag turns, the right button or Shift+drag moves the
   point over the deck, the wheel comes nearer (8 m … 1.4 km). The near plane moves out with the eye, as in
   the showroom. A night shift has a dark sky, a moon for the sun and a dark sea (`mood`, `SEA.dusk`) and
@@ -908,7 +921,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
      that come back as small icons in a column at the side** (the user, 2026-12-28: in 3D they are out of sight and
      cannot be managed there — today only by their lines in the Recovery list); the bridge as an arrow, a yes or
      no and the sea room, numbers on pointing.
-   - 8.3 **Plain on the deck**: icons over the aircraft in place of words, where one can be served seen when a
+   - 8.3 **Plain on the deck** — built 2026-12-28 ("Signs on the deck" above), pushed: icons over the aircraft in place of words, where one can be served seen when a
      place is chosen, labels that neither show through panels nor lie on each other; a test that no text is cut
      at 1280, 1600 and 1920 px with everything going wrong at once.
    - 8.4 **Every word of the interface read over**, once all of it is done (the user: "trouble", "shift no.",

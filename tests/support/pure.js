@@ -4,7 +4,21 @@ const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
 const root = path.resolve(__dirname, '..', '..', 'js'),
-  FILES = ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario', 'handler', 'tow', 'rain', 'save'],
+  FILES = [
+    'core',
+    'geom',
+    'types',
+    'deck',
+    'route',
+    'sim',
+    'scenario',
+    'handler',
+    'tow',
+    'rain',
+    'save',
+    'icons',
+    'signs',
+  ],
   NAMES = [
     'DEG',
     'wrap',
@@ -20,6 +34,8 @@ const root = path.resolve(__dirname, '..', '..', 'js'),
     'TOW',
     'RAIN',
     'SAVE',
+    'ICON',
+    'SIGNS',
   ];
 
 /* load({ fast: true }): in Node's own context, with its own Math and Date — several times faster (in a bare context

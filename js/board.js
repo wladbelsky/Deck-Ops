@@ -80,6 +80,23 @@ const BOARD = (() => {
     g.fillText(text, x, y);
   }
 
+  /* a small round plate with a sign on it, r px */
+  const signs = {};
+  function plate(x, y, r, icon, color) {
+    g.beginPath();
+    g.arc(x, y, r, 0, TAU);
+    g.fillStyle = '#121a20';
+    g.fill();
+    g.save();
+    g.translate(x, y);
+    g.scale(r / 13.5, r / 13.5);
+    g.lineWidth = 2.4;
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = color;
+    g.stroke(signs[icon] || (signs[icon] = new Path2D(ICON.path(icon))));
+    g.restore();
+  }
+
   const shapes = {};
   /* an aircraft's outline at a pose, as the current path */
   function shape(type, x, y, h, spread, scale) {
@@ -300,7 +317,8 @@ const BOARD = (() => {
   }
 
   function drawPlaces(S, V) {
-    const taken = {};
+    const taken = {},
+      one = V.sel === null || V.sel === undefined ? null : S.ac[V.sel];
     for (const a of S.ac) if (a.at) taken[a.at] = 1;
     for (const P of DECK.places) {
       if (P.kind === 'trap') continue;
@@ -310,8 +328,10 @@ const BOARD = (() => {
       if (P.kind === 'lift' && S.lift[P.id].phase !== 'idle' && !r) continue;
       shape('fa18e', P.x, P.y, P.h, 0);
       if (r) {
-        const c = r.ok ? COL.ok : r.wait ? COL.wait : COL.bad;
-        g.globalAlpha = hot ? 0.45 : r.ok ? 0.16 : 0.07;
+        /* (filled: what it wants — fuel, weapons, repair — is done there; an outline alone: it is not) */
+        const c = r.ok ? COL.ok : r.wait ? COL.wait : COL.bad,
+          does = one ? SIGNS.serves(S, one, P) : null;
+        g.globalAlpha = hot ? 0.45 : does === false ? 0 : (does ? 1.9 : 1) * (r.ok ? 0.16 : 0.07);
         g.fillStyle = c;
         g.fill();
         g.globalAlpha = hot ? 1 : r.ok ? 0.8 : 0.45;
@@ -499,50 +519,24 @@ const BOARD = (() => {
         cy = sy(at.y) + size * 1.05,
         w = k * 8,
         small = size * 0.75;
-      /* an order that waits says so on a catapult too: one that is to leave it does not launch */
-      const cat = (a.state === 'hookup' || a.state === 'ready') && !a.order;
-      if (a.helo) label(clockText(Math.ceil(S.helo.until - S.t)), cx, cy, small, COL.ink, 'center', true);
-      else if (a.burn) {
-        /* (its sign says it) */
-      } else if (a.state === 'trapped' && a.dead)
-        label('TYRE ' + clockText(Math.ceil(a.until - S.t)), cx, cy, small, COL.bad, 'center', true);
-      else if (cat && a.dead) label('ENGINE FAULT', cx, cy, small, COL.bad, 'center', true);
-      else if (a.hung > 0 && !air) {
-        /* a weapon that did not release: red until the red shirts have made it safe */
-        label('HUNG WEAPON', cx, cy, small, COL.bad, 'center', true);
-        if (a.hung < 1) bar(cx, cy + small, w, 1 - a.hung, COL.arm);
-      } else if (cat && a.state === 'hookup') bar(cx, cy, w, 1 - ((a.until - S.t) * work) / SIM.K.HOOKUP, COL.text);
-      else if (cat) label(a.why ? 'HOLD' : 'READY', cx, cy, small, COL.ink, 'center', true);
-      else if (air) {
-        label(clockText(Math.ceil(at.left)), cx, sy(at.y) - k * 9, size, foul || a.emerg ? COL.bad : COL.text);
-        if (a.emerg) label('EMERGENCY FUEL', cx, sy(at.y) + k * 9, small, COL.bad, 'center', true);
-      } else if (SIM.fetching(S, a) > 1)
-        label('TRACTOR ' + clockText(Math.ceil(SIM.fetching(S, a))), cx, cy, small, COL.ink, 'center', true);
-      else if (a.down) label('DOWN', cx, cy, small, COL.bad, 'center', true);
-      else if (a.order && a.state !== 'moving' && a.state !== 'hangar')
-        label(
-          a.order.hold
-            ? 'HELD'
-            : a.order.why === 'occupied'
-              ? 'WAITS'
-              : a.order.why === 'tractor'
-                ? 'NO TRACTOR'
-                : 'BLOCKED',
-          cx,
-          cy,
-          small,
-          COL.ink,
-          'center',
-          true
-        );
-      else if (a.state === 'parked' && !a.at) label('STOPPED', cx, cy, small, COL.ink, 'center', true);
-      else if ((a.event || a.spare) && (a.state === 'parked' || a.state === 'hangar') && !SIM.fit(a)) {
-        /* what it still lacks to fly: fuel above, weapons below */
-        bar(cx, cy - 3, w, (a.fuel - 2) / (SIM.K.FULL - 2), COL.fuel);
-        bar(cx, cy + 3, w, a.arm, COL.arm);
-        /* nobody fuels or arms below */
-        if (a.state === 'hangar' && !a.down && !a.order && !a.call)
-          label('BRING UP', cx, cy + 6 + small, small, COL.wait, 'center', true);
+      /* its sign, as the 3D deck shows it too (js/signs.js) */
+      const T = SIGNS.of(S, a);
+      if (a.burn) {
+        /* (the fire has a plate of its own) */
+      } else if (air) {
+        label(T.time, cx, sy(at.y) - k * 9, size, foul || a.emerg ? COL.bad : COL.text);
+        if (T.icon) plate(cx - size * 1.9, sy(at.y) - k * 9, size * 0.62, T.icon, COL.bad);
+      } else if (T.bars) {
+        bar(cx, cy - 3, w, T.bars[0], COL.fuel);
+        bar(cx, cy + 3, w, T.bars[1], COL.arm);
+      } else if (T.icon || !T.pilot) {
+        const c = { ok: COL.ok, wait: COL.wait, bad: COL.bad }[T.tone] || COL.text,
+          py = cy + small * 0.35;
+        plate(T.time ? cx - small * 1.1 : cx, py, small * 0.78, T.icon || 'pilot', c);
+        if (T.time) {
+          label(T.time, cx + small * 0.95, py, small, COL.ink, 'center', true);
+        }
+        if (T.part !== null) bar(cx, py + small * 1.15, w, T.part, c);
       }
       /* the teams that work on it, in the colours of their shirts */
       const ts = teams[a.id];
