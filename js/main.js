@@ -97,6 +97,7 @@ const GAME = (() => {
     alarms = hits = 0;
     G.paused = true;
     G.why = null;
+    G.skip = false;
     G.sel = G.hover = null;
     G.group = [];
     G.tab = 0;
@@ -137,6 +138,7 @@ const GAME = (() => {
         return a ? { id: a.id, no: a.modex } : null;
       };
     G.paused = true;
+    G.skip = false;
     G.why = S.log
       .filter(l => l.tone === 'bad')
       .slice(-n)
@@ -292,6 +294,22 @@ const GAME = (() => {
   function step(sec) {
     const n = Math.round(sec / SIM.DT);
     for (let i = 0; i < n && !G.S.over; i++) tick();
+  }
+  /* Nothing is left to launch or to land (`SIM.quiet`): the shift is played on as fast as it goes, until something comes up
+     or it is over; where nothing can come up any more it ends at once. ms: of work at a time (all of it with no limit) */
+  function skip(ms) {
+    const S = G.S,
+      t0 = performance.now();
+    while (G.skip && (ms === undefined || performance.now() - t0 < ms)) {
+      const now = SIM.quiet(S);
+      if (now === 'end') SIM.end(S);
+      if (now !== 'wait') {
+        G.skip = false;
+        break;
+      }
+      for (let i = 0; i < 10 && !S.over && S.alarm === alarms && S.score.crunches === crunches; i++) tick();
+      if (S.over || S.alarm > alarms || S.score.crunches > crunches) G.skip = false;
+    }
   }
   /* the handler's own day, for the end card: `ms` of work at a time (all of it with no limit) */
   function par(ms) {
@@ -685,6 +703,20 @@ const GAME = (() => {
       TOUR.news = [];
       TOUR.dress(HOME.commission(TOUR.ship(), draft));
     },
+    /* the 3D scene in the ship's colors; who leads each squadron is asked of the aircraft there are now */
+    clothe(H) {
+      const C = SAVE.tour(),
+        wing = C && C.state !== 'won' && C.state !== 'lost' ? C.wing : H.wing;
+      return DECK3D.dress({ ...H, leads: HOME.leads(H, wing) });
+    },
+    lead(type, modex) {
+      const H = TOUR.home();
+      if (HOME.setLead(H, type, modex)) TOUR.dress(H);
+    },
+    all(type, on) {
+      const H = TOUR.home();
+      if (HOME.wearAll(H, type, on)) TOUR.dress(H);
+    },
     /* the ship is painted and named: at once in the 3D scene, too */
     dye(type, part, id) {
       const H = TOUR.home();
@@ -697,7 +729,7 @@ const GAME = (() => {
     },
     dress(H) {
       SAVE.ship(H);
-      DECK3D.dress(H);
+      TOUR.clothe(H);
     },
     /* what there is to say in port; what is bought there */
     news: [],
@@ -977,6 +1009,11 @@ const GAME = (() => {
       if (a && G.sel !== a.id) choose(a.id);
       if (at && G.three && DECK3D.ready) DECK3D.look(at.x, at.y);
     });
+    document.getElementById('skip').addEventListener('click', () => {
+      G.skip = true;
+      G.paused = false;
+      if (NOLOOP) skip();
+    });
     document.getElementById('why').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -1102,7 +1139,7 @@ const GAME = (() => {
     shift(Number(query.get('seed')) || 1);
     wire();
     apply();
-    DECK3D.dress(TOUR.home());
+    TOUR.clothe(TOUR.home());
     openMenu(NOLOOP ? 'new' : 'main');
     APP.changed = () => {
       MENU.told();
@@ -1124,7 +1161,10 @@ const GAME = (() => {
       due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!G.paused && !G.card && !G.S.over) {
+      if (G.skip && !G.card) {
+        skip(12);
+        owed = 0;
+      } else if (!G.paused && !G.card && !G.S.over) {
         owed += dt * G.speed;
         while (owed >= SIM.DT) {
           tick();

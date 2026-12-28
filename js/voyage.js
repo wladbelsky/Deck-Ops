@@ -104,6 +104,64 @@ const VOYAGE = (() => {
     );
   };
 
+  /* what opens a thing, and how far it is */
+  const locked = (H, k) => {
+    const d = HOME.DEEDS[k];
+    return `Unlocks when you: ${d.name[0].toLowerCase() + d.name.slice(1)}${d.of ? ` (${Math.min(d.far(H), d.of)} of ${d.of})` : ''}`;
+  };
+  /* the special liveries of a squadron: which one, on whom */
+  function pictures(H, what, peek) {
+    const L = H.look.sq[what],
+      wing = H.wing.filter(w => w.type === what).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex),
+      no = HOME.leads(H, H.wing)[what],
+      heli = what === 'mh60s',
+      list = Object.entries(HOME.colors('special')).filter(([, c]) => !(heli && c.wing)),
+      now = HOME.colors('special')[L.special],
+      /* (one that is not open yet was asked about) */
+      shut = peek && !HOME.open(H, 'special', peek, what) ? HOME.colors('special')[peek] : null,
+      low = t => t[0].toLowerCase() + t.slice(1),
+      star = w => '★'.repeat(CAMPAIGN.stars(w.sorties));
+    return (
+      '<h2>Colors</h2>' +
+      `<div class="tabs"><button data-part="ship">Ship</button>` +
+      Object.keys(HOME.SQUADRONS)
+        .map(t => `<button data-part="${t}" class="${t === what ? 'on' : ''}">${TYPES[t].name}</button>`)
+        .join('') +
+      '</div>' +
+      `<h3 class="bar">Special livery<button class="learn" data-fancy="false">Squadron colors</button></h3>` +
+      (shut
+        ? `<p class="aim what"><b>${shut.name}</b>: ${low(shut.says)}. ${locked(H, shut.deed)}</p>`
+        : L.special === 'none'
+          ? `<p class="aim what">Worn by one aircraft, or by the whole squadron. Achievements unlock them</p>`
+          : `<p class="aim what"><b>${now.name}</b>: ${low(now.says)}</p>`) +
+      '<div class="liveries">' +
+      list
+        .map(([id, c]) => {
+          const can = HOME.open(H, 'special', id, what);
+          return (
+            `<button ${can ? `data-dye="special" data-color="${id}"` : `data-peek="${id}"`} class="${L.special === id ? 'on' : ''}${can ? '' : ' shut'}${peek === id ? ' peek' : ''}" title="${c.says || 'Squadron colors'}${can ? '' : '. ' + locked(H, c.deed)}">` +
+            (id === 'none' ? '<i></i>' : `<img src="${SPECIAL.url(id, what, PAINT.FIN[what])}" alt="">`) +
+            `<b>${can ? '' : ICON('lock')}${c.name}</b></button>`
+          );
+        })
+        .join('') +
+      '</div>' +
+      (L.special === 'none'
+        ? ''
+        : `<div class="dye"><label>Worn by</label><div class="tabs who"><button data-all="false" class="${L.all ? '' : 'on'}">Lead aircraft</button><button data-all="true" class="${L.all ? 'on' : ''}">Whole squadron</button></div></div>` +
+          (L.all || !wing.length
+            ? ''
+            : `<div class="dye"><label>Lead</label><div class="tabs who"><button data-lead="0" class="${L.lead ? '' : 'on'}" title="The aircraft that has flown the most">Most sorties</button>` +
+              wing
+                .slice(0, 12)
+                .map(
+                  w =>
+                    `<button data-lead="${w.modex}" class="${L.lead === w.modex ? 'on' : w.modex === no ? 'is' : ''}" title="${w.sorties} sorties">${w.modex}${star(w) ? ` <u>${star(w)}</u>` : ''}</button>`
+                )
+                .join('') +
+              '</div></div>'))
+    );
+  }
   return {
     SIGN,
     skull: () => ICON('skull'),
@@ -157,7 +215,8 @@ const VOYAGE = (() => {
       );
     },
     /* the paint shop: `what` — 'ship', or a type; behind the page it is seen in 3D as it is painted */
-    looks(H, what) {
+    looks(H, what, fancy, peek) {
+      if (fancy && what !== 'ship') return pictures(H, what, peek);
       const ship = what === 'ship',
         Q = HOME.SQUADRONS[what],
         L = ship ? H.look : H.look.sq[what],
@@ -173,7 +232,7 @@ const VOYAGE = (() => {
                         ? ''
                         : '#7d868c'
                     : '#' + c.hex.toString(16).padStart(6, '0');
-              return `<button data-dye="${part}" data-color="${id}" class="${L[part] === id ? 'on' : ''}${hex ? '' : ' none'}"${can ? '' : ' disabled'} style="--c:${hex || 'transparent'}" title="${c.name}${can ? '' : '. Unlocks when you: ' + HOME.DEEDS[c.deed].name.toLowerCase()}">${can ? '' : ICON('lock')}</button>`;
+              return `<button data-dye="${part}" data-color="${id}" class="${L[part] === id ? 'on' : ''}${hex ? '' : ' none'}"${can ? '' : ' disabled'} style="--c:${hex || 'transparent'}" title="${c.name}${can ? '' : '. ' + locked(H, c.deed)}">${can ? '' : ICON('lock')}</button>`;
             })
             .join('')}</div></div>`,
         /* camouflage: a small picture of each in the two colors there are */
@@ -187,7 +246,7 @@ const VOYAGE = (() => {
             .map(([id, c]) => {
               const can = HOME.open(H, part, id, what),
                 b = c.only ? '#' + c.only.toString(16) : tone(second);
-              return `<button data-dye="${part}" data-color="${id}" class="camo${L[part] === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${c.name}${can ? '' : '. Unlocks when you: ' + HOME.DEEDS[c.deed].name.toLowerCase()}"><img src="${CAMO.url(id, tone(first), b)}" alt="${c.name}">${can ? '' : ICON('lock')}</button>`;
+              return `<button data-dye="${part}" data-color="${id}" class="camo${L[part] === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${c.name}${can ? '' : '. ' + locked(H, c.deed)}"><img src="${CAMO.url(id, tone(first), b)}" alt="${c.name}">${can ? '' : ICON('lock')}</button>`;
             })
             .join('')}</div></div>` +
           (L[part] === 'none' || HOME.colors(part)[L[part]].only ? '' : row('Second color', second)),
@@ -218,8 +277,8 @@ const VOYAGE = (() => {
             '</div></div>'
           );
         },
-        text = (label, key, value, most) =>
-          `<div class="dye"><label for="w-${key}">${label}</label><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false"></div>`,
+        text = (label, key, value, most, more) =>
+          `<div class="dye"><label for="w-${key}">${label}</label><div class="line"><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false">${more || ''}</div></div>`,
         done = Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length;
       return (
         '<h2>Colors</h2>' +
@@ -236,7 +295,13 @@ const VOYAGE = (() => {
             row('Island', 'island') +
             camo('pattern', 'hull', 'shade') +
             row('Deck lines', 'lines')
-          : text('Squadron', 'name', L.name, Q.most) +
+          : text(
+              'Squadron',
+              'name',
+              L.name,
+              Q.most,
+              '<button class="learn" data-fancy="true">Special livery</button>'
+            ) +
             row('Paint', 'paint') +
             camo('camo', 'paint', 'second') +
             row('Tail', 'tail') +
@@ -246,7 +311,8 @@ const VOYAGE = (() => {
           ? `<h3>Achievements<small>${done} of ${Object.keys(HOME.DEEDS).length}, they unlock colors</small></h3><ul class="deeds">` +
             Object.entries(HOME.DEEDS)
               .map(
-                ([k, d]) => `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}</li>`
+                ([k, d]) =>
+                  `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}${!H.deeds[k] && d.of ? ` <small>${Math.min(d.far(H), d.of)} of ${d.of}</small>` : ''}</li>`
               )
               .join('') +
             '</ul>'

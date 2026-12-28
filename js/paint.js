@@ -319,12 +319,13 @@ const PAINT = (() => {
     slate.tex.needsUpdate = true;
     return slate.tex;
   }
-  function coded(type, g, ink) {
-    let q = codes[type];
+  function coded(type, g, ink, special) {
+    const key = special ? type + '!' : type;
+    let q = codes[key];
     if (!q) {
       const { texture, uniform } = THREE.TSL,
         [s, y, h] = FIN[type].code,
-        geo = plate(type, g, [s, y, h], h * 1.5, 6, 3);
+        geo = codes[type] ? codes[type].geo : plate(type, g, [s, y, h], h * 1.5, 6, 3);
       if (!geo) return;
       const m = new THREE.MeshStandardNodeMaterial({
         transparent: true,
@@ -337,7 +338,7 @@ const PAINT = (() => {
       const color = uniform(new THREE.Color());
       m.colorNode = color;
       m.opacityNode = texture(slate.tex).a.mul(0.94);
-      q = codes[type] = { geo, m, color };
+      q = codes[key] = { geo, m, color };
     }
     q.color.value.setHex(ink);
   }
@@ -427,6 +428,69 @@ const PAINT = (() => {
     return m ? read(m.userData.own.image) : null;
   }
 
+  /* The special livery (js/special.js) of a type: a picture and materials of its own, over those the type shares. It is worn
+     by the squadron's lead, or by all of it; low graphics have it half as large */
+  const fancy = {};
+  function special(type, g, base, q) {
+    const id = q.special && q.special !== 'none' ? q.special : '',
+      small = PREFS.now.quality === 'low',
+      f = fancy[type] || (fancy[type] = { key: '', id: '', tex: null, mats: new Map() }),
+      key = id && id + small;
+    if (f.key === key) return false;
+    f.key = key;
+    f.id = id;
+    for (const m of f.mats.values()) m.dispose();
+    f.mats.clear();
+    if (f.tex) f.tex.dispose();
+    f.tex = null;
+    if (!id) return true;
+    const F = FIN[type],
+      B = SPECIAL.BASE[id];
+    let cv = tinted(base, B.tone, GRAY.paint);
+    if (B.over)
+      over(
+        cv,
+        tinted(base, B.over.tone, GRAY.paint),
+        CAMO.mask(B.over.pattern, cv.width, cv.height, views(F, cv.width, cv.height))
+      );
+    const x = cv.getContext('2d', { willReadFrequently: true });
+    SPECIAL.draw(id, x, F, SPECIAL.BODY[type]);
+    /* (the letters: light on dark, dark on light) */
+    const [s, y, h] = F.code,
+      at = (s, y) => [s * F.k[0], F.row + (F.top - y) * F.k[1]],
+      p = mean(x, at(s - h * 0.7, y + h / 2), at(s + h * 0.7, y - h / 2));
+    coded(type, g, lum(p[0], p[1], p[2]) < 0.42 ? 0xd6dadd : 0x23272b, true);
+    if (small) {
+      const half = document.createElement('canvas');
+      half.width = cv.width / 2;
+      half.height = cv.height / 2;
+      half.getContext('2d').drawImage(cv, 0, 0, half.width, half.height);
+      cv = half;
+    }
+    f.tex = textured(cv);
+    const side = SPECIAL.SIDE[id];
+    if (side !== undefined) GLB.across(g);
+    for (const m of g.materials.paint || []) {
+      if (!m.userData.coat) continue;
+      const c = GLB.recoat(m, f.tex, side);
+      RAIN.soak([c]);
+      f.mats.set(m, c);
+    }
+    return true;
+  }
+  /* an aircraft in its squadron's paint or in the special one */
+  function clad(p, H) {
+    const q = H.look.sq[p.type],
+      f = fancy[p.type],
+      on = !!(q && f && f.id && (q.all || p.lead));
+    p.g.root.traverse(o => {
+      if (!o.isMesh) return;
+      const m = o.material.userData.of || o.material;
+      if (!m.userData.coat) return;
+      o.material = (on && f.mats.get(m)) || m;
+    });
+    return on;
+  }
   let runs = 0;
   async function wear(T, planes, H) {
     const L = H.look,
@@ -438,10 +502,14 @@ const PAINT = (() => {
         key = [q.paint, q.camo, q.camo === 'none' ? '' : q.second, q.tail, q.tail === 'none' ? '' : q.stripe].join('|');
       if (!g) continue;
       crest(type, g, q);
-      if (done[type] === key) continue;
-      done[type] = key;
       const base = pixels[type] || (pixels[type] = bare(type, own(g, 'paint')));
       if (!base) continue;
+      if (special(type, g, base, q)) {
+        await new Promise(r => setTimeout(r, 0));
+        if (run !== runs) return;
+      }
+      if (done[type] === key) continue;
+      done[type] = key;
       const { cv, ink } = livery(type, base, q);
       put(g, textured(cv), 'paint', type);
       coded(type, g, ink);
@@ -495,15 +563,15 @@ const PAINT = (() => {
     if (q) GLB.write(p.g, 'squadron', q.name);
     GLB.write(p.g, 'ship', H.name);
     const put = (key, geo, m) => {
-      if (p[key]) return;
+      if (p[key]) return void (p[key].material = m);
       p[key] = new THREE.Mesh(geo, m);
       p[key].receiveShadow = true;
       p.g.root.add(p[key]);
     };
-    const c = codes[p.type],
+    const c = codes[clad(p, H) ? p.type + '!' : p.type],
       e = crests[p.type];
     if (c) put('code', c.geo, c.m);
     if (e) put('crest', e.geo, worn(e, p.stars || 0));
   }
-  return { wear, name };
+  return { wear, name, views, FIN };
 })();

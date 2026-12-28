@@ -750,8 +750,15 @@ const DECK3D = (() => {
 
   /* the player's ship as she is to look (js/home.js, js/paint.js): kept until there is something to paint */
   let coat = null;
+  /* who leads its squadron: the one with the lead's number; where nobody has it (a single shift), the first of its type */
+  function lead(a) {
+    const no = coat && coat.leads && coat.leads[a.type],
+      all = state ? state.ac.filter(o => o.type === a.type && !o.helo && o.state !== 'lost') : [];
+    return all.some(o => o.modex === no) ? a.modex === no : !!all[0] && all[0].id === a.id && !state.bare;
+  }
   function dress(H) {
     coat = H;
+    for (const [id, p] of planes) if (state && state.ac[id]) p.lead = lead(state.ac[id]);
     return ready ? PAINT.wear(T, planes, H) : Promise.resolve();
   }
 
@@ -777,6 +784,7 @@ const DECK3D = (() => {
     if (a.modex !== undefined) GLB.number(p.g, p.heli ? a.modex % 100 : a.modex);
     p.type = a.type;
     p.stars = a.stars;
+    p.lead = lead(a);
     if (coat) PAINT.name(p, coat);
     planes.set(a.id, p);
     return p;
@@ -1784,7 +1792,7 @@ const DECK3D = (() => {
     const c = canvas.getBoundingClientRect();
     shut = [];
     for (const el of document.querySelectorAll(
-      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #why, #alarm, #hand, #dock button, .phone .panel'
+      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #why, #skip, #alarm, #hand, #dock button, .phone .panel'
     )) {
       const r = el.getBoundingClientRect();
       if (r.width) shut.push([r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top]);

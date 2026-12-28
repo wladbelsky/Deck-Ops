@@ -88,6 +88,9 @@ const CAMPAIGN = (() => {
   const PRICE = { fa18e: 60, fa18f: 75, mh60s: 50, ea18g: 100, e2d: 140, f35c: 220 };
   const pay = (C, S) => Math.max(0, Math.round((S.score.points / 100) * (1 + 0.1 * C.hard)));
   const bonus = C => (C.state === 'won' ? 50 + 25 * C.hard : 0);
+  /* intercepts and SEAD missions that went well, sorties flown at night, landings in a row with no wave-off (now, the most),
+     shifts with every point made, attacks beaten off without a hit */
+  const TALLY = { intercept: 0, sead: 0, night: 0, row: 0, best: 0, full: 0, saved: 0 };
   /* H: the player's ship (js/home.js) as she sails; without her: a new one */
   function begin(op, seed, hard, H) {
     const o = { rs: ((seed | 0) * 4099 + hard * 7 + 3) | 0 },
@@ -136,6 +139,8 @@ const CAMPAIGN = (() => {
       funds: own.funds || 0,
       earned: 0,
       merits: {},
+      /* what is counted for the achievements (js/home.js) */
+      tally: { ...TALLY, row: (own.tally && own.tally.row) || 0 },
       up: { ...own.up },
       escorts: own.escorts || 0,
       perma: !!own.perma,
@@ -155,6 +160,7 @@ const CAMPAIGN = (() => {
     sc.skill = { ...C.skill };
     sc.help = { ...C.help };
     sc.up = { ...C.up };
+    sc.row = C.tally ? C.tally.row : 0;
     sc.escorts = C.escorts || 0;
     if (C.up && C.up.hangar) sc.bays = SIM.K.BAYS + 2 * C.up.hangar;
     if (C.skill.tug > 1) sc.tugs = SIM.K.TUGS + 1;
@@ -406,6 +412,13 @@ const CAMPAIGN = (() => {
     for (const m of M)
       if (m.result === 'success')
         for (const t of new Set(m.gone.map(q => S.ac[q[0]].type))) C.merits[t] = (C.merits[t] || 0) + 1;
+    const N = (C.tally = { ...TALLY, ...C.tally });
+    for (const m of M) if (m.result === 'success' && (m.kind === 'intercept' || m.kind === 'sead')) N[m.kind]++;
+    if (S.wx && S.wx.night) N.night += c.onTime + c.late;
+    N.row = S.row.now;
+    N.best = Math.max(N.best, S.row.best);
+    if (c.max > 0 && c.points >= c.max) N.full++;
+    if (S.raided && !c.hits) N.saved++;
     /* … and each aircraft: a mission it was launched for is a sortie, however it went */
     const had = C.wing.map(w => stars(w.sorties));
     for (const m of M)
@@ -488,9 +501,14 @@ const CAMPAIGN = (() => {
     if (now.hull <= 0 || now.trust <= 0) {
       C.state = 'lost';
       C.cause = now.hull <= 0 ? 'hull' : 'trust';
-    } else if (C.at >= C.shifts.length) C.state = 'transit';
+    } else if (C.at >= C.shifts.length) C.state = full(C) ? 'transit' : 'won';
     return C.last;
   }
+  /* Does a deployment end with the whole wing coming aboard? Only when there are enough of them to be a puzzle, and not every
+     time then (the user: with a small wing it was rather dull) */
+  const FULL = { of: 25, chance: 0.6 };
+  const full = C =>
+    C.wing.filter(w => !w.lost).length >= FULL.of && chance({ rs: (C.seed * 6421 + 77) | 0 }) < FULL.chance;
   /* between two shifts: the hangar mends some, and now and then a new aircraft is sent for a lost one */
   function between(C, harm) {
     const o = { rs: (C.shifts[C.at].seed * 577 + 41) | 0 },
@@ -575,6 +593,7 @@ const CAMPAIGN = (() => {
     return true;
   }
   return {
+    TALLY,
     LENGTH,
     CREWS,
     HELP,

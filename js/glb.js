@@ -129,6 +129,11 @@ const GLB = (() => {
       if (livery) {
         made.userData.livery = livery;
         made.userData.own = o.map;
+        made.userData.coat = {
+          wear: texture(g, m.occlusionTexture.index, false),
+          uv: m.occlusionTexture.texCoord || 0,
+          k: m.extras.wear,
+        };
       }
     }
     return (g.mat[key] = made);
@@ -313,6 +318,49 @@ const GLB = (() => {
         return tex;
       });
   }
+  /* A material like `m` (one whose paint is in layers) with a livery of its own, for one aircraft among others of its type.
+     `side`: a color (hex) for the starboard side alone, where the livery is half seen through — both sides share the
+     picture; the geometry then wants `across` (GLB.across) */
+  function recoat(m, tex, side) {
+    const T = THREE.TSL,
+      W = m.userData.coat,
+      keep = m.userData;
+    /* (what is kept there holds pictures: a clone would write them out as text) */
+    m.userData = {};
+    const c = m.clone();
+    m.userData = keep;
+    const livery = T.texture(tex);
+    let paint = livery.rgb;
+    if (side !== undefined) {
+      const hue = new THREE.Color(side),
+        there = livery.a
+          .oneMinus()
+          .mul(2)
+          .clamp(0, 1)
+          .mul(T.step(0, T.varying(T.attribute('across', 'float'))));
+      paint = T.mix(paint, T.vec3(hue.r, hue.g, hue.b), there);
+    }
+    c.map = tex;
+    c.colorNode = T.vec4(paint.mul(T.texture(W.wear, T.uv(W.uv)).r.mul(W.k)), 1);
+    c.roughnessNode = c.normalNode = null;
+    c.userData = { livery, of: m };
+    return c;
+  }
+  /* how far to starboard every point of the painted parts is, in the model as it was read: once for all that share it */
+  function across(g) {
+    const v = new THREE.Vector3(),
+      back = new THREE.Matrix4();
+    g.root.updateMatrixWorld(true);
+    back.copy(g.root.matrixWorld).invert();
+    g.root.traverse(o => {
+      if (!o.isMesh || !o.material.userData.coat || o.geometry.attributes.across) return;
+      const P = o.geometry.attributes.position,
+        out = new Float32Array(P.count);
+      for (let i = 0; i < P.count; i++)
+        out[i] = v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(back).z;
+      o.geometry.setAttribute('across', new THREE.BufferAttribute(out, 1));
+    });
+  }
   function skin(g, livery, name) {
     const mats = (g.materials[name || 'paint'] || []).filter(m => m.userData.livery);
     const put = tex => {
@@ -366,5 +414,18 @@ const GLB = (() => {
     return out;
   }
 
-  return { load, read, parse, write, number, hang, arm, tint, skin, copy };
+  return {
+    recoat,
+    across,
+    load,
+    read,
+    parse,
+    write,
+    number,
+    hang,
+    arm,
+    tint,
+    skin,
+    copy,
+  };
 })();

@@ -77,13 +77,22 @@ const HANDLER = (() => {
     }
   }
 
+  /* the way home with the crews' initiative on: only the bridge does its job — into the wind while somebody is to land —, as
+     putting the deck in order is what that shift is about (the user: the ship did not turn by itself there) */
+  function homeward(S, only) {
+    const sh = S.ship,
+      want = S.ac.some(a => a.state === 'inbound' || a.state === 'final');
+    if (!sh || !only.bridge) return;
+    if (want === sh.fox) sh.mine = false;
+    else if (!sh.mine) SIM.steer(S, want);
+  }
   /* `only`: { [job]: true } — the crews' own initiative (`help`): just these jobs are done, and not with an aircraft the
      player has sent somewhere — but once it is parked and ready, the catapult crews take it all the same —, nor with one
      that is selected (`keep`: its id), nor against the player's own word to the bridge. The jobs: 'strike' (below, or off the landing area, with whoever flies no more),
      'park' (who has landed and flies again goes where it is served), 'bring' (up from the hangar), 'launch' (to the
      catapults), 'bridge' (into the wind and off it) */
   function think(S, log, only, keep) {
-    if (S.transit) return only ? undefined : pack(S, log);
+    if (S.transit) return only ? homeward(S, only) : pack(S, log);
     let job = 'launch';
     const cycle = S.events.length > 1,
       promised = new Set();

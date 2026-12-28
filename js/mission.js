@@ -744,6 +744,7 @@ const MISSION = (() => {
       return;
     }
     shots.sort((a, b) => a.t - b.t);
+    S.raided = true;
     S.raid = { t: t0, side, x: 90 + 160 * roll(S), shots, told: false, i: 0 };
     M.raids = (M.raids || 0) + 1;
   }

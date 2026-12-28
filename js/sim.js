@@ -234,6 +234,8 @@ const SIM = (() => {
       /* what the ship has been improved by, step by step (js/home.js); the ships that sail with her */
       up: sc.up ? { ...sc.up } : null,
       escorts: sc.escorts || 0,
+      /* landings since the last one that was waved off, and the most there were (js/home.js counts them for an achievement) */
+      row: { now: sc.row || 0, best: sc.row || 0 },
       /* which of them there are to be seen (js/mission.js, `fleet`): in a single shift two that only sail along */
       fleet: { n: sc.escorts === undefined ? 2 : sc.escorts, hits: [] },
       special: sc.special || null,
@@ -1296,6 +1298,7 @@ const SIM = (() => {
     }
     if (!wod(S).ok) {
       S.score.waveoffs++;
+      S.row.now = 0;
       recOf(S, a).waveoffs++;
       say(S, `${a.modex} waved off: no wind over the deck`, 'bad');
       around(S, a);
@@ -1304,6 +1307,7 @@ const SIM = (() => {
     const by = fouling(S, a);
     if (by.length) {
       S.score.waveoffs++;
+      S.row.now = 0;
       recOf(S, a).waveoffs++;
       say(S, `${a.modex} waved off: landing area blocked by ${by.map(o => o.modex).join(', ')}`, 'bad');
       around(S, a);
@@ -1592,6 +1596,8 @@ const SIM = (() => {
           /* (whatever was asked of it before it flew is done with) */
           a.mine = false;
           S.score.traps++;
+          S.row.now++;
+          S.row.best = Math.max(S.row.best, S.row.now);
           recOf(S, a).traps++;
           say(S, `${a.modex} landed`, 'ok');
           /* back from the launch it was listed for: now it is listed for its next one, if it has one */
@@ -1682,6 +1688,23 @@ const SIM = (() => {
     out.push({ name: 'Two elevators free', ok: clear >= 2 });
     out.push({ name: 'Nothing moving', ok: still });
     return out;
+  }
+  /* Is there nothing left to launch or to land? '' — there is; 'wait' — not now, but the shift is not over yet: something
+     may still come up; 'end' — nothing will. (The user had the deck in order and the shift did not end: it waited for a call
+     that nobody knew of.) */
+  function quiet(S) {
+    if (S.over || S.open || S.fire || S.mob > S.t || S.raid || S.helo) return '';
+    for (const a of S.ac) {
+      if (a.state === 'lost' || a.state === 'diverted') continue;
+      if (AIR[a.state] || away(S, a) || ['stroke', 'spool', 'settle'].includes(a.state) || a.at === 'T') return '';
+      const ev = a.event && !flown(a) && S.events[a.event - 1];
+      if (ev && (ev.hold || S.t <= ev.end)) return '';
+    }
+    if (S.transit) return 'end';
+    if (S.missions && S.missions.list.some(m => m.state === 'flying')) return '';
+    return MISSION.pending(S) || S.troubles.some(T => !T.done && T.kind === 'helo' && T.t < S.limit - 300)
+      ? 'wait'
+      : 'end';
   }
   function finished(S) {
     if (S.t >= S.limit) return true;
@@ -2242,6 +2265,7 @@ const SIM = (() => {
   }
 
   return {
+    quiet,
     DT,
     K,
     create,

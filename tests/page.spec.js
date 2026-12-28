@@ -1192,6 +1192,8 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
       Object.assign(S.score, { points: 700, max: 1000 });
       CAMPAIGN.close(C, S);
     }
+    /* (this wing is too small for it: it would be won now) */
+    if (C.state === 'won') C.state = 'transit';
     SAVE.tour(C);
   });
   await page.click('[data-do="tour"]');
@@ -1382,6 +1384,9 @@ test('colors: the ship and the squadrons are painted and named, and wear it in 3
       tail: 'red',
       stripe: 'yellow',
       emblem: 'serpent',
+      special: 'none',
+      all: false,
+      lead: 0,
     },
   ]);
   expect(errors).toEqual([]);
@@ -1956,4 +1961,172 @@ test('what is under the mouse stays the same element while the times run at 8×'
   });
   expect(seen.first).not.toBe(seen.last);
   expect(seen).toMatchObject({ stack: true, launch: true, wind: true, act: true, same: true });
+});
+
+test('the lead aircraft wears the special livery, or its whole squadron; one wing is red on one side only', async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60 * 1000);
+  await page.goto('/index.html?noloop&gl=webgl2&seed=5&missions=1');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+  const seen = await page.evaluate(async () => {
+    MENU.close();
+    __t.G.card = null;
+    __t.render();
+    const H = HOME.create(),
+      S = __t.G.S,
+      es = S.ac.filter(a => a.type === 'fa18e' && a.at),
+      /* the pictures the F/A-18Es on deck wear, by how many wear each */
+      worn = async (special, all, lead) => {
+        const N = JSON.parse(JSON.stringify(H));
+        Object.assign(N.look.sq.fa18e, { special, all });
+        await DECK3D.dress({ ...N, leads: { fa18e: lead } });
+        __t.render();
+        const by = new Map();
+        DECK3D.scene.traverse(o => {
+          const l = o.isMesh && o.name !== 'x' && (o.material.userData || {}).of;
+          if (l)
+            by.set(
+              o.material.userData.livery.value,
+              (by.get(o.material.userData.livery.value) || new Set()).add(o.material)
+            );
+        });
+        let planes = 0;
+        for (const a of es) {
+          const at = DECK3D.at(a.id);
+          let mine = false;
+          DECK3D.scene.traverse(o => {
+            if (!o.isMesh || !(o.material.userData || {}).of) return;
+            let r = o;
+            while (r.parent && r.parent !== DECK3D.scene) r = r.parent;
+            if (Math.hypot(r.position.x - at.x, r.position.z - at.z) < 0.5) mine = true;
+          });
+          if (mine) planes++;
+        }
+        return { pictures: by.size, planes };
+      };
+    const out = { es: es.length };
+    out.none = await worn('none', false, es[1].modex);
+    out.lead = await worn('ghost', false, es[1].modex);
+    out.all = await worn('ghost', true, es[1].modex);
+    out.lone = await worn('lone', false, es[2].modex);
+    /* the red one: every point of the painted parts knows its side; half of the picture's wing is seen through */
+    let across = null,
+      cv = null;
+    DECK3D.scene.traverse(o => {
+      if (!o.isMesh || !(o.material.userData || {}).of) return;
+      cv = o.material.userData.livery.value.image;
+      const A = o.geometry.attributes.across;
+      if (!across) across = [Infinity, -Infinity];
+      for (const v of A.array) across = [Math.min(across[0], v), Math.max(across[1], v)];
+    });
+    out.across = across;
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let half = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 200) half++;
+    out.half = half / (d.length / 4);
+    out.wide = cv.width;
+    out.gone = await worn('none', false, es[1].modex);
+    return out;
+  });
+  expect(seen.es).toBeGreaterThan(2);
+  expect(seen.none).toEqual({ pictures: 0, planes: 0 });
+  expect(seen.lead).toEqual({ pictures: 1, planes: 1 });
+  expect(seen.all).toEqual({ pictures: 1, planes: seen.es });
+  expect(seen.lone).toEqual({ pictures: 1, planes: 1 });
+  expect(seen.across[0]).toBeLessThan(-6);
+  expect(seen.across[1]).toBeGreaterThan(6);
+  expect(seen.half).toBeGreaterThan(0.05);
+  expect(seen.half).toBeLessThan(0.4);
+  /* (low graphics: half as large) */
+  expect(seen.wide).toBe(1024);
+  expect(seen.gone).toEqual({ pictures: 0, planes: 0 });
+});
+
+test('the page of special liveries: what is open can be worn, what is not says how it is opened', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/index.html?noloop&view=board&seed=5');
+  await page.evaluate(() => {
+    const H = HOME.create();
+    H.deeds.veteran = true;
+    H.tally.intercept = 7;
+    H.wing[4].sorties = 36;
+    SAVE.ship(H);
+    MENU.open('main');
+    MENU.open('looks');
+  });
+  await page.click('[data-part="fa18e"]');
+  await page.click('[data-fancy="true"]');
+  await expect(page.locator('.liveries button')).toHaveCount(10);
+  await page.click('[data-peek="ribbon"]');
+  await expect(page.locator('.aim.what')).toContainText('Unlocks when you: complete 25 intercepts (7 of 25)');
+  await page.click('[data-color="blue"]');
+  await expect(page.locator('.aim.what')).toContainText('gray, with blue wings');
+  const lead = await page.evaluate(() => SAVE.ship().wing[4].modex);
+  await expect(page.locator('.who .is')).toContainText(String(lead));
+  const other = page.locator('[data-lead]').nth(3),
+    no = Number(await other.getAttribute('data-lead'));
+  await other.click();
+  expect(await page.evaluate(() => SAVE.ship().look.sq.fa18e)).toMatchObject({ special: 'blue', all: false, lead: no });
+  expect(
+    await page.evaluate(() => {
+      const s = document.querySelector('#menu .side');
+      return s.scrollHeight - s.clientHeight;
+    })
+  ).toBeLessThanOrEqual(1);
+  await page.click('[data-all="true"]');
+  await expect(page.locator('[data-lead]')).toHaveCount(0);
+  expect(await page.evaluate(() => SAVE.ship().look.sq.fa18e.all)).toBe(true);
+  /* a helicopter has fewer */
+  await page.click('[data-part="mh60s"]');
+  await expect(page.locator('.liveries button')).toHaveCount(8);
+  await page.click('[data-fancy="false"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('TERNS');
+});
+
+test('with nothing left to launch or land a button skips to what comes up, or ends the shift', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, 'noloop&view=board&seed=5&missions=1');
+  const skip = page.locator('#skip');
+  await page.evaluate(() => {
+    MENU.close();
+    __t.G.card = null;
+    __t.render();
+  });
+  await expect(skip).toBeHidden();
+  /* everybody has flown; one call is still to come */
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (const a of S.ac) {
+      if (a.state === 'inbound') a.state = 'lost';
+      a.event = 0;
+      a.plan = null;
+    }
+    S.troubles = [];
+    S.missions.calls = [{ kind: 'cas', t: 700, n: 1, for: 300, done: false }];
+    __t.render();
+  });
+  await expect(skip).toContainText('Skip ahead');
+  await skip.click();
+  await page.evaluate(() => __t.render());
+  expect(await page.evaluate(() => [Math.round(__t.G.S.t), __t.G.paused, __t.G.S.over])).toEqual([700, true, false]);
+  await expect(page.locator('#why b')).toHaveText('CAS');
+  await expect(skip).toBeHidden();
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    S.missions.calls = [];
+    for (const m of S.missions.list) m.state = 'done';
+    for (const a of S.ac) a.event = 0;
+    __t.G.why = null;
+    __t.render();
+  });
+  await expect(skip).toContainText('End shift');
+  await skip.click();
+  await page.evaluate(() => __t.render());
+  expect(await page.evaluate(() => __t.G.S.over)).toBe(true);
+  await expect(page.locator('#card')).toBeVisible();
 });

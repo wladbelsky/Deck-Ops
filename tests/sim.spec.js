@@ -3155,3 +3155,136 @@ test('an urgent flight takes one from a later launch when nobody is free, or say
   expect(recon(S)).toBe(null);
   expect(S.events.length).toBe(2);
 });
+test('special liveries: opened by achievements that are counted, worn by the lead, who may be lost', () => {
+  const { HOME, CAMPAIGN, OPERATION } = FAST,
+    H = HOME.create(),
+    all = HOME.colors('special');
+  for (const [id, c] of Object.entries(all)) {
+    expect(c.name.length).toBeGreaterThan(2);
+    if (id !== 'none') expect([id, !!HOME.DEEDS[c.deed], c.says.length > 5]).toEqual([id, true, true]);
+    expect(HOME.open(H, 'special', id, 'fa18e')).toBe(id === 'none');
+  }
+  for (const k in HOME.DEEDS) expect([k, HOME.done(H, k)]).toEqual([k, false]);
+  H.tally.intercept = 24;
+  expect(HOME.done(H, 'aces')).toBe(false);
+  H.tally.intercept = 25;
+  expect(HOME.done(H, 'aces')).toBe(true);
+  H.deeds.aces = H.deeds.perma = true;
+  expect(HOME.dye(H, 'fa18e', 'special', 'ribbon')).toBe(true);
+  /* (a helicopter has no wing to be red) */
+  expect([HOME.open(H, 'special', 'lone', 'mh60s'), HOME.open(H, 'special', 'lone', 'e2d')]).toEqual([false, true]);
+  /* the lead: who has flown most, or the player's own; when it is gone, the next one */
+  const mine = H.wing.filter(w => w.type === 'fa18e');
+  mine[3].sorties = 9;
+  mine[5].sorties = 4;
+  expect(HOME.leads(H, H.wing).fa18e).toBe(mine[3].modex);
+  expect(HOME.setLead(H, 'fa18e', mine[1].modex)).toBe(true);
+  expect(HOME.setLead(H, 'fa18e', 999)).toBe(false);
+  expect(HOME.leads(H, H.wing).fa18e).toBe(mine[1].modex);
+  mine[1].lost = true;
+  expect(HOME.leads(H, H.wing).fa18e).toBe(mine[3].modex);
+  expect(HOME.leads(H, H.wing).f35c).toBeUndefined();
+  expect(HOME.wearAll(H, 'fa18e', true) && H.look.sq.fa18e.all).toBe(true);
+  /* a ship from before all this */
+  const old = JSON.parse(JSON.stringify(HOME.create()));
+  delete old.tally;
+  for (const t in old.look.sq) for (const k of ['special', 'all', 'lead']) delete old.look.sq[t][k];
+  HOME.mend(old);
+  expect([old.tally, old.look.sq.e2d.special]).toEqual([{ ...CAMPAIGN.TALLY }, 'none']);
+  /* a deployment brings what was counted in it */
+  const C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 1, 1, H);
+  Object.assign(C.tally, { intercept: 3, night: 7, row: 12, best: 31 });
+  HOME.take(H, C);
+  expect(H.tally).toMatchObject({ intercept: 28, night: 7, row: 12, best: 31 });
+  expect(CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 2, 1, H).tally).toMatchObject({
+    intercept: 0,
+    row: 12,
+    best: 0,
+  });
+});
+test('landings in a row are counted from shift to shift, and a wave-off begins them anew', () => {
+  const { CAMPAIGN, OPERATION, HOME, SIM: R, HANDLER } = FAST,
+    C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 5, 1, HOME.create());
+  C.tally.row = 20;
+  const S = R.create(CAMPAIGN.shift(C));
+  expect(S.row).toEqual({ now: 20, best: 20 });
+  let row = 20,
+    best = 20,
+    was = { traps: 0, waveoffs: 0 };
+  for (let i = 0; !S.over && i < 60000; i++) {
+    if (i % 5 === 0) HANDLER.play(S);
+    R.tick(S);
+    if (S.score.waveoffs > was.waveoffs) row = 0;
+    row += S.score.traps - was.traps;
+    best = Math.max(best, row);
+    was = { traps: S.score.traps, waveoffs: S.score.waveoffs };
+  }
+  expect(S.score.traps).toBeGreaterThan(5);
+  expect(S.row).toEqual({ now: row, best });
+  CAMPAIGN.close(C, S);
+  expect([C.tally.row, C.tally.best]).toEqual([row, best]);
+});
+test('on the way home the bridge turns into the wind by itself, and nothing else is done for the player', () => {
+  const { CAMPAIGN, OPERATION, HOME, SIM: R, HANDLER } = FAST,
+    C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 5, 1, HOME.create());
+  C.state = 'transit';
+  const go = help => {
+    C.help = help;
+    const S = R.create(CAMPAIGN.shift(C));
+    for (let i = 0; i < 1500; i++) {
+      if (i % 5 === 0) HANDLER.help(S);
+      R.tick(S);
+    }
+    return S;
+  };
+  const S = go({ bridge: true, park: true });
+  expect([S.ship.fox, R.wod(S).ok]).toEqual([true, true]);
+  expect(S.ac.some(a => a.order || a.move)).toBe(false);
+  expect(go({ park: true }).ship.fox).toBe(false);
+  /* the player's word comes first */
+  S.ship.mine = true;
+  R.steer(S, false);
+  S.ship.mine = true;
+  HANDLER.help(S);
+  expect(S.ship.fox).toBe(false);
+});
+test('a deployment ends with the way home only when the wing is large, and not always then', () => {
+  const { CAMPAIGN, OPERATION, HOME, SIM: R } = FAST,
+    ends = more => {
+      const seen = {};
+      for (let seed = 1; seed < 25; seed++) {
+        const H = HOME.create();
+        for (let i = 0; i < more; i++) H.wing.push({ type: 'fa18e', modex: 350 + i, shifts: 0, sorties: 0 });
+        const C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), seed, 1, H);
+        C.at = C.shifts.length - 1;
+        const S = R.create(CAMPAIGN.shift(C));
+        Object.assign(S.score, { points: 900, max: 1000 });
+        for (const m of S.missions.list) Object.assign(m, { state: 'done', result: 'success' });
+        CAMPAIGN.close(C, S);
+        seen[C.state] = (seen[C.state] || 0) + 1;
+      }
+      return seen;
+    };
+  expect(ends(0)).toEqual({ won: 24 });
+  const large = ends(8);
+  expect(large.won).toBeGreaterThan(4);
+  expect(large.transit).toBeGreaterThan(8);
+});
+test('nothing left to launch or land: the shift may be skipped to what comes next, or ended', () => {
+  const more = { events: [{ open: 5, close: 100, end: 150, back: null }], open: false, limit: 3000 };
+  let S = calls([{ at: 'K2', event: 1 }, { at: 'S98' }], { ...more, calls: [{ kind: 'cas', t: 900, n: 1, for: 300 }] });
+  expect(SIM.quiet(S)).toBe('');
+  run(S, 151);
+  expect([S.over, SIM.quiet(S)]).toEqual([false, 'wait']);
+  run(S, 750);
+  expect([S.t > 900, SIM.quiet(S)]).toEqual([true, '']);
+  /* nothing comes up any more: it ends by itself; one with an order that waits for ever is ended by hand */
+  S = calls([{ at: 'K2', event: 1 }, { at: 'S98' }, { at: 'S200' }], more);
+  S.ac[1].order = { to: 'S200', n: 1, why: 'occupied' };
+  run(S, 160);
+  expect([S.over, SIM.quiet(S)]).toEqual([false, 'end']);
+  /* one that is still to land is waited for */
+  S = calls([{ at: 'S98' }, { eta: 400, fuel: 5, group: 'recover' }], more);
+  run(S, 160);
+  expect(SIM.quiet(S)).toBe('');
+});

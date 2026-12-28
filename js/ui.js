@@ -1009,6 +1009,13 @@ const UI = (() => {
         b.classList.toggle('on', !G.paused && Number(b.dataset.speed) === G.speed);
       $('paused').hidden = !G.paused || !!G.why || !!G.card || S.over;
       why(G);
+      const still = !G.card && !G.why && !S.over ? SIM.quiet(S) : '';
+      $('skip').hidden = !still;
+      if (still)
+        set(
+          $('skip'),
+          `<span>No launches or landings left</span><b>${ICON('go')}${G.skip ? 'Skipping' : still === 'end' ? 'End shift' : 'Skip ahead'}</b>`
+        );
       const w = S.warn[0];
       $('alarm').hidden = !w || !!G.card || S.over;
       if (w) set($('alarm'), `COLLISION IN ${Math.ceil(w.in)} s: ${S.ac[w.a].modex} and ${S.ac[w.b].modex}`);

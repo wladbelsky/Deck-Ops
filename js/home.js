@@ -32,6 +32,18 @@ const HOME = (() => {
       hard: { name: 'Win on Hard', ok: H => H.log.some(l => l.state === 'won' && l.hard > 1) },
       hardest: { name: 'Win on Hardest', ok: H => H.log.some(l => l.state === 'won' && l.hard > 2) },
       veteran: { name: 'Fly an aircraft to five stars', ok: H => H.wing.some(w => CAMPAIGN.stars(w.sorties) > 4) },
+      aces: { name: 'Complete 25 intercepts', of: 25, far: H => H.tally.intercept },
+      smooth: { name: 'Land 50 aircraft in a row without a wave-off', of: 50, far: H => H.tally.best },
+      trio: {
+        name: 'Fly three aircraft to five stars',
+        of: 3,
+        far: H => H.wing.filter(w => CAMPAIGN.stars(w.sorties) > 4).length,
+      },
+      old: { name: 'Fly 100 sorties with one aircraft', of: 100, far: H => Math.max(0, ...H.wing.map(w => w.sorties)) },
+      proud: {
+        name: 'Win on Hard without losing an aircraft',
+        ok: H => H.log.some(l => l.state === 'won' && l.hard > 1 && l.lost === 0),
+      },
       perma: { name: 'Win with permadeath on', ok: H => H.log.some(l => l.state === 'won' && l.perma) },
     },
     /* colors: of an aircraft's whole paint, of its fins and their stripes, of the ship. `hex` null: as it was made;
@@ -62,6 +74,19 @@ const HOME = (() => {
         tiger: { name: 'Tiger', deed: 'veteran' },
         winter: { name: 'Winter', only: 0xc9ced1, deed: 'three' },
         dazzle: { name: 'Dazzle', deed: 'hardest' },
+      },
+      /* special liveries (js/special.js): worn by one aircraft of a squadron, or by all; `wing`: nothing for a helicopter */
+      special: {
+        none: { name: 'None' },
+        lone: { name: 'Lone Wing', deed: 'perma', says: 'Gray, with one red wing', wing: true },
+        blue: { name: 'Blue Wings', deed: 'veteran', says: 'Gray, with blue wings', wing: true },
+        ribbon: { name: 'Ribbon', deed: 'aces', says: 'Light gray, with a blue ribbon' },
+        yellow: { name: 'Yellow Tips', deed: 'trio', says: 'Camouflage, with a yellow nose and tips' },
+        ghost: { name: 'Night Ghost', deed: 'hardest', says: 'Black, lined with red' },
+        claws: { name: 'Three Claws', deed: 'proud', says: 'Dark gray, three strokes on each fin' },
+        king: { name: 'Old King', deed: 'old', says: 'Dark, with orange tips' },
+        airshow: { name: 'Airshow', deed: 'smooth', says: 'Deep blue and yellow' },
+        stars: { name: 'Star Show', deed: 'three', says: 'White, with red and blue wedges' },
       },
       /* … and the ship's */
       pattern: {
@@ -158,11 +183,17 @@ const HOME = (() => {
         tail: 'none',
         stripe: 'yellow',
         emblem: FIRST[t],
+        special: 'none',
+        all: false,
+        lead: 0,
       };
     return { hull: 'gray', island: 'gray', pattern: 'none', shade: 'dark', lines: 'yellow', sq };
   };
   /* which list a part takes its colors from */
+  /* an achievement: done, or how far it is (`far` of `of`) */
+  const done = (H, k) => (DEEDS[k].ok ? DEEDS[k].ok(H) : DEEDS[k].far(H) >= DEEDS[k].of);
   const LIST = {
+    special: 'special',
     paint: 'paint',
     camo: 'camo',
     second: 'paint',
@@ -178,13 +209,14 @@ const HOME = (() => {
   const open = (H, part, id, type) => {
     if (part === 'emblem') return !!EMBLEMS[id] && !!type && (H.merits[type] || 0) >= need(type, id);
     const c = colors(part)[id];
+    if (c && c.wing && type === 'mh60s') return false;
     return !!c && (!c.deed || !!H.deeds[c.deed]);
   };
   /* what has been done opens what it opens: → the names of the new ones */
   function deeds(H) {
     const out = [];
     for (const k in DEEDS)
-      if (!H.deeds[k] && DEEDS[k].ok(H)) {
+      if (!H.deeds[k] && done(H, k)) {
         H.deeds[k] = true;
         out.push(DEEDS[k].name);
       }
@@ -197,6 +229,27 @@ const HOME = (() => {
     if (!L || L[part] === undefined) return false;
     L[part] = id;
     return true;
+  }
+  /* the special livery: on all of the squadron, or on its lead alone; who leads: a side number, 0: whoever has flown most */
+  function wearAll(H, type, all) {
+    if (!H.look.sq[type]) return false;
+    H.look.sq[type].all = !!all;
+    return true;
+  }
+  function setLead(H, type, modex) {
+    if (!H.look.sq[type] || (modex && !H.wing.some(w => w.type === type && w.modex === modex))) return false;
+    H.look.sq[type].lead = modex || 0;
+    return true;
+  }
+  /* → { [type]: the side number of its lead }, out of the aircraft there are now */
+  function leads(H, wing) {
+    const out = {};
+    for (const t in SQUADRONS) {
+      const all = wing.filter(w => w.type === t && !w.lost).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex),
+        w = all.find(w => w.modex === H.look.sq[t].lead) || all[0];
+      if (w) out[t] = w.modex;
+    }
+    return out;
   }
   /* only what can be written on them: capitals, figures, a dash, a point */
   const clean = (text, most) =>
@@ -246,6 +299,7 @@ const HOME = (() => {
       log: [],
       deeds: {},
       merits: {},
+      tally: { ...CAMPAIGN.TALLY },
       code: '',
       look: looks(),
     };
@@ -290,8 +344,8 @@ const HOME = (() => {
   function commission(was, { name, number, perma }) {
     const H = create();
     if (was) {
-      const { deeds, merits, look } = JSON.parse(JSON.stringify(was));
-      Object.assign(H, { deeds, merits, look });
+      const { deeds, merits, look, tally } = JSON.parse(JSON.stringify(was));
+      Object.assign(H, { deeds, merits, look, tally: { ...CAMPAIGN.TALLY, ...tally } });
       H.fleet = was.sunk || !was.log.length ? was.fleet : [record(was, 'retired'), ...was.fleet];
     }
     rename(H, '', name);
@@ -364,6 +418,11 @@ const HOME = (() => {
             text: `${H.look.sq[t].name}: new emblem unlocked, ${EMBLEMS[id].name.toLowerCase()}`,
           });
     }
+    if (C.tally) {
+      for (const k in CAMPAIGN.TALLY) if (k !== 'row' && k !== 'best') H.tally[k] += C.tally[k];
+      H.tally.row = C.tally.row;
+      H.tally.best = Math.max(H.tally.best, C.tally.best);
+    }
     for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colors unlocked` });
     return news;
   }
@@ -373,13 +432,14 @@ const HOME = (() => {
     if (H && H.funds === undefined) Object.assign(H, { funds: 150, up: {}, escorts: 2 });
     if (H) for (const w of H.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
     if (H && !H.fleet) Object.assign(H, { perma: false, sunk: false, fleet: [] });
+    if (H) H.tally = { ...CAMPAIGN.TALLY, ...H.tally };
     if (H && H.look) {
       if (!H.merits) Object.assign(H, { merits: {}, code: '' });
       /* (a color or an emblem there is no more: the first one) */
       const fresh = looks();
       for (const k of ['hull', 'island', 'pattern', 'shade', 'lines']) if (!colors(k)[H.look[k]]) H.look[k] = fresh[k];
       for (const t in H.look.sq)
-        for (const k of ['paint', 'camo', 'second', 'tail', 'stripe', 'emblem'])
+        for (const k of ['paint', 'camo', 'second', 'tail', 'stripe', 'emblem', 'special'])
           if (!colors(k)[H.look.sq[t][k]]) H.look.sq[t][k] = fresh.sq[t][k];
     }
     if (H && !H.look) Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(), name: clean(H.name, 10) });
@@ -429,6 +489,10 @@ const HOME = (() => {
     return true;
   }
   return {
+    done,
+    wearAll,
+    setLead,
+    leads,
     DEEDS,
     SQUADRONS,
     colors,

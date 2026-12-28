@@ -272,42 +272,51 @@ const REEL = (() => {
       .filter(q => q[1])
       .map(([at, w]) => ({ modex: w.modex, type: w.type, at, event: 0, stars: CAMPAIGN.stars(w.sorties) }));
   }
-  function studio(what, H) {
+  function studio(what, H, fancy) {
     if (!what) {
       if (still) phase = 'seek';
       still = null;
       return;
     }
-    if (still && still.what === what && (what !== 'port' || still.of === moor(H))) return;
-    /* (of a squadron, the aircraft that has flown most) */
+    /* (of a squadron: its lead where its special livery is looked at, else the one of the others that has flown most) */
     const T = TYPES[what],
-      top = T && H && HOME.best(H, what),
-      s = SIM.create({
-        seed: 1,
-        open: true,
-        events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
-        aircraft:
-          what === 'port'
-            ? parked(H)
-            : T
-              ? [
-                  {
-                    modex: top
-                      ? top.modex
-                      : { fa18e: 200, fa18f: 100, ea18g: 500, f35c: 700, e2d: 600, mh60s: 620 }[what],
-                    stars: top ? CAMPAIGN.stars(top.sorties) : 0,
-                    type: what,
-                    at: 'K1',
-                  },
-                ]
-              : [],
-        limit: 1e9,
-      });
+      no = T && H ? HOME.leads(H, H.wing)[what] : 0,
+      all =
+        T && H ? H.wing.filter(w => w.type === what).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex) : [],
+      top = all.find(w => (fancy ? w.modex === no : w.modex !== no)),
+      who = what + (T ? (top ? top.modex : fancy) : '');
+    if (still && still.who === who && (what !== 'port' || still.of === moor(H))) return;
+    const s = SIM.create({
+      seed: 1,
+      open: true,
+      events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
+      aircraft:
+        what === 'port'
+          ? parked(H)
+          : T
+            ? [
+                {
+                  /* (nobody but the lead: another number, so that it is not taken for it) */
+                  modex: top
+                    ? top.modex
+                    : (no && !fancy ? 1 : 0) +
+                      { fa18e: 200, fa18f: 100, ea18g: 500, f35c: 700, e2d: 600, mh60s: 620 }[what],
+                  stars: top ? CAMPAIGN.stars(top.sorties) : 0,
+                  type: what,
+                  at: 'K1',
+                },
+              ]
+            : [],
+      limit: 1e9,
+    });
     s.wx = { night: false, sea: 0, squalls: [] };
+    /* (one that stands for the squadron, not for its lead) */
+    s.bare = !!T && !fancy;
     if (what === 'port') s.fleet.n = 0;
     else for (const a of s.ac) a.spread = 1;
     still = {
       what,
+      who,
       S: s,
       d: T ? (what === 'e2d' ? 46 : 34) : 470,
       el: T ? 13 : 15,
@@ -444,6 +453,10 @@ const MENU = (() => {
     level = 1,
     /* what is being painted: 'ship', or a type */
     part = 'ship',
+    /* … and of a squadron: its own colors, or the special livery */
+    fancy = false,
+    /* a livery that is not open yet, asked about */
+    peek = '',
     /* a new ship while it is being made: { name, number, perma } */
     draft = null,
     /* the page that is seen */
@@ -551,7 +564,7 @@ const MENU = (() => {
       '<p>At 0% condition the ship sinks for good, with its aircraft, funds and upgrades. Free repairs end. This cannot be turned off again.</p>' +
       item('hardened', 'Turn it on', '', '') +
       item('back', 'Leave it off', '', 'first'),
-    looks: () => VOYAGE.looks(api.tour.home(), part) + back,
+    looks: () => VOYAGE.looks(api.tour.home(), part, fancy, peek) + back,
     offer() {
       return (
         '<h2>New deployment</h2>' +
@@ -732,7 +745,7 @@ const MENU = (() => {
     room();
     /* the pages of a ship in port have the port behind them (a telephone's cover it: it is not read there) */
     const home = ['port', 'commission', 'harden'].includes(page) || (['offer', 'crews'].includes(page) && !api.G.C);
-    REEL.studio(page === 'looks' ? part : home && !TOUCH.phone ? 'port' : null, api.tour.home());
+    REEL.studio(page === 'looks' ? part : home && !TOUCH.phone ? 'port' : null, api.tour.home(), fancy);
     sign();
   }
   /* what the camera says stands beside the slanted panel, or not at all */
@@ -841,9 +854,17 @@ const MENU = (() => {
     else if (d.learn) api.tour.learn(d.learn);
     else if (d.assign) api.tour.assign(d.assign);
     else if (d.port) api.tour.port(d.port, d.id);
-    else if (d.part) part = d.part;
-    else if (d.dye) api.tour.dye(part === 'ship' ? '' : part, d.dye, d.color);
-    else if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
+    else if (d.peek) peek = d.peek;
+    else if (d.part) {
+      part = d.part;
+      peek = '';
+    } else if (d.fancy) fancy = d.fancy === 'true';
+    else if (d.lead) api.tour.lead(part, Number(d.lead));
+    else if (d.all) api.tour.all(part, d.all === 'true');
+    else if (d.dye) {
+      peek = '';
+      api.tour.dye(part === 'ship' ? '' : part, d.dye, d.color);
+    } else if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
     else if (d.events) api.deal({ events: Number(d.events) });
     else if (d.hard) api.deal({ hard: Number(d.hard) });
     else if (d.sky) api.deal({ sky: d.sky });
