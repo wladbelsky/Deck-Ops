@@ -1,0 +1,537 @@
+"""The F-4B Phantom II, the fleet's fighter of the 1960s: two seats one behind the other, two engines side by
+side under a tail that runs on over their nozzles, outer wings that lean up and a tailplane that leans down.
+
+17.75 m long, 11.71 m across the wings (8.4 folded), 4.96 m to the fin's tip; the middle of its length at
+x = 0, the wheels on y = 0. Stations run aft of the nose. Runs after fa18e_cockpit.py, for the glass, the
+seats and whoever sits in them.
+
+Parts: `wingL`/`wingR` are the outer panels, which fold up, each with `slat2` on it; `slatL/R`, `flapL/R`,
+`ailL/R` on the inner wing (which is the body's: it meets the body 1.35 m out, at stations 6.97 to 12.72);
+`stabL/R` turn whole, `rud` on the fin; `canopy` and `canopy2` open, `pilot` and `rio` sit under them;
+`noseGear`, `gearL/R` (they fold inward), `hook`; `pylons` come off; `names` the side number, the squadron and
+the ship. Hard points: `center`, `cheekL/R` and `wellL/R` (the four wells under the body, a missile half sunk
+in each), `inL/R` at the inner pylons' feet with `rail1L/R` and `rail2L/R` at their sides, `outL/R`."""
+
+COLL = "f4b"
+L = 17.75
+STAGES = ["body", "wings", "tail", "cockpit", "gear", "stores", "bits", "finish", "marks", "paint"]
+# our own: no real unit's and no real ship's
+SQUADRON, NUMBER, SHIP = "SKUAS", "204", "HALVARD"
+# half the span, where the outer panel begins, where the wing leaves the body, where the flap ends and the aileron begins
+SPAN, FOLD, ROOT, MID = 5.855, 4.2, 1.35, 2.9
+# the wing's plane, the outer panels' lean up, the tailplane's lean down, how far the outer panel's edge stands forward
+Y_W, DI, AN, TOOTH = 1.43, 12.0, 23.0, 0.22
+# where the intakes' faces stand, where the engines end
+INTAKE, END = 5.15, 14.4
+POSES = {
+    "parked": {"wing": 85},
+    "spread": {},
+    "launch": {"flap": 30, "slat": 22, "slat2": 22, "stab": -14},
+    "landing": {"flap": 55, "ail": 16, "slat": 28, "slat2": 28, "stab": -8, "hook": 40},
+    "flight": {"gear": 88, "noseGear": -96},
+    "open": {"wing": 85, "canopy": 38, "canopy2": 38},
+    "rest": {},
+}
+GHOSTS = ("canopy", "canopy2", "names")
+SHOW = ("pilot", "rio", "canopy", "canopy2", "pylons")
+LOADOUTS = {
+    "fighter": {"cheek": "sparrow", "well": "sparrow", "rail1": "winder", "rail2": "winder", "center": "tank600"},
+    "strike": {"cheek": "sparrow", "in": "bombs3", "out": "bombs3", "center": "tank600"},
+    "ferry": {"cheek": "sparrow", "out": "tank370", "center": "tank600"},
+    "clean": {},
+}
+# its stores are the 1960s' own (ordnance60.py)
+EXTRA = {"armory": "ordnance60"}
+# how far a rail stands off its pylon's middle
+RAIL = 0.19
+
+# ---- the body's sections: a core from the nose to the tail's end, and from the intakes aft a trunk on each
+#      side that becomes an engine
+F_wl = C([[0, 1.77], [1, 1.9], [2.5, 2.03], [5, 2.1], [9, 2.1], [12, 2.15], [14.4, 2.25]])
+F_top = C([[0, 1.8], [0.3, 2.0], [1.0, 2.26], [2.0, 2.5], [2.75, 2.64], [4.0, 2.72], [5.6, 2.76], [6.9, 2.98], [9, 2.95], [12, 2.84], [14.4, 2.74], [16.5, 2.67], [17.72, 2.6]])
+F_bot = C([[0, 1.74], [0.3, 1.6], [1.0, 1.45], [2.0, 1.34], [3.0, 1.27], [4.5, 1.22], [6, 1.2], [10, 1.18], [12.5, 1.2], [13.5, 1.27], [14.4, 1.34]])
+F_hw = C([[0, 0.03], [0.3, 0.2], [1.0, 0.38], [2.0, 0.5], [3.0, 0.58], [4.5, 0.66], [5.5, 0.72], [7, 0.8], [10, 0.8], [12.5, 0.66], [14.4, 0.5], [16, 0.36], [17.72, 0.1]])
+F_nd = C([[0, 2.0], [2, 2.1], [5, 2.8], [12, 2.8], [14.4, 2.2]])
+T_cz = C([[5.15, 1.04], [7, 1.04], [9, 0.98], [11, 0.8], [12.5, 0.66], [14.4, 0.6]])
+T_a = C([[5.15, 0.34], [7, 0.36], [9, 0.4], [11, 0.48], [14.4, 0.5]])
+T_cy = C([[5.15, 2.04], [7, 2.0], [9, 1.92], [11, 1.8], [14.4, 1.74]])
+T_bu = C([[5.15, 0.58], [9, 0.6], [11, 0.56], [14.4, 0.5]])
+T_bd = C([[5.15, 0.6], [7, 0.66], [9, 0.68], [11, 0.58], [14.4, 0.5]])
+T_n = C([[5.15, 4.0], [9, 3.4], [12, 2.4], [14.4, 2.1]])
+# the tail over the nozzles: its middle and its underside
+B_cy = C([[14.2, 2.5], [17.72, 2.5]])
+B_bot = C([[14.2, 2.18], [16, 2.28], [17.72, 2.4]])
+NU = 2.2
+
+
+def f_prims(s, trunks=True):
+    wl = float(F_wl(s))
+    pr = [(wl, 0.0, float(F_hw(s)), float(F_top(s)) - wl, wl - float(F_bot(s)), NU, float(F_nd(s)))]
+    if trunks:
+        pr.append((float(T_cy(s)), float(T_cz(s)), float(T_a(s)), float(T_bu(s)), float(T_bd(s)), float(T_n(s)), float(T_n(s))))
+    return pr
+
+
+def b_prims(s):
+    cy = float(B_cy(s))
+    return [(cy, 0.0, float(F_hw(s)), float(F_top(s)) - cy, cy - float(B_bot(s)), NU, 2.4)]
+
+
+def body_hw(s):
+    return max(float(F_hw(s)), float(T_cz(s) + T_a(s)) if INTAKE <= s <= END else 0.0)
+
+
+# ---- the glass: two canopies one behind the other, on the body's shoulders
+# behind the second seat the glass ends, and its line runs on as a ridge down the back, lower and narrower
+# all the way to the fin (the user found a short fairing abrupt, as on the F/A-18F)
+CAN_hw = C([[2.75, 0.08], [3.2, 0.36], [3.6, 0.43], [4.5, 0.46], [5.5, 0.46], [6.2, 0.44], [7.2, 0.38], [8.5, 0.3], [10.4, 0.18]])
+CAN_h = C([[2.75, 0.02], [3.2, 0.38], [3.6, 0.64], [4.1, 0.78], [4.6, 0.8], [5.4, 0.75], [6.1, 0.66], [6.9, 0.42], [7.8, 0.28], [9.0, 0.15], [10.4, 0.02]])
+WS, C1, C2, FAIR = (2.76, 3.55), (3.57, 4.78), (5.0, 6.1), 10.4
+# where the two sit (the stations of their backs), and how far that is from where the seat's maker puts one
+SEATS = (4.05, 5.42)
+SEAT0 = 5.85
+
+
+def CAN_sill(s):
+    """The height at which the body is as wide as the glass: the glass stands on it."""
+    wl, a = float(F_wl(s)), float(F_hw(s))
+    k = min(0.98, float(CAN_hw(s)) / a)
+    return wl + (float(F_top(s)) - wl) * (1 - k**NU) ** (1 / NU) - 0.015
+
+
+# ---- the wing: the inner part flat, the outer panels leaning up, their leading edge a step forward
+def wing_le(z):
+    return 5.3 + 1.235 * z
+
+
+def wing_c(z):
+    return 7.05 - 5.65 * z / SPAN
+
+
+def wing_te(z):
+    return wing_le(z) + wing_c(z)
+
+
+def wst(z):
+    return dict(le=(X(wing_le(z)), Y_W, z), chord=wing_c(z), t=0.064 - 0.03 * z / SPAN, up=UP)
+
+
+def ost(z):
+    """A section of the outer panel."""
+    d = z - FOLD
+    return dict(le=(X(wing_le(z) - TOOTH), Y_W + d * math.tan(DI * DEG), z), chord=wing_c(z) + TOOTH, t=0.04, up=(0, math.cos(DI * DEG), -math.sin(DI * DEG)))
+
+
+def under(z, s):
+    """The height of the wing's lower skin at z, station s."""
+    st = wst(z)
+    return onchord(st, (s - wing_le(z)) / st["chord"], -1)[1]
+
+
+def tst(k):
+    """The tailplane's section, k from its root (0) to its tip (1): it leans down."""
+    d = 2.72 * k
+    c, sn = math.cos(AN * DEG), math.sin(AN * DEG)
+    return dict(le=(X(14.55 + 2.2 * k), 2.56 - d * sn, 0.4 + d * c), chord=2.45 - 1.75 * k, t=0.04, up=(0, c, sn))
+
+
+FIN_Y, FIN_H = 2.8, 2.16
+
+
+def fle(y):
+    """The station of the fin's leading edge at a height."""
+    return 11.9 + (y - FIN_Y) * 3.85 / FIN_H
+
+
+def fte(y):
+    return fle(y) + 5.0 - (y - FIN_Y) * 3.5 / FIN_H
+
+
+def fst(h):
+    return dict(le=(X(fle(FIN_Y + h)), FIN_Y + h, 0), chord=fte(FIN_Y + h) - fle(FIN_Y + h), t=0.036, up=(0, 0, 1))
+
+
+# the pylons under the inner wing: (the hard point's kind, meters out, the stations it runs between, how deep,
+# the hard point's station)
+PYLONS = (("in", 2.07, 8.35, 10.9, 0.4, 9.55), ("out", 3.36, 9.75, 11.6, 0.3, 10.6))
+# the missiles' wells under the body: (kind, station, meters out)
+WELLS = (("cheek", 7.55, 0.62), ("well", 11.3, 0.66))
+
+# ---------------------------------------------------------------- the body
+FRONT = [0.03, 0.1, 0.25, 0.5, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.3, 3.8, 4.3, 4.8, 5.2]
+AFT = [5.15, 5.3, 5.7, 6.2, 6.8, 7.4, 8.1, 8.8, 9.5, 10.2, 10.9, 11.6, 12.3, 12.9, 13.4, 13.9, 14.4]
+BOOM = [14.2, 14.7, 15.3, 15.9, 16.5, 17.0, 17.4, 17.65, 17.72]
+
+
+def build_body():
+    clear()
+    P = mat("paint", 0xA4A8A0, 0.5, vcol=True)
+    mat("dark", 0x101214, 0.8)
+    mat("steel", 0xB9BCBD, 0.3, metal=1.0)
+    mat("gear", 0xE2E2DC, 0.35)
+    mat("trim", 0x15171A, 0.6)
+    m = Mesh()
+    m.use(P)
+    wl = lambda s: float(F_wl(s))
+    # the nose is one skin, the body with its trunks another — where they meet is the intakes' face — and the
+    # tail over the nozzles a third
+    m.loft(hull(FRONT, lambda s: f_prims(s, False), wl, 14, 12))
+    m.loft(hull(AFT, f_prims, wl, 26, 18))
+    m.loft(hull(BOOM, b_prims, lambda s: float(B_cy(s)), 10, 8))
+    # the plates that stand off the body ahead of the intakes, and the intakes' mouths behind them
+    for sgn in (1, -1):
+        z = float(T_cz(INTAKE) - T_a(INTAKE)) + 0.03
+        m.use(P)
+        m.plate([(X(s), y, z * sgn) for s, y in ((4.72, 2.02), (5.0, 2.52), (5.5, 2.56), (5.5, 1.46), (5.0, 1.5))][::sgn], (0, 0, 0.018 * sgn))
+        m.use(mat("dark"))
+        y0, y1, z1 = float(T_cy(INTAKE) - T_bd(INTAKE)) + 0.07, float(T_cy(INTAKE) + T_bu(INTAKE)) - 0.07, float(T_cz(INTAKE) + T_a(INTAKE)) - 0.05
+        m.plate([(X(INTAKE - 0.012), y, zz * sgn) for y, zz in ((y0, z + 0.05), (y0, z1), (y1, z1), (y1, z + 0.05))][::sgn], (-0.01, 0, 0))
+    # the nozzles, side by side under the tail
+    for sgn in (1, -1):
+        c = (X(END - 0.15), float(T_cy(END)), sgn * float(T_cz(END)))
+        m.use(mat("nozzle", 0x4A4743, 0.45, metal=0.8))
+        m.spin(c, (-1, 0, 0), [(0, 0.5), (0.4, 0.49), (0.85, 0.41), (0.83, 0.37), (0.25, 0.43)], 16, capA=False, capB=False)
+        m.use(mat("dark"))
+        m.spin((c[0] - 0.25, c[1], c[2]), (-1, 0, 0), [(0, 0.44), (0.01, 0.44)], 12)
+    m.obj("body")
+
+
+# ---------------------------------------------------------------- the wings
+def build_wings():
+    clear(["body.wing", "wing", "slat", "flap", "ail"])
+    P = mat("paint")
+    for sgn, side in SIDES:
+        A, M0, M1, B = wst(0.9), wst(MID - 0.012), wst(MID + 0.012), wst(FOLD - 0.012)
+        F0 = wst(ROOT + 0.1)
+        Co, D = ost(FOLD + 0.012), ost(SPAN)
+        sided("body.wing" + side, sgn, lambda m: (m.use(P), panel(m, [A, B], 0.14, 0.74), panel(m, [A, M0], 0, 0.14), panel(m, [A, F0], 0.74, 1, 5)))
+        sided("slat" + side, sgn, lambda m: (m.use(P), panel(m, [M1, B], 0, 0.135)), onchord(M1, 0.14), vmul(hinge(M1, B, 0.14), -1))
+        sided("flap" + side, sgn, lambda m: (m.use(P), panel(m, [wst(ROOT + 0.112), M0], 0.75, 1, 5, True)), onchord(F0, 0.75), hinge(F0, M0, 0.75))
+        sided("ail" + side, sgn, lambda m: (m.use(P), panel(m, [M1, B], 0.75, 1, 5, True)), onchord(M1, 0.75), hinge(M1, B, 0.75))
+        hp = (X(12.0), Y_W + 0.06, FOLD)
+
+        def outer(m):
+            m.use(P)
+            panel(m, [Co, D], 0.14, 1.0)
+            m.use(mat("lamp_green" if sgn > 0 else "lamp_red", 0x1F9A4F if sgn > 0 else 0xB5302A, 0.3, emit=1.5))
+            m.box(vadd(onchord(D, 0.25), (0, 0, 0.01)), 0.08, 0.02, 0.01)
+
+        w = sided("wing" + side, sgn, outer, hp, (-1, 0, 0))
+        sided("slat2" + side, sgn, lambda m: (m.use(P), panel(m, [Co, D], 0, 0.135)), onchord(Co, 0.14), vmul(hinge(Co, D, 0.14), -1), w)
+    for ob in coll(COLL).objects:
+        if kind_of(ob.name) in ("slat", "slat2", "flap", "ail"):
+            bevel(ob)
+
+
+# ---------------------------------------------------------------- the tail
+def build_tail():
+    clear(["body.fin", "stab", "rud"])
+    P = mat("paint")
+    for sgn, side in SIDES:
+        R, T = tst(0), tst(1)
+        sided("stab" + side, sgn, lambda m: (m.use(P), panel(m, [R, T], 0, 1, 9)), onchord(R, 0.5), (0, -math.sin(AN * DEG), math.cos(AN * DEG)))
+    A, B, Cf, D = fst(-0.12), fst(0.14), fst(1.2), fst(FIN_H)
+    m = Mesh()
+    m.use(P)
+    panel(m, [A, B, Cf, D], 0, 0.74)
+    panel(m, [A, B], 0.74, 1, 4)
+    panel(m, [Cf, D], 0.74, 1, 4)
+    m.obj("body.fin")
+    B2, C2 = fst(0.155), fst(1.185)
+    m = Mesh()
+    m.use(P)
+    panel(m, [B2, C2], 0.75, 1, 5, True)
+    m.obj("rud", onchord(B2, 0.75), hinge(B2, C2, 0.75))
+    for ob in coll(COLL).objects:
+        if kind_of(ob.name) in ("rud", "stab"):
+            bevel(ob)
+
+
+# ---------------------------------------------------------------- the cockpits
+def build_cockpit():
+    clear(["body.cockpit", "body.windscreen", "canopy", "pilot", "rio"])
+    P = mat("paint")
+    trim = mat("trim")
+    mat("seat", 0x2A2D2F, 0.8)
+    m = Mesh()
+    glass(m, WS[0], WS[1])
+    bow(m, WS[1] - 0.06, WS[1] + 0.005)
+    bow(m, WS[0], WS[0] + 0.1)
+    # the frame that stands between the two canopies, and the fairing that runs the glass into the spine
+    bow(m, C1[1] + 0.005, C2[0] - 0.005)
+    m.use(P)
+    # it begins inside the last frame's thickness — a slit showed between the two when it began behind it — and
+    # is closed there by a wall, seen when the canopy is open
+    s0 = C2[1] - 0.03
+    ss = [s0 + (FAIR - s0) * i / 14 for i in range(15)]
+    m.loft([can_arc(s, 1.0, 12) for s in ss], capA=False, capB=False, closed=False)
+    m.plate(can_arc(s0, 0.995, 12), (-0.02, 0, 0))
+    m.obj("body.windscreen")
+
+    for name, (a, b) in (("canopy", C1), ("canopy2", C2)):
+        m = Mesh()
+        glass(m, a + 0.06, b - 0.06)
+        bow(m, a, a + 0.07)
+        bow(m, b - 0.07, b)
+
+        def sill(m_, sgn):
+            rings = []
+            for s in [a + (b - a) * i / 6 for i in range(7)]:
+                y, z = CAN_sill(s), float(CAN_hw(s))
+                rings.append([(X(s), y - 0.02, z - 0.02), (X(s), y + 0.06, z - 0.03), (X(s), y + 0.06, z + 0.012), (X(s), y - 0.02, z + 0.018)])
+            m_.loft([[PZ(p, sgn) for p in (r if sgn > 0 else r[::-1])] for r in rings])
+
+        for sgn, _ in SIDES:
+            sill(m, sgn)
+        m.obj(name, (X(b), CAN_sill(b) + float(CAN_h(b)) * 0.8, 0), (0, 0, 1))
+
+    # what is under the glass, fixed: a dark floor at the shoulders' height, the seats' heads, the hoods
+    m = Mesh()
+    m.use(mat("cockpit", 0x1B1D1F, 0.85))
+    ss = [3.0 + (6.5 - 3.0) * i / 14 for i in range(15)]
+    m.loft([[(X(s), float(F_top(s)) + 0.004, -float(CAN_hw(s)) + 0.03), (X(s), float(F_top(s)) + 0.004, float(CAN_hw(s)) - 0.03)] for s in ss], capA=False, capB=False, closed=False)
+    for s in SEATS:
+        seat_at(m, s - SEAT0, 0.03)
+        m.use(trim)
+        prof(m, [(s - 1.0, 2.72), (s - 0.62, 2.86), (s - 0.58, 2.82), (s - 0.96, 2.7)], 0.34)
+    # the sight on the first hood
+    m.use(mat("glass"))
+    m.plate([(X(SEATS[0] - 0.74), 2.84, -0.07), (X(SEATS[0] - 0.74), 2.84, 0.07), (X(SEATS[0] - 0.68), 3.0, 0.07), (X(SEATS[0] - 0.68), 3.0, -0.07)], (0.006, 0, 0))
+    m.obj("body.cockpit", sharp=25)
+    for name, s in zip(("pilot", "rio"), SEATS):
+        m = Mesh()
+        crewman(m, s - SEAT0, True, 0.03)
+        m.obj(name)
+
+
+# ---------------------------------------------------------------- the undercarriage and the hook
+MAIN = (10.1, 2.72)
+NOSE_S = 3.0
+
+
+def build_gear():
+    clear(["gear", "noseGear", "hook", "body.noseDoors"])
+    W, ST, TR = mat("gear"), mat("steel"), mat("trim")
+    zl = MAIN[1] - 0.2
+    top = (X(MAIN[0]), under(zl, MAIN[0]) + 0.04, zl)
+
+    def leg(m):
+        m.use(W)
+        m.tube(top, (X(MAIN[0]), 0.72, zl), 0.075, 0.065, 10)
+        m.tube((X(MAIN[0]), top[1] - 0.06, zl - 0.6), (X(MAIN[0]), 0.86, zl - 0.02), 0.035, 0.035, 8)
+        m.use(ST)
+        m.tube((X(MAIN[0]), 0.8, zl), (X(MAIN[0]), 0.38, zl), 0.05, 0.05, 8)
+        m.tube((X(MAIN[0]), 0.38, zl - 0.02), (X(MAIN[0]), 0.38, MAIN[1]), 0.045, 0.045, 8)
+        wheel(m, (X(MAIN[0]), 0.38, MAIN[1]), 0.38, 0.2, 20)
+        # the door that goes with the leg
+        m.use(mat("paint"))
+        m.plate([(X(MAIN[0] - 0.42), top[1] - 0.04, zl + 0.5), (X(MAIN[0] + 0.42), top[1] - 0.04, zl + 0.5), (X(MAIN[0] + 0.36), 0.52, zl + 0.56), (X(MAIN[0] - 0.36), 0.52, zl + 0.56)], (0, 0, 0.014))
+
+    for sgn, side in SIDES:
+        sided("gear" + side, sgn, leg, top, (1, 0, 0))
+
+    m = Mesh()
+    m.use(W)
+    y0 = float(F_bot(NOSE_S)) + 0.08
+    m.tube((X(NOSE_S), y0, 0), (X(NOSE_S), 0.56, 0), 0.07, 0.06, 10)
+    m.tube((X(NOSE_S + 0.55), y0, 0), (X(NOSE_S + 0.02), 0.72, 0), 0.03, 0.03, 8)
+    m.use(ST)
+    m.tube((X(NOSE_S), 0.62, 0), (X(NOSE_S), 0.23, 0), 0.045, 0.045, 8)
+    m.tube((X(NOSE_S), 0.23, -0.19), (X(NOSE_S), 0.23, 0.19), 0.03, 0.03, 8)
+    for z in (-0.15, 0.15):
+        wheel(m, (X(NOSE_S), 0.23, z), 0.23, 0.13, 16)
+    # the lamps on the leg, and the door that hangs ahead of it
+    m.use(mat("lamp", 0xE8E6DA, 0.25, emit=1.5))
+    m.ball((X(NOSE_S - 0.09), 0.9, 0), 0.05, 0.06, 0.06, 8)
+    m.use(mat("paint"))
+    m.plate([(X(NOSE_S - 0.16), y0 - 0.04, -0.15), (X(NOSE_S - 0.16), y0 - 0.04, 0.15), (X(NOSE_S - 0.13), 0.72, 0.12), (X(NOSE_S - 0.13), 0.72, -0.12)], (0.012, 0, 0))
+    m.obj("noseGear", (X(NOSE_S), y0, 0), (0, 0, 1))
+
+    # the hook lies up under the tail, between the nozzles
+    m = Mesh()
+    m.use(TR)
+    a, b = (X(13.95), 1.36, 0), (X(16.35), float(B_bot(16.35)) - 0.07, 0)
+    m.tube(a, b, 0.045, 0.035, 8)
+    m.use(ST)
+    m.box((b[0] - 0.06, b[1] - 0.02, 0), 0.08, 0.04, 0.05)
+    m.obj("hook", a, (0, 0, 1))
+
+    m = Mesh()
+    m.use(mat("paint"))
+    for z in (-0.24, 0.24):
+        m.plate([(X(NOSE_S + 0.05), y0 - 0.06, z), (X(NOSE_S + 0.95), y0 - 0.06, z), (X(NOSE_S + 0.9), y0 - 0.26, z * 1.2), (X(NOSE_S + 0.1), y0 - 0.26, z * 1.2)], (0, 0, 0.012))
+    m.obj("body.noseDoors")
+
+
+# ---------------------------------------------------------------- the pylons and the hard points
+def belly(s, z):
+    """The height of the body's underside at a station, z out: found on the skin by a ray."""
+    hit, loc, _, _ = bpy.data.objects["body"].ray_cast(Vector((X(s), -z, -3)), Vector((0, 0, 1)))
+    assert hit, "nothing over (%g, %g)" % (s, z)
+    return loc[2]
+
+
+def build_stores():
+    clear(["pylons", "in", "out", "rail", "cheek", "well", "center"])
+    bpy.context.evaluated_depsgraph_get().update()
+    m = Mesh()
+    m.use(mat("paint"))
+
+    sh_of = lambda kind: [p[5] for p in PYLONS if p[0] == kind][0]
+
+    def both(sgn, side):
+        for _, z, s0, s1, dep, _sh in PYLONS:
+            y = min(under(z, s0 + 0.3), under(z, s1 - 0.3))
+            m.loft([[(X(s), yy, z + w) for yy, w in ((y + 0.07, -t), (y + 0.07, t), (y - d, t * 0.7), (y - d, -t * 0.7))] for s, t, d in ((s0, 0.012, 0.03), (s0 + 0.5, 0.055, dep), (s1 - 0.5, 0.055, dep), (s1, 0.012, 0.05))])
+            if _ == "in":
+                # the rails at the inner pylon's sides, each on its arm
+                for w in (-1, 1):
+                    m.box((X(sh_of("in") - 0.2), y - dep * 0.6 + 0.03, z + w * (RAIL - 0.02)), 1.0, 0.03, 0.035)
+                    for s in (-0.55, 0.45):
+                        m.box((X(sh_of("in") - 0.2 + s), y - dep * 0.6 + 0.05, z + w * RAIL * 0.6), 0.09, 0.025, RAIL * 0.4)
+
+    m.mirror(both)
+    m.obj("pylons")
+    for sgn, side in SIDES:
+        for name, z, s0, s1, dep, sh in PYLONS:
+            y = min(under(z, s0 + 0.3), under(z, s1 - 0.3))
+            hard(name + side, PZ((X(sh), y - dep - 0.005, z), sgn))
+            if name == "in":
+                # a rail on each side of the inner pylon holds a missile from the side
+                hard("rail1" + side, PZ((X(sh - 0.2), y - dep * 0.6, z + RAIL), sgn), None, 90 * sgn)
+                hard("rail2" + side, PZ((X(sh - 0.2), y - dep * 0.6, z - RAIL), sgn), None, -90 * sgn)
+        for name, s, z in WELLS:
+            hard(name + side, PZ((X(s), belly(s, z), z), sgn))
+    hard("center", (X(9.6), belly(9.6, 0) - 0.005, 0))
+
+
+# ---------------------------------------------------------------- the small things
+def build_bits():
+    clear(["body.bits"])
+    m = Mesh()
+    # the seeker's fairing under the radome
+    m.use(mat("trim"))
+    m.ball((X(1.05), float(F_bot(1.05)) - 0.02, 0), 0.5, 0.12, 0.13, 10)
+    # the aerials on the back and under the nose, the probe on the fin
+    for s, up in ((10.9, 1), (3.9, -1)):
+        y = float(F_top(s)) - 0.02 if up > 0 else float(F_bot(s)) + 0.02
+        m.plate([(X(s), y, -0.008), (X(s + 0.34), y, -0.008), (X(s + 0.3), y + 0.24 * up, -0.008), (X(s + 0.14), y + 0.24 * up, -0.008)], (0, 0, 0.016))
+    m.use(mat("steel"))
+    m.tube((X(fle(4.76)), 4.76, 0), (X(fle(4.76) - 0.55), 4.76, 0), 0.02, 0.008, 6)
+    # the cover at the tail's end, and the lamps
+    m.use(mat("lamp", 0xE8E6DA, 0.25, emit=1.5))
+    m.ball((X(17.72), float(B_cy(17.72)), 0), 0.05, 0.05, 0.05, 8)
+    m.obj("body.bits")
+
+
+def build_finish():
+    join("body")
+    pose("parked")
+
+
+# ---------------------------------------------------------------- the marks that read
+def build_marks():
+    clear(["names"])
+    m = decal_material("marks", glyph_image(COLL + "_marks", 0x16181B))
+    was = POSED
+    pose("rest")
+    body = bpy.data.objects["body"]
+    bpy.context.evaluated_depsgraph_get().update()
+    out = ([], [], [])
+    words = {}
+    for sgn, _ in SIDES:
+        words["number"] = letters(body, out, sgn, 0, NUMBER, 3, 2.0, 1.78, 0.4, na=2, nb=3)
+        words["squadron"] = letters(body, out, sgn, 1, SQUADRON, 9, 5.6, 1.98, 0.2)
+        words["ship"] = letters(body, out, sgn, 2, SHIP, 10, 12.85, 1.8, 0.13)
+    words_obj("names", out, m, words)
+    pose(was)
+
+
+# ---------------------------------------------------------------- the paint
+FRAMES = [1.9, 2.75, 3.55, 4.9, 6.1, 6.9, 8.0, 9.2, 10.4, 11.6, 12.7, 13.6, 14.4, 15.6, 16.7]
+RIBS = [2.07, MID, 3.36, FOLD, 5.0]
+GRAY, WHITE, BLACK, METAL = 0xA4A8A0, 0xE6E6E0, 0x1B1C1E, 0x8B8982
+# the squadron's own colors, on the fin's cap
+FIRST, SECOND = 0x1F3F7A, 0xE2B93B
+
+
+def draw_lines(ln):
+    for tr in (t_top, t_bot):
+        for s in FRAMES:
+            pl(ln, tr, [(s, 0), (s, body_hw(s) + 0.02)], 1.15, 0.8)
+        for u in (0.14, 0.75):
+            pl(ln, tr, [(wing_le(z) + u * wing_c(z), z) for z in (ROOT, FOLD)], 1.2, 0.85)
+        pl(ln, tr, [(wing_le(z) - TOOTH + 0.14 * (wing_c(z) + TOOTH), z) for z in (FOLD, SPAN)], 1.2, 0.85)
+        for z in RIBS:
+            pl(ln, tr, [(wing_le(z), z), (wing_te(z), z)], 1.7 if z == FOLD else 1.1, 0.9 if z == FOLD else 0.6)
+        for k in (0.3, 0.65):
+            st = tst(k)
+            pl(ln, tr, [(L / 2 - st["le"][0], st["le"][2]), (L / 2 - st["le"][0] + st["chord"], st["le"][2])], 1.1, 0.6)
+    # from above: the doors over the engines, the line down the back
+    for a0, a1 in ((0.08, 0.6), (0.7, 1.25)):
+        box(ln, t_top, 8.2, 10.2, a0, a1)
+        box(ln, t_top, 10.5, 12.6, a0, a1)
+    pl(ln, t_top, [(s, 0.3) for s in np.arange(7.0, 17.0, 0.5)], 1.1, 0.6)
+    # from below: the wells of the missiles and of the wheels, the doors under the engines
+    for _, s, z in WELLS:
+        box(ln, t_bot, s - 1.9, s + 1.8, z - 0.13, z + 0.13, 1.3, 0.95)
+    box(ln, t_bot, MAIN[0] - 0.5, MAIN[0] + 0.5, 1.5, MAIN[1] + 0.3, 1.3, 0.9)
+    box(ln, t_bot, NOSE_S - 0.1, NOSE_S + 1.0, 0.0, 0.3, 1.2, 0.9)
+    box(ln, t_bot, 11.9, 13.9, 0.2, 1.05)
+    # from the side: the frames, the doors on the nose and the engines, the fin's ribs and its rudder
+    for s in FRAMES:
+        pl(ln, t_side, [(s, float(F_bot(s)) - 0.02), (s, float(F_top(s)) + 0.02)], 1.15, 0.8)
+    pl(ln, t_side, [(s, float(F_wl(s))) for s in np.arange(0.4, 5.0, 0.4)], 1.1, 0.6)
+    box(ln, t_side, 2.0, 2.7, 1.55, 2.3)
+    box(ln, t_side, 5.6, 6.8, 1.55, 2.5)
+    box(ln, t_side, 9.4, 11.4, 1.75, 2.35)
+    box(ln, t_side, 11.7, 13.4, 1.3, 2.15)
+    for y in (3.5, 4.0, 4.5):
+        pl(ln, t_side, [(fle(y), y), (fte(y), y)], 1.1, 0.6)
+    pl(ln, t_side, [(fle(y) + 0.75 * (fte(y) - fle(y)), y) for y in (FIN_Y + 0.14, FIN_Y + 1.2)], 1.3, 0.9)
+    pl(ln, t_side, [(fle(FIN_Y + 1.2) + 0.75 * (fte(FIN_Y + 1.2) - fle(FIN_Y + 1.2)), FIN_Y + 1.2), (fte(FIN_Y + 1.2), FIN_Y + 1.2)], 1.3, 0.9)
+
+
+def build_paint():
+    sk = skin_begin(47, GRAY, draw_lines)
+    quad = lambda s0, s1, a0, a1: [(s0, a0), (s1, a0), (s1, a1), (s0, a1)]
+    # gray over white: all that looks down, the body's sides below the wing's line
+    skin_mark(sk, t_bot, quad(0, L, 0, 6.6), WHITE)
+    skin_mark(sk, t_side, [(1.9, 0.8), (END, 0.8), (END, 1.58), (12.6, 1.58), (7.0, 1.52), (5.2, 1.66), (1.9, 1.74)], WHITE)
+    # white too: the flaps and the ailerons from above, the rudder
+    skin_mark(sk, t_top, [(wing_le(z) + 0.75 * wing_c(z), z) for z in (ROOT + 0.1, FOLD)] + [(wing_te(z) + 0.03, z) for z in (FOLD, ROOT + 0.1)], WHITE)
+    rl = lambda y: fle(y) + 0.75 * (fte(y) - fle(y))
+    skin_mark(sk, t_side, [(rl(FIN_Y + 0.15), FIN_Y + 0.15), (fte(FIN_Y + 0.15) + 0.03, FIN_Y + 0.15), (fte(FIN_Y + 1.19) + 0.03, FIN_Y + 1.19), (rl(FIN_Y + 1.19), FIN_Y + 1.19)], WHITE)
+    # the black nose and the panel ahead of the glass
+    for tr in (t_top, t_bot):
+        skin_mark(sk, tr, quad(0, 1.9, 0, 0.8), BLACK, 1.0, 0.4)
+    skin_mark(sk, t_side, quad(0, 1.9, 1.1, 2.7), BLACK, 1.0, 0.4)
+    skin_mark(sk, t_top, [(1.9, 0), (2.85, 0), (2.85, 0.2), (1.9, 0.3)], BLACK, 0.95)
+    # bare metal: round the nozzles, under the tail, the tailplane's roots
+    skin_mark(sk, t_side, quad(13.55, END + 0.05, 1.15, 2.26), METAL, 0.95, 0.38)
+    skin_mark(sk, t_side, [(14.2, 2.1), (L, 2.34), (L, 2.5), (14.2, 2.42)], METAL, 0.95, 0.38)
+    skin_mark(sk, t_bot, quad(13.55, L, 0, 1.2), METAL, 0.95, 0.38)
+    for tr in (t_top, t_bot):
+        skin_mark(sk, tr, [(14.5, 0.4), (16.9, 0.4), (17.05, 1.25), (15.3, 1.25)], METAL, 0.95, 0.38)
+    # the squadron's colors: the fin's cap and a line under it
+    top = FIN_Y + FIN_H
+    skin_mark(sk, t_side, [(fle(top - 0.36) - 0.03, top - 0.36), (fte(top - 0.36) + 0.03, top - 0.36), (fte(top) + 0.03, top + 0.03), (fle(top) - 0.03, top + 0.03)], FIRST)
+    skin_mark(sk, t_side, [(fle(top - 0.46) - 0.03, top - 0.46), (fte(top - 0.46) + 0.03, top - 0.46), (fte(top - 0.39) + 0.03, top - 0.39), (fle(top - 0.39) - 0.03, top - 0.39)], SECOND)
+    # our own mark: on the wings from above and from below, on the body behind the intake
+    for tr in (t_top, t_bot):
+        skin_emblem(sk, tr, 10.9, 3.25, 0.55, 0x23324A)
+    skin_emblem(sk, t_side, 8.25, 2.02, 0.3, 0x23324A)
+    # the red ones: keep clear of the intake; the line a turbine would throw its blades along
+    skin_mark(sk, t_side, [(4.3, 2.2), (4.72, 2.02), (4.3, 1.84), (4.42, 2.02)], 0x9C3A33, 0.9)
+    skin_mark(sk, t_side, quad(10.75, 10.82, 1.25, 2.25), 0x9C3A33, 0.8)
+    # where they walk, on the wing's roots
+    skin_mark(sk, t_top, [(wing_le(1.4) + 0.5, 1.4), (wing_le(1.4) + 3.4, 1.4), (wing_le(2.0) + 3.4, 2.0), (wing_le(2.0) + 0.5, 2.0)], 0x6F736F, 0.85, 0.85)
+    # soot behind the nozzles, on the tail's underside
+    S_ = (np.arange(TEX, dtype=np.float32) / KX)[None, :]
+    soot = sm(13.9, 15.2, S_) * (0.5 + 0.5 * noise(sk[3], 120, 14))
+    rows = np.zeros((TEX, 1), np.float32)
+    rows[ROW_SIDE:] = 1
+    rows[ROW_BOT:ROW_SIDE] = 0.7
+    sk[5] *= 1 - 0.28 * soot * rows
+    sk[1] += 0.12 * soot * rows
+    return skin_end(sk)

@@ -1,7 +1,7 @@
 'use strict';
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
-   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|mh60s|tractor|crew|ordnance|ship &pose=parked|spread|launch|flight|…
+   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|f4b|mh60s|tractor|crew|ordnance|ordnance60|ship &pose=parked|spread|launch|flight|…
    &az= &el= &d= &y= &x= &z= (the point looked at) &alone (a port without its ships) &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's color) &load=strike (what hangs under it)
    &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
    &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
@@ -45,6 +45,9 @@
     ea18g: { name: 'EA-18G', url: 'assets/models/ea18g.glb?v=4', skins: { cag: 'assets/skins/ea18g_cag.png?v=2' } },
     f35c: { name: 'F-35C', url: 'assets/models/f35c.glb?v=4' },
     e2d: { name: 'E-2D', url: 'assets/models/e2d.glb?v=2' },
+    /* the wing of the 1960s, and what hung under it */
+    f4b: { name: 'F-4B', url: 'assets/models/f4b.glb?v=3' },
+    ordnance60: { name: 'Weapons, 1960s', url: 'assets/models/ordnance60.glb?v=1' },
     mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=4' },
     tractor: { name: 'Tug', url: 'assets/models/tractor.glb?v=4' },
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
@@ -66,9 +69,12 @@
     },
   };
   /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
-  let armory = null,
-    arming = null;
-  const stores = () => arming || (arming = GLB.load(FILES.ordnance.url).then(g => (armory = g)));
+  /* a file may name stores of its own (its scene's `armory`: the aircraft of the 1960s) */
+  const armories = {};
+  const stores = g => {
+    const k = FILES[g.scene.armory] ? g.scene.armory : 'ordnance';
+    return (armories[k] || (armories[k] = GLB.load(FILES[k].url))).then(a => ((g.armory = a), g));
+  };
   /* what a model written as formulas does not say of itself */
   const TAKEN_OFF = ['pilot', 'tank', 'canopy'];
   const title = k => (FILES[k] ? FILES[k].name : TYPES[k].name);
@@ -174,7 +180,7 @@
   function arm(name) {
     if (!model.loadouts || !model.loadouts[name]) return;
     S.load = name;
-    GLB.arm(model.file, armory, model.loadouts[name]);
+    GLB.arm(model.file, model.file.armory, model.loadouts[name]);
   }
   function write(word, text) {
     return !!model.file && GLB.write(model.file, word, text);
@@ -392,7 +398,7 @@
     S.m = name;
     if (!FILES[name]) return put(name, MODELS[name]());
     GLB.load(FILES[name].url)
-      .then(g => ((g.scene.hard || []).length ? stores().then(() => g) : g))
+      .then(g => ((g.scene.hard || []).length ? stores(g) : g))
       .then(g => (FILES[name].guests ? guests(name, g) : g))
       .then(
         g => S.m === name && put(name, null, g),
