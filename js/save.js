@@ -4,8 +4,11 @@
    rest is the browser's own store (`localStorage`), and does without it where there is none.
    RULES goes up whenever a state of the older rules would not play on: such a shift is dropped. */
 const SAVE = (() => {
-  const RULES = 3,
-    KEY = 'deckops.shift';
+  const RULES = 4,
+    KEY = 'deckops.shift',
+    /* a deployment and the shift of it that was left: kept beside the single shift */
+    TOUR = 'deckops.deployment',
+    TOUR_RULES = 1;
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -89,16 +92,24 @@ const SAVE = (() => {
     write,
     /* the one shift that is kept; `about`: how it was dealt and what the menu says of it */
     keep(S, about) {
-      return write(KEY, { rules: RULES, about, state: pack(S) });
+      return write(about.tour ? KEY + '.tour' : KEY, { rules: RULES, about, state: pack(S) });
     },
     /* → { about, load() } or null */
-    kept() {
-      const k = read(KEY);
+    kept(tour) {
+      const k = read(tour ? KEY + '.tour' : KEY);
       if (!k || k.rules !== RULES || !k.state || !k.about) return null;
       return { about: k.about, load: () => unpack(k.state) };
     },
-    drop() {
-      write(KEY, null);
+    drop(tour) {
+      write(tour ? KEY + '.tour' : KEY, null);
+    },
+    /* the deployment (js/campaign.js: plain data): kept, read (null: none), given up */
+    tour(C) {
+      if (C === undefined) {
+        const k = read(TOUR);
+        return k && k.rules === TOUR_RULES ? k.C : null;
+      }
+      return write(TOUR, C && { rules: TOUR_RULES, C });
     },
   };
 })();

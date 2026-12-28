@@ -1,0 +1,157 @@
+'use strict';
+/* The deployment's pages in the menu (js/menu.js shows them): the three operations to choose from, the briefing before
+   every shift — what it is for, the way so far, the wing, the next shift —, and how it ended. Only words and
+   drawings, from C (js/campaign.js); each returns html. */
+const VOYAGE = (() => {
+  const W = 300,
+    H = 92;
+  /* what an operation looks like: the sign of what it is about */
+  const SIGN = {
+    landing: 'cover',
+    evacuation: 'evac',
+    convoy: 'antiship',
+    nofly: 'patrol',
+    blind: 'sead',
+    fleet: 'flagship',
+    truce: 'escort',
+    relief: 'airlift',
+    crew: 'rescue',
+    retreat: 'cas',
+  };
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const f1 = v => v.toFixed(1);
+  const mark = (name, x, y, s, cls) =>
+    `<path class="${cls || ''}" transform="translate(${f1(x)} ${f1(y)}) scale(${s})" d="${ICON.path(name)}"/>`;
+  /* the way of the ship: a point for every shift, and home at the end of it */
+  function track(C) {
+    const o = { rs: (C.op.seed | 0) + 5 },
+      n = C.shifts.length,
+      pts = [],
+      port = [14, H - 15];
+    for (let i = 0; i < n; i++) {
+      const u = (i + 1) / (n + 0.4);
+      pts.push([port[0] + 268 * u, port[1] - 34 * Math.sin(u * 2.5) - 10 * u + 9 * (chance(o) - 0.5)]);
+    }
+    /* the coast they work off: ragged, across the top */
+    let land = `M0 0H${W}V${f1(16 + 8 * chance(o))}`;
+    for (let i = 24; i >= 0; i--)
+      land += `L${f1((W * i) / 24)} ${f1(13 + 8 * chance(o) + 6 * Math.sin(i * 0.6 + C.op.seed))}`;
+    const way = (list, cls) => `<path class="${cls}" d="M${list.map(p => `${f1(p[0])} ${f1(p[1])}`).join('L')}"/>`,
+      done = C.at,
+      last = pts[n - 1];
+    return (
+      `<svg class="track" viewBox="0 0 ${W} ${H}"><path class="land" d="${land}Z"/>` +
+      `<text class="place" x="${W / 2}" y="6.5">${cap(C.op.place)}</text>` +
+      way([port, ...pts], 'way') +
+      (done ? way([port, ...pts.slice(0, Math.min(n, done + (C.state === 'running' ? 1 : 0)))], 'way been') : '') +
+      `<path class="way home ${C.state === 'transit' || C.state === 'won' ? 'been' : ''}" d="M${f1(last[0])} ${f1(last[1])}C${f1(last[0])} ${H - 4} 110 ${H + 6} ${port[0]} ${port[1]}"/>` +
+      mark('anchor', port[0], port[1], 0.55, 'port') +
+      C.shifts
+        .map((s, i) => {
+          const [x, y] = pts[i],
+            r = s.result,
+            f = r ? r.points / Math.max(1, r.max) : 0,
+            cls = r ? (f > 0.8 ? 'ok' : f > 0.55 ? 'warn' : 'bad') : i === C.at && C.state === 'running' ? 'now' : '';
+          return (
+            `<g class="stop ${cls}"><title>Shift ${i + 1}: ${r ? Math.round(100 * f) + '% of the points' : s.n + (s.n > 1 ? ' launches' : ' launch')}${s.special ? ', special task' : ''}</title>` +
+            (s.special ? mark('star', x, y, 0.62, 'star') : `<circle cx="${f1(x)}" cy="${f1(y)}" r="3.4"/>`) +
+            `<text x="${f1(x)}" y="${f1(y + 10.5)}">${i + 1}</text></g>`
+          );
+        })
+        .join('') +
+      '</svg>'
+    );
+  }
+  const readiness = C =>
+    `<div class="ready ${C.ready > 60 ? 'ok' : C.ready > 30 ? 'warn' : 'bad'}" title="Failed missions and hits on the ship lower it. At 0% the ship is sent home"><label>Readiness</label><u><s style="width:${C.ready}%"></s></u><b>${C.ready}%</b></div>`;
+  const wing = C => {
+    const s = CAMPAIGN.strength(C);
+    return (
+      `<div class="wing"><label>Air wing</label><span>${ICON('jet')}${s.fit} ready</span>` +
+      (s.hurt ? `<span class="warn">${ICON('fix')}${s.hurt} damaged</span>` : '') +
+      (s.lost ? `<span class="bad">${ICON('cancel')}${s.lost} lost</span>` : '') +
+      '</div>'
+    );
+  };
+
+  return {
+    SIGN,
+    track,
+    /* three to choose from */
+    offer: list =>
+      '<div class="ops">' +
+      list
+        .map(
+          (op, i) =>
+            `<button data-op="${i}"><i>${ICON(SIGN[op.kind])}</i><b>${op.name.replace('Operation ', '')}</b><em>${op.aim}</em>` +
+            `<p>${op.text.join(' ')}</p><span>${ICON('star')}${op.task.name}</span></button>`
+        )
+        .join('') +
+      '</div>',
+    /* before a shift; S: the shift as it is dealt; t: it was left at this time */
+    brief(C, S, t) {
+      const s = C.shifts[C.at],
+        wx = S.wx,
+        sky =
+          (wx && wx.night ? 'night' : 'day') +
+          (wx && wx.squalls.length ? ', rain' : '') +
+          (wx && wx.sea ? (wx.sea > 1 ? ', rough sea' : ', moderate sea') : ''),
+        L = C.last,
+        home = C.state === 'transit';
+      return (
+        `<h2>${C.op.name}</h2><p class="aim">${C.op.text.join(' ')}</p>` +
+        track(C) +
+        `<div class="state">${readiness(C)}${wing(C)}</div>` +
+        (L && L.news && L.news.length
+          ? `<ul class="news">${L.news
+              .slice(0, 4)
+              .map(n => `<li class="${n.tone}">${n.text}</li>`)
+              .join('')}</ul>`
+          : '') +
+        (home
+          ? '<h3>The way home</h3><p>No launches. The whole air wing comes aboard, one aircraft after another. Find room for all of them, and keep a fighter ready on a bow catapult.</p>'
+          : `<h3>Shift ${C.at + 1} of ${C.shifts.length}<small>${s.n} ${s.n > 1 ? 'launches' : 'launch'}, ${sky}, about ${Math.round(S.limit / 60) - 6} minutes</small></h3>` +
+            (s.special ? `<p class="task">${ICON('star')}<b>${C.op.task.name}.</b> ${C.op.task.says}</p>` : '')) +
+        (t !== undefined && t !== null ? `<p class="left">You left this shift at ${clockText(t)}</p>` : '')
+      );
+    },
+    /* it is over */
+    over(C) {
+      const T = C.total,
+        won = C.state === 'won',
+        L = C.last,
+        row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+      return (
+        `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : 'The ship is sent home'}</p>` +
+        `<p class="aim">${won ? 'The deployment is over, and everybody is on the way home.' : 'Readiness is at 0%. Another ship takes over.'}</p>` +
+        track(C) +
+        '<table>' +
+        row('Shifts', `${C.shifts.filter(s => s.result).length} of ${C.shifts.length}`) +
+        row('Points', `${T.points} of ${T.max}`) +
+        row('Missions', `${T.done} of ${T.missions} successful`) +
+        row('Aircraft lost', T.lost) +
+        row('Hits on the ship', T.hits) +
+        (won ? row('Readiness', C.ready + '%') : '') +
+        '</table>' +
+        (L && L.goals
+          ? `<ul class="news">${L.goals.map(g => `<li class="${g.ok ? 'ok' : 'bad'}">${g.name}</li>`).join('')}</ul>`
+          : '')
+      );
+    },
+    /* what a shift has done to it: for the end card */
+    after(C) {
+      const L = C.last;
+      if (!L || L.transit) return '';
+      return (
+        '<table class="events after">' +
+        L.lines
+          .map(
+            l =>
+              `<tr class="${l.n > 0 ? 'ok' : 'bad'}"><td>${l.n > 0 ? '+' : ''}${l.n}%</td><td>${cap(l.text)}</td></tr>`
+          )
+          .join('') +
+        `</table>${readiness(C)}`
+      );
+    },
+  };
+})();

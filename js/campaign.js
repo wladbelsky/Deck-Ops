@@ -1,0 +1,305 @@
+'use strict';
+/* The deployment (stage 9.3). Pure. One operation (js/operation.js), its shifts one after another, the air wing that
+   flies them all, and the ship's readiness, which failures eat and good work wins back: at nought it is over.
+   `begin(op, seed, hard)` → C, plain data that is kept as a shift is; `shift(C)` → the scenario of the next shift, or
+   of the transit home; `close(C, S)` takes its outcome: what was damaged, who is lost, what it did to readiness.
+   C = { op, seed, hard, shifts: [{ n, special, seed, result }], at, ready, wing: [{ tail, type, modex, down, lost, out,
+   shifts }], ferry: [tails that arrive with the next shift], last: what the last shift changed, state: 'running' |
+   'transit' | 'won' | 'lost', total } */
+const CAMPAIGN = (() => {
+  /* by difficulty: how many shifts, how many launches in one (the longest: once in a while) */
+  const LENGTH = [
+      { shifts: [4, 4], n: [1, 2] },
+      { shifts: [5, 8], n: [2, 3] },
+      { shifts: [7, 12], n: [2, 5] },
+      { shifts: [8, 16], n: [2, 6], rare: 8 },
+    ],
+    /* what each thing does to readiness, and how hard a difficulty makes the losses */
+    COST = { hit: -5, down: -4, crash: -3, divert: -1, urgent: -4, half: -1, plain: -2, task: [-26, 10] },
+    WEIGH = [0.6, 0.8, 1, 1],
+    /* never more than that in one shift: a deployment is not lost by one */
+    WORST = -40,
+    /* the chance that a lost aircraft is replaced between two shifts, and how many of the badly damaged are mended */
+    AGAIN = [0.9, 0.65, 0.5, 0.4],
+    MEND = [3, 2, 2, 1],
+    WING = { fa18e: [13, [200, 300, 400]], fa18f: [11, [100]], ea18g: [4, [500]], e2d: [1, [600]], mh60s: [2, [620]] };
+
+  function begin(op, seed, hard) {
+    const o = { rs: ((seed | 0) * 4099 + hard * 7 + 3) | 0 },
+      r = n => Math.floor(chance(o) * n),
+      L = LENGTH[hard],
+      count = L.shifts[0] + r(L.shifts[1] - L.shifts[0] + 1),
+      shifts = [];
+    for (let i = 0; i < count; i++)
+      shifts.push({
+        n: L.rare && r(12) === 0 ? L.rare : L.n[0] + r(L.n[1] - L.n[0] + 1),
+        special: false,
+        seed: 1 + r(99999),
+        result: null,
+      });
+    /* the special task: towards the end; on a long deployment another one half way */
+    shifts[count - 1 - r(Math.max(1, Math.ceil(count / 3)))].special = true;
+    if (count > 8) shifts[Math.floor(count * 0.4)].special = true;
+    /* (one with its task in it is no shorter than two launches, and no longer than three) */
+    for (const s of shifts) if (s.special) s.n = clamp(s.n, 2, 3);
+    const wing = [];
+    for (const type in WING) {
+      const [n, from] = WING[type];
+      for (let i = 0; i < n; i++)
+        wing.push({
+          tail: wing.length,
+          type,
+          modex: from[i % from.length] + Math.floor(i / from.length),
+          down: null,
+          lost: false,
+          out: false,
+          shifts: 0,
+        });
+    }
+    return {
+      op,
+      seed: seed | 0,
+      hard,
+      shifts,
+      at: 0,
+      ready: 100,
+      wing,
+      ferry: [],
+      last: null,
+      state: 'running',
+      total: { points: 0, max: 0, lost: 0, hits: 0, missions: 0, done: 0 },
+    };
+  }
+
+  /* ---- the next shift ---- */
+  function shift(C) {
+    if (C.state === 'transit') return transit(C);
+    const s = C.shifts[C.at],
+      /* (the first one is a little easier) */
+      hard = C.at ? C.hard : Math.max(0, C.hard - 1),
+      sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard), C.op, s.special);
+    man(C, sc);
+    if (C.ferry.length) arrive(C, sc);
+    return sc;
+  }
+  /* who of the wing stands in which place of the scenario: those that fly first get theirs first; a badly damaged one
+     stands in the hangar, where it is mended. A place that nobody is left for is empty (`gone`) */
+  function man(C, sc) {
+    const free = C.wing.filter(w => !w.lost && !C.ferry.includes(w.tail)),
+      list = sc.aircraft,
+      flies = d => (d.plan || []).length > 0,
+      rank = d => (flies(d) ? d.plan[0] : d.spare ? 20 : d.below ? 40 : 30),
+      kinds = i => sc.missions.filter(m => m.ac.includes(i)).map(m => m.kind),
+      order = list.map((d, i) => i).sort((a, b) => rank(list[a]) - rank(list[b]) || a - b),
+      hurt = w => !!(w.down && w.down.kind === 'major');
+    for (const i of order) {
+      const d = list[i],
+        need = kinds(i),
+        nurse = d.below && !flies(d) && !d.spare,
+        cost = w => {
+          if (hurt(w) !== nurse && hurt(w)) return Infinity;
+          if (w.type !== d.type) {
+            if (!TYPES[w.type].jet || !TYPES[d.type].jet) return Infinity;
+            if (need.some(k => MISSION.suits(k, w.type) < 0.5)) return Infinity;
+          }
+          return (nurse && !hurt(w) ? 50 : 0) + (w.type !== d.type ? 20 : 0) + w.shifts + w.tail / 100;
+        },
+        w = free.slice().sort((a, b) => cost(a) - cost(b) || a.tail - b.tail)[0];
+      if (!w || cost(w) === Infinity) {
+        d.gone = true;
+        d.tail = -1;
+        delete d.tanker;
+        d.plan = [];
+        d.spare = false;
+        continue;
+      }
+      free.splice(free.indexOf(w), 1);
+      d.tail = w.tail;
+      d.type = w.type;
+      d.modex = w.modex;
+      if (w.down) d.down = { ...w.down };
+    }
+    for (const m of sc.missions) m.ac = m.ac.filter(i => !list[i].gone);
+    /* (trouble finds nobody who is not there) */
+    if (sc.troubles) sc.troubles = sc.troubles.filter(t => t.kind !== 'fuel' || !list[t.ac].gone);
+  }
+  /* Replacements land before anything else (the user's idea): the whole shift is moved back by as long as that takes,
+     and the first launch stands clear of the landing area instead of in the pack */
+  const CLEAR = { K1: 'S200', K2: 'S210', K3: 'S221', K4: 'F87', P108: 'F66', P119: 'B4', P129: 'B8' };
+  function arrive(C, sc) {
+    const dt = 150 + 60 * C.ferry.length;
+    for (const e of sc.events)
+      for (const k of ['open', 'close', 'end', 'back']) if (typeof e[k] === 'number') e[k] += dt;
+    for (const t of sc.troubles || []) t.t += dt;
+    for (const c of sc.calls || []) c.t += dt;
+    if (sc.wx)
+      for (const q of sc.wx.squalls) {
+        q.from += dt;
+        q.to += dt;
+      }
+    for (const d of sc.aircraft) {
+      if (d.eta) d.eta += dt;
+      if (CLEAR[d.at]) d.at = CLEAR[d.at];
+    }
+    sc.limit += dt;
+    sc.ferry = C.ferry.length;
+    C.ferry.forEach((tail, i) => {
+      const w = C.wing[tail];
+      sc.aircraft.push({
+        modex: w.modex,
+        type: w.type,
+        tail,
+        group: 'recover',
+        eta: 135 + i * 60,
+        fuel: 5.5,
+      });
+    });
+  }
+
+  /* ---- the transit home: no launches, the whole wing comes aboard and has to be put away ---- */
+  function transit(C) {
+    const s = { rs: (C.seed * 31 + 5) | 0 },
+      all = C.wing.filter(w => !w.lost),
+      heli = all.filter(w => TYPES[w.type].heli),
+      rest = all.filter(w => !TYPES[w.type].heli),
+      hurt = rest.filter(w => w.down && w.down.kind === 'major'),
+      well = rest.filter(w => !hurt.includes(w)),
+      aircraft = [],
+      put = (w, more) =>
+        aircraft.push({ modex: w.modex, type: w.type, tail: w.tail, group: 'stay', down: w.down, ...more });
+    /* some are aboard already: the damaged and a few more below, the helicopters and four others on deck */
+    hurt.slice(0, 6).forEach(w => put(w, { below: true }));
+    for (let i = hurt.length; i < 3 && well.length; i++) put(well.shift(), { below: true });
+    heli.forEach((w, i) => put(w, { at: ['S128', 'S98'][i] }));
+    for (const at of ['F45', 'F56', 'F66', 'F77', 'K1']) if (well.length) put(well.shift(), { at });
+    /* the E-2D first: it is wide, and wants a spot while there are some */
+    well.sort((a, b) => (b.type === 'e2d') - (a.type === 'e2d') || a.tail - b.tail);
+    well.forEach((w, i) =>
+      put(w, { group: 'recover', eta: 180 + i * 75, fuel: Math.round((6 + chance(s) * 1.6 + i * 0.15) * 10) / 10 })
+    );
+    const from = Math.floor(chance(s) * 36) * 10;
+    return {
+      seed: C.seed,
+      hard: 0,
+      transit: true,
+      /* (an event there has to be, for the rules: nobody flies it) */
+      events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
+      limit: 180 + well.length * 75 + 900,
+      wind: { from, kt: 12, base: (from + 100) % 360, room: 3600 },
+      wx: { night: false, sea: C.hard > 1 ? 1 : 0, squalls: [] },
+      aircraft,
+    };
+  }
+
+  /* ---- a shift is over ---- */
+  function close(C, S) {
+    const c = S.score,
+      lines = [],
+      add = (n, text) => Math.round(n) && lines.push({ n: Math.round(n), text }),
+      /* (a long shift has more missions, and more goes wrong: each counts for less) */
+      long = S.events.filter(e => !e.alert).length,
+      k = WEIGH[C.hard] * Math.min(1, 2.4 / Math.max(1, long)),
+      M = S.missions ? S.missions.list : [];
+    C.total.points += c.points;
+    C.total.max += c.max;
+    C.total.lost += c.down;
+    C.total.hits += c.hits;
+    for (const a of S.ac) {
+      const w = C.wing[a.tail];
+      if (!w || a.tail < 0) continue;
+      w.shifts++;
+      if (a.state === 'lost') w.lost = true;
+      /* (what the deck's crew mends is mended by the morning) */
+      w.down =
+        a.down && a.down.kind === 'major' && !w.lost ? { kind: 'major', left: a.down.left, what: a.down.what } : null;
+    }
+    if (C.state === 'transit') {
+      const goals = SIM.packed(S);
+      C.state = 'won';
+      C.last = { transit: true, goals, points: c.points, max: c.max, lines: [], ready: C.ready, was: C.ready };
+      return C.last;
+    }
+    /* the special task counts as a whole */
+    const task = M.filter(m => m.special && !['sead', 'escort', 'csar', 'alert5', 'recon'].includes(m.kind)),
+      won = m => ({ success: 1, partial: 0.5 })[m.result] || 0;
+    if (task.length) {
+      const f = task.reduce((n, m) => n + won(m), 0) / task.length;
+      C.shifts[C.at].task = f;
+      add(
+        f > 0.72 ? COST.task[1] * f : COST.task[0] * (1 - f) * WEIGH[C.hard],
+        f > 0.72 ? 'special task done' : f > 0.4 ? 'special task half done' : 'special task failed'
+      );
+    }
+    const others = M.filter(m => !m.special && m.kind !== 'tanker'),
+      failed = others.filter(m => m.result === 'failed'),
+      bad = failed.filter(m => m.urgent).length;
+    add(COST.urgent * bad * k, bad > 1 ? `${bad} urgent missions failed` : 'an urgent mission failed');
+    const plain = failed.length - bad;
+    add(COST.plain * plain * k, plain > 1 ? `${plain} missions failed` : 'a mission failed');
+    add(COST.half * others.filter(m => m.result === 'partial').length * k, 'missions half done');
+    add(COST.hit * c.hits * k, c.hits > 1 ? `${c.hits} hits on the ship` : 'a hit on the ship');
+    add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down');
+    add(COST.crash * c.crunches * k, 'collisions on deck');
+    add(COST.divert * c.diverts * k, 'aircraft diverted');
+    const share = c.points / Math.max(1, c.max);
+    if (share >= 0.65) add(share >= 0.85 ? 7 : 4, share >= 0.85 ? 'an excellent shift' : 'a good shift');
+    const was = C.ready,
+      sum = Math.max(
+        WORST,
+        lines.reduce((n, l) => n + l.n, 0)
+      );
+    C.ready = clamp(was + sum, 0, 100);
+    C.total.missions += others.length + task.length;
+    C.total.done += others.concat(task).filter(m => m.result === 'success').length;
+    C.shifts[C.at].result = { points: c.points, max: c.max, ready: C.ready };
+    C.last = { lines, was, ready: C.ready, points: c.points, max: c.max, news: between(C) };
+    C.at++;
+    if (C.ready <= 0) C.state = 'lost';
+    else if (C.at >= C.shifts.length) C.state = 'transit';
+    return C.last;
+  }
+  /* between two shifts: the hangar mends some, and now and then a new aircraft is sent for a lost one */
+  function between(C) {
+    const o = { rs: (C.shifts[C.at].seed * 577 + 41) | 0 },
+      news = [];
+    C.ferry = [];
+    const hurt = C.wing.filter(w => !w.lost && w.down);
+    for (const w of hurt.slice(0, MEND[C.hard])) {
+      w.down = null;
+      news.push({ tone: 'ok', text: `${w.modex} is repaired` });
+    }
+    for (const w of hurt.slice(MEND[C.hard])) news.push({ tone: 'warn', text: `${w.modex} is still under repair` });
+    for (const w of C.wing.slice()) {
+      if (!w.lost || w.out || C.ferry.length > 1 || C.at + 1 >= C.shifts.length) continue;
+      if (chance(o) > AGAIN[C.hard]) continue;
+      /* (this one is answered for: a new number of the same squadron) */
+      w.out = true;
+      const base = Math.floor(w.modex / 100) * 100;
+      let n = w.modex;
+      while (C.wing.some(x => x.modex === n)) n = base + ((n - base + 1) % 100);
+      const tail = C.wing.length;
+      C.wing.push({ tail, type: w.type, modex: n, down: null, lost: false, out: false, shifts: 0 });
+      C.ferry.push(tail);
+      news.push({ tone: 'ok', text: `${n}, a new ${TYPES[w.type].name}, lands at the start of the next shift` });
+    }
+    return news;
+  }
+  /* how it went in the end: a word for the last page */
+  function grade(C) {
+    const f = C.total.points / Math.max(1, C.total.max);
+    return C.state === 'lost'
+      ? 'Relieved'
+      : f > 0.88 && C.ready > 80
+        ? 'Outstanding'
+        : f > 0.75
+          ? 'Commended'
+          : 'Accomplished';
+  }
+  /* the wing in numbers: { fit, hurt, lost } */
+  const strength = C => ({
+    fit: C.wing.filter(w => !w.lost && !w.down).length,
+    hurt: C.wing.filter(w => !w.lost && w.down).length,
+    lost: C.wing.filter(w => w.lost).length,
+  });
+  return { LENGTH, begin, shift, close, grade, strength };
+})();

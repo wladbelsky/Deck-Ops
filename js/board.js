@@ -114,6 +114,36 @@ const BOARD = (() => {
     g.closePath();
   }
 
+  /* what tells its type on that outline: a dish, propellers, blades (js/types.js) */
+  function marks(type, x, y, h, spread) {
+    const M = TYPES.marks(type, spread);
+    if (!M) return;
+    const c = Math.cos(h),
+      s = Math.sin(h),
+      X = (u, v) => sx(x + u * c - v * s),
+      Y = (u, v) => sy(y + u * s + v * c);
+    g.lineCap = 'round';
+    for (const r of M.rings) {
+      g.beginPath();
+      g.arc(X(r[0], r[1]), Y(r[0], r[1]), r[2] * k, 0, TAU);
+      g.fillStyle = 'rgba(255,255,255,0.28)';
+      g.fill();
+      g.lineWidth = 1;
+      g.strokeStyle = COL.ink;
+      g.stroke();
+    }
+    for (const l of M.lines)
+      for (const wide of [1, 0]) {
+        g.beginPath();
+        g.moveTo(X(l[0], l[1]), Y(l[0], l[1]));
+        g.lineTo(X(l[2], l[3]), Y(l[2], l[3]));
+        g.lineWidth = Math.max(1, k * 0.26 * l[4]) + (wide ? 1.6 : 0);
+        g.strokeStyle = wide ? COL.ink : '#e4ebf0';
+        g.stroke();
+      }
+    g.lineCap = 'butt';
+  }
+
   /* where an aircraft in the air is shown: on the line of the approach, astern, by the time it has left */
   function approach(S, a, out) {
     const left = Math.max(0, a.eta - S.t),
@@ -508,6 +538,7 @@ const BOARD = (() => {
           g.stroke();
         }
       }
+      const heli = a.helo || SIM.heli(a);
       shape(a.type, at.x, at.y, at.h, at.spread);
       g.globalAlpha = air ? 0.75 : a.state === 'lift' ? 0.45 : 1;
       g.fillStyle = COL[role];
@@ -515,6 +546,9 @@ const BOARD = (() => {
       g.lineWidth = sel ? 3 : red ? 2.5 : 1;
       g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : COL.ink;
       g.stroke();
+      g.globalAlpha = 1;
+      g.globalAlpha = air ? 0.75 : a.state === 'lift' ? 0.45 : 1;
+      marks(a.type, at.x, at.y, at.h, at.spread);
       g.globalAlpha = 1;
       const ch = Math.cos(at.h),
         sh = Math.sin(at.h);
@@ -528,7 +562,22 @@ const BOARD = (() => {
         g.strokeStyle = COL.ink;
         g.stroke();
       }
-      label(a.helo ? 'HELO' : String(a.modex), sx(at.x), sy(at.y), size, COL.ink, 'center', true);
+      const no = a.helo ? 'HELO' : String(a.modex);
+      if (heli) {
+        /* (its body is narrower than its number: light, with a dark rim, it reads on the deck as well) */
+        const m = (TYPES[a.type].mast || 0) + 0.6,
+          nx = sx(at.x + m * ch),
+          ny = sy(at.y + m * sh);
+        g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 3.5;
+        g.lineJoin = 'round';
+        g.strokeStyle = COL.ink;
+        g.strokeText(no, nx, ny);
+        g.lineJoin = 'miter';
+        label(no, nx, ny, size, '#ffffff', 'center', true);
+      } else label(no, sx(at.x), sy(at.y), size, COL.ink, 'center', true);
       const cx = sx(at.x),
         cy = sy(at.y) + size * 1.05,
         w = k * 8,

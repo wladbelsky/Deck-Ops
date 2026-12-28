@@ -684,3 +684,53 @@ for (const [name, query, until, type] of [
     });
     await page.screenshot({ path: out(name), timeout: 60000 });
   });
+
+/* a deployment (stage 9.3): the operations, a briefing, the end of a shift, the way home, the last page */
+test('a deployment in pictures', async ({ page }) => {
+  test.setTimeout(2 * 60 * 1000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const shot = async name => {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: out(name) });
+  };
+  const play = t =>
+    page.evaluate(t => {
+      const S = __t.G.S;
+      for (let i = 0; S.t < t && !S.over; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+      }
+    }, t);
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await page.click('[data-level="2"]');
+  await shot('161-operations');
+  await page.click('[data-op="1"]');
+  await page.click('[data-do="sail"]');
+  await page.waitForTimeout(600);
+  await play(1e5);
+  await shot('162-deployment-shift-over');
+  await page.click('#card-tour');
+  await shot('163-briefing');
+  /* (the others are not played: their points are given) */
+  await page.evaluate(() => {
+    const C = SAVE.tour();
+    while (C.state === 'running') {
+      const S = SIM.create(CAMPAIGN.shift(C));
+      Object.assign(S.score, { points: 600 + 100 * (C.at % 4), max: 1000 });
+      CAMPAIGN.close(C, S);
+    }
+    SAVE.tour(C);
+  });
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await shot('164-the-way-home');
+  await page.click('[data-do="sail"]');
+  await page.waitForTimeout(600);
+  await play(1200);
+  await shot('165-coming-aboard');
+  await play(1e5);
+  await page.waitForTimeout(300);
+  await page.click('#card-tour');
+  await shot('166-deployment-over');
+});

@@ -627,7 +627,7 @@ test('the main menu: a shift is dealt as it is asked for, paused, left and gone 
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/index.html?view=board&seed=3');
-  await expect(page.locator('#menu .item')).toHaveText([/New shift/, /How to play/, /Settings/]);
+  await expect(page.locator('#menu .item')).toHaveText([/Deployment/, /Single shift/, /How to play/, /Settings/]);
   await expect(page.locator('#panels')).toBeHidden();
   /* behind it another shift plays by itself, and the player's own waits */
   await page.waitForFunction(() => REEL.S && REEL.S.t > 53);
@@ -666,7 +666,7 @@ test('the main menu: a shift is dealt as it is asked for, paused, left and gone 
   await page.click('[data-do="end"]');
   await expect(page.locator('#card-body')).toContainText('Shift over');
   await page.click('#card-menu');
-  await expect(page.locator('#menu .item').first()).toContainText('New shift');
+  await expect(page.locator('#menu .item').first()).toContainText('Deployment');
   expect(errors).toEqual([]);
 });
 
@@ -747,7 +747,7 @@ test('how to play: every leaf has a picture that moves, and few words', async ({
   }
   await expect(page.locator('.keys kbd')).toHaveCount(13);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#menu .item').first()).toContainText('New shift');
+  await expect(page.locator('#menu .item').first()).toContainText('Deployment');
 });
 
 /* everything goes wrong at once, on a deck in the middle of its work */
@@ -1095,5 +1095,93 @@ test('paused, nothing moves in 3D: the sea stands still, and goes on with the ga
   });
   expect(still).toBe(was);
   expect(on).toBeGreaterThan(still);
+  expect(errors).toEqual([]);
+});
+
+test('a deployment: an operation is chosen, its shifts are played one after another, and what is left is kept', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const cut = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('#menu-body *')]
+        .filter(
+          e => !e.closest('svg') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'
+        )
+        .map(e => e.textContent)
+        .concat($side().scrollHeight > $side().clientHeight + 1 ? ['the page does not fit'] : [])
+    );
+  await page.addInitScript(() => (window.$side = () => document.querySelector('#menu .side')));
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  for (const n of [0, 1, 2, 3]) {
+    await page.click(`[data-level="${n}"]`);
+    await expect(page.locator('#menu [data-op]')).toHaveCount(3);
+    expect(await cut()).toEqual([]);
+  }
+  await page.click('[data-level="1"]');
+  const name = await page.locator('[data-op="1"] b').innerText();
+  await page.click('[data-op="1"]');
+  await expect(page.locator('#menu h2')).toContainText(new RegExp(name, 'i'));
+  await expect(page.locator('#menu .stop.now')).toHaveCount(1);
+  expect(await cut()).toEqual([]);
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  /* left in the middle: the shift is there again, and so is the deployment */
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let i = 0; S.t < 300; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-do="restart"]')).toHaveCount(0);
+  await page.click('[data-do="leave"]');
+  await page.goto('/index.html?view=board');
+  await expect(page.locator('[data-do="tour"]')).toContainText('shift 1 of');
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .left')).toContainText('5:00');
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await page.evaluate(() => __t.G.S.t)).toBeGreaterThanOrEqual(300);
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let i = 0; !S.over; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+  });
+  await expect(page.locator('#card .ready')).toBeVisible();
+  await page.click('#card-tour');
+  await expect(page.locator('#menu h3')).toContainText('Shift 2 of');
+  expect(await cut()).toEqual([]);
+  /* a single shift beside it takes nothing from it */
+  await page.click('[data-do="back"]');
+  await page.click('[data-do="new"]');
+  await expect(page.locator('#menu h2')).toContainText('New shift');
+  expect(await page.evaluate(() => __t.G.C)).toBeNull();
+  await page.click('#menu [data-do="back"]');
+  /* to its end: the way home, and the last page */
+  await page.evaluate(() => {
+    const C = SAVE.tour();
+    while (C.state === 'running') {
+      const S = SIM.create(CAMPAIGN.shift(C));
+      Object.assign(S.score, { points: 700, max: 1000 });
+      CAMPAIGN.close(C, S);
+    }
+    SAVE.tour(C);
+  });
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu h3')).toContainText('The way home');
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#launch-list .goal')).toHaveCount(4);
+  await page.evaluate(() => SIM.end(__t.G.S));
+  await page.click('#card-tour');
+  await expect(page.locator('#menu .verdict')).toBeVisible();
+  await page.click('[data-do="finish"]');
+  await expect(page.locator('[data-do="tour"]')).not.toContainText('shift');
   expect(errors).toEqual([]);
 });

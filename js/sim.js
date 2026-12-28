@@ -178,6 +178,7 @@ const SIM = (() => {
       tanker: null,
       give: K.GIVE,
       called: false,
+      hold: !!e.hold,
       score: { onTime: 0, late: 0, missed: 0 },
     }));
     const S = {
@@ -218,6 +219,9 @@ const SIM = (() => {
       /* what the flights are sent for, and the attack on the ship there is now: js/mission.js; null: a day without */
       missions: null,
       raid: null,
+      /* the way home: nothing is launched, the whole wing comes aboard (js/campaign.js) */
+      transit: !!sc.transit,
+      special: sc.special || null,
       alarm: 0,
       /* the event the deck works for now */
       plan: events[0],
@@ -286,7 +290,8 @@ const SIM = (() => {
         rec: d.group === 'recover' ? 0 : -1,
         sorties: d.sorties || null,
         spare: !!d.spare,
-        state: d.below ? 'hangar' : d.at ? 'parked' : 'inbound',
+        /* (`gone`: the deployment has lost it; its number in the list is kept) */
+        state: d.gone ? 'lost' : d.below ? 'hangar' : d.at ? 'parked' : 'inbound',
         at: null,
         off: null,
         x: 0,
@@ -310,7 +315,9 @@ const SIM = (() => {
         fuel: d.fuel !== undefined ? d.fuel : d.group === 'recover' ? 0 : K.TANK,
         arm: d.arm !== undefined ? d.arm : d.group === 'recover' ? 0 : 1,
         /* null, or { kind: 'minor' | 'major', left: s of work, what } */
-        down: null,
+        down: d.down ? { ...d.down } : null,
+        /* which of the deployment's aircraft it is (js/campaign.js) */
+        tail: d.tail === undefined ? -1 : d.tail,
         /* what it is armed with, or is to be */
         load: d.load || 'fighter',
         gripe: d.gripe || null,
@@ -336,7 +343,7 @@ const SIM = (() => {
         bolted: 0,
         why: '',
       };
-      if (d.at) put(a, d.at);
+      if (d.at && !d.gone) put(a, d.at);
       S.ac.push(a);
       for (const n of d.tanker || []) events[n - 1].tanker = i;
     });
@@ -344,7 +351,16 @@ const SIM = (() => {
     const sup = S.troubles.find(T => T.kind === 'helo');
     if (sup) {
       const h = { ...S.ac[0], id: S.ac.length, modex: 610 + (S.rs & 7), type: 'mh60', group: 'helo', helo: true };
-      Object.assign(h, { event: 0, plan: null, rec: -1, sorties: null, spare: false, state: 'airborne', at: null });
+      Object.assign(h, {
+        tail: -1,
+        event: 0,
+        plan: null,
+        rec: -1,
+        sorties: null,
+        spare: false,
+        state: 'airborne',
+        at: null,
+      });
       Object.assign(h, { pilot: true, bay: -1, fuel: K.TANK, arm: 1, gripe: null, tyre: false, hang: false, eta: 0 });
       h.queue = [];
       S.ac.push(h);
@@ -353,11 +369,12 @@ const SIM = (() => {
     /* a launch for every listing, a landing for everybody who comes back */
     let all = 0;
     for (const a of S.ac) {
+      if (a.state === 'lost') continue;
       const list = a.plan || (a.event ? [a.event] : []);
       all += list.length + (a.rec === 0 ? 1 : 0);
       for (const n of list) if (events[n - 1] && events[n - 1].back !== null) all++;
     }
-    S.score.max = 100 * all;
+    S.score.max = 100 * all + (S.transit ? 600 : 0);
     if (S.ac.some(a => a.rec === 0)) recOf(S, { rec: 0 });
     MISSION.create(S, sc);
     manUp(S);
@@ -1568,7 +1585,9 @@ const SIM = (() => {
   function points(S) {
     const c = S.score;
     c.missed = c.scrub + (S.over ? S.ac.filter(a => a.event && !flown(a)).length : 0);
+    c.bonus = S.transit && S.over ? packed(S).filter(g => g.ok).length * 150 : 0;
     c.points =
+      c.bonus +
       100 * c.onTime +
       50 * c.late +
       100 * c.traps -
@@ -1598,8 +1617,26 @@ const SIM = (() => {
       say(S, `Launch ${S.plan.n} is next. Bring up ${below.map(a => a.modex).join(', ')} for fuel and weapons`, 'warn');
   }
 
+  /* The transit: is everybody aboard, and is the deck as it has to be for the way home → [{ name, ok }] */
+  function packed(S) {
+    const out = [],
+      here = S.ac.filter(a => a.state !== 'lost' && a.state !== 'diverted'),
+      still = here.every(a => ['parked', 'ready', 'hookup', 'hangar'].includes(a.state) && !a.order),
+      guard = ['C1', 'C2'].some(c => {
+        const a = S.ac.find(o => o.at === c && (o.state === 'ready' || o.state === 'hookup'));
+        return a && TYPES[a.type].jet && !a.down && !trackFouled(S, a);
+      }),
+      clear = Object.keys(S.lift).filter(id => !here.some(a => a.at === id)).length;
+    out.push({ name: 'All aircraft aboard', ok: here.length > 0 && here.every(a => !AIR[a.state]) });
+    out.push({ name: 'Fighter ready on a bow catapult', ok: guard });
+    out.push({ name: 'Two elevators free', ok: clear >= 2 });
+    out.push({ name: 'Nothing moving', ok: still });
+    return out;
+  }
   function finished(S) {
     if (S.t >= S.limit) return true;
+    /* (the player puts the deck in order as long as they like) */
+    if (S.transit) return packed(S).every(g => g.ok);
     if (S.open) return false;
     if (S.fire || S.mob || MISSION.pending(S)) return false;
     for (const ev of S.events) if (S.t <= ev.close && S.ac.some(a => a.event === ev.n && !flown(a))) return false;
@@ -2151,6 +2188,7 @@ const SIM = (() => {
     say,
     ignite,
     dismiss,
+    packed,
     heli,
     /* has a helicopter room to land or take off there */
     pad,

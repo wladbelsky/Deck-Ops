@@ -2505,3 +2505,277 @@ body.menu #map {
   stroke: #dbe4ea;
   stroke-width: 0.7;
 }
+
+/* ---- the deployment's pages (js/voyage.js): the menu's deck is wider for them ---- */
+#menu.wide > .deck {
+  width: calc(30vh + 830px * var(--zoom));
+}
+#menu.wide .side {
+  width: 790px;
+}
+#menu.wide .head {
+  display: none;
+}
+#menu.wide #menu-body {
+  margin-top: 0;
+}
+#menu.wide p {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.4;
+}
+#menu.wide h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 16px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+}
+#menu.wide h3 small {
+  color: var(--dim);
+  font-size: 16px;
+  font-weight: 400;
+}
+#menu .ops {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 6px 0 16px;
+}
+#menu .ops button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid #33424e;
+  border-top: 3px solid var(--launch);
+  border-radius: 2px;
+  background: rgba(11, 19, 25, 0.88);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+#menu .ops button:hover,
+#menu .ops button:focus-visible {
+  outline: none;
+  border-color: var(--launch);
+  background: #182531;
+}
+#menu .ops .ic {
+  width: 26px;
+  height: 26px;
+  color: var(--launch);
+}
+#menu .ops b {
+  font-size: 24px;
+  font-stretch: 80%;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+#menu .ops em {
+  color: var(--launch);
+  font-size: 15px;
+  font-style: normal;
+}
+#menu .ops p {
+  flex: 1;
+  margin: 4px 0;
+  color: #c5cfd7;
+  font-size: 15px;
+}
+#menu .ops span,
+#menu .task {
+  color: #f0d59a;
+  font-size: 15px;
+}
+#menu .ops span .ic,
+#menu .task .ic {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+#menu .track {
+  display: block;
+  width: 100%;
+  margin: 4px 0 12px;
+  border: 1px solid #33424e;
+  background: #0a151d;
+}
+#menu .track path,
+#menu .track circle {
+  fill: none;
+  stroke: #8fa2b0;
+  stroke-width: 0.8;
+}
+#menu .track .land {
+  fill: #1c2a26;
+  stroke: #4b6355;
+}
+#menu .track .way {
+  stroke-dasharray: 2 2.4;
+  stroke: #51626e;
+}
+#menu .track .way.been {
+  stroke-dasharray: none;
+  stroke: #dbe4ea;
+}
+#menu .track .port {
+  stroke: #dbe4ea;
+  stroke-width: 1.8;
+}
+#menu .track text {
+  fill: var(--dim);
+  font-size: 5px;
+  text-anchor: middle;
+}
+#menu .track .stop circle,
+#menu .track .stop path {
+  fill: #0a151d;
+}
+#menu .track .stop.ok > circle,
+#menu .track .stop.ok > path {
+  fill: var(--ok);
+  stroke: var(--ok);
+}
+#menu .track .stop.warn > circle,
+#menu .track .stop.warn > path {
+  fill: var(--warn);
+  stroke: var(--warn);
+}
+#menu .track .stop.bad > circle,
+#menu .track .stop.bad > path {
+  fill: var(--bad);
+  stroke: var(--bad);
+}
+#menu .track .stop.now > circle,
+#menu .track .stop.now > path {
+  stroke: #fff;
+  stroke-width: 1.8;
+}
+#menu .track .stop.now text {
+  fill: #fff;
+}
+#menu .state {
+  display: flex;
+  gap: 34px;
+  align-items: center;
+}
+.ready,
+#menu .wing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.ready label,
+#menu .wing label {
+  color: var(--dim);
+}
+.ready u {
+  display: block;
+  width: 170px;
+  height: 8px;
+  background: #2b3842;
+  text-decoration: none;
+}
+.ready s {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.ready.warn s {
+  background: var(--warn);
+}
+.ready.bad s {
+  background: var(--bad);
+}
+#menu .wing .ic {
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  vertical-align: -3px;
+}
+#menu .warn {
+  color: var(--warn);
+}
+#menu .bad {
+  color: var(--bad);
+}
+#menu .ok {
+  color: var(--ok);
+}
+#menu .news {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+#menu .verdict {
+  font-size: 30px !important;
+  font-weight: 600;
+}
+#menu.wide table {
+  border-collapse: collapse;
+  font-size: 17px;
+}
+#menu.wide td {
+  padding: 4px 26px 4px 0;
+}
+#menu.wide td:first-child {
+  color: var(--dim);
+}
+#menu.wide .go {
+  margin-top: 14px;
+}
+#card .ready {
+  margin: 10px 0 16px;
+}
+#card tr.ok td:first-child {
+  color: var(--ok);
+}
+#card tr.bad td:first-child {
+  color: var(--bad);
+}
+.rows li.goal {
+  color: var(--dim);
+  cursor: default;
+}
+.rows li.goal.ok {
+  color: var(--ok);
+}
+#card .tasks td:first-child {
+  text-align: left;
+}
+#card .tasks td .ic {
+  width: 15px;
+  height: 15px;
+  margin-left: 0;
+}
+#card .well .ic {
+  width: 15px;
+  height: 15px;
+  margin-right: 7px;
+  vertical-align: -3px;
+}
+#menu.wide #menu-cam {
+  left: calc(900px * var(--zoom));
+}
+#menu .leaf .ship {
+  fill: #fff;
+  stroke: none;
+}
+#menu .leaf .ready {
+  fill: var(--ok);
+  stroke: none;
+}
+#menu .leaf .mark {
+  fill: rgba(255, 255, 255, 0.25);
+  stroke: #0b1319;
+  stroke-width: 1;
+}

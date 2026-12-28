@@ -961,9 +961,9 @@ test('the generator of a day: every launch comes back after the next one and fli
   expect(SCENARIO.day(3, 3)).toEqual(SCENARIO.day(3, 3));
   expect(JSON.stringify(SCENARIO.day(3, 3))).not.toBe(JSON.stringify(SCENARIO.day(4, 3)));
   expect([SCENARIO.day(1).events.length, SCENARIO.day(1, 9).events.length, SCENARIO.day(1, 1).events.length]).toEqual([
-    2, 4, 2,
+    2, 8, 1,
   ]);
-  for (const n of [2, 3, 4]) {
+  for (const n of [2, 3, 4, 6, 8]) {
     const sc = SCENARIO.day(SEED, n),
       S = SIM.create(sc),
       ev = sc.events;
@@ -2162,4 +2162,152 @@ test('at the edge a helicopter stands with all its wheels on the deck', () => {
     ])
       expect(GEOM.inside(DECK.outline, P.x + f * c - r * n, P.y + f * n + r * c), P.id).toBe(true);
   }
+});
+
+/* ------------------------------------------------------------------ the deployment (stage 9.3) */
+const FAST = load({ fast: true });
+test('operations: three to choose from, told in many ways, and nobody real is named', () => {
+  const { OPERATION } = FAST,
+    texts = new Set(),
+    names = new Set(),
+    real =
+      /\b(America|Russia|China|Iran|Iraq|Syria|Ukraine|Korea|Israel|Libya|Yemen|Vietnam|Japan|Turkey|Afghan|Serbia|NATO)\w*/i;
+  for (let hard = 0; hard < 4; hard++)
+    for (let seed = 1; seed <= 60; seed++) {
+      const list = OPERATION.offer(seed, hard);
+      expect(new Set(list.map(op => op.kind)).size).toBe(3);
+      for (const op of list) {
+        const K = OPERATION.KINDS[op.kind],
+          t = op.text.join(' ');
+        expect(hard >= K.hard[0] && hard <= K.hard[1]).toBe(true);
+        expect(t).not.toMatch(/[{}—]|undefined/);
+        expect(t).not.toMatch(real);
+        for (const x of op.text) expect(x[0]).toBe(x[0].toUpperCase());
+        texts.add(t);
+        names.add(op.name);
+      }
+    }
+  expect(Object.keys(OPERATION.KINDS).length).toBe(10);
+  expect(names.size).toBeGreaterThan(45);
+  expect(texts.size).toBeGreaterThan(500);
+  expect(OPERATION.offer(7, 2)).toEqual(OPERATION.offer(7, 2));
+});
+test('a deployment: as long as its difficulty has it, with its special task in it, and every shift can be dealt', () => {
+  const { OPERATION, CAMPAIGN, SIM } = FAST,
+    len = [[], [], [], []];
+  for (let hard = 0; hard < 4; hard++)
+    for (let seed = 1; seed <= 12; seed++) {
+      const op = OPERATION.offer(seed, hard)[seed % 3],
+        C = CAMPAIGN.begin(op, seed, hard),
+        L = CAMPAIGN.LENGTH[hard];
+      len[hard].push(C.shifts.length);
+      expect(C.shifts.length).toBeGreaterThanOrEqual(L.shifts[0]);
+      expect(C.shifts.length).toBeLessThanOrEqual(L.shifts[1]);
+      expect(C.shifts.some(s => s.special)).toBe(true);
+      expect(Math.max(...C.shifts.map(s => s.n))).toBeLessThanOrEqual(L.rare || L.n[1] + 1);
+      for (C.at = 0; C.at < C.shifts.length; C.at++) {
+        const sc = CAMPAIGN.shift(C),
+          S = SIM.create(sc),
+          here = S.ac.filter(a => a.tail >= 0 && a.state !== 'lost');
+        expect(S.events.filter(e => !e.alert).length).toBe(C.shifts[C.at].n);
+        expect(!!sc.special).toBe(C.shifts[C.at].special);
+        /* nobody is there twice, and everybody is who the wing says */
+        expect(new Set(here.map(a => a.tail)).size).toBe(here.length);
+        for (const a of here) expect([a.modex, a.type]).toEqual([C.wing[a.tail].modex, C.wing[a.tail].type]);
+      }
+      /* it is plain data: what is kept is what there was */
+      expect(JSON.parse(JSON.stringify(C))).toEqual(C);
+    }
+  expect(Math.max(...len[3])).toBeGreaterThan(Math.max(...len[0]));
+});
+test('what a shift leaves behind: losses and damage stay, a new aircraft lands first, readiness falls and is won back', () => {
+  const { OPERATION, CAMPAIGN, SIM } = FAST,
+    C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 5 }), 5, 2);
+  C.shifts.forEach(s => ((s.n = 2), (s.special = false)));
+  let S = SIM.create(CAMPAIGN.shift(C));
+  const fly = S.ac.filter(a => TYPES[a.type].jet && a.tail >= 0),
+    [lost, ...hurt] = fly.slice(0, 5);
+  lost.state = 'lost';
+  for (const a of hurt) a.down = { kind: 'major', left: 180, what: 'fire damage' };
+  fly[6].down = { kind: 'minor', left: 60, what: 'flat tyre' };
+  Object.assign(S.score, { hits: 3, down: 1, points: 300, max: 1000 });
+  const bad = CAMPAIGN.close(C, S);
+  expect(bad.ready).toBeLessThan(90);
+  expect(C.wing[lost.tail].lost).toBe(true);
+  /* (two are mended before the morning, what the deck can do is done) */
+  expect(C.wing.filter(w => w.down).length).toBe(2);
+  expect(C.wing[fly[6].tail].down).toBeNull();
+  /* the next shift: the lost one is not there, the damaged stand below and fly nothing */
+  C.ferry = [];
+  S = SIM.create(CAMPAIGN.shift(C));
+  expect(S.ac.some(a => a.tail === lost.tail)).toBe(false);
+  for (const w of C.wing.filter(w => w.down)) {
+    const a = S.ac.find(a => a.tail === w.tail);
+    if (a) expect([a.state, a.event, a.down.kind]).toEqual(['hangar', 0, 'major']);
+  }
+  const plain = CAMPAIGN.shift(C);
+  /* a replacement: everything is later by the time it takes to land, and the landing area is clear */
+  C.wing.push({ tail: C.wing.length, type: lost.type, modex: 299, down: null, lost: false, out: false, shifts: 0 });
+  C.ferry = [C.wing.length - 1];
+  const sc = CAMPAIGN.shift(C),
+    dt = sc.events[0].open - plain.events[0].open;
+  expect(dt).toBeGreaterThan(150);
+  expect(sc.limit - plain.limit).toBe(dt);
+  expect(sc.events[0].close - sc.events[0].open).toBe(plain.events[0].close - plain.events[0].open);
+  S = SIM.create(sc);
+  expect(SIM.foul(S)).toEqual([]);
+  expect(S.ac.find(a => a.modex === 299).eta).toBeLessThan(sc.events[0].open);
+  /* a good shift wins some back; it never falls by more than forty in one */
+  Object.assign(S.score, { points: 950, max: 1000 });
+  for (const m of S.missions.list) Object.assign(m, { state: 'done', result: 'success' });
+  expect(CAMPAIGN.close(C, S).ready).toBeGreaterThan(bad.ready);
+  const was = C.ready;
+  S = SIM.create(CAMPAIGN.shift(C));
+  S.score.hits = 60;
+  S.score.max = 1000;
+  CAMPAIGN.close(C, S);
+  expect(C.ready).toBe(Math.max(0, was - 40));
+  C.ready = 3;
+  C.at = Math.min(C.at, C.shifts.length - 1);
+  S = SIM.create(CAMPAIGN.shift(C));
+  S.score.hits = 60;
+  CAMPAIGN.close(C, S);
+  expect(C.state).toBe('lost');
+});
+test('the special tasks of all ten operations come up, with what goes with them', () => {
+  const { OPERATION, CAMPAIGN, SIM, MISSION } = FAST;
+  for (const kind in OPERATION.KINDS) {
+    const K = OPERATION.KINDS[kind],
+      C = CAMPAIGN.begin(OPERATION.make(kind, { rs: 9 }), 9, K.hard[1]);
+    C.at = C.shifts.findIndex(s => s.special);
+    const S = SIM.create(CAMPAIGN.shift(C));
+    expect(S.log.some(l => l.text.includes(K.task.name))).toBe(true);
+    /* (nobody plays: the calls come all the same) */
+    while (!S.over && S.missions.calls.some(c => !c.done)) SIM.tick(S);
+    const got = S.missions.list.filter(m => m.special);
+    for (const c of K.task.calls) {
+      const m = got.find(m => m.kind === c.kind);
+      expect(m, kind + ' ' + c.kind).toBeTruthy();
+      expect(m.need).toBe(c.n);
+      if (c.support) expect(got.some(s => s.kind === c.support.kind && s.with === m.id)).toBe(true);
+      for (const i of m.ac) expect(MISSION.suits(m.kind, S.ac[i].type)).toBeGreaterThan(0);
+    }
+  }
+});
+test('the way home: the whole wing comes aboard and is put away', () => {
+  const { OPERATION, CAMPAIGN, SIM, HANDLER } = FAST,
+    C = CAMPAIGN.begin(OPERATION.make('truce', { rs: 2 }), 2, 1);
+  C.state = 'transit';
+  const S = SIM.create(CAMPAIGN.shift(C));
+  expect(S.ac.length).toBe(C.wing.length);
+  expect(S.score.max).toBeGreaterThan(2000);
+  for (let i = 0; !S.over; i++) {
+    if (i % 5 === 0) HANDLER.play(S);
+    SIM.tick(S);
+  }
+  expect(S.score.crunches).toBe(0);
+  expect(SIM.packed(S).every(g => g.ok)).toBe(true);
+  expect(S.score.points / S.score.max).toBeGreaterThan(0.6);
+  expect(CAMPAIGN.close(C, S).goals.length).toBe(4);
+  expect(C.state).toBe('won');
 });

@@ -45,6 +45,49 @@ const MISSION = (() => {
       only: 'mh60s',
     },
     medevac: { name: 'Medevac', load: 'rescue', out: 160, base: 1, points: 150, urgent: true, first: 0, only: 'mh60s' },
+    /* the special tasks of a deployment (js/operation.js) */
+    cover: {
+      name: 'Landing cover',
+      load: 'strike',
+      out: 240,
+      base: 0.95,
+      points: 400,
+      urgent: true,
+      first: 1,
+      by: { fa18e: 0.95, ea18g: 0.6 },
+    },
+    wave: {
+      name: 'Great strike',
+      load: 'strike',
+      out: 260,
+      base: 0.95,
+      points: 400,
+      urgent: true,
+      first: 2,
+      by: { fa18e: 0.92, ea18g: 0.6 },
+    },
+    flagship: {
+      name: 'Flagship',
+      load: 'ship',
+      out: 260,
+      base: 0.95,
+      points: 400,
+      urgent: true,
+      first: 2,
+      by: { ea18g: 0.6 },
+    },
+    station: {
+      name: 'On station',
+      load: 'fighter',
+      out: 300,
+      base: 1,
+      points: 150,
+      urgent: true,
+      first: 1,
+      by: { ea18g: 0.7 },
+    },
+    evac: { name: 'Evacuation', load: 'rescue', out: 80, base: 1, points: 150, urgent: true, first: 0, only: 'mh60s' },
+    airlift: { name: 'Airlift', load: 'rescue', out: 80, base: 1, points: 150, urgent: true, first: 0, only: 'mh60s' },
     csar: {
       name: 'Rescue escort',
       load: 'fighter',
@@ -150,6 +193,13 @@ const MISSION = (() => {
       seed: sc.seed | 0,
     };
     S.missions = M;
+    if (sc.special) SIM.say(S, `Special task: ${sc.special.name}. ${sc.special.says}`, 'warn');
+    if (sc.ferry)
+      SIM.say(
+        S,
+        `${sc.ferry > 1 ? sc.ferry + ' new aircraft land' : 'A new aircraft lands'} before the first launch`,
+        'warn'
+      );
     for (const d of sc.missions) add(S, d);
     for (const a of S.ac) {
       const m = of(S, a);
@@ -172,6 +222,9 @@ const MISSION = (() => {
         with: d.with || 0,
         sam: !!d.sam,
         cap: !!d.cap,
+        /* what it is sent against, in words; is it the deployment's special task */
+        what: d.what || '',
+        special: !!d.special,
         /* who has gone, and when: [[id, t], …] */
         gone: [],
         state: 'planned',
@@ -363,7 +416,7 @@ const MISSION = (() => {
     const said = { success: 'successful', partial: 'partly successful', failed: 'failed' }[result];
     SIM.say(
       S,
-      `${name(m)} ${said}${result !== 'success' && why ? ': ' + why : ''}`,
+      `${name(m)} ${said}${result !== 'success' && why ? ': ' + why : m.what ? ': ' + m.what : ''}`,
       { success: 'ok', partial: 'warn', failed: 'bad' }[result]
     );
   }
@@ -442,7 +495,7 @@ const MISSION = (() => {
       open: S.t,
       close: S.t + o.for,
       end: S.t + o.for + SIM.K.ALERT,
-      back: S.t + o.for + T.back < S.limit - 400 ? S.t + o.for + T.back : null,
+      back: S.t + o.for + (o.back || T.back) < S.limit - 400 ? S.t + o.for + (o.back || T.back) : null,
       tanker: null,
       give: 0,
       called: false,
@@ -464,13 +517,21 @@ const MISSION = (() => {
       const [a] = pick(S, 'alert5', 1);
       if (!a) return;
       const ev = event(S, { for: 0, more: { open: Infinity, close: Infinity, end: Infinity, back: null, hold: true } }),
-        m = add(S, { kind: 'alert5', ev: ev.n, need: 1, ac: [a.id], by: S.t + 300, until: S.t + c.for });
+        m = add(S, {
+          kind: 'alert5',
+          ev: ev.n,
+          need: 1,
+          ac: [a.id],
+          by: S.t + 300,
+          until: S.t + c.for,
+          special: c.special,
+        });
       list(S, a, m);
       SIM.say(S, `Alert 5: keep ${a.modex} ready on a catapult until ${clockText(m.until)}`, 'warn');
       return;
     }
     const k = KINDS[c.kind],
-      ev = event(S, { for: c.for }),
+      ev = event(S, { for: c.for, back: c.back }),
       m = add(S, {
         kind: c.kind,
         ev: ev.n,
@@ -478,6 +539,10 @@ const MISSION = (() => {
         by: ev.close,
         hit: k.threat ? S.t + c.for + T.meet : 0,
         with: c.with || 0,
+        sam: c.sam,
+        cap: c.cap,
+        what: c.what,
+        special: c.special,
       });
     /* whoever stands on alert goes first */
     if (c.kind === 'intercept')
@@ -499,7 +564,8 @@ const MISSION = (() => {
     S.manned[ev.n] = 1;
     S.score.max += 100 * m.ac.length * (ev.back !== null ? 2 : 1);
     S.alarm++;
-    const who = m.ac.map(i => S.ac[i].modex).join(' and ') || 'aircraft';
+    const no = m.ac.map(i => S.ac[i].modex),
+      who = no.length > 1 ? no.slice(0, -1).join(', ') + ' and ' + no[no.length - 1] : String(no[0] || 'aircraft');
     SIM.say(
       S,
       {
@@ -507,11 +573,13 @@ const MISSION = (() => {
         medevac: `MEDEVAC: a patient has to go ashore, launch ${who} within ${clockText(c.for)}`,
         rescue: `COMBAT RESCUE: launch ${who} within ${clockText(c.for)} to pick up the pilot`,
         intercept: `INTERCEPT: ${c.seen ? 'the E-2D sees a threat' : 'threat inbound'}, launch ${who} within ${clockText(c.for)}`,
-        cas: `CAS: allies need support, launch ${who} within ${clockText(c.for)}`,
+        cas: `CAS: ${c.what ? 'support for ' + c.what : 'allies need support'}, launch ${who} within ${clockText(c.for)}`,
         csar: `RESCUE ESCORT: launch ${who} within ${clockText(c.for)} to cover the helicopter`,
-      }[c.kind] || `${k.name}: launch ${who} within ${clockText(c.for)}`,
+      }[c.kind] || `${k.name.toUpperCase()}: ${c.what ? c.what + ', ' : ''}launch ${who} within ${clockText(c.for)}`,
       'bad'
     );
+    /* what goes with it: its SEAD, its escort */
+    if (c.support) call(S, { ...c.support, for: c.for, with: m.id, special: c.special });
     return m;
   }
   /* an alert is over: how much of it somebody stood ready */

@@ -118,12 +118,14 @@ const SCENARIO = {
       r = n => Math.floor(chance(o) * n),
       ev = sc.events,
       E = ev.length,
+      /* (a day of one launch: nothing of it comes back) */
+      small = E < 2,
       index = d => sc.aircraft.indexOf(d),
       /* recovery i: who comes back in it, and when it begins */
       backs = [before].concat(lists.slice(0, E - 1)),
       backAt = i => (i ? ev[i - 1].back : SCENARIO.FIRST),
-      kinds = ['cat', 'lift', 'dud', 'tyre', 'hung'].concat(
-        hard > 1 ? ['fuel', 'helo', 'mob'] : [],
+      kinds = (small ? ['cat', 'dud', 'tyre', 'hung'] : ['cat', 'lift', 'dud', 'tyre', 'hung']).concat(
+        hard > 1 ? (small ? ['mob'] : ['fuel', 'helo', 'mob']) : [],
         hard > 2 ? ['fire', 'alert'] : []
       ),
       /* (from the balance runs: at 2 one more than a step up from 1, or the two played alike) */
@@ -132,7 +134,7 @@ const SCENARIO = {
       /* one that comes back, to bring something with it: → [aircraft, recovery] */
       comer = () => {
         for (;;) {
-          const i = r(E),
+          const i = r(backs.length),
             d = backs[i][r(backs[i].length)];
           if (marked.includes(d)) continue;
           marked.push(d);
@@ -172,7 +174,7 @@ const SCENARIO = {
         troubles.push({ kind, t: ev[1 + r(E - 1)].open - 60, place: ['B2', 'B6', 'B3', 'B7'][r(4)], for: 150 });
       else if (kind === 'mob') troubles.push({ kind, t: ev[r(E)].open + 20 + r(7) * 10, for: 120 });
       /* (while those who have come back are fuelled for their next launch) */
-      else if (kind === 'fire') troubles.push({ kind, t: backAt(r(E - 1)) + 200 + r(10) * 10 });
+      else if (kind === 'fire') troubles.push({ kind, t: backAt(r(Math.max(1, E - 1))) + 200 + r(10) * 10 });
       else if (kind === 'alert')
         troubles.push({
           kind,
@@ -202,8 +204,14 @@ const SCENARIO = {
   /* What the flights of a day are sent for (js/mission.js): the day as it was dealt, its launches made of missions —
      harder ones, with air defences and fighters over the target, by the difficulty — and what will be called for in
      the middle of it. From a stream of its own: the day itself stays the same. */
-  tasks(sc) {
+  tasks(sc, op, special) {
+    /* `op`: the deployment's operation (js/operation.js): it says what comes more often; `special`: its own task is
+       in this shift */
     const hard = sc.hard | 0,
+      aim = op ? OPERATION.KINDS[op.kind] : null,
+      /* (what they are sent against, from a stream of its own) */
+      words = { rs: ((sc.seed | 0) * 3571 + 19) | 0 },
+      what = kind => OPERATION.target(kind, words, op),
       o = { rs: (sc.seed | 0) * 7907 + hard * 13 + 5 },
       r = n => Math.floor(chance(o) * n),
       E = sc.events.length,
@@ -224,12 +232,14 @@ const SCENARIO = {
           'escort 2, antiship 3 cap',
           'recon 1, sead 1, strike 3 sam',
         ],
-      ][hard].map(w =>
-        w.split(', ').map(x => {
-          const [kind, n, ...more] = x.split(' ');
-          return [kind, Number(n), { sam: more.includes('sam'), cap: more.includes('cap') }];
-        })
-      );
+      ][hard]
+        .concat(aim ? ['patrol 3, recon 1, patrol 1', 'escort 1, recon 1, strike 3', 'patrol 2, antiship 3'] : [])
+        .map(w =>
+          w.split(', ').map(x => {
+            const [kind, n, ...more] = x.split(' ');
+            return [kind, Number(n), { sam: more.includes('sam'), cap: more.includes('cap') }];
+          })
+        );
     sc.missions = [];
     /* The air wing: whoever stands by from the start is an F/A-18F squadron's (its numbers begin with 1); the rest
        get their type with their first mission — the two-seaters the strikes, the EA-18G the air defences — and keep
@@ -256,6 +266,13 @@ const SCENARIO = {
       const wanted = w => WAYS[w].some(x => x[0] === 'sead' || x[0] === 'escort'),
         g = rest.some(d => d.type === 'ea18g');
       let w = r(WAYS.length);
+      if (aim) {
+        /* (by what the operation is about) */
+        const like = WAYS.map(way => way.reduce((m, x) => m * (aim.likes[x[0]] || (x[0] === 'escort' ? 1 : 0.7)), 1));
+        let u = chance(o) * like.reduce((a, b) => a + b, 0);
+        w = like.findIndex(v => (u -= v) < 0);
+        if (w < 0) w = 0;
+      }
       for (let k = 0; k < WAYS.length && ((w === last && WAYS.length > 1) || (g && !wanted(w))); k++)
         w = (w + 1) % WAYS.length;
       last = w;
@@ -284,6 +301,7 @@ const SCENARIO = {
           with: ['sead', 'escort'].includes(kind) && target >= 0 ? base + target + 1 : 0,
           sam: more.sam,
           cap: more.cap,
+          what: what(kind),
         });
       });
     }
@@ -310,8 +328,14 @@ const SCENARIO = {
     let stood = 0;
     for (let i = 0; i < count; i++) {
       const t = from + Math.floor((span * (i + chance(o) * 0.7)) / count / 10) * 10,
-        kind = i % 2 ? 'cas' : 'intercept';
-      sc.calls.push({ kind, t, n: kind === 'intercept' ? 1 + r(2) : 2, for: kind === 'intercept' ? 250 : 420 });
+        kind = aim ? aim.calls[i % aim.calls.length] : i % 2 ? 'cas' : 'intercept';
+      sc.calls.push({
+        kind,
+        t,
+        n: kind === 'intercept' ? 1 + r(2) : 2,
+        for: kind === 'intercept' ? 250 : 420,
+        what: what(kind),
+      });
       const at = t - 200 - r(8) * 20;
       if (kind === 'intercept' && hard > 1 && at > Math.max(200, stood)) {
         sc.calls.push({ kind: 'alert5', t: at, for: 600 + r(4) * 60 });
@@ -322,24 +346,38 @@ const SCENARIO = {
     const lifts = Math.max(1, hard - 1 + (E > 2 ? 1 : 0)),
       width = sc.limit - 1000 - 300;
     for (let i = 0; i < lifts; i++) {
-      const boats = hard > 1 && i % 2 === 0;
+      const kind = aim ? aim.lifts[i % aim.lifts.length] : hard > 1 && i % 2 === 0 ? 'boats' : 'medevac',
+        boats = kind === 'boats';
       sc.calls.push({
-        kind: boats ? 'boats' : 'medevac',
+        kind,
+        what: what(kind),
         t: 300 + Math.floor((width * (i + 0.15 + chance(o) * 0.7)) / lifts / 10) * 10,
         n: 1,
         for: boats ? 260 : 360,
       });
     }
+    /* the special task: in place of the other calls — it is enough for one shift */
+    if (aim && special) {
+      sc.limit = Math.max(sc.limit, 2100);
+      sc.calls = aim.task.calls.map(c => ({
+        ...c,
+        t: Math.round((sc.limit * c.at) / 10) * 10,
+        what: what(c.kind),
+        special: true,
+      }));
+      sc.special = { name: aim.task.name, says: aim.task.says };
+      if (aim.task.night) sc.wx = { sea: 0, squalls: [], ...sc.wx, night: true };
+    }
     sc.calls.sort((a, b) => a.t - b.t);
     /* (the last of them are to be down before it ends: nothing is called for in this time) */
-    if (hard) sc.limit += 240;
+    if (hard || special) sc.limit += 240;
     /* (the plain alert of the days without missions is one of these now) */
     if (sc.troubles) sc.troubles = sc.troubles.filter(x => x.kind !== 'alert');
     return sc;
   },
 
   day(seed, n, hard) {
-    const E = Math.max(2, Math.min(4, n | 0 || 2)),
+    const E = Math.max(1, Math.min(8, n | 0 || 2)),
       o = { rs: (seed | 0) * 7919 + 43 },
       pickFrom = pool => pool.splice(Math.floor(chance(o) * pool.length), 1)[0],
       numbers = base => Array.from({ length: 12 }, (_, i) => base + i),
@@ -378,7 +416,7 @@ const SCENARIO = {
     const idle = [];
     for (let i = 0; i < 6; i++) {
       const d = { modex: pickFrom(belowNo), group: 'stay', below: true, spare: i === 3, fuel: i < 4 ? 2 : 0, arm: 0 };
-      aircraft.push(i < 3 ? add(d, 2) : d);
+      aircraft.push(i < 3 && E > 1 ? add(d, 2) : d);
       if (i > 3) idle.push(d);
     }
     /* the event before, coming back: three of them fly again in launch 2 */
@@ -390,12 +428,13 @@ const SCENARIO = {
     }
     const again = before.slice(),
       listed = [pickFrom(again), pickFrom(again), pickFrom(again)];
-    for (const d of listed) add(d, 2);
+    if (E > 1) for (const d of listed) add(d, 2);
     /* launch 3 and 4: four of those who flew two launches before, and two that have stood by */
     for (let ev = 3; ev <= E; ev++) {
       const pool = lists[ev - 3].slice();
       for (let k = 0; k < 4; k++) add(pickFrom(pool), ev);
-      for (let k = 0; k < 2; k++) add((reserve.length ? reserve : idle).shift(), ev);
+      /* (on a very long day nobody stands by any more: all six fly again) */
+      for (let k = 0; k < 2; k++) add((reserve.length ? reserve : idle).shift() || pickFrom(pool), ev);
     }
     /* what each recovery brings: one of those who fly again comes back with a fault for the hangar, and one more
        aircraft with a fault the deck crew can mend */

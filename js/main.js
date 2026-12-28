@@ -12,6 +12,8 @@ const GAME = (() => {
     SPEEDS = [1, 2, 4, 8];
   const G = {
     S: null,
+    /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
+    C: null,
     seed: 1,
     /* launches in a day */
     events: Math.max(2, Math.min(4, Number(query.get('events')) || 2)),
@@ -68,6 +70,8 @@ const GAME = (() => {
     hits = 0;
 
   function deal(seed) {
+    /* (a deployment deals its own) */
+    if (G.C) return CAMPAIGN.shift(G.C);
     let sc = SCENARIO[KIND](seed, G.events, G.hard);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
@@ -145,8 +149,12 @@ const GAME = (() => {
     if (S.over && !G.card) {
       G.card = 'end';
       /* the handler plays the same day, a little every frame: its score is what the player's is set against */
-      if (G.played && KIND === 'day' && !G.par) G.par = { S: SIM.create(deal(G.seed)), done: false };
-      if (!NOLOOP) SAVE.drop();
+      if (G.C) {
+        CAMPAIGN.close(G.C, S);
+        SAVE.tour(G.C);
+      }
+      if (G.played && KIND === 'day' && !G.par && !G.C) G.par = { S: SIM.create(deal(G.seed)), done: false };
+      if (!NOLOOP || G.C) SAVE.drop(!!G.C);
       UI.card('end', S, G);
     }
     const v = view();
@@ -400,14 +408,16 @@ const GAME = (() => {
       rain,
       seed,
       played,
+      tour: !!G.C,
       t: S.t,
       points: S.score.points,
       three: G.three,
       says: S.wx && S.wx.night ? 'night' : '',
     });
   }
-  function resumeKept() {
-    const k = SAVE.kept();
+  function resumeKept(tour) {
+    const k = SAVE.kept(tour);
+    if (!tour) G.C = null;
     let S = null;
     try {
       S = k && k.load();
@@ -415,7 +425,7 @@ const GAME = (() => {
       console.warn('the kept shift cannot be read', e);
     }
     if (!S) {
-      SAVE.drop();
+      SAVE.drop(tour);
       return MENU.draw();
     }
     const { events, hard, sky, rain, seed, played } = k.about;
@@ -428,6 +438,61 @@ const GAME = (() => {
     see(k.about.three);
     closeCard();
   }
+  /* ---- the deployment (js/campaign.js): what its pages in the menu ask for ---- */
+  const TOUR = {
+    seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 99999),
+    /* what the main menu says of the one there is */
+    says() {
+      const C = SAVE.tour();
+      return !C
+        ? ''
+        : C.op.name.replace('Operation ', '') +
+            (C.state === 'running'
+              ? ` · shift ${C.at + 1} of ${C.shifts.length}`
+              : C.state === 'transit'
+                ? ' · the way home'
+                : '');
+    },
+    offers: hard => OPERATION.offer(TOUR.seed, hard),
+    reroll: () => (TOUR.seed = 1 + Math.floor(Math.random() * 99999)),
+    begin(hard, i) {
+      G.C = CAMPAIGN.begin(TOUR.offers(hard)[i], TOUR.seed, hard);
+      SAVE.tour(G.C);
+      SAVE.drop(true);
+      TOUR.next();
+    },
+    /* the shift that comes next, as it is dealt */
+    next() {
+      if (G.C.state === 'running' || G.C.state === 'transit') shift(G.C.at + 1);
+    },
+    /* take up the one that is kept; false: there is none */
+    open() {
+      G.C = SAVE.tour();
+      if (G.C) TOUR.next();
+      return !!G.C;
+    },
+    /* s into the shift that was left, or null */
+    left() {
+      const k = SAVE.kept(true);
+      return k ? k.about.t : null;
+    },
+    go() {
+      if (SAVE.kept(true)) return resumeKept(true);
+      see((query.get('view') || PREFS.now.view) === '3d');
+      closeCard();
+    },
+    /* from the end card to the next briefing, or to the end of it */
+    on() {
+      TOUR.next();
+      openMenu(G.C.state === 'won' || G.C.state === 'lost' ? 'over' : 'brief');
+    },
+    leave: () => (G.C = null),
+    end() {
+      G.C = null;
+      SAVE.tour(null);
+      SAVE.drop(true);
+    },
+  };
   /* the view a shift is played in; the 3D deck is read now if it was not yet */
   function see(three) {
     if (NOLOOP) return;
@@ -572,6 +637,7 @@ const GAME = (() => {
       if (e.target.id === 'card-again') closeCard(G.seed);
       else if (e.target.id === 'card-next') closeCard(G.seed + 1);
       else if (e.target.id === 'card-menu') openMenu('main');
+      else if (e.target.id === 'card-tour') TOUR.on();
     });
     MENU.init({
       G,
@@ -591,7 +657,8 @@ const GAME = (() => {
         const k = SAVE.kept();
         return k && { t: k.about.t, points: k.about.points, sky: k.about.says };
       },
-      resumeKept,
+      resumeKept: () => resumeKept(false),
+      tour: TOUR,
       resume: () => closeCard(),
       restart: () => closeCard(G.seed),
       end() {

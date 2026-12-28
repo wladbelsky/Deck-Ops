@@ -333,6 +333,8 @@ const MENU = (() => {
     page = null,
     from = [],
     leaf = 0,
+    /* the difficulty of a new deployment */
+    level = 1,
     going = 0;
   /* small drawings: an aircraft from above (its nose to the right), and what the sky does */
   let plan = '';
@@ -376,7 +378,8 @@ const MENU = (() => {
         (k
           ? item('continue', 'Continue', `${clockText(k.t)} · ${k.points} points${k.sky ? ' · ' + k.sky : ''}`, 'first')
           : '') +
-        item('new', 'New shift', '', k ? '' : 'first') +
+        item('tour', 'Deployment', api.tour.says(), k ? '' : 'first') +
+        item('new', 'Single shift') +
         item('rules', 'How to play') +
         item('settings', 'Settings')
       );
@@ -384,11 +387,50 @@ const MENU = (() => {
     pause: () =>
       '<h2>Paused</h2>' +
       item('resume', 'Resume', '', 'first') +
-      item('restart', 'Restart shift') +
+      /* (in a deployment what has happened has happened) */
+      (api.G.C ? '' : item('restart', 'Restart shift')) +
       item('rules', 'How to play') +
       item('settings', 'Settings') +
       item('end', 'End shift') +
       item('leave', 'Main menu', 'progress will be saved'),
+    offer() {
+      return (
+        '<h2>New deployment</h2>' +
+        row(
+          'Difficulty',
+          'level',
+          level,
+          [
+            [0, 'Easy'],
+            [1, 'Normal'],
+            [2, 'Hard'],
+            [3, 'Hardest'],
+          ],
+          ['4 short shifts', '5 to 8 shifts', '7 to 12 shifts, longer ones', '8 to 16 shifts, up to 8 launches each'][
+            level
+          ]
+        ) +
+        VOYAGE.offer(api.tour.offers(level)) +
+        '<button class="back" data-do="reroll">Request new orders</button> ' +
+        back
+      );
+    },
+    brief() {
+      const C = api.G.C,
+        t = api.tour.left();
+      return (
+        VOYAGE.brief(C, api.G.S, t) +
+        `<button id="card-go" class="go" data-do="sail">${t === null ? 'Take the deck' : 'Continue'}${jet()}</button>` +
+        '<button class="back" data-do="abandon">Abandon deployment</button> ' +
+        back
+      );
+    },
+    abandon: () =>
+      '<h2>Abandon the deployment?</h2><p>Its progress will be lost.</p>' +
+      item('scuttle', 'Abandon', '', '') +
+      item('back', 'Keep it', '', 'first'),
+    over: () =>
+      VOYAGE.over(api.G.C) + '<button id="card-go" class="go" data-do="finish">Main menu' + jet() + '</button>',
     new() {
       const G = api.G,
         S = G.S,
@@ -489,7 +531,8 @@ const MENU = (() => {
   function draw() {
     const root = from[0] || page;
     $('menu').hidden = false;
-    $('menu').className = root === 'pause' ? 'pause' : 'main';
+    $('menu').className =
+      (root === 'pause' ? 'pause' : 'main') + (['offer', 'brief', 'over'].includes(page) ? ' wide' : '');
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
     LESSONS.start($('menu-body'));
@@ -512,14 +555,32 @@ const MENU = (() => {
       page = from.pop();
       draw();
     } else if (page === 'pause') api.resume();
-    else if (page === 'new' && !api.direct) {
+    else if (page !== 'main' && !api.direct) {
       page = 'main';
       draw();
     }
   }
   const DO = {
     /* (dealt anew: what stands on deck may be a shift that was left) */
-    new: () => (api.deal({}), open('new')),
+    new: () => (api.tour.leave(), api.deal({}), open('new')),
+    /* a deployment there is goes on; else one is chosen */
+    tour: () =>
+      open(api.tour.open() ? (api.G.C.state === 'won' || api.G.C.state === 'lost' ? 'over' : 'brief') : 'offer'),
+    reroll: () => (api.tour.reroll(), draw()),
+    sail: () => api.tour.go(),
+    abandon: () => open('abandon'),
+    scuttle: () => {
+      api.tour.end();
+      from = [];
+      page = 'main';
+      draw();
+    },
+    finish: () => {
+      api.tour.end();
+      from = [];
+      page = 'main';
+      draw();
+    },
     rules: () => ((leaf = 0), open('rules')),
     settings: () => open('settings'),
     back: goBack,
@@ -546,7 +607,12 @@ const MENU = (() => {
       }, 330);
       return;
     }
-    if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
+    if (d.op !== undefined) {
+      api.tour.begin(level, Number(d.op));
+      from = ['main'];
+      page = 'brief';
+    } else if (d.level) level = Number(d.level);
+    else if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
     else if (d.events) api.deal({ events: Number(d.events) });
     else if (d.hard) api.deal({ hard: Number(d.hard) });
     else if (d.sky) api.deal({ sky: d.sky });

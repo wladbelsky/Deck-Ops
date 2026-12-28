@@ -24,7 +24,61 @@ const HANDLER = (() => {
     PADS = ['S128', 'S98', 'S168', 'B2', 'B6', 'F56', 'K3', 'K2'],
     AGAIN = ['S210', 'S221', 'S200', 'S168', 'S128', 'B1', 'B5'];
 
+  /* The transit home: nothing flies, everybody comes aboard a minute apart and has to be put away — the bow's port
+     track from its end, then the hangar, the edge, and what is left when the last one is down: the landing area. One
+     fighter goes to the starboard catapult, whose track stays free. */
+  const AWAY = ['B8', 'B7', 'B6', 'B5', 'S221', 'S210', 'S200', 'S168', 'H2'],
+    LATE = ['F87', 'F77', 'F66', 'E4', 'E1', 'C2', 'H1', 'P129', 'P119', 'P108', 'K1', 'K2', 'K3', 'K4'];
+  function pack(S, log) {
+    const go = (a, to) => {
+        const c = SIM.check(S, a.id, to);
+        if (!c.ok || !c.safe || (to !== 'HANGAR' && c.to !== to && a.state !== 'hangar')) return false;
+        SIM.order(S, a.id, to);
+        if (log) log.push({ kind: 'order', id: a.id, to });
+        return true;
+      },
+      into = v => {
+        if (S.ship && S.ship.fox !== v && SIM.steer(S, v).ok && log) log.push({ kind: 'steer', into: v });
+      },
+      air = S.ac.filter(a => ['inbound', 'final', 'hover'].includes(a.state)),
+      next = SIM.next(S),
+      near = next ? next.eta - S.t : Infinity,
+      idle = a => a.state === 'parked' && a.at && !a.order && !a.below,
+      kind = a => DECK.nodes[a.at].kind;
+    into(air.length > 0);
+    for (const a of S.ac) {
+      if (!idle(a)) continue;
+      const hurt = a.down && a.down.kind === 'major',
+        lift = kind(a) === 'lift';
+      if (a.at === 'T' || (air.length && (kind(a) === 'pack' || a.at[0] === 'P')) || lift) {
+        if (hurt && go(a, 'HANGAR')) continue;
+        if (a.hung > 0) {
+          if (['S221', 'S210', 'S200', 'S168', 'F87'].some(p => go(a, p))) continue;
+        }
+        /* (a wide one does not go on the bow's track, nor between two others) */
+        const list = a.type === 'e2d' ? ['S168', 'S221', 'F87', 'H2', 'P119', 'K2'] : AWAY;
+        /* (every third goes below: the bow is reached along the landing area's edge) */
+        const deep = S.ac.filter(o => o.state === 'hangar').length < S.bays && a.id % 3 === 0 && a.type !== 'e2d';
+        if (deep && go(a, 'HANGAR')) continue;
+        if (list.some(p => go(a, p)) || go(a, 'HANGAR')) continue;
+        if (!air.length || near > 100 || a.at === 'T')
+          LATE.some(p => (air.length ? !/^[PK]/.test(p) : true) && go(a, p));
+      }
+    }
+    if (air.length) return;
+    /* the fighter on guard: whoever is nearest to the catapult */
+    const on = S.ac.some(a => a.at === 'C1' || (a.move && a.move.to === 'C1') || (a.order && a.order.to === 'C1'));
+    if (!on) {
+      const c = DECK.nodes.C1;
+      for (const a of S.ac
+        .filter(a => idle(a) && TYPES[a.type].jet && !a.down && !a.hung)
+        .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)))
+        if (go(a, 'C1')) break;
+    }
+  }
+
   function think(S, log) {
+    if (S.transit) return pack(S, log);
     const cycle = S.events.length > 1,
       promised = new Set();
     for (const a of S.ac) {

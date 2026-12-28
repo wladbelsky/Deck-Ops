@@ -193,7 +193,7 @@ const UI = (() => {
       tone = { success: 'ok', partial: 'warn', failed: 'bad' }[m.result] || '',
       target = m.with ? MISSION.get(S, m.with) : null,
       tip =
-        `${k.name}. ${k.only ? 'Only' : 'Best with'} ${TYPES[MISSION.best(m.kind)].name}` +
+        `${k.name}${m.what ? ': ' + m.what : ''}. ${m.special ? 'Special task. ' : ''}${k.only ? 'Only' : 'Best with'} ${TYPES[MISSION.best(m.kind)].name}` +
         (target ? `, supports the ${MISSION.name(target).toLowerCase()}: launch it first` : '') +
         (m.sam ? '. Air defences: needs SEAD' : '') +
         (m.cap ? '. Enemy fighters: needs an escort' : '') +
@@ -207,7 +207,7 @@ const UI = (() => {
       ask = m.state === 'planned' ? mark : '';
     return (
       `<li class="flight ${k.urgent ? 'urgent' : ''} ${m.state} ${open ? 'open' : ''} ${poor ? 'poor' : ''}" style="--n:${m.need > 1 ? 1.15 : 1}">` +
-      `<div class="for ${tone}" data-mission="${m.id}" title="${tip}">${ICON(m.kind)}<b>${k.short || k.name}</b>${open ? ask + ICON('plus') : mark}</div>` +
+      `<div class="for ${tone}" data-mission="${m.id}" title="${tip}">${ICON(m.special ? 'star' : m.kind)}<b>${k.short || k.name}</b>${open ? ask + ICON('plus') : mark}</div>` +
       m.ac
         .map(i => {
           const o = S.ac[i],
@@ -293,26 +293,35 @@ const UI = (() => {
       $('launch-head'),
       `${ev.alert && !S.missions ? 'Alert' : 'Launch'} ${tabs}<em>${away} / ${total}<span class="${S.t < ev.open ? '' : S.t <= ev.close ? 'ok' : 'bad'}">${open || close}</span></em>`
     );
+    if (S.transit) set($('launch-head'), 'The way home');
     const flights = S.missions ? S.missions.list.filter(m => m.ev === ev.n) : [];
     $('launch-list').classList.toggle('flights', flights.length > 0);
     set(
       $('launch-list'),
-      flights.length
-        ? columns(flights)
-            .map(c =>
-              c.length > 1 ? `<div class="pair">${c.map(m => flight(S, m, sel)).join('')}</div>` : flight(S, c[0], sel)
-            )
-            .join('') + loose(S, launch, flights, sel)
-        : launch
-            .map(a =>
-              row(
-                S,
-                a,
-                sel,
-                (isTanker(S, a) ? ICON('tanker') : '') + (flown(a) || a.state === 'stroke' ? '' : gauges(a))
-              )
+      S.transit
+        ? SIM.packed(S)
+            .map(
+              g => `<li class="goal ${g.ok ? 'ok' : ''}">${ICON(g.ok ? 'check' : 'hold')}<span>${g.name}</span></li>`
             )
             .join('')
+        : flights.length
+          ? columns(flights)
+              .map(c =>
+                c.length > 1
+                  ? `<div class="pair">${c.map(m => flight(S, m, sel)).join('')}</div>`
+                  : flight(S, c[0], sel)
+              )
+              .join('') + loose(S, launch, flights, sel)
+          : launch
+              .map(a =>
+                row(
+                  S,
+                  a,
+                  sel,
+                  (isTanker(S, a) ? ICON('tanker') : '') + (flown(a) || a.state === 'stroke' ? '' : gauges(a))
+                )
+              )
+              .join('')
     );
     set($('recover-head'), `Recovery${S.ship && n >= 0 ? ' ' + n : ''} <em>${aboard} / ${back.length}${tanker}</em>`);
     set(
@@ -808,10 +817,15 @@ const UI = (() => {
                 ? 'You matched it.'
                 : `You are ${Math.abs(c.points - p.S.score.points)} points ${c.points > p.S.score.points ? 'ahead' : 'behind'}.`) +
               '</p>',
+        all = S.missions ? S.missions.list.filter(m => m.kind !== 'tanker') : [],
+        /* (many: only those that did not go well, and the special ones) */
+        told = all.length > 10 ? all.filter(m => m.result !== 'success' || m.special) : all,
         line = (n, text, each) =>
           n ? `<tr><td>${n}</td><td>${text}</td><td>${each * n > 0 ? '+' : ''}${each * n}</td></tr>` : '';
       return (
-        `<h1>Shift over</h1><h3>${c.points} of ${c.max} points, ${clockText(S.t)}</h3><table>` +
+        `<h1>Shift over</h1><h3>${c.points} of ${c.max} points, ${clockText(S.t)}</h3>` +
+        (G.C ? VOYAGE.after(G.C) : '') +
+        '<table>' +
         line(c.onTime, 'launched on time', 100) +
         line(c.late, 'launched late', 50) +
         line(c.missed, 'not launched', -100) +
@@ -822,6 +836,11 @@ const UI = (() => {
         line(c.lost, 'supply deliveries lost', -100) +
         line(c.hits, 'hits on the ship', -300) +
         line(c.down, 'aircraft shot down', -200) +
+        (S.transit
+          ? SIM.packed(S)
+              .map(g => line(g.ok ? 1 : 0, g.name.toLowerCase(), 150))
+              .join('')
+          : '') +
         (S.missions && c.mission
           ? `<tr><td></td><td>missions</td><td>${c.mission > 0 ? '+' : ''}${c.mission}</td></tr>`
           : '') +
@@ -829,7 +848,8 @@ const UI = (() => {
         (c.bolters ? `<tr><td>${c.bolters}</td><td>bolters (random)</td><td></td></tr>` : '') +
         (c.tanked ? `<tr><td>${c.tanked}</td><td>refuelled by the tanker</td><td></td></tr>` : '') +
         '</table>' +
-        (S.events.length > 1
+        /* (in a deployment, and on a long day, the missions say enough) */
+        (S.events.length > 1 && !G.C && S.events.filter(ev => !ev.alert).length < 5
           ? '<table class="events">' +
             (S.recs[0] && S.ship
               ? `<tr><td>0</td><td>previous launch</td><td>returned: ${S.recs[0].traps} landed` +
@@ -866,20 +886,24 @@ const UI = (() => {
             '</table>'
           : '') +
         (S.missions
-          ? '<table class="events tasks">' +
-            S.missions.list
-              .filter(m => m.kind !== 'tanker')
+          ? (told.length < all.length
+              ? `<p class="well">${ICON('check', 'ok')}${all.length - told.length} other missions successful</p>`
+              : '') +
+            '<table class="events tasks">' +
+            told
               .map(
                 m =>
-                  `<tr class="${{ success: 'ok', partial: 'warn', failed: 'bad' }[m.result] || ''}"><td>${ICON(m.kind)}</td><td>${MISSION.name(m)}</td>` +
+                  `<tr class="${{ success: 'ok', partial: 'warn', failed: 'bad' }[m.result] || ''}"><td>${ICON(m.kind)}</td><td>${MISSION.name(m)}${m.special ? ICON('star') : ''}</td>` +
                   `<td>${{ success: 'successful', partial: 'partly successful', failed: 'failed' }[m.result] || 'not finished'}${m.why && m.result !== 'success' ? ': ' + m.why : ''}</td></tr>`
               )
               .join('') +
             '</table>'
           : '') +
-        par +
-        '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ' +
-        '<button id="card-menu">Main menu</button>'
+        (G.C
+          ? '<button id="card-tour">Continue</button>'
+          : par +
+            '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ' +
+            '<button id="card-menu">Main menu</button>')
       );
     },
   };

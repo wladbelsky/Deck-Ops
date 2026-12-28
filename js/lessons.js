@@ -321,10 +321,22 @@ const LESSONS = (() => {
             for (let i = 0; i < o.length; i += 2) d += (i ? 'L' : 'M') + o[i].toFixed(1) + ' ' + o[i + 1].toFixed(1);
             return d + 'Z';
           },
+          /* (the dish and the propellers of the one, the tail rotor of the other) */
+          marks = type => {
+            const M = TYPES.marks(type, true);
+            return !M
+              ? ''
+              : `<g transform="rotate(-90)">${M.rings.map(r => `<circle class="mark" cx="${r[0]}" cy="${r[1]}" r="${r[2]}"/>`).join('')}` +
+                  `${M.lines.map(l => `<path class="mark" d="M${l[0]} ${l[1]}L${l[2]} ${l[3]}"/>`).join('')}</g>`;
+          },
           one = (x, y, type, cls, name, what, more) => {
             const r = TYPES[type].span / 2 + 3;
             return (
-              at(x, y, `<path class="j ${cls}" d="${plan(type, true)}" transform="rotate(-90)"/>${more || ''}`) +
+              at(
+                x,
+                y,
+                `<path class="j ${cls}" d="${plan(type, true)}" transform="rotate(-90)"/>${marks(type)}${more || ''}`
+              ) +
               `<text class="type" x="${x + r}" y="${y - 0.5}">${name}</text><text class="what" x="${x + r}" y="${y + 6}">${what}</text>`
             );
           };
@@ -348,8 +360,45 @@ const LESSONS = (() => {
               'recover',
               'MH-60S',
               'Rescue, medevac, boats',
-              `<g>${spin(1.2, [0, 360], [0, 1])}<path class="rotor" d="M-8.2 0H8.2M0 -8.2V8.2"/></g>`
+              `<g transform="translate(0 ${-TYPES.mh60s.mast})"><g>${spin(1.2, [0, 360], [0, 1])}<path class="rotor" d="M-8.2 0H8.2M0 -8.2V8.2"/></g></g>`
             )
+        );
+      },
+    },
+    {
+      name: 'Deployment',
+      says: [
+        'A deployment is one operation played in several shifts. Damage and losses stay with you.',
+        'Failed missions and hits lower readiness. At 0% the ship is sent home.',
+      ],
+      draw: () => {
+        const pts = [
+            [16, 50],
+            [44, 40],
+            [72, 30],
+            [100, 32],
+            [128, 24],
+          ],
+          sec = 8,
+          star = ICON.path('star');
+        return svg(
+          '<path class="deck" d="M0 0H160V12L130 9L96 16L60 8L30 15L0 9Z"/>' +
+            `<path class="way" d="M${pts.map(p => p.join(' ')).join('L')}"/>` +
+            pts
+              .slice(1)
+              .map(([x, y], i) =>
+                i === 3
+                  ? at(x, y, `<path class="aim bad" transform="scale(0.6)" d="${star}"/>`)
+                  : at(x, y, '<circle class="aim" r="3.4"/>')
+              )
+              .join('') +
+            `<g>${shift(
+              sec,
+              pts.concat([pts[4]]).map(p => p.join(' ')),
+              [0, 0.2, 0.42, 0.64, 0.86, 1]
+            )}<circle class="ship" r="4.6"/></g>` +
+            '<rect class="bar" x="16" y="64" width="112" height="4"/>' +
+            `<rect class="ready" x="16" y="64" height="4">${grow(sec, [112, 112, 84, 84, 95, 95], [0, 0.4, 0.44, 0.62, 0.66, 1])}</rect>`
         );
       },
     },
