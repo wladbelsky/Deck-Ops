@@ -573,3 +573,34 @@ test('a night shift has its lamps: those of the ship, and those of what moves; t
   expect(seen.stroke.dots).toBeGreaterThan(seen.still.dots + 5);
   expect(seen.stroke.set).toBe(seen.still.set);
 });
+
+test('a squall in 3D: the drops, the closed sky, the wet deck — and nothing of it before and after', async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60 * 1000);
+  const errors = await open(page, 'noloop&seed=1&gl=webgl2');
+  await page.click('#card-go');
+  const seen = await page.evaluate(async () => {
+    await __t.view(true);
+    const S = __t.G.S,
+      out = [],
+      look = () => {
+        __t.render();
+        let drops = null;
+        DECK3D.scene.traverse(o => (drops = o.geometry && o.geometry.attributes.drop ? o : drops));
+        return { drops: drops.visible, mist: SEA.U.mist.value };
+      };
+    S.wx = { night: false, sea: 0, squalls: [{ from: 100, to: 200 }] };
+    for (let i = 0; i < 4; i++) look();
+    out.push(look());
+    S.t = 160;
+    out.push(look());
+    S.t = 700;
+    out.push(look());
+    return out;
+  });
+  expect(seen.map(s => s.drops)).toEqual([false, true, false]);
+  expect(seen[1].mist).toBeLessThan(1000);
+  expect(seen[2].mist).toBeGreaterThan(2500);
+  if (Array.isArray(errors)) expect(errors).toEqual([]);
+});

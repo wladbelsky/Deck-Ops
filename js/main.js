@@ -60,9 +60,12 @@ const GAME = (() => {
     crunches = 0,
     alarms = 0;
 
+  /* (?rain: it rains all day, whatever was dealt) */
   function deal(seed) {
     const sc = SCENARIO[KIND](seed, G.events, G.hard);
     if (query.has('night') && sc.wind) sc.wx = { sea: 0, squalls: [], ...sc.wx, night: true };
+    if (query.has('rain') && sc.wind)
+      sc.wx = { night: false, sea: 0, ...sc.wx, squalls: [{ from: -100, to: sc.limit || 3600 }] };
     return sc;
   }
   function shift(seed) {

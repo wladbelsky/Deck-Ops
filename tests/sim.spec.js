@@ -1675,3 +1675,26 @@ test('the holding pattern: nobody comes nearer while it is on, it costs fuel, an
   run(S, 10);
   expect(st[1].eta).toBe(e2);
 });
+
+test('a squall: the sky closes before its rain, the deck is soaked by it and dries after it', () => {
+  const { RAIN } = load(),
+    wx = { squalls: [{ from: 300, to: 480 }] },
+    at = t => RAIN.at(wx, t);
+  expect(RAIN.at(null, 100)).toEqual({ fall: 0, wet: 0, gloom: 0 });
+  expect(at(200)).toEqual({ fall: 0, wet: 0, gloom: 0 });
+  expect(at(290).gloom).toBeGreaterThan(0.5);
+  expect(at(290).fall).toBe(0);
+  expect(at(400)).toEqual({ fall: 1, wet: 1, gloom: 1 });
+  /* the rain is over, the deck is still wet */
+  expect(at(500).fall).toBe(0);
+  expect(at(500).wet).toBeGreaterThan(0.9);
+  expect(at(480 + 10 + RAIN.T.dry)).toEqual({ fall: 0, wet: 0, gloom: 0 });
+  /* a short shower does not soak it, and nothing ever jumps */
+  expect(RAIN.at({ squalls: [{ from: 0, to: 15 }] }, 15).wet).toBeLessThan(0.5);
+  let was = at(0);
+  for (let t = 1; t < 900; t++) {
+    const W = at(t);
+    for (const k of ['fall', 'wet', 'gloom']) expect(Math.abs(W[k] - was[k])).toBeLessThan(0.25);
+    was = W;
+  }
+});

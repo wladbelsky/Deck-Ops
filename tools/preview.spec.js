@@ -427,3 +427,39 @@ test('the deck in 3D at night: the floodlights, a launch, a landing', async ({ p
   await shot('110-night-landing', 8, 10, 190, 60, -20);
   await shot('111-night-pack', -60, 22, 110, 90, 0);
 });
+
+test('the deck in 3D in the rain, by day and at night', async ({ page }) => {
+  test.setTimeout(5 * 60 * 1000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  for (const [when, n] of [
+    ['', 112],
+    ['&night', 114],
+  ]) {
+    await page.goto('/index.html?noloop&rain&gl=webgl2&seed=' + (process.env.SEED || 1) + when);
+    await page.click('#card-go');
+    await page.evaluate(async () => {
+      const S = __t.G.S;
+      for (let i = 0; S.t < 420 && !S.over; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+      }
+      __t.G.paused = false;
+      await __t.view(true);
+    });
+    await page.waitForTimeout(3200);
+    for (const [k, name, az, el, d, x, z] of [
+      [0, 'low', 178, 6, 70, 205, 4],
+      [1, 'pack', -60, 22, 110, 90, 0],
+    ]) {
+      await page.evaluate(
+        ([az, el, d, x, z]) => {
+          DECK3D.cam(az, el, d, x, z);
+          __t.render();
+        },
+        [az, el, d, x, z]
+      );
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: out(`${n + k}-rain-${when ? 'night' : 'day'}-${name}`) });
+    }
+  }
+});

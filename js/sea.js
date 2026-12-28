@@ -313,6 +313,10 @@ const SEA = {
     this.U.sun.value.copy(dir).normalize();
     if (colour !== undefined) this.U.light.value.set(colour).multiplyScalar(power === undefined ? 1 : power);
   },
+  /* how far one sees over the water, m (nothing given: a fine day) */
+  mist(m) {
+    this.U.mist.value = m || this.MIST[0];
+  },
   /* how much light there is on the water, 1 by day: its own colours and its foam are as dark as the night is
      (the churned water astern more so: it glowed) */
   dusk(k) {
@@ -476,6 +480,7 @@ const SEA = {
       skyTop: col(0x3f6fa6),
       skyMid: col(0xb9cfe0),
       haze: col(0xb9cfe0),
+      mist: uniform(this.MIST[0]), // m over which the haze takes most of what is seen
       hull: uniform(new THREE.Vector4(0, 1, 1, 0)), // the ship: her stern's x, her stem's, her half breadth
       way: uniform(0), // her way, 1 at WAKE.FULL
       k0: uniform(1), // g / v²: the wave number of the waves that keep up with her
@@ -801,7 +806,7 @@ const SEA = {
         foam = U.foam.mul(relief.mul(0.25).add(1)).mul(lit.mul(0.45).add(0.55));
       c.assign(mix(c, foam, whiteK));
       // the haze of the distance: the colour the sky has at the horizon; far off the sheet ends in it
-      const haze = one(exp(dist.div(this.MIST[0]).pow(this.MIST[1]).negate())),
+      const haze = one(exp(dist.div(U.mist).pow(this.MIST[1]).negate())),
         edge = ss(this.FAR[0], this.FAR[1], dist);
       return mix(c, U.haze, max(haze, edge));
     };

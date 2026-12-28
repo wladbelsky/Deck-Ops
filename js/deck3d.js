@@ -76,7 +76,16 @@ const DECK3D = (() => {
   const SKY = {
     day: { top: 0x3f6fa6, mid: 0xb9cfe0, low: 0x56626c, sun: 0xfff3df, power: 3.2, hemi: 1.53, env: 1 },
     night: { top: 0x04070d, mid: 0x0f1722, low: 0x04060a, sun: 0x93a8cc, power: 0.9, hemi: 0.5, env: 0.3 },
+    /* … and the same under a squall */
+    dayRain: { top: 0x69747d, mid: 0x98a3aa, low: 0x4f5a61, sun: 0xe6ecef, power: 0.6, hemi: 1.7, env: 0.95 },
+    nightRain: { top: 0x030508, mid: 0x0a0e14, low: 0x030406, sun: 0x93a8cc, power: 0.3, hemi: 0.42, env: 0.22 },
   };
+  /* the colour of the drops, by day and at night */
+  const DROP = { day: 0xd3dce1, night: 0x8f8c84 };
+  /* what no rain wets, by the material's name: it is under glass, or gives light itself */
+  const DRY = /hangar|lamp|glass|screen|cockpit|seat|visor|strip|well|duct|skin|lips/,
+    /* the flight deck's own: water stands on them */
+    FLAT = ['deck', 'white', 'yellow', 'red', 'plate', 'track', 'pit', 'slot'];
   /* the last of the approach: s before the wires from which an aircraft is seen, its speed over the deck (m/s:
      what the rules' run-out begins with), the slope it comes down (3.5°) and how far its nose is up (rad) */
   const APPROACH = { from: 45, speed: 53, slope: 0.061, nose: 0.14 };
@@ -239,9 +248,19 @@ const DECK3D = (() => {
     lit = 1,
     burning = 0,
     frameSec = 0,
-    clustered = false;
+    clustered = false,
+    air = null,
+    drip = 0;
 
   /* ---- the place: the sky, the sun, the sea ---- */
+  const hues = { top: 0, mid: 0, low: 0, sun: 0 };
+  /* between two skies, k of the way: → `out` */
+  function blend(a, b, k, out) {
+    for (const n of ['top', 'mid', 'low', 'sun'])
+      (out[n] = out[n] || new THREE.Color()).set(a[n]).lerp(hue.set(b[n]), k);
+    for (const n of ['power', 'hemi', 'env']) out[n] = lerp(a[n], b[n], k);
+    return out;
+  }
   function paint(sky) {
     const g = dome.geometry,
       c = g.attributes.color,
@@ -262,14 +281,19 @@ const DECK3D = (() => {
     camera = new THREE.PerspectiveCamera(32, 1, 2, 9000);
     const sky = new THREE.SphereGeometry(6300, 32, 16);
     sky.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sky.attributes.position.count * 3), 3));
-    dome = new THREE.Mesh(sky, new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide }));
+    dome = new THREE.Mesh(
+      sky,
+      new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })
+    );
     dome.position.set(166, 0, 0);
     paint(SKY.day);
     scene.add(dome);
     try {
-      const env = new THREE.Scene();
-      env.add(dome.clone());
-      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env).texture;
+      const place = new THREE.Scene(),
+        gen = new THREE.PMREMGenerator(renderer);
+      place.add(dome.clone());
+      air = { gen, place, map: gen.fromScene(place), k: 0 };
+      scene.environment = air.map.texture;
     } catch (e) {
       console.warn('no environment map', e);
     }
@@ -301,19 +325,58 @@ const DECK3D = (() => {
     sea.position.set(166, level, 0);
     scene.add(sea);
   }
-  /* day, or a night shift */
-  function mood(night) {
-    const sky = night ? SKY.night : SKY.day;
+  /* what shines is shone on by the sky there is: written anew as it closes, in eight steps (a night's is the
+     day's, faint: `env`) */
+  function mirror(gloom) {
+    const k = Math.round(gloom * 8) / 8;
+    if (!air || air.k === k) return;
+    air.k = k;
+    paint(blend(SKY.day, SKY.dayRain, k, {}));
+    air.gen.fromScene(air.place, 0, 0.1, 9000, { renderTarget: air.map });
+  }
+  /* day, or a night shift; gloom: how far a squall has closed the sky, 0 … 1 */
+  const under = { night: null, gloom: 0 };
+  function mood(night, gloom) {
+    const n = night ? 'night' : 'day',
+      sky = blend(SKY[n], SKY[n + 'Rain'], gloom, hues);
+    mirror(gloom);
     paint(sky);
     sun.color.set(sky.sun);
     sun.intensity = sky.power;
     hemi.intensity = sky.hemi * (scene.environment ? 1 : 2);
     scene.environmentIntensity = sky.env;
     SEA.sky(sky.top, sky.mid);
-    SEA.light(sunDir, sky.sun, night ? 0.12 : 1);
-    lit = night ? 0.3 : 1;
-    SEA.dusk(night ? 0.12 : 1);
-    LAMPS.night(night);
+    SEA.light(sunDir, sky.sun, (night ? 0.12 : 1) * (1 - 0.85 * gloom));
+    lit = (night ? 0.3 : 1) * (1 - 0.3 * gloom);
+    SEA.dusk(night ? 0.12 : 1 - 0.35 * gloom);
+    if (under.night !== night) LAMPS.night(night);
+    under.night = night;
+    under.gloom = gloom;
+  }
+
+  /* ---- the weather: the squall's sky, the rain, the wet deck (js/rain.js) ---- */
+  function wetting() {
+    const all = Object.keys(T).filter(k => k !== 'ship');
+    for (const name in T.ship.materials) {
+      if (DRY.test(name)) continue;
+      const mats = T.ship.materials[name];
+      if (FLAT.includes(name)) RAIN.soak(mats, SEA.T.soft);
+      else RAIN.soak(mats, null, name === 'hull' || name === 'boot');
+    }
+    for (const k of all) for (const name in T[k].materials) if (!DRY.test(name)) RAIN.soak(T[k].materials[name]);
+    RAIN.make(scene);
+  }
+  function weather(S) {
+    const W = RAIN.at(S.wx, now),
+      night = !!(S.wx && S.wx.night);
+    /* (the sky is painted anew only when it can be seen to have changed) */
+    const end = W.gloom === 0 || W.gloom === 1;
+    if (under.night !== night || Math.abs(W.gloom - under.gloom) > (end ? 0 : 0.01)) mood(night, W.gloom);
+    /* it goes on raining while the game is paused, and no faster when that runs fast */
+    drip = still ? now : drip + frameSec;
+    RAIN.show(W, hues.mid, hue.set(night ? DROP.night : DROP.day), drip);
+    LAMPS.haze(W.fall);
+    SEA.mist(1 / lerp(1 / SEA.MIST[0], 1 / RAIN.SEEN, Math.sqrt(W.fall)));
   }
 
   /* ---- a model that stands in the scene ---- */
@@ -682,6 +745,7 @@ const DECK3D = (() => {
             depthWrite: false,
             side: THREE.DoubleSide,
             blending: THREE.AdditiveBlending,
+            fog: false,
           }),
           c = THREE.TSL.attribute('color', 'vec4');
         m.colorNode = c.rgb;
@@ -1387,7 +1451,12 @@ const DECK3D = (() => {
     const g = new THREE.BufferGeometry(),
       pos = new THREE.BufferAttribute(new Float32Array(INK.max * 3), 3),
       col = new THREE.BufferAttribute(new Float32Array(INK.max * 4), 4),
-      m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      m = new THREE.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      }),
       c = THREE.TSL.attribute('color', 'vec4');
     pos.setUsage(THREE.DynamicDrawUsage);
     col.setUsage(THREE.DynamicDrawUsage);
@@ -1773,7 +1842,9 @@ const DECK3D = (() => {
     puffs.length = 0;
     cable = null;
     helm.t1 = undefined;
-    mood(!!(S.wx && S.wx.night));
+    under.night = null;
+    /* (the sea's state is the day's) */
+    SEA.amp = 1 + 0.3 * ((S.wx && S.wx.sea) || 0);
     course(S, true);
   }
 
@@ -1897,7 +1968,8 @@ const DECK3D = (() => {
         inkMake();
         fogMake();
         LAMPS.make(scene, clustered);
-        mood(false);
+        wetting();
+        mood(false, 0);
         mouse();
         ready = true;
         tell('the sea');
@@ -2021,6 +2093,7 @@ const DECK3D = (() => {
     const dt = still ? 0 : gdt > 0 ? gdt : idle;
     if (S !== state) fresh(S);
     else course(S);
+    weather(S);
     open(!!(V && V.below));
     aircraft(S, dt);
     vessel(S, dt);

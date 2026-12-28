@@ -39,6 +39,7 @@ const LAMPS = (() => {
     points = [],
     beams = [],
     glow = null,
+    mist = null,
     fixed = 0,
     asked = [],
     shone = [];
@@ -94,8 +95,9 @@ const LAMPS = (() => {
 
   /* the glow of every lamp: a square that faces the eye, never smaller than it can be seen from afar */
   function glowMake() {
-    const T = THREE.TSL,
-      g = new THREE.InstancedBufferGeometry(),
+    const T = THREE.TSL;
+    mist = T.uniform(0);
+    const g = new THREE.InstancedBufferGeometry(),
       at = new THREE.InstancedBufferAttribute(new Float32Array(DOTS * 4), 4),
       col = new THREE.InstancedBufferAttribute(new Float32Array(DOTS * 3), 3);
     g.setAttribute(
@@ -117,12 +119,17 @@ const LAMPS = (() => {
       far = v.z.negate(),
       /* (a little nearer to the eye than it is: a lamp in the deck is not cut by the deck) */
       p = v.xyz.mul(T.float(1).sub(T.float(0.6).div(far.max(1.2)))),
-      r = q.w.max(far.mul(0.0016)),
+      r = q.w.max(far.mul(0.0016)).mul(mist.mul(0.9).add(1)),
       d = T.varying(T.positionGeometry.xy).length().oneMinus().clamp(0, 1);
     m.vertexNode = T.cameraProjectionMatrix.mul(T.vec4(p.add(T.vec3(T.positionGeometry.xy.mul(r), 0)), 1));
     /* a small bright middle in a wide faint ring */
     m.colorNode = T.varying(T.attribute('lampHue', 'vec3'));
-    m.opacityNode = d.pow(6).mul(1.4).add(d.mul(d).mul(0.22)).min(1);
+    m.opacityNode = d
+      .pow(6)
+      .mul(1.4)
+      .add(d.mul(d).mul(mist.mul(0.3).add(0.22)))
+      .min(1);
+    m.fog = false;
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
@@ -176,6 +183,11 @@ const LAMPS = (() => {
     glow.mesh.visible = on;
   }
 
+  /* rain, 0 … 1: every lamp has a halo in it */
+  function haze(k) {
+    mist.value = k;
+  }
+
   /* ---- what is asked for in a frame ---- */
   function begin(from) {
     eye.x = from.x;
@@ -225,6 +237,7 @@ const LAMPS = (() => {
     HEX,
     make,
     night,
+    haze,
     begin,
     point,
     beam,
