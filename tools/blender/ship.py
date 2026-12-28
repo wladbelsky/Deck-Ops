@@ -351,21 +351,6 @@ def deck_uv(ob):
     me.uv_layers.active = me.uv_layers["UVMap"]
 
 
-def lattice(seed, n=256):
-    return np.random.default_rng(seed).random((n, n)).astype(np.float32)
-
-
-def vn(u, v, tab):
-    """Smooth noise 0…1 at the points (u, v), one cell a unit."""
-    n = tab.shape[0]
-    iu, iv = np.floor(u).astype(int), np.floor(v).astype(int)
-    fu, fv = u - iu, v - iv
-    fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
-    a, b = tab[iv % n, iu % n], tab[iv % n, (iu + 1) % n]
-    c, d = tab[(iv + 1) % n, iu % n], tab[(iv + 1) % n, (iu + 1) % n]
-    return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv
-
-
 def wear_image():
     """The deck's wear, gray, 1 / WEAR of what it multiplies by: row 0 is the port edge of WEAR_BOX."""
     W, Hh = WEAR_PX

@@ -543,8 +543,9 @@ def stage():
         c.objects.link(g)
     # the ground every model stands on but the ship, which has the sea (ship.py)
     bpy.data.objects["Ground"].hide_render = bpy.data.objects["Ground"].hide_viewport = False
-    if "Sea" in bpy.data.objects:
-        bpy.data.objects["Sea"].hide_render = bpy.data.objects["Sea"].hide_viewport = True
+    for ob in bpy.data.objects:
+        if ob.name.startswith("Sea"):
+            ob.hide_render = ob.hide_viewport = True
     if "ShotCam" not in bpy.data.objects:
         cam = bpy.data.objects.new("ShotCam", bpy.data.cameras.new("ShotCam"))
         cam.data.lens = 70
@@ -1553,3 +1554,25 @@ def words_obj(name, out, material, words):
     ob["glyphs"] = GLYPHS
     ob["grid"] = [G_COLS, G_ROWS]
     return ob
+
+
+def word(out, index, text, slots, at, right, up, hgt, w=None, step=None):
+    """A word's plates in a plane: the first sign's lower left corner at `at`, the signs along `right`, their
+    heads toward `up` (model space; the plates look along right × up). As `letters` does it on an aircraft's
+    side, and with the same say of itself."""
+    w = hgt * 0.63 if w is None else w
+    step = w * 1.25 if step is None else step
+    t = fit(text, slots)
+    verts, faces, uvs = out
+    for k, sign in enumerate(t):
+        i = GLYPHS.index(sign) if sign in GLYPHS else 0
+        col, row = i % G_COLS, i // G_COLS
+        u0, u1 = (col + G_IN) / G_COLS, (col + 1 - G_IN) / G_COLS
+        v0, v1 = 1 - (row + 1 - G_IN) / G_ROWS, 1 - (row + G_IN) / G_ROWS
+        a = vadd(at, vmul(right, k * step))
+        o = len(verts)
+        for du, dv, uu, vv in ((0, 0, u0, v0), (1, 0, u1, v0), (1, 1, u1, v1), (0, 1, u0, v1)):
+            verts.append(Vector(to_b(vadd(vadd(a, vmul(right, du * w)), vmul(up, dv * hgt)))))
+            uvs.append((k + uu, index + vv))
+        faces.append((o, o + 1, o + 2, o + 3))
+    return {"index": index, "slots": slots, "text": t}

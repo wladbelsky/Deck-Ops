@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed together (the user tests them on the telephone and reports); T4, the menu, is next; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed together (the user tests them on the telephone and reports); T4, the menu, is next; the escorts (7.8) are built as models on the second PC, pushed 2026-12-28 with the suite and Prettier not run there (not in the game yet); the port (7.9) is next there. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=39` (`models.html` has its own: `v=15`).
+change the user will look at. Current: `v=39` (`models.html` has its own: `v=18`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -722,6 +722,10 @@ to last, the next build makes everything anew.
 | Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armory: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
 | Hangar | `ordnance`, `hangar`; 2.8 MB | 34 782 | 5 | what stands about in the hangar, in the ship's own frame: `marks`, `walls`, `stores`, `works`, `truck`; clear of the bays, the lane and the elevators' doors |
 | Ship | `ship`, `ship_island`, `ship_paint`; 2.9 MB | 18 503 | 23 | 333 × 81.5 m, the deck 19.5 m above the sea; in the deck's own frame (see "The ship"): `hull`, `deck`, `island` with `radar` and `radar2`, `liftE1`…`liftE4` that slide, `jbdC1`…`jbdC4` on hinges, `shuttleC1`…`shuttleC4` that slide, `wire1`…`wire4`, `rails` (rails, ladders and nets: flat faces with a see-through picture), `names` (`number` 2 places, `ship` 10) |
+| Destroyer | `escort`, `destroyer`; 0.4 MB — and from near by `near`, `steel`, `escort`, `destroyer` → `destroyer_near.glb`; 2.0 MB | 6 038 / 17 786 | 4 (5 near) + 17 places | 155 × 20 m, the first of the escorts (see "The escorts"): `hull`, `radar1`, `radar2` that turn, `names` (`number`, 2 places, on either bow; `ship`, 10, across the stern), from near by `rails`; `gun1`, `ciws1`–`2`, `cell1`–`8`, `stack1`–`2`, the lamps `mast`, `port`, `starboard`, `stern` |
+| Cruiser | `escort`, `cruiser`; 0.4 MB — near 2.1 MB | 6 950 / 19 444 | 5 (6 near) + 18 places | 173 × 21 m: a gun at either end (`gun1` forward, `gun2` aft), two fields of cells, two funnels, two masts of three legs, `radar1`…`radar3`; number 58, KELVARY |
+| Frigate | `escort`, `frigate`; 0.3 MB — near 1.7 MB | 4 986 / 14 296 | 4 (5 near) + 11 places | 135 × 17 m: one gun, one field of cells (`cell1`–`4`), one close-in gun on the hangar, one funnel, a closed mast with `radar1` turning on its head; number 74, MERROW |
+| Supply ship | `escort`, `supply`; 0.5 MB — near 2.3 MB | 7 522 / 21 684 | 4 (5 near) + 7 places | 230 × 32 m, the deck 10 m over the water: the house, the funnel and a helicopter's deck aft, three stations she fuels from (posts, a beam, arms with hoses), pipes and a walk along her deck, two cranes; **no `gun` and no `cell`**, `ciws1`–`2`, `stack1`; number 12, ORLEN |
 
 - **The ship** (7.4, built 2026-12-27: a first cut, waits for the user):
   - **Her frame is the deck's**, not a model's about its middle: x from the stern (0) to the bow (333), z = the
@@ -794,6 +798,44 @@ to last, the next build makes everything anew.
     cooling pipes and the catapults' numbers are missing. The sea (`js/sea.js`) is a flat sheet: nothing
     rises against her side, no spray, no foam climbing the stem; her wake is for a straight course only;
     about eight texture reads a pixel, not measured on the UHD 770. Night's lights are 7.7.
+- **The escorts** (7.8, built 2026-12-28 on the second PC: a destroyer, a cruiser, a frigate, a supply ship; the
+  user saw the destroyer and said to make the other three): ships of our own with the proportions of today's
+  types.
+  - **Each is two files** (the user, 2026-12-28: an escort lies in port not far from the carrier — "two LODs, a
+    far one and one for the port"). `destroyer.glb`, **seen from afar**: plain colors and baked shadows, no
+    picture but the signs', 5 000–8 000 triangles, under 1 MB. `destroyer_near.glb`, **seen from near by**:
+    a hull twice as fine, her sides and walls a skin in layers as the carrier's are (the materials `e_side` and
+    `e_wall`, one 2048 × 1024 picture for both: plating, streaks, rust, relief), the part `rails` (rails, the
+    helicopter deck's nets and ladders as see-through pictures), a pane beside a pane on the bridge, doors, the
+    true count of missile cells, bitts, capstans and chains, vents, lockers, whips, searchlights; some 18 000
+    triangles, 2 MB. `near.py` runs first and says `NEAR`; the scripts ask it. **Both files say the same of
+    themselves** — the same places at the same points, poses, waterline, words (a test compares them) — so the
+    game changes one for the other with nothing else to know.
+  - **Their frame is not the carrier's**: x from the stern (0) to the bow, z to starboard, **the waterline on
+    y = 0**. The scene says `sea` (0), `waterline` (as the carrier's), `kind`, `length`, `beam`.
+  - `tools/blender/escort.py` is what they share: `Hull` (a hull by four lines along x — half the breadth at the
+    deck and at the waterline, the deck's height, the keel with the stem's rake —, its deck a grid so that the
+    baked shadows are fine enough), `house` (a deckhouse with leaning walls and cut corners, its roof a deck's
+    color; `band`, `windows`, `door`, `louver`, `panel`, `ladder_on`, `roof_rails` lie on its walls and roof),
+    `stack`, `gun`, `ciws`, `cells`, `dome`, `boat`, `canisters`, `tubes`, `rafts`, `pad` (a helicopter's deck),
+    `radar` (a part that turns), `names` (the number's plates laid on the hull by rays, the name on the stern),
+    `side_rails`, `bake`, `steel_skin`; `tripod` (a mast of three legs), `kingpost` (a fueling station), `crane`,
+    `hangar_doors`, `wings`, `anchors`, `breakwater`, `staffs`, and from near by `tackle`, `deck_gear`. A ship's
+    own file (`destroyer.py`, `cruiser.py`, `frigate.py`, `supply.py`) is her lines and what stands where.
+  - `tools/blender/steel.py` is painted steel for every ship, taken out of the carrier's scripts as it was
+    (`plating`, `skin_images`, `skin_uv`, `rails_image`, `fence`, `ladder`, …); `word` (a word's plates in a
+    plane) went to `lib.py`. The carrier builds as before (18 503 triangles; its file was not written anew).
+  - **Places with no shape** (`point(name, at, kind)`; a node's `extras.point` is its kind), for whoever fires or
+    lights her (`js/raid.js`, the lamps): `gun1`… a main gun's muzzle, `ciws1`… a close-in gun's, `cell1`… where
+    missiles leave (four a field), `stack1`… where smoke leaves, and the lamps `mast`, `port`, `starboard`,
+    `stern`.
+  - **Names are places of the game's own** (`js/operation.js`): TARSK 31, KELVARY 58, MERROW 74, ORLEN 12.
+  - **How many of each place a ship has differs** (the supply ship fires only her two close-in guns): ask the
+    file — `tests/models.spec.js` has the counts (`SHIPS`).
+  - Not done: they are not in the game yet (the first PC's session puts them there); the guns do not turn;
+    from afar no rails and no picture on their sides; from near by the rails are as thin as the carrier's (they
+    fade a ship's length away), the decks are one plain color, nobody is aboard; the supply ship rides high and
+    empty, and her hoses are stiff bights.
 - **The air wing** (the user: other versions meant other aircraft too, "there is surely somebody besides the
   Hornet"): a real wing has F/A-18E/F, EA-18G, F-35C, E-2D, MH-60R/S and a transport (C-2A, now CMV-22B). The
   E-2D and the F-35C were chosen as the two that look least like a Hornet on deck; the transport is not built.
@@ -1129,6 +1171,8 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
      model** (the user, 2026-12-28: by code "would be illogical" when everything else is Blender's). They need
      named points where their guns and missile cells are: **they fire in the background** when the ship is
      attacked (the user, the same day; stage 9's failed intercept) — tracers, missiles going up, flashes.
+     **The four models are built** (2026-12-28, the second PC: "The escorts" above), each from afar and from
+     near by; putting them into the game is the first PC's.
    - 7.9 **The port** (the user, 2026-12-28): one model is enough — a dock with the ship lying in it, the escorts beside
      it, cranes, sheds and what else belongs there; seen behind the port's page (9.5.2). **In Blender, on the second PC.**
    - 7.10 **Snow in place of rain** in some places, with a couple of northern ones added to `PLACES` (the user, the same

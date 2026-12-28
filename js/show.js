@@ -50,6 +50,14 @@
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
     ordnance: { name: 'Weapons', url: 'assets/models/ordnance.glb?v=3' },
     ship: { name: 'Ship', url: 'assets/models/ship.glb?v=5' },
+    destroyer: { name: 'Destroyer', url: 'assets/models/destroyer.glb?v=3' },
+    destroyer_near: { name: 'Destroyer (near)', url: 'assets/models/destroyer_near.glb?v=2' },
+    cruiser: { name: 'Cruiser', url: 'assets/models/cruiser.glb?v=1' },
+    cruiser_near: { name: 'Cruiser (near)', url: 'assets/models/cruiser_near.glb?v=1' },
+    frigate: { name: 'Frigate', url: 'assets/models/frigate.glb?v=1' },
+    frigate_near: { name: 'Frigate (near)', url: 'assets/models/frigate_near.glb?v=1' },
+    supply: { name: 'Supply ship', url: 'assets/models/supply.glb?v=1' },
+    supply_near: { name: 'Supply ship (near)', url: 'assets/models/supply_near.glb?v=1' },
   };
   /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
   let armory = null,

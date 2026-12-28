@@ -636,7 +636,9 @@ function shades(F, name) {
 test('the words a model shows are not in the baked shadows', () => {
   /* a plate lies a few millimeters off the skin, and the bake once found every one of them in the dark: the
      F-35C's light number read as nearly black */
-  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s', 'tractor', 'ship']) {
+  const escorts = ['destroyer', 'cruiser', 'frigate', 'supply'].flatMap(k => [k, k + '_near']),
+    all = ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s', 'tractor', 'ship', ...escorts];
+  for (const name of all) {
     const c = shades(file(name + '.glb'), 'names');
     expect(c.length, name).toBeGreaterThan(0);
     expect(c.reduce((a, b) => a + b, 0) / c.length, name).toBeGreaterThan(0.6);
@@ -782,4 +784,129 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
   expect(W.shown('ship').trim()).toBe('ALBATROSS');
   expect(F.GLB.number(W.g, 12)).toBe(true);
   expect(W.shown('number')).toBe('12');
+});
+
+test('the escorts: the water on y = 0, aerials that turn, the places they fire from and are lit at', () => {
+  /* a ship → her length, her number and name, how many main guns, close-in guns, missile cells and funnels she
+     says. Each is two files: as she is seen from afar, and (`_near`) as she is seen lying in port */
+  const SHIPS = {
+      destroyer: [155, '31', 'TARSK', 1, 2, 8, 2],
+      cruiser: [173, '58', 'KELVARY', 2, 2, 8, 2],
+      frigate: [135, '74', 'MERROW', 1, 1, 4, 1],
+      supply: [230, '12', 'ORLEN', 0, 2, 0, 1],
+    },
+    said = {};
+  for (const name of Object.keys(SHIPS).flatMap(k => [k, k + '_near'])) {
+    const near = name.endsWith('_near'),
+      kind = name.replace('_near', ''),
+      [len, no, called, guns, ciws, cells, stacks] = SHIPS[kind],
+      F = file(name + '.glb'),
+      N = F.nodes,
+      S = F.scene,
+      close = (a, b, eps, what) => expect(Math.abs(a - b), name + ': ' + what).toBeLessThan(eps),
+      of = what =>
+        Object.keys(N)
+          .filter(k => N[k].extras.point === what)
+          .sort(),
+      row = (what, n) => Array.from({ length: n }, (_, i) => what + (i + 1));
+    /* from afar light enough for a telephone, plain colors and no picture but the signs'; from near by a skin
+       for her sides and walls, and rails */
+    expect(F.bytes, name).toBeLessThan(near ? 3e6 : 1e6);
+    expect(F.J.buffers.length, name).toBe(1);
+    expect(F.tris, name).toBeGreaterThan(near ? 12000 : 4000);
+    expect(F.tris, name).toBeLessThan(near ? 24000 : 8000);
+    const mats = F.J.materials.map(m => m.name);
+    expect(mats.includes('e_hull'), name).toBe(!near);
+    for (const m of F.J.materials.filter(m => /^e_(side|wall)$/.test(m.name))) {
+      expect(m.pbrMetallicRoughness.baseColorTexture, m.name).toBeTruthy();
+      expect(m.occlusionTexture, m.name).toBeTruthy();
+      expect(m.extras.wear, m.name).toBeGreaterThan(1);
+    }
+    expect(mats.filter(m => /^e_(side|wall)$/.test(m)).length, name).toBe(near ? 2 : 0);
+    for (const k in N) {
+      expect(N[k].node.rotation, k).toBeUndefined();
+      expect(N[k].node.scale, k).toBeUndefined();
+    }
+    /* her own frame: the stern at x = 0, the bow at her length, the water on y = 0, as wide to port as to
+       starboard */
+    close(F.lo[0], 0, 0.06, 'the stern');
+    close(F.hi[0], len, 0.06, 'the bow');
+    expect(F.lo[1], name).toBeLessThan(-4);
+    expect(F.hi[1], name).toBeGreaterThan(25);
+    close(F.lo[2], -F.hi[2], 0.05, 'the two sides');
+    expect(S.sea, name).toBe(0);
+    expect(S.kind, name).toBe(kind);
+    expect(S.length, name).toBe(len);
+    close(S.beam, F.hi[2] - F.lo[2], 3.5, 'her beam');
+    /* her waterline, for the sea's wash and wake: it ends short of the bow, which hangs over the water */
+    const W = S.waterline,
+      last = W.outline[W.outline.length - 1];
+    expect(W.stern, name).toBe(W.outline[0][0]);
+    expect(W.stem, name).toBe(last[0]);
+    expect(W.stem, name).toBeLessThan(len - 3);
+    W.outline.forEach(([x, half], i) => {
+      if (i) expect(x, name).toBeGreaterThan(W.outline[i - 1][0]);
+      expect(half, name).toBeGreaterThan(0);
+      expect(half, name).toBeLessThan(S.beam / 2 + 0.01);
+    });
+    /* what is a part: everything fixed, the aerials that turn about their posts, her number */
+    const parts = Object.keys(N)
+      .filter(k => N[k].prims.length)
+      .sort();
+    const fixed = parts.filter(k => !/^radar\d$/.test(k));
+    expect(fixed, name).toEqual(near ? ['hull', 'names', 'rails'] : ['hull', 'names']);
+    if (near) {
+      const R = F.J.materials[N.rails.prims[0].material];
+      expect(R.alphaMode, name).toBe('BLEND');
+      expect(R.doubleSided, name).toBe(true);
+    }
+    expect(parts.length, name).toBeGreaterThan(2);
+    for (const k of parts.filter(k => /^radar/.test(k))) {
+      expect(N[k].extras.axis, k).toEqual([0, 1, 0]);
+      expect(S.poses.turn[k], k).toBeGreaterThan(0);
+      expect(N[k].at[1], k).toBeGreaterThan(12);
+    }
+    /* the places with no shape: whoever fires, smokes or is lit */
+    expect(of('gun'), name).toEqual(row('gun', guns));
+    expect(of('ciws'), name).toEqual(row('ciws', ciws));
+    expect(of('cell'), name).toEqual(row('cell', cells));
+    expect(of('stack'), name).toEqual(row('stack', stacks));
+    expect(of('lamp'), name).toEqual(['mast', 'port', 'starboard', 'stern']);
+    for (const k in N) {
+      if (!N[k].extras.point) continue;
+      expect(N[k].prims.length, k).toBe(0);
+      expect(N[k].at[0], k).toBeGreaterThan(-0.1);
+      expect(N[k].at[0], k).toBeLessThan(len + 0.1);
+      expect(N[k].at[1], k).toBeGreaterThan(3);
+      expect(Math.abs(N[k].at[2]), k).toBeLessThan(S.beam / 2 + 0.5);
+    }
+    expect(N.port.at[2], name).toBeLessThan(-5);
+    close(N.port.at[2], -N.starboard.at[2], 0.01, 'the side lamps');
+    expect(N.stern.at[0], name).toBeLessThan(2);
+    for (const k in N) if (k !== 'mast') expect(N[k].at[1], k).toBeLessThan(N.mast.at[1] + 0.01);
+    /* a gun's muzzle is ahead of everything that stands on her but the bow itself; the supply ship has none */
+    if (guns) expect(N.gun1.at[0], name).toBeGreaterThan(N.cell1.at[0]);
+    /* her number and her name are the game's to write */
+    const T = words(F);
+    expect(T.shown('number'), name).toBe(no);
+    expect(T.shown('ship').trim(), name).toBe(called);
+    expect(F.GLB.number(T.g, 7), name).toBe(true);
+    expect(T.shown('number').trim(), name).toBe('7');
+    expect(F.GLB.write(T.g, 'ship', 'orlen'), name).toBe(true);
+    expect(T.shown('ship').trim(), name).toBe('ORLEN');
+    /* the two files say the same of her: the same places at the same points, the same poses and waterline */
+    const says = {
+      places: Object.keys(N)
+        .filter(k => N[k].extras.point)
+        .sort()
+        .map(k => [k, N[k].extras.point, ...N[k].at.map(v => +v.toFixed(3))]),
+      turns: parts.filter(k => /^radar/.test(k)).map(k => [k, ...N[k].at.map(v => +v.toFixed(3))]),
+      poses: S.poses,
+      waterline: W,
+      length: S.length,
+      beam: S.beam,
+    };
+    if (said[kind]) expect(says, name).toEqual(said[kind]);
+    said[kind] = says;
+  }
 });

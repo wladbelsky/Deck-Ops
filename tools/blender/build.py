@@ -28,8 +28,18 @@ MODELS = {
     "tractor": ["figure", "tractor"],
     "crew": ["figure", "crew"],
     "ordnance": ["ordnance"],
-    "ship": ["ship", "ship_island", "ship_paint"],
+    "ship": ["steel", "ship", "ship_island", "ship_paint"],
     "hangar": ["ordnance", "hangar"],
+    # the ships that sail with the carrier: what they share, then each one's own file
+    # … each as she is seen from afar, and once more with what is seen from near by (the port): `near` says so
+    "destroyer": ["escort", "destroyer"],
+    "destroyer_near": ["near", "steel", "escort", "destroyer"],
+    "cruiser": ["escort", "cruiser"],
+    "cruiser_near": ["near", "steel", "escort", "cruiser"],
+    "frigate": ["escort", "frigate"],
+    "frigate_near": ["near", "steel", "escort", "frigate"],
+    "supply": ["escort", "supply"],
+    "supply_near": ["near", "steel", "escort", "supply"],
 }
 
 
