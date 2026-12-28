@@ -243,7 +243,10 @@ const LESSONS = (() => {
     },
     {
       name: 'Landings',
-      says: ['Keep the landing area clear. If it is blocked, the aircraft has to go around.'],
+      says: [
+        'Keep the landing area clear. If it is blocked, the aircraft has to go around.',
+        '<b class="warn">Bolter</b>: the hook missed the wires, the aircraft goes around.',
+      ],
       draw: () =>
         svg(
           '<path class="deck" d="M18 14H156V68H18Z"/>' +
@@ -255,7 +258,7 @@ const LESSONS = (() => {
         ),
     },
     {
-      name: 'The stack',
+      name: 'Waiting to land',
       says: [
         'Aircraft waiting to land burn fuel.',
         '<kbd>D</kbd> puts all of them on hold. <kbd>T</kbd> sends the selected aircraft to the tanker.',

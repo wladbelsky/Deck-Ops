@@ -522,7 +522,7 @@ test('the panels of a shift with everything wrong at once, on three screens and 
       S.fire = { ac: on[0].id, t0: S.t, left: SIM.K.FIRE, spread: false };
       on[0].burn = true;
       on[1].hung = 1;
-      on[2].down = { kind: 'major', left: 150, what: 'an engine that surged' };
+      on[2].down = { kind: 'major', left: 150, what: 'hydraulic failure' };
       S.catDown.C2 = S.t + 200;
       S.lift.E3.down = S.t + 180;
       S.mob = S.t + 60;

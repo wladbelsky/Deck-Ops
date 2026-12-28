@@ -278,7 +278,7 @@ test('a launch: to the catapult, made ready, away — in the window on time, aft
   SIM.order(S, 0, 'C1');
   run(S, 35);
   expect(S.ac[0].state, 'ready before the window opens: it waits').toBe('ready');
-  expect(S.ac[0].why).toContain('launch time');
+  expect(S.ac[0].why).toContain('launch window');
   SIM.order(S, 1, 'C2');
   run(S, 6);
   expect(S.ac[0].state === 'stroke' || S.ac[0].state === 'airborne').toBe(true);
@@ -294,9 +294,9 @@ test('an aircraft that is not of the launch is not launched; one parked on the t
   SIM.order(S, 1, 'C2');
   run(S, 60);
   expect(S.ac[0].state).toBe('ready');
-  expect(S.ac[0].why).toContain('not on the air plan');
+  expect(S.ac[0].why).toContain('not on the launch list');
   expect(S.ac[1].state).toBe('ready');
-  expect(S.ac[1].why).toContain('track fouled by ' + S.ac[2].modex);
+  expect(S.ac[1].why).toContain('track blocked by ' + S.ac[2].modex);
 });
 
 test('told twice to go to its catapult, an aircraft goes there once: it never backs off it, and it launches', () => {
@@ -380,7 +380,7 @@ test('the deck is told when the next launch stands below with nothing in it', ()
   SIM.order(S, 0, 'C1');
   run(S, 60);
   expect(S.plan.n).toBe(2);
-  expect(S.log.some(l => l.text.includes(`${S.ac[1].modex} in the hangar has no fuel`))).toBe(true);
+  expect(S.log.some(l => l.text.includes(`Launch 2 is next. Bring up ${S.ac[1].modex} for fuel`))).toBe(true);
 });
 
 /* ------------------------------------------------------------------ the crews */
@@ -439,16 +439,16 @@ test('the crews take the aircraft of the nearer launch first, and before all the
 
 test('a small fault is mended on deck, a big one only below; a spare flies in place of one that is down', () => {
   const open = { open: true };
-  let S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'minor', what: 'a soft tyre' } }], null, open);
+  let S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'minor', what: 'flat tyre' } }], null, open);
   SIM.order(S, 1, 'S200');
   run(S, 60);
-  expect(S.ac[1].down).toMatchObject({ kind: 'minor', what: 'a soft tyre' });
-  expect(S.log.some(l => l.text.includes('is down: a soft tyre'))).toBe(true);
+  expect(S.ac[1].down).toMatchObject({ kind: 'minor', what: 'flat tyre' });
+  expect(S.log.some(l => l.text.includes('needs repair on deck: flat tyre'))).toBe(true);
   run(S, 160);
   expect(S.ac[1].at).toBe('S200');
   expect(S.ac[1].down, 'the deck crew has mended it').toBeNull();
 
-  S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'major', what: 'the radar' } }], null, open);
+  S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'major', what: 'radar failure' } }], null, open);
   SIM.order(S, 1, 'S200');
   run(S, 400);
   expect(S.ac[1].down.left, 'nobody on deck can mend it').toBe(SIM.K.FIX.major);
@@ -464,14 +464,14 @@ test('a small fault is mended on deck, a big one only below; a spare flies in pl
     { at: 'H1', spare: true },
     { at: 'H2', spare: true },
   ]);
-  S.ac[0].down = { kind: 'major', left: 150, what: 'the radar' };
+  S.ac[0].down = { kind: 'major', left: 150, what: 'radar failure' };
   SIM.order(S, 1, 'C1');
   SIM.order(S, 2, 'C2');
   run(S, 60);
   expect(S.ac[1].state).toBe('airborne');
   expect([S.ac[0].event, S.ac[1].event]).toEqual([0, 1]);
   expect(S.ac[2].state, 'one spare for one that is down').toBe('ready');
-  expect(S.ac[2].why).toBe('not on the air plan');
+  expect(S.ac[2].why).toBe('not on the launch list');
   expect([S.score.onTime, S.score.max]).toEqual([1, 100]);
 });
 
@@ -516,7 +516,7 @@ test('the waist catapults launch along the landing area, and whoever is on one f
   expect(fouled, 'on the catapult it stands on the landing area').toBe(true);
   expect(side, 'and it goes off over the port side, down the angle').toBeLessThan(DECK.nodes.C3.y - 4);
   expect(S.ac.map(a => a.state)).toEqual(['airborne', 'airborne']);
-  expect(S.log.filter(l => l.text.includes('airborne off catapult 3')).length).toBe(2);
+  expect(S.log.filter(l => l.text.includes('launched from catapult 3')).length).toBe(2);
   /* two side by side, both away */
   const T = deck(['K1!', 'P108!'], null, { open: true });
   SIM.order(T, 0, 'C4');
@@ -626,8 +626,8 @@ test('pilots man up five minutes before their window: until then an aircraft is 
   expect([a.state, a.why]).toEqual(['ready', 'no pilot']);
   run(S, 45);
   expect(a.pilot, 'five minutes before the window').toBe(true);
-  expect(S.log.some(l => l.text.includes('manning up for launch 1'))).toBe(true);
-  expect(a.why).toContain('launch time');
+  expect(S.log.some(l => l.text.includes('boarding for launch 1'))).toBe(true);
+  expect(a.why).toContain('launch window');
   run(S, 300);
   expect(a.state).toBe('airborne');
   /* one that has landed and does not fly again: its pilot gets out where it first stops */
@@ -763,7 +763,7 @@ test('the spare takes the place of the listed aircraft that is least ready, and 
     [0, true],
     [1, false],
   ]);
-  expect(S.log.some(l => l.text.includes(`${S.ac[2].modex} flies in place of ${S.ac[1].modex}`))).toBe(true);
+  expect(S.log.some(l => l.text.includes(`Spare ${S.ac[2].modex} replaces ${S.ac[1].modex}`))).toBe(true);
 });
 
 /* ------------------------------------------------------------------ the elevators */
@@ -1002,7 +1002,7 @@ test('an aircraft comes back with its launch, least fuel first and the tanker la
     ],
     [
       { at: 'H1', plan: [1, 2], sorties: { 1: { fuel: 4.8, gripe: null } } },
-      { at: 'H2', plan: [1], sorties: { 1: { fuel: 3.9, gripe: { kind: 'minor', what: 'a soft tyre' } } } },
+      { at: 'H2', plan: [1], sorties: { 1: { fuel: 3.9, gripe: { kind: 'minor', what: 'flat tyre' } } } },
       { at: 'B5', plan: [1], tanker: [1], sorties: { 1: { fuel: 3.2 } } },
     ]
   );
@@ -1030,7 +1030,7 @@ test('an aircraft comes back with its launch, least fuel first and the tanker la
   expect([b.eta, a.eta, t.eta], 'the least fuel first, the tanker last').toEqual([400, 460, 520]);
   expect(b.fuel).toBeCloseTo(3.9, 1);
   expect(a.arm, 'what it carried is gone').toBe(0);
-  expect(S.log.some(l => l.text.includes('Recovery 1: 3 in the stack'))).toBe(true);
+  expect(S.log.some(l => l.text.includes('Recovery 1: 3 aircraft returning'))).toBe(true);
   expect(SIM.tanker(S), 'the tanker is in the stack itself now').toBe(null);
   /* each is told where to go once it is down */
   SIM.order(S, 1, 'S221');
@@ -1075,7 +1075,7 @@ test('whoever has not flown a launch when it ends has missed it, and is listed f
   run(S, 3);
   expect(S.ac.map(a => a.event)).toEqual([2, 0]);
   expect([S.score.missed, S.events[0].score.missed, S.score.points]).toEqual([2, 2, -200]);
-  expect(S.log.filter(l => l.text.includes('has missed launch 1')).length).toBe(2);
+  expect(S.log.filter(l => l.text.includes('missed launch 1')).length).toBe(2);
   /* after the window but before the end it is late, not missed */
   const T = plan([{ open: 0, close: 30, end: 150 }], [{ at: 'H1', plan: [1] }]);
   run(T, 40);
@@ -1105,7 +1105,7 @@ test('the tanker saves one that is out of fuel for another pass; without it, it 
   expect(S.ac[2].fuel).toBeCloseTo(2.6 - SIM.K.PASS + SIM.K.SIP - 50 * SIM.K.BURN, 1);
   expect(S.ac[2].eta, 'it lands last').toBeGreaterThanOrEqual(120 + SIM.K.GAP);
   expect(S.events[0].give).toBeCloseTo(SIM.K.GIVE - SIM.K.SIP, 5);
-  expect(S.log.some(l => l.text.includes('goes to the tanker'))).toBe(true);
+  expect(S.log.some(l => l.text.includes('is refuelling from tanker'))).toBe(true);
   /* sent there by hand: the tanker gives until it has no more */
   expect(SIM.tank(S, 3)).toEqual({ ok: true });
   expect(SIM.tank(S, 3), 'two sips and a bit is all it has').toMatchObject({ ok: false });
@@ -1115,7 +1115,7 @@ test('the tanker saves one that is out of fuel for another pass; without it, it 
   run(S, 55);
   expect(SIM.tanker(S)).toBe(null);
   expect([S.ac[2].state, S.score.diverts, S.score.tanked]).toEqual(['diverted', 1, 0]);
-  expect(SIM.tank(S, 3)).toEqual({ ok: false, why: 'no tanker is overhead' });
+  expect(SIM.tank(S, 3)).toEqual({ ok: false, why: 'no tanker in the air' });
 });
 
 test('the stack can be told to wait: everybody comes later and burns fuel for it', () => {
@@ -1135,7 +1135,7 @@ test('the stack can be told to wait: everybody comes later and burns fuel for it
   run(S, 200 + SIM.K.DELTA + 10);
   expect(S.ac[0].state).toBe('parked');
   const T = plan([{ open: 0, close: 900 }], [{ at: 'S200' }]);
-  expect(SIM.delta(T)).toEqual({ ok: false, why: 'nobody is in the stack' });
+  expect(SIM.delta(T)).toEqual({ ok: false, why: 'no aircraft waiting to land' });
 });
 
 test('nothing launches and nothing lands without wind over the deck; the ship holds the flying course only so long', () => {
@@ -1179,11 +1179,11 @@ test('nothing launches and nothing lands without wind over the deck; the ship ho
   run(S, 205);
   expect([S.ship.fox, S.ship.lock]).toEqual([false, true]);
   expect(S.log.some(l => l.text.includes('Out of sea room'))).toBe(true);
-  expect(SIM.steer(S, true)).toEqual({ ok: false, why: 'no sea room yet' });
+  expect(SIM.steer(S, true)).toEqual({ ok: false, why: 'no sea room' });
   /* the landing that comes now finds no wind: waved off */
   run(S, 420 - SIM.K.DECIDE - S.t + 1);
   expect([S.ac[2].state, S.score.waveoffs]).toEqual(['inbound', 1]);
-  expect(S.log.some(l => l.text.includes('No wind over the deck: ' + S.ac[2].modex))).toBe(true);
+  expect(S.log.some(l => l.text.includes(S.ac[2].modex + ' waved off: no wind over the deck'))).toBe(true);
   run(S, 30);
   expect(S.ship.lock).toBe(false);
   expect(SIM.steer(S, true)).toEqual({ ok: true });
@@ -1233,12 +1233,12 @@ test('a catapult that is down launches nobody until it is up again', () => {
   SIM.order(S, 0, 'C1');
   run(S, 50);
   expect(S.catDown.C1).toBe(65);
-  expect([S.ac[0].state, S.ac[0].why]).toEqual(['ready', 'the catapult is down']);
-  expect(radio(S, 'Catapult 1 is down: back at 1:05')).toBe(true);
+  expect([S.ac[0].state, S.ac[0].why]).toEqual(['ready', 'catapult out of order']);
+  expect(radio(S, 'Catapult 1 is out of order until 1:05')).toBe(true);
   run(S, 20);
   expect(S.ac[0].state).toBe('airborne');
   expect(S.catDown.C1).toBeUndefined();
-  expect(radio(S, 'Catapult 1 is up again')).toBe(true);
+  expect(radio(S, 'Catapult 1 is working again')).toBe(true);
 });
 
 test('an elevator out of order takes nobody down or up; the way below is by another one', () => {
@@ -1261,7 +1261,7 @@ test('an elevator out of order takes nobody down or up; the way below is by anot
   expect([S.ac[1].state, S.ac[1].order.why]).toEqual(['hangar', 'out of order']);
   run(S, 80);
   expect([S.ac[1].state, S.ac[1].at]).toEqual(['parked', 'E2']);
-  expect(radio(S, 'Elevator 2 works again')).toBe(true);
+  expect(radio(S, 'Elevator 2 is working again')).toBe(true);
 });
 
 test('one that will not start is towed off its catapult, mended at the edge, and goes then', () => {
@@ -1278,7 +1278,7 @@ test('one that will not start is towed off its catapult, mended at the edge, and
   SIM.order(S, 1, 'C2');
   run(S, 40);
   const a = S.ac[0];
-  expect([a.state, a.why, a.dead, a.down.what]).toEqual(['ready', 'it is down', true, 'an engine fault']);
+  expect([a.state, a.why, a.dead, a.down.what]).toEqual(['ready', 'needs repair', true, 'engine fault']);
   expect(S.ac[1].state, 'only the first of them').toBe('airborne');
   expect(radio(S, `${a.modex} has an engine fault on catapult 1`)).toBe(true);
   /* nobody mends it on the catapult; it does not run, so a tractor takes it */
@@ -1303,9 +1303,9 @@ test('a burst tyre keeps the aircraft in the wires, and then it is towed', () =>
   ]);
   run(S, 60);
   const a = S.ac[0];
-  expect([a.state, a.dead, a.down.what]).toEqual(['trapped', true, 'a burst tyre']);
+  expect([a.state, a.dead, a.down.what]).toEqual(['trapped', true, 'burst tyre']);
   expect(a.until).toBeCloseTo(33 + SIM.K.TYRE, 0);
-  expect(radio(S, 'has burst a tyre in the wires')).toBe(true);
+  expect(radio(S, 'burst a tyre on landing')).toBe(true);
   /* the next one finds the deck foul */
   run(S, 25);
   expect(S.score.waveoffs).toBe(1);
@@ -1324,7 +1324,7 @@ test('a weapon that did not release: not below, and made safe only at the edge',
   expect(SIM.order(S, 0, 'HANGAR'), 'asked while it is in the air').toMatchObject({ ok: false });
   run(S, 45);
   expect([a.state, a.at, a.hung]).toEqual(['parked', 'T', 1]);
-  expect(radio(S, 'a weapon that did not release')).toBe(true);
+  expect(radio(S, 'landed with a hung weapon')).toBe(true);
   expect(SIM.order(S, 0, 'HANGAR')).toMatchObject({ ok: false });
   expect(SIM.reach(S, 0).HANGAR.ok).toBe(false);
   /* in the pack nobody comes to it */
@@ -1338,7 +1338,7 @@ test('a weapon that did not release: not below, and made safe only at the edge',
   expect(S.crew.arm.some(m => m.ac === 0)).toBe(true);
   run(S, 75);
   expect(a.hung).toBe(0);
-  expect(radio(S, `${a.modex} is safe`)).toBe(true);
+  expect(radio(S, `${a.modex}: weapon made safe`)).toBe(true);
   expect(SIM.order(S, 0, 'HANGAR')).toEqual({ ok: true });
 });
 
@@ -1362,7 +1362,7 @@ test('emergency fuel: one of those in the air comes straight in, before its reco
   const a = S.ac[0];
   expect([a.state, a.eta, a.emerg, S.alarm]).toEqual(['inbound', 200 + SIM.K.EMERG, true, 1]);
   expect(a.fuel).toBeCloseTo(SIM.K.LOW, 1);
-  expect(radio(S, `EMERGENCY FUEL: ${a.modex} comes straight in`)).toBe(true);
+  expect(radio(S, `EMERGENCY FUEL: ${a.modex} lands at`)).toBe(true);
   expect(SIM.away(S, a)).toBe(false);
   run(S, 170);
   expect([a.state, S.score.traps]).toEqual(['parked', 1]);
@@ -1385,7 +1385,7 @@ test('man overboard: nothing launches, and the stack waits for the search', () =
   SIM.order(S, 2, 'S128');
   run(S, 45);
   expect([S.mob, S.alarm]).toEqual([80, 1]);
-  expect([S.ac[0].state, S.ac[0].why]).toEqual(['ready', 'man overboard: no flying']);
+  expect([S.ac[0].state, S.ac[0].why]).toEqual(['ready', 'man overboard, no launches']);
   run(S, 10);
   /* the first of the stack was to be decided at 0:50: everybody comes 31 s later */
   expect(S.ac.slice(1).map(a => [a.state, a.eta])).toEqual([
@@ -1396,7 +1396,7 @@ test('man overboard: nothing launches, and the stack waits for the search', () =
   expect(S.score.waveoffs).toBe(0);
   run(S, 30);
   expect([S.mob, S.ac[0].state]).toEqual([0, 'airborne']);
-  expect(radio(S, 'flying again')).toBe(true);
+  expect(radio(S, 'Man recovered')).toBe(true);
   /* (long enough for one that misses the wires to come round again) */
   run(S, 300);
   expect([S.score.traps, S.score.waveoffs]).toEqual([2, 0]);
@@ -1420,8 +1420,8 @@ test('a fire: the aircraft burns where it is fuelled, its neighbour is scorched 
   const a = S.ac[0],
     t0 = S.fire.t0;
   expect([S.fire.ac, a.burn, a.down.kind, S.alarm]).toEqual([0, true, 'major', 1]);
-  expect(radio(S, `FIRE ON DECK: ${a.modex} burns at Corral 1`)).toBe(true);
-  expect(SIM.order(S, 0, 'S168')).toEqual({ ok: false, why: 'it is on fire' });
+  expect(radio(S, `FIRE ON DECK: ${a.modex} at Corral 1`)).toBe(true);
+  expect(SIM.order(S, 0, 'S168')).toEqual({ ok: false, why: 'on fire' });
   expect([SIM.nearFire(S, S.ac[1]), SIM.nearFire(S, S.ac[2])]).toEqual([true, false]);
   expect(
     S.crew.fuel.every(m => m.ac === null),
@@ -1430,10 +1430,10 @@ test('a fire: the aircraft burns where it is fuelled, its neighbour is scorched 
   expect(S.crew.fix[0].ac, 'the crash crew is on its way').toBe(0);
   /* left where it stands, the neighbour is scorched */
   run(S, t0 + SIM.K.SPREAD - S.t + 1);
-  expect([S.ac[1].down.what, S.ac[2].down, S.score.scorched]).toEqual(['scorched by the fire', null, 1]);
+  expect([S.ac[1].down.what, S.ac[2].down, S.score.scorched]).toEqual(['fire damage', null, 1]);
   run(S, 40);
   expect([S.fire, a.burn, a.down.what]).toEqual([null, false, 'fire damage']);
-  expect(radio(S, 'The fire is out')).toBe(true);
+  expect(radio(S, 'Fire is out')).toBe(true);
   /* taken away in time, it is not */
   S = fire();
   run(S, 26);
@@ -1479,7 +1479,7 @@ test('an alert launch: aircraft that were on no plan are to go at once', () => {
   /* the other one never goes */
   run(S, 160);
   expect([S.ac[1].event, ev.score.missed, S.score.missed]).toEqual([0, 1, 2]);
-  expect(radio(S, `${S.ac[1].modex} has missed the alert launch`)).toBe(true);
+  expect(radio(S, `${S.ac[1].modex} missed the alert launch`)).toBe(true);
 });
 
 test('supplies by helicopter: its place has to be clear when it comes, and is its own for a while', () => {
@@ -1490,19 +1490,19 @@ test('supplies by helicopter: its place has to be clear when it comes, and is it
   run(S, 19);
   expect(S.helo.told).toBe(false);
   run(S, 2);
-  expect(radio(S, 'Supplies by helicopter at 3:20 on Bow 2: keep it clear for 1:00')).toBe(true);
+  expect(radio(S, 'Supply helicopter lands on Bow 2 at 3:20. Keep the spot clear for 1:00')).toBe(true);
   expect(SIM.order(S, 1, 'S168')).toMatchObject({ ok: false });
   SIM.order(S, 0, 'C1');
   run(S, 185);
   expect([h.state, h.at, S.helo.state, S.helo.until]).toEqual(['parked', 'B2', 'down', 260]);
   expect(SIM.free(S, 'B2', S.ac[0])).toBe(false);
-  expect([S.ac[0].state, S.ac[0].why], 'nothing launches past it').toEqual(['ready', `track fouled by ${h.modex}`]);
+  expect([S.ac[0].state, S.ac[0].why], 'nothing launches past it').toEqual(['ready', `track blocked by ${h.modex}`]);
   run(S, 60);
   expect([h.state, S.helo.state, S.ac[0].state, S.score.lost]).toEqual(['airborne', 'gone', 'airborne', 0]);
   /* its place is never cleared: the supplies go back */
   S = deck(['B2'], null, { ...sup, open: true });
   run(S, 205);
-  expect(radio(S, 'The helicopter cannot land: Bow 2 is not clear')).toBe(true);
+  expect(radio(S, 'Helicopter cannot land: Bow 2 is blocked')).toBe(true);
   run(S, 180);
   expect([S.helo.state, S.score.lost, S.score.points]).toEqual(['gone', 1, -100]);
 });
@@ -1664,7 +1664,7 @@ test('the holding pattern: nobody comes nearer while it is on, it costs fuel, an
   low.fuel = SIM.K.BINGO + 0.26;
   run(S, 5);
   expect(low.bingo).toBe(true);
-  expect(S.log.some(l => l.text.includes('leaves the holding pattern'))).toBe(true);
+  expect(S.log.some(l => l.text.includes('is low on fuel and has to land at'))).toBe(true);
   const eta = low.eta;
   run(S, 20);
   expect(low.eta).toBe(eta);

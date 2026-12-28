@@ -21,7 +21,9 @@ test('CLAUDE.md lists the scripts in the order index.html loads them', () => {
 test('the rules know nothing of the page', () => {
   for (const f of ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario', 'handler', 'tow']) {
     const code = read(`js/${f}.js`).replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(code, f).not.toMatch(/\b(document|window|performance|requestAnimationFrame|Math\.random|Date)\b/);
+    expect(code, f).not.toMatch(
+      /\b(document|(?<!launch )window|performance|requestAnimationFrame|Math\.random|Date)\b/
+    );
   }
 });
 /* A `// note` put in the middle of a line hides the rest of it from the interpreter (the sibling projects lost code so

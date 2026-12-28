@@ -62,12 +62,12 @@ const DECK3D = (() => {
   const DECOR = 'assets/models/hangar.glb?v=1';
   /* what a file is, said while it is read */
   const WHAT = {
-    ship: 'the ship',
-    fa18e: 'the aircraft',
-    mh60: 'the helicopter',
-    tractor: 'the tractors',
-    crew: 'the deck crew',
-    ordnance: 'the weapons',
+    ship: 'ship',
+    fa18e: 'aircraft',
+    mh60: 'helicopter',
+    tractor: 'tractors',
+    crew: 'deck crew',
+    ordnance: 'weapons',
   };
   /* the ship's way through the sea, m/s (20 knots) */
   const WAY = 20 * 0.5144;
@@ -1618,7 +1618,8 @@ const DECK3D = (() => {
       }
       const step = el.h + 3;
       let up = -1;
-      for (let i = 0; i < 5 && up < 0; i++) {
+      /* (a place's name is written where the place is or not at all) */
+      for (let i = 0; i < (q.rank > 5 ? 1 : 5) && up < 0; i++) {
         const y1 = q.y - i * step;
         if (free([q.x - el.w / 2 - 1, y1 - el.h, q.x + el.w / 2 + 1, y1])) up = i;
       }
@@ -1722,7 +1723,7 @@ const DECK3D = (() => {
         const P = DECK.nodes[a.after];
         tint(COL.recover, 0.7);
         line(outline('fa18e', 0, P.x, P.y, P.h).pts, 0.3, true, [0.8, 1]);
-        tag(P.x, 0.3, P.y, 'place recover', 'for ' + a.modex);
+        tag(P.x, 0.3, P.y, 'place recover', String(a.modex));
       }
 
     /* the ways: of those under way, of the orders that wait, of the orders kept for after */
@@ -2062,7 +2063,7 @@ const DECK3D = (() => {
         /* (three.js's clustered lights are for WebGPU alone: js/lamps.js) */
         clustered = !!renderer.backend.isWebGPUBackend;
         if (clustered) renderer.lighting = LAMPS.lighting();
-        tell('the renderer');
+        tell('graphics');
         return Promise.all(files.map(read));
       })
       .then(() => {
@@ -2080,7 +2081,7 @@ const DECK3D = (() => {
         mood(false, 0);
         mouse();
         ready = true;
-        tell('the sea');
+        tell('sea');
         /* what stands about in the hangar: read when all else is there, and shown only when it is looked into */
         GLB.load(DECOR).then(
           g => {

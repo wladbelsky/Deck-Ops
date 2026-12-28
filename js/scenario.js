@@ -15,8 +15,8 @@ const SCENARIO = {
   /* the second launch's window */
   OPEN2: 13.5 * 60,
   CLOSE2: 19 * 60,
-  MINOR: ['a soft tyre', 'a dead radio', 'a weeping seal', 'a stuck flap'],
-  MAJOR: ['an engine that surged', 'the hydraulics', 'the radar'],
+  MINOR: ['flat tyre', 'radio failure', 'hydraulic leak', 'stuck flap'],
+  MAJOR: ['engine damage', 'hydraulic failure', 'radar failure'],
 
   first(seed) {
     const o = { rs: (seed | 0) * 7919 + 17 },

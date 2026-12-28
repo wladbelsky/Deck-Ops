@@ -81,7 +81,7 @@ test('click an aircraft, click a place: it goes there; a blocked order waits and
   /* (the radio's last words; a click shows more of them) */
   await page.click('#log-list');
   await page.evaluate(() => __t.render());
-  await expect(page.locator('#log-list')).toContainText('airborne off catapult 1');
+  await expect(page.locator('#log-list')).toContainText('launched from catapult 1');
   expect(errors).toEqual([]);
 });
 
@@ -122,7 +122,7 @@ test('the clock runs with Space, at the speed chosen; the shift ends with its sc
   await page.click('#open-menu');
   await page.click('[data-do="end"]');
   await expect(page.locator('#card-body')).toContainText('Shift over');
-  await expect(page.locator('#card-body')).toContainText('never launched');
+  await expect(page.locator('#card-body')).toContainText('not launched');
   await page.click('#card-next');
   expect(await page.evaluate(() => [__t.G.seed, __t.G.S.t, __t.G.S.over])).toEqual([3, 0, false]);
   expect(errors).toEqual([]);
@@ -245,7 +245,7 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
   await page.click('#open-menu');
   await page.click('[data-do="end"]');
   await page.evaluate(() => __t.render());
-  await expect(page.locator('#card-body')).toContainText('collisions on deck');
+  await expect(page.locator('#card-body')).toContainText('collisions');
   expect(errors).toEqual([]);
 });
 
@@ -359,7 +359,10 @@ test('what goes wrong is chosen on the card, listed while it lasts, and stops th
   await expect(page.locator('#trouble')).toContainText('Cat 2 out of order');
   await expect(page.locator('#trouble')).toContainText('Elevator 3 out of order');
   await expect(page.locator('#crew-list .lifts b.bad')).toHaveText('3');
-  await expect(page.locator('#bridge .sky')).toHaveAttribute('title', /Night, the deck moves, rain\. Deck work at 55%/);
+  await expect(page.locator('#bridge .sky')).toHaveAttribute(
+    'title',
+    /Night, moderate sea, rain\. Deck crews work at 55% speed/
+  );
   await expect(page.locator('#bridge .sky svg')).toHaveCount(3);
   await expect(page.locator('body')).toHaveClass(/night/);
   expect(await page.evaluate(() => __t.G.paused), 'none of these stops the clock').toBe(false);
@@ -429,9 +432,9 @@ test("the handler: Q shows what it would do, E does it, and the end card sets it
   expect(end.c.crunches).toBe(0);
   expect(end.c.points).toBeGreaterThan(0.7 * end.c.max);
   /* the player gave orders (E): the handler's own score of the same day is on the card */
-  await expect(page.locator('#card-body .par')).toContainText('The handler is playing the same day');
+  await expect(page.locator('#card-body .par')).toContainText('Calculating the handler');
   await page.evaluate(() => __t.par());
-  await expect(page.locator('#card-body .par')).toContainText(/The handler made \d+ of this same day/);
+  await expect(page.locator('#card-body .par')).toContainText(/score for this shift: \d+\. You (are|matched)/);
   expect(errors).toEqual([]);
 });
 
@@ -758,7 +761,7 @@ const worst = page =>
     S.fire = { ac: on[0].id, t0: S.t, left: SIM.K.FIRE, spread: false };
     on[0].burn = true;
     on[1].hung = 1;
-    on[2].down = { kind: 'major', left: 150, what: 'an engine that surged' };
+    on[2].down = { kind: 'major', left: 150, what: 'hydraulic failure' };
     S.catDown.C2 = S.t + 200;
     S.lift.E3.down = S.t + 180;
     S.mob = S.t + 60;
@@ -834,6 +837,9 @@ test('no word is cut through whole days with everything going wrong, whoever is 
         if (i % 5 === 0) HANDLER.play(S);
         SIM.tick(S);
         if (i % 100) continue;
+        /* (the words are those of a game, plain and short: no dashes, none of the old turns) */
+        for (const l of S.log)
+          if (/—|\bmend|trapped|\bramp\b|\bstack\b|fouled|overhead/.test(l.text)) out.add('odd: ' + l.text);
         G.sel = (i / 100) % S.ac.length;
         G.group = [G.sel];
         G.tab = (i / 100) % 3;
@@ -843,6 +849,10 @@ test('no word is cut through whole days with everything going wrong, whoever is 
           if (el.closest('svg') || !el.clientWidth) continue;
           if (getComputedStyle(el).overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1)
             out.add('cut: ' + el.textContent);
+        }
+        for (const el of document.querySelectorAll('#panels, #trouble, #side, #crew, [title]')) {
+          const t = (el.title || '') + ' ' + (el.title ? '' : el.innerText);
+          if (/—|\bmend|trapped|\bramp\b|\bstack\b|fouled|overhead|undefined|NaN/.test(t)) out.add('odd: ' + t);
         }
         const p = document.getElementById('info').getBoundingClientRect();
         for (const k of document.querySelectorAll('#info *')) {

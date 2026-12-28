@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built — read the plan; next is stage 8, the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; next is stage 9, whose plan the user sees first; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -124,7 +124,7 @@ The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=22` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=23` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -431,6 +431,24 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - The plan keeps clear of the right side and the foot (`BOARD.fit`).
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
+
+## The words (8.4, 2026-12-28)
+Plain, usual game English, as the user asked. **Whole sentences are short; no dashes; nothing bookish.** The same
+thing has the same name everywhere:
+| Say | Not |
+|---|---|
+| spot; path; blocked | place, way, foul |
+| landed; **bolter**, going around (the user: "keep bolter, good slang"; How to play says what it is) | trapped |
+| waiting to land; landings on hold / resumed; lands at 7:30 | the stack, at the ramp |
+| needs repair (on deck / in the hangar): radio failure | down, mend, "a dead radio" |
+| engine fault; hung weapon; out of order | will not start, did not release, down |
+| hangar; bring it up | below |
+| the selected aircraft | one, it that is chosen |
+| turning into / away from the wind; sea room | coming off the wind |
+Aircraft are "it"; the ship is "she" only in How to play. The radio starts with the aircraft's number or, when the
+clock stops for it, with the alarm in capitals and a colon (`EMERGENCY FUEL: …` — the page shows what stands before
+the colon). A refusal (`why`) begins in lower case: the page puts the number before it. `js/handler.js` looks for
+"track" in `a.why`. A test reads the radio, the panels and the tips through four days for the old turns.
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -924,7 +942,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
    - 8.3 **Plain on the deck** — built 2026-12-28 ("Signs on the deck" above), pushed: icons over the aircraft in place of words, where one can be served seen when a
      place is chosen, labels that neither show through panels nor lie on each other; a test that no text is cut
      at 1280, 1600 and 1920 px with everything going wrong at once.
-   - 8.4 **Every word of the interface read over**, once all of it is done (the user: "trouble", "shift no.",
+   - 8.4 **Every word of the interface read over** — done 2026-12-28 ("The words" above), the user: "ok", pushed — (the user: "trouble", "shift no.",
      "advice" sound odd — those are Incidents, Seed, Hints now; "will not start" is an engine fault). How they want it: plain, usual game English — say
      "aircraft", not "one"; "queue a move order", "the selected aircraft"; no clipped or bookish turns.
 9. **The campaign** — the deployment's shifts, the debrief and the score, experience and delegation, saves.

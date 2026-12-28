@@ -204,7 +204,7 @@ const GAME = (() => {
         G.three = false;
         shown();
         LOADING.hide(true);
-        UI.flash('No 3D here: ' + (e && e.message ? e.message : e));
+        UI.flash('3D is not available: ' + (e && e.message ? e.message : e));
         return false;
       }
     );

@@ -270,7 +270,7 @@ const BOARD = (() => {
       g.stroke();
       g.lineWidth = 1;
       label(
-        'CAT ' + c.n + (down ? ' DOWN ' + clockText(Math.ceil(S.catDown[id] - S.t)) : ''),
+        'CAT ' + c.n + (down ? ' OUT ' + clockText(Math.ceil(S.catDown[id] - S.t)) : ''),
         sx(c.x + (down ? 20 : 14) * ux - side * off * uy),
         sy(c.y + (down ? 20 : 14) * uy + side * off * ux),
         Math.max(8, k * 2.4),
@@ -296,8 +296,7 @@ const BOARD = (() => {
     g.strokeStyle = r ? (r.ok ? COL.ok : COL.bad) : COL.edge;
     g.strokeRect(x, y, w, h);
     label(
-      `HANGAR  ${n} of ${S.bays}` +
-        (r ? (r.ok ? ' — click to send it below' : ' — full') : ' · repairs only: fuel and weapons are on deck'),
+      `HANGAR  ${n} of ${S.bays}` + (r ? (r.ok ? ', click to send it here' : ', full') : ', repairs only'),
       x + 6,
       y - Math.max(7, k * 2.2),
       Math.max(10, k * 2.6),
@@ -362,7 +361,7 @@ const BOARD = (() => {
         g.stroke();
         g.setLineDash([]);
         g.globalAlpha = 1;
-        label('for ' + a.modex, sx(P.x), sy(P.y), Math.max(8, k * 2.1), COL.recover);
+        label(String(a.modex), sx(P.x), sy(P.y), Math.max(8, k * 2.1), COL.recover);
       }
   }
 
