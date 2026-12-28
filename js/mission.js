@@ -57,7 +57,7 @@ const MISSION = (() => {
       by: { fa18e: 0.95, ea18g: 0.6 },
     },
     wave: {
-      name: 'Great strike',
+      name: 'Massed strike',
       load: 'strike',
       out: 260,
       base: 0.95,
@@ -707,7 +707,7 @@ const MISSION = (() => {
       S.escorts--;
       S.score.escorts++;
     }
-    SIM.say(S, sunk ? 'ESCORT SUNK: it was hit by a missile' : 'An escort was hit, it stays afloat', 'bad');
+    SIM.say(S, sunk ? 'ESCORT SUNK: hit by a missile' : 'An escort was hit but stays afloat', 'bad');
     return true;
   }
   /* what a hit puts out of order: whatever still works, by chance */
@@ -736,7 +736,7 @@ const MISSION = (() => {
     } else if (what === 'tug') {
       /* (the last of them: one that is towing goes on) */
       S.tugs--;
-      shot.name = 'a tractor';
+      shot.name = 'a tug';
     } else if (what === 'crew') {
       SIM.dismiss(S, id);
       shot.name = id === 'fuel' ? 'a fuel crew' : 'a weapons crew';
@@ -774,7 +774,7 @@ const MISSION = (() => {
         if (m.gone.length) resolve(S, m);
         else {
           const saved = escorts(S, m);
-          done(S, m, saved ? 'partial' : 'failed', saved ? 'not launched, the escorts were lucky' : 'not launched');
+          done(S, m, saved ? 'partial' : 'failed', saved ? 'not launched, the escorts dealt with it' : 'not launched');
           if (!saved) raid(S, m.hit, m.kind === 'boats' ? 2 : 3 + Math.floor(roll(S) * 2), m);
           /* (whoever was listed for it has nothing to meet any more) */
           const ev = S.events[m.ev - 1];

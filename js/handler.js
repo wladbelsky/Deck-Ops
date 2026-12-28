@@ -77,11 +77,12 @@ const HANDLER = (() => {
     }
   }
 
-  /* `only`: { [job]: true } — the crews' own initiative (`help`): just these jobs are done, and never with an aircraft
-     the player has sent somewhere. The jobs: 'strike' (below, or off the landing area, with whoever flies no more),
+  /* `only`: { [job]: true } — the crews' own initiative (`help`): just these jobs are done, and not with an aircraft the
+     player has sent somewhere — but once it is parked and ready, the catapult crews take it all the same —, nor with one
+     that is selected (`keep`: its id), nor against the player's own word to the bridge. The jobs: 'strike' (below, or off the landing area, with whoever flies no more),
      'park' (who has landed and flies again goes where it is served), 'bring' (up from the hangar), 'launch' (to the
      catapults), 'bridge' (into the wind and off it) */
-  function think(S, log, only) {
+  function think(S, log, only, keep) {
     if (S.transit) return only ? undefined : pack(S, log);
     let job = 'launch';
     const cycle = S.events.length > 1,
@@ -102,17 +103,23 @@ const HANDLER = (() => {
     for (const id in S.lift) if (S.lift[id].down) promised.add(id);
     /* the stack is told to wait */
     const wait = () => {
-      if (only && !only.bridge) return false;
+      if (only && (!only.bridge || S.marshal)) return false;
       const r = SIM.delta(S);
       if (r.ok && log) log.push({ kind: 'delta' });
       return r.ok;
     };
     /* give an order if it begins now and is safe → where it goes first, or null */
     const go = (a, to) => {
-      if (only && (a.mine || !only[job])) return null;
+      if (only) {
+        if (!only[job] || (keep && keep.includes(a.id))) return null;
+        const kind = to === 'HANGAR' ? '' : DECK.nodes[to].kind,
+          up = job === 'launch' && /cat|hold/.test(kind) && a.state === 'parked' && !!a.event && SIM.fit(a);
+        if (a.mine && !up) return null;
+      }
       const c = SIM.check(S, a.id, to);
       if (!c.ok || !c.safe) return null;
       SIM.order(S, a.id, to === 'HANGAR' ? to : c.to);
+      if (only) a.mine = false;
       if (log) log.push({ kind: 'order', id: a.id, to: to === 'HANGAR' ? to : c.to });
       promised.add(c.to);
       return c.to;
@@ -210,7 +217,9 @@ const HANDLER = (() => {
          room for a launch (or the ship would turn in and out for ever at the edge of "short") */
       if (short && !(next && next.eta - S.t < 200)) want = false;
       if (!sh.fox && !soon && sh.room < Math.min(sh.max - 30, 450)) want = false;
-      if (want !== sh.fox && !(only && !only.bridge) && SIM.steer(S, want).ok && log)
+      /* (the player has turned the ship: the crew takes over again when it would have done the same) */
+      if (only && want === sh.fox) sh.mine = false;
+      if (want !== sh.fox && !(only && (!only.bridge || sh.mine)) && SIM.steer(S, want).ok && log)
         log.push({ kind: 'steer', into: want });
     }
 
@@ -407,9 +416,9 @@ const HANDLER = (() => {
       think(copy(S), log);
       return log;
     },
-    /* the crews' own initiative, twice a second: the jobs that are on (S.help) */
-    help(S) {
-      if (S.help && !S.over && Object.values(S.help).some(Boolean)) think(S, null, S.help);
+    /* the crews' own initiative, twice a second: the jobs that are on (S.help); keep: [ids] the player has selected */
+    help(S, keep) {
+      if (S.help && !S.over && Object.values(S.help).some(Boolean)) think(S, null, S.help, keep);
     },
     copy,
   };

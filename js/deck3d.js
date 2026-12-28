@@ -1942,7 +1942,7 @@ const DECK3D = (() => {
           'note wait',
           pv.meet
             ? `${ICON('warn')}${pv.meet.with.modex} ${clockText(Math.ceil(pv.meet.t))}`
-            : ICON('tug') + 'No free tractor'
+            : ICON('tug') + 'No free tug'
         );
     }
     /* what the handler would do now */

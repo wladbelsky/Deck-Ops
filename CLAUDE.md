@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, under way; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -131,7 +131,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=32` (`models.html` has its own: `v=14`).
+change the user will look at. Current: `v=33` (`models.html` has its own: `v=15`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -487,8 +487,12 @@ No local Node: everything runs in the Playwright Docker image.
 - **Initiative** (`HELP`): five jobs the crews do without being told — the handler cut into jobs (`think(S, log, only)`,
   `job`; `HANDLER.help(S)` twice a second from the page): `strike`, `park`, `bring`, `bridge`, `launch`. **Two at a time**
   (`MOST`): all five together play exactly as the handler does, and the user does not want the game to play itself.
-  Switched in the menu or by the buttons beside the crews on deck. **An aircraft the player has sent somewhere is the
-  player's** (`a.mine`) until it has landed again or its order is canceled (X).
+  Switched in the menu or by the buttons beside the crews on deck. **The player's word comes first** (9.6; the user asked
+  whether they get in the way — they did: with `launch` on, a player who parked aircraft made 35 % of the points instead of
+  92 %, now 91 %): an aircraft the player has sent, stopped or canceled is the player's (`a.mine`) until it has landed
+  again or is given back (button "Leave to crews"); only the catapult crews take it, once it is parked, fueled and armed.
+  Nobody touches a selected aircraft (`HANDLER.help(S, keep)`), and the bridge does not turn back the ship the player has
+  turned (`S.ship.mine`).
 - Only in a deployment: a single shift has neither. The way home is not done by them.
 
 ## The player's ship (9.5, begun 2026-12-28)
@@ -588,7 +592,9 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
 
-## The words (8.4, 2026-12-28)
+## The words (8.4 and 9.6, 2026-12-28)
+The operations' descriptions are a briefing, not a tale (9.6; the user found the first ones "so-so"): what happened, where
+it is hard, what we do, what decides it.
 **American spelling in the whole project** (the user, 2026-12-28): the game, code, comments and documents; a test in
 `tests/repo.spec.js` looks for the British one.
 Plain, usual game English, as the user asked. **Whole sentences are short; no dashes; nothing bookish.** The same
@@ -602,6 +608,8 @@ thing has the same name everywhere:
 | engine fault; hung weapon; out of order | will not start, did not release, down |
 | hangar; bring it up | below |
 | the selected aircraft | one, it that is chosen |
+| **tug** (the user; in code and in the docs it may still be the tractor) | tractor |
+| Command (no article); achievements; unlocked | the command; deeds; open |
 | turning into / away from the wind; sea room | coming off the wind |
 Aircraft are "it", and so is the ship: "the ship", never "she" or "her" (the user, 2026-12-28; what is left of it goes
 in 9.6). The radio starts with the aircraft's number or, when the

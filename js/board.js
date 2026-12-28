@@ -478,7 +478,7 @@ const BOARD = (() => {
           size = Math.max(11, k * 2.8),
           text = pv.meet
             ? `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
-            : 'no tractor free: it would wait';
+            : 'no free tug: it would wait';
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
         const w = g.measureText(text).width + 12,
           x = sx(tr[tr.length - 2]),

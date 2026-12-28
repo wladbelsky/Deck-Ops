@@ -14,7 +14,7 @@ const UI = (() => {
   const left = s => clockText(Math.max(0, Math.ceil(s)));
 
   /* why an order waits */
-  const WAITS = { occupied: 'the spot is taken', tractor: 'waiting for a tractor', held: 'stopped' };
+  const WAITS = { occupied: 'the spot is taken', tractor: 'waiting for a tug', held: 'stopped' };
   /* what an aircraft is doing, in words: { text, tone: '' | 'ok' | 'warn' | 'bad' } — and what it is to do after */
   function status(S, a) {
     const st = doing(S, a);
@@ -53,11 +53,11 @@ const UI = (() => {
         return { text: 'Landed', tone: 'ok' };
       case 'trapped':
         return a.dead
-          ? { text: `Burst tire. A tractor can move it in ${left(a.until - S.t)}`, tone: 'bad' }
+          ? { text: `Burst tire. A tug can move it in ${left(a.until - S.t)}`, tone: 'bad' }
           : { text: 'Landed, folding wings', tone: 'ok' };
       case 'moving':
         if (SIM.fetching(S, a) > 1)
-          return { text: `Tractor arrives in ${left(SIM.fetching(S, a))}, then to ${name(a.move.to)}`, tone: '' };
+          return { text: `Tug arrives in ${left(SIM.fetching(S, a))}, then to ${name(a.move.to)}`, tone: '' };
         return { text: (a.below ? 'Moving to the hangar via ' : 'Moving to ') + name(a.move.to), tone: '' };
       case 'hookup':
         if (a.order) break;
@@ -137,7 +137,7 @@ const UI = (() => {
         return a.dead ? st('tire', `Burst tire ${left(a.until - S.t)}`, 'bad') : st('check', 'Landed', 'ok');
       case 'moving':
         return SIM.fetching(S, a) > 1
-          ? st('tug', left(SIM.fetching(S, a)), '', `Tractor in ${left(SIM.fetching(S, a))}`)
+          ? st('tug', left(SIM.fetching(S, a)), '', `Tug in ${left(SIM.fetching(S, a))}`)
           : st('go', a.below ? 'Hangar' : name(a.move.to));
       case 'stroke':
         return st('cat', 'Launching', 'ok');
@@ -402,7 +402,7 @@ const UI = (() => {
       });
     const free = SIM.tugsFree(S);
     out.push(
-      `<li class="tugs${free ? '' : ' warn'}" title="Tractors: ${free} of ${S.tugs} free">${ICON('tug')}<span>${free}/${S.tugs}</span></li>`
+      `<li class="tugs${free ? '' : ' warn'}" title="Tugs: ${free} of ${S.tugs} free">${ICON('tug')}<span>${free}/${S.tugs}</span></li>`
     );
     out.push(
       `<li class="lifts">${ICON('lift')}` +
@@ -682,11 +682,7 @@ const UI = (() => {
       return a.order.hold
         ? ['Stopped by your order', 'warn']
         : [
-            why === 'occupied'
-              ? 'The spot is taken'
-              : why === 'tractor'
-                ? 'Waiting for a tractor'
-                : 'The path is blocked',
+            why === 'occupied' ? 'The spot is taken' : why === 'tractor' ? 'Waiting for a tug' : 'The path is blocked',
             'warn',
           ];
     }
@@ -694,7 +690,7 @@ const UI = (() => {
       return a.at && DECK.nodes[a.at].kind === 'spot'
         ? ['Weapon is being made safe', 'warn']
         : ['Park it at the deck edge', 'bad'];
-    if (a.dead && a.state === 'trapped') return [`A tractor can move it in ${left(a.until - S.t)}`, 'bad'];
+    if (a.dead && a.state === 'trapped') return [`A tug can move it in ${left(a.until - S.t)}`, 'bad'];
     if (a.dead && SIM.onDeck(a)) return ['Tow it to a parking spot', 'bad'];
     if (a.state === 'hangar') {
       if (a.down) return ['Under repair', 'warn'];
@@ -790,6 +786,9 @@ const UI = (() => {
                 (need(a) ? act('first', 'P', 'first', 'Serve first', a.first) : '') +
                 (SIM.onDeck(a) && a.state !== 'moving' && !(a.hung > 0)
                   ? act('below', '', 'hangar', 'To hangar').replace('<kbd></kbd>', '')
+                  : '') +
+                (a.mine && Object.values(S.help || {}).some(Boolean)
+                  ? act('crews', '', 'tug', 'Leave to crews').replace('<kbd></kbd>', '')
                   : '')) +
             '</div>'
           : '')

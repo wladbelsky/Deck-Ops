@@ -369,7 +369,7 @@ const LESSONS = (() => {
       name: 'Deployment',
       says: [
         'A deployment is one operation played in several shifts. Damage and losses stay with you.',
-        'Hits wear the ship down, failures cost confidence. At 0% it is over.',
+        'Hits lower ship condition, failed missions lower command confidence. At 0% it is over.',
       ],
       draw: () => {
         const pts = [

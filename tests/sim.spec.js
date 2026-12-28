@@ -2379,7 +2379,7 @@ test('initiative: each does its own job and no other, and leaves alone what the 
   expect(strike.moved.size).toBeGreaterThan(0);
   expect([strike.cat, strike.fox]).toEqual([0, false]);
   expect([bridge.fox, bridge.moved.size]).toEqual([true, 0]);
-  expect(seen({ launch: true, strike: true }, true).moved.size).toBe(0);
+  expect(seen({ park: true, strike: true, bring: true }, true).moved.size).toBe(0);
 });
 test('experience: earned by shifts, spent on steps and initiatives, two of these at a time', () => {
   const { OPERATION, CAMPAIGN, SIM: R } = FAST,
@@ -2597,7 +2597,7 @@ test('colors: some are open, some are opened by deeds; names are what can be wri
   };
   expect(win(0, 0, 0).length).toBe(3);
   expect(Object.keys(H.deeds).sort()).toEqual(['clean', 'whole', 'win']);
-  expect(win(3, 2, 1).sort()).toEqual(['Win on Hard: new colors', 'Win on Hardest: new colors']);
+  expect(win(3, 2, 1).sort()).toEqual(['Win on Hard: new colors unlocked', 'Win on Hardest: new colors unlocked']);
   expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(true);
   /* names */
   expect(HOME.rename(H, '', '  sea   wolf <b>99</b> and more')).toBe(true);
@@ -2641,11 +2641,11 @@ test("emblems are opened by the squadron itself, and the letters on the fins are
   C.state = 'won';
   C.merits = { fa18e: 7, e2d: 2 };
   let news = HOME.take(H, C).map(n => n.text);
-  expect(news.some(t => /CURLEWS: a new emblem, wolf/.test(t))).toBe(true);
+  expect(news.some(t => /CURLEWS: new emblem unlocked, wolf/.test(t))).toBe(true);
   expect(news.some(t => /PETRELS/.test(t))).toBe(false);
   C.merits = { fa18e: 1 };
   news = HOME.take(H, C).map(n => n.text);
-  expect(news.some(t => /PETRELS: a new emblem, wolf/.test(t))).toBe(true);
+  expect(news.some(t => /PETRELS: new emblem unlocked, wolf/.test(t))).toBe(true);
   expect(HOME.dye(H, 'fa18e', 'emblem', 'wolf')).toBe(true);
   expect(HOME.need('fa18e', 'ace')).toBeGreaterThan(HOME.need('e2d', 'ace'));
 });
@@ -2732,4 +2732,68 @@ test('permadeath: at 0% the ship is gone with all it had; what it has done stays
   /* a ship kept from before there was a choice */
   for (const k of ['perma', 'sunk', 'fleet']) delete N[k];
   expect(HOME.mend(N)).toMatchObject({ perma: false, sunk: false, fleet: [] });
+});
+
+test('initiative keeps out of the way: it takes no selected aircraft, undoes no order and turns no ship back', () => {
+  const F = load({ fast: true }),
+    day = help => {
+      const sc = F.SCENARIO.day(5, 2, 0);
+      sc.help = help;
+      return F.SIM.create(sc);
+    },
+    run = (S, until, keep) => {
+      for (let i = 0; S.t < until; i++) {
+        F.SIM.tick(S);
+        if (i % 5 === 0) F.HANDLER.help(S, keep);
+      }
+    },
+    gone = S => S.ac.filter(a => a.move || a.order).map(a => a.id);
+  /* the first one the catapult crews would take */
+  let S = day({ launch: true });
+  while (!gone(S).length) run(S, S.t + 0.5);
+  const id = gone(S)[0],
+    t = S.t;
+  S = day({ launch: true });
+  run(S, t + 20, [id]);
+  expect(gone(S)).not.toContain(id);
+  /* no longer selected: it goes, though the player has parked it there */
+  S.ac[id].mine = true;
+  run(S, t + 21, []);
+  expect(gone(S)).toContain(id);
+  expect(S.ac[id].mine).toBe(false);
+  /* what the player has taken over is not sent on, however long it stands there */
+  S = day({ strike: true });
+  while (!gone(S).length) run(S, S.t + 0.5);
+  const b = gone(S)[0];
+  F.SIM.cancel(S, b);
+  S.ac[b].mine = true;
+  while (S.ac[b].state === 'moving') run(S, S.t + 1, []);
+  const at = S.ac[b].at;
+  run(S, S.t + 60, []);
+  expect([S.ac[b].order, S.ac[b].state, S.ac[b].at]).toEqual([null, 'parked', at]);
+  /* the player turns the ship away from the wind: it stays so until the crew would do the same */
+  S = day({ bridge: true });
+  while (!S.ship.fox) run(S, S.t + 0.5);
+  F.SIM.steer(S, false);
+  S.ship.mine = true;
+  run(S, S.t + 20);
+  expect(S.ship.fox).toBe(false);
+  for (const e of S.events) e.open = e.close = e.end = 1e6;
+  for (const a of S.ac) if (a.state === 'inbound') a.eta = 1e6;
+  run(S, S.t + 2);
+  expect(S.ship.mine).toBe(false);
+});
+
+test('a place of the plan that the wing has nobody for is empty: it is no aircraft that was shot down', () => {
+  const { HOME, OPERATION, CAMPAIGN, SIM: R } = FAST;
+  let empty = 0;
+  for (const seed of [1, 2, 5]) {
+    const S = R.create(CAMPAIGN.shift(CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), seed, 3, HOME.create())));
+    for (const a of S.ac.filter(a => a.state === 'lost')) {
+      empty++;
+      expect([a.rec, a.tail]).toEqual([-1, -1]);
+    }
+    expect(new Set(S.ac.filter(a => a.rec === 0).map(a => a.modex)).size).toBe(S.ac.filter(a => a.rec === 0).length);
+  }
+  expect(empty).toBeGreaterThan(0);
 });

@@ -238,7 +238,7 @@ const GAME = (() => {
   /* one step of the rules; twice a second the crews do what is left to them (S.help) */
   function tick() {
     SIM.tick(G.S);
-    if (Math.round(G.S.t / SIM.DT) % 5 === 0) HANDLER.help(G.S);
+    if (Math.round(G.S.t / SIM.DT) % 5 === 0) HANDLER.help(G.S, chosen());
   }
   function step(sec) {
     const n = Math.round(sec / SIM.DT);
@@ -321,7 +321,7 @@ const GAME = (() => {
             (a.order.why === 'occupied'
               ? 'the spot is taken'
               : a.order.why === 'tractor'
-                ? 'no free tractor'
+                ? 'no free tug'
                 : 'the path is blocked')
         );
     });
@@ -345,6 +345,7 @@ const GAME = (() => {
     for (const id of chosen()) {
       const a = G.S.ac[id],
         held = SIM.hold(G.S, id);
+      a.mine = true;
       if (held) UI.flash(`${a.modex} stopped`);
       else if (a.state === 'moving') UI.flash(`${a.modex} continues`);
       else if (a.order) UI.flash(`${a.modex} continues when the path is clear`);
@@ -357,7 +358,12 @@ const GAME = (() => {
     if (!r.ok) UI.flash(r.why[0].toUpperCase() + r.why.slice(1));
     else if (done) UI.flash(done);
   }
-  const steer = () => ask(SIM.steer(G.S, !(G.S.ship && G.S.ship.fox)));
+  const steer = () => {
+    const r = SIM.steer(G.S, !(G.S.ship && G.S.ship.fox));
+    /* (the bridge's own initiative does not turn it back) */
+    if (r.ok) G.S.ship.mine = true;
+    ask(r);
+  };
   /* the holding pattern, on and off */
   const delta = () => {
     const on = !G.S.marshal;
@@ -375,12 +381,17 @@ const GAME = (() => {
   };
   const ACTS = {
     hold: () => holdSel(),
-    /* (and it is given back to the crews) */
+    /* (what the crews had ordered they do not order again) */
     cancel: () =>
       each((S, id) => {
         SIM.cancel(S, id);
-        S.ac[id].mine = false;
+        S.ac[id].mine = true;
       }),
+    /* it is given back to them */
+    crews: () => {
+      each((S, id) => (S.ac[id].mine = false));
+      none();
+    },
     first: () => each(SIM.prefer),
     below: () => send('HANGAR'),
     tank: () => tank(),
@@ -434,7 +445,7 @@ const GAME = (() => {
     try {
       S = k && k.load();
     } catch (e) {
-      console.warn('the kept shift cannot be read', e);
+      console.warn('The saved shift cannot be loaded', e);
     }
     if (!S) {
       SAVE.drop(tour);

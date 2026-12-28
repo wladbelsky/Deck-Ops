@@ -13,7 +13,7 @@ const LOADING = (() => {
     'The landing area must be clear ten seconds before touchdown.',
     'The aircraft with the least fuel lands first.',
     'Park with the next launch in mind.',
-    'An aircraft without a pilot needs a tractor.',
+    'An aircraft without a pilot needs a tug.',
   ];
   let el = null,
     timer = 0,
@@ -21,6 +21,8 @@ const LOADING = (() => {
     done = null;
   function build() {
     el = document.getElementById('loading');
+    /* (the player's own ship; the first one has not been made yet) */
+    const H = SAVE.ship() || { name: 'Meridian', number: 97 };
     const pts = a => {
         let s = '';
         for (let i = 0; i < a.length; i += 2) s += (i ? 'L' : 'M') + a[i].toFixed(1) + ' ' + a[i + 1].toFixed(1);
@@ -40,7 +42,7 @@ const LOADING = (() => {
         `<path class="frame" d="M${x} -50V-46M${x} 40V44"/>` + (x % 100 ? '' : `<text x="${x}" y="51">${x}</text>`);
     el.innerHTML =
       '<div class="trim"></div><div class="load">' +
-      '<div class="head"><div class="mark">DECK OPS</div><p>Flight deck <b>Meridian</b> · 97</p></div>' +
+      '<div class="head"><div class="mark">DECK OPS</div><p>Flight deck <b>${H.name}</b> · ${H.number}</p></div>' +
       '<svg viewBox="-8 -52 372 106" aria-hidden="true">' +
       frames +
       `<path class="ghost" d="${pts(DECK.outline)}"/>` +

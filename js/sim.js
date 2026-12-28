@@ -295,7 +295,7 @@ const SIM = (() => {
            comes back in (-1: none); what each sortie brings it back with: { [event]: { fuel, gripe } } */
         plan: d.plan ? d.plan.slice() : null,
         flew: 0,
-        rec: d.group === 'recover' ? 0 : -1,
+        rec: d.group === 'recover' && !d.gone ? 0 : -1,
         sorties: d.sorties || null,
         spare: !!d.spare,
         /* (`gone`: the deployment has lost it; its number in the list is kept) */
@@ -1582,7 +1582,7 @@ const SIM = (() => {
             a.dead = true;
             a.until = S.t + K.TIRE / speed(S, 'land');
             if (!a.down) a.down = { kind: 'minor', left: K.FIX.minor, what: 'burst tire' };
-            say(S, `${a.modex} burst a tire on landing. A tractor can move it in ${clockText(K.TIRE)}`, 'bad');
+            say(S, `${a.modex} burst a tire on landing. A tug can move it in ${clockText(K.TIRE)}`, 'bad');
           }
           if (a.hang) {
             a.hang = false;

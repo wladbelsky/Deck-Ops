@@ -1267,6 +1267,14 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   const spot = await page.evaluate(() => __t.at(DECK.nodes.S221.x, DECK.nodes.S221.y));
   await page.mouse.click(...(Array.isArray(spot) ? spot : [spot.x, spot.y]));
   expect(await page.evaluate(id => __t.G.S.ac[id].mine, mine)).toBe(true);
+  await page.evaluate(id => {
+    __t.G.sel = id;
+    __t.G.group = [id];
+    __t.G.rev++;
+    __t.render();
+  }, mine);
+  await page.click('[data-act="crews"]');
+  expect(await page.evaluate(id => [__t.G.S.ac[id].mine, __t.G.sel], mine)).toEqual([false, null]);
   expect(errors).toEqual([]);
 });
 
@@ -1289,7 +1297,7 @@ test('colors: the ship and the squadrons are painted and named, and wear it in 3
   await page.locator('[data-write="number"]').fill('12');
   await page.locator('[data-write="number"]').press('Enter');
   await expect(page.locator('#menu .hull')).toHaveText('12');
-  await expect(page.locator('.dye button:disabled').first()).toHaveAttribute('title', /Opens when you/);
+  await expect(page.locator('.dye button:disabled').first()).toHaveAttribute('title', /Unlocks when you/);
   await page.click('[data-part="fa18e"]');
   await page.locator('[data-write="name"]').fill('Sea Foxes');
   await page.locator('[data-write="name"]').press('Enter');

@@ -29,7 +29,7 @@ const VOYAGE = (() => {
       mh60s: 'Rescue, medevac, boats',
       ea18g: 'SEAD',
       e2d: 'Early warning',
-      f35c: 'Every mission of a jet',
+      f35c: 'All jet missions',
     };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const f1 = v => v.toFixed(1);
@@ -140,7 +140,7 @@ const VOYAGE = (() => {
             );
           })
           .join('') +
-        `<div class="crew"><i>${ICON('ship')}</i><div><b>Escorts</b><span>Stop threats, take missiles</span></div><strong>${H.escorts}</strong>` +
+        `<div class="crew"><i>${ICON('ship')}</i><div><b>Escorts</b><span>Help stop threats and missiles</span></div><strong>${H.escorts}</strong>` +
         (HOME.escort(H) ? buy('hire', '', HOME.escort(H)) : '<small>Most</small>') +
         '</div></div><div><h3>The ship</h3>' +
         Object.entries(HOME.UP)
@@ -173,7 +173,7 @@ const VOYAGE = (() => {
                         ? ''
                         : '#7d868c'
                     : '#' + c.hex.toString(16).padStart(6, '0');
-              return `<button data-dye="${part}" data-color="${id}" class="${L[part] === id ? 'on' : ''}${hex ? '' : ' none'}"${can ? '' : ' disabled'} style="--c:${hex || 'transparent'}" title="${c.name}${can ? '' : '. Opens when you: ' + HOME.DEEDS[c.deed].name.toLowerCase()}">${can ? '' : ICON('lock')}</button>`;
+              return `<button data-dye="${part}" data-color="${id}" class="${L[part] === id ? 'on' : ''}${hex ? '' : ' none'}"${can ? '' : ' disabled'} style="--c:${hex || 'transparent'}" title="${c.name}${can ? '' : '. Unlocks when you: ' + HOME.DEEDS[c.deed].name.toLowerCase()}">${can ? '' : ICON('lock')}</button>`;
             })
             .join('')}</div></div>`,
         /* the emblems: opened by the squadron's own missions */
@@ -181,7 +181,7 @@ const VOYAGE = (() => {
           `<div class="dye"><label>Emblem</label><div>${Object.entries(HOME.colors('emblem'))
             .map(([id, e]) => {
               const can = HOME.open(H, 'emblem', id, what);
-              return `<button data-dye="emblem" data-color="${id}" class="badge${id === 'none' ? ' none' : ''}${L.emblem === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${e.name}${can ? '' : `. Opens after ${HOME.need(what, id)} successful missions of the squadron, ${H.merits[what] || 0} so far`}">${id === 'none' ? '' : `<img src="${CREST.url(L, id, 96)}" alt="${e.name}">`}</button>`;
+              return `<button data-dye="emblem" data-color="${id}" class="badge${id === 'none' ? ' none' : ''}${L.emblem === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${e.name}${can ? '' : `. Unlocks after ${HOME.need(what, id)} successful missions by the squadron, ${H.merits[what] || 0} so far`}">${id === 'none' ? '' : `<img src="${CREST.url(L, id, 96)}" alt="${e.name}">`}</button>`;
             })
             .join('')}</div></div>`,
         /* the squadron itself: its crest as large as the page has room for, and how far the next one is */
@@ -196,7 +196,7 @@ const VOYAGE = (() => {
             `<div><b>${L.name}</b><p>${n} successful mission${n === 1 ? '' : 's'}</p>` +
             (next
               ? `<i><u style="width:${Math.round((100 * n) / HOME.need(what, next[0]))}%"></u></i><p>Next emblem: ${next[1].name}, after ${HOME.need(what, next[0])}</p>`
-              : '<p>All emblems are open</p>') +
+              : '<p>All emblems unlocked</p>') +
             (top
               ? `<p>${top.modex} has flown the most: ${top.sorties} sortie${top.sorties === 1 ? '' : 's'}${has < 5 ? `, next star after ${CAMPAIGN.RANKS[has]}` : ''}</p>`
               : '') +
@@ -226,7 +226,7 @@ const VOYAGE = (() => {
             (L.tail === 'none' ? '' : row('Stripes', 'stripe')) +
             badges()) +
         (ship
-          ? `<h3>Deeds<small>${done} of ${Object.keys(HOME.DEEDS).length}, they open colors</small></h3><ul class="deeds">` +
+          ? `<h3>Achievements<small>${done} of ${Object.keys(HOME.DEEDS).length}, they unlock colors</small></h3><ul class="deeds">` +
             Object.entries(HOME.DEEDS)
               .map(
                 ([k, d]) => `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}</li>`
@@ -246,7 +246,7 @@ const VOYAGE = (() => {
           ? `<ul class="news">${news.map(n => `<li class="${n.tone}">${n.text}</li>`).join('')}</ul>`
           : '') +
         (H
-          ? `<p class="aim">${H.sunk ? '' : `${H.name} is retired with its aircraft, funds and upgrades. `}Deeds, colors and emblems stay with you.</p>`
+          ? `<p class="aim">${H.sunk ? '' : `${H.name} is retired with its aircraft, funds and upgrades. `}Achievements, colors and emblems carry over.</p>`
           : '') +
         input('Name', 'name', 10) +
         input('Number', 'number', 2)
@@ -306,7 +306,7 @@ const VOYAGE = (() => {
               .join('')}</ul>`
           : '') +
         (home
-          ? '<h3>The way home</h3><p>No launches. The whole air wing comes aboard, one aircraft after another. Find room for all of them, and keep a fighter ready on a bow catapult.</p>'
+          ? '<h3>The way home</h3><p>No launches. The whole air wing lands, one aircraft after another. Find room for all of them and keep a fighter ready on a bow catapult.</p>'
           : `<h3>Shift ${C.at + 1} of ${C.shifts.length}<small>${s.n} ${s.n > 1 ? 'launches' : 'launch'}, ${sky}, about ${Math.round(S.limit / 60) - 6} minutes</small></h3>` +
             (s.special ? `<p class="task">${ICON('star')}<b>${C.op.task.name}.</b> ${C.op.task.says}</p>` : '')) +
         (t !== undefined && t !== null ? `<p class="left">You left this shift at ${clockText(t)}</p>` : '')
@@ -321,7 +321,7 @@ const VOYAGE = (() => {
           : '';
       };
       return (
-        `<h2>Crews</h2><p class="xp">Experience: <b>${C.xp}</b> to spend. Every shift brings more, good ones most.</p>` +
+        `<h2>Crews</h2><p class="xp">Experience: <b>${C.xp}</b> to spend. Every shift earns more, good ones the most.</p>` +
         '<div class="crews"><div><h3>Training</h3>' +
         Object.entries(CAMPAIGN.CREWS)
           .map(
@@ -343,7 +343,7 @@ const VOYAGE = (() => {
             );
           })
           .join('') +
-        '<p class="note">Switch them during a shift with the buttons below the deck. An aircraft you send somewhere yourself is left to you.</p></div></div>'
+        '<p class="note">You can switch these during a shift with the buttons at the bottom left. Your own orders always come first.</p></div></div>'
       );
     },
     JOB,
@@ -355,7 +355,7 @@ const VOYAGE = (() => {
         row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
       return (
         `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : C.cause === 'hull' ? (C.perma ? 'Lost at sea' : 'Out of action') : 'Called home'}</p>` +
-        `<p class="aim">${won ? 'The deployment is over, and everybody is on the way home.' : C.cause === 'hull' ? (C.perma ? 'The fires could not be stopped, and the ship sank. The crew was saved.' : 'Too badly damaged to go on. The ship is towed to port.') : 'The command has lost its confidence. Another ship takes over.'}</p>` +
+        `<p class="aim">${won ? 'The deployment is complete. The ship is heading home.' : C.cause === 'hull' ? (C.perma ? 'The fires could not be stopped, and the ship sank. The crew was saved.' : 'Too badly damaged to go on. The ship is towed to port.') : 'Command has recalled the ship. Another one takes over.'}</p>` +
         track(C) +
         '<table>' +
         row('Shifts', `${C.shifts.filter(s => s.result).length} of ${C.shifts.length}`) +

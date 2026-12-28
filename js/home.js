@@ -296,7 +296,7 @@ const HOME = (() => {
       H.wing.push({ type: 'fa18e', modex: number(H.wing, 'fa18e'), shifts: 0, sorties: 0 });
       lent++;
     }
-    if (lent) news.push({ tone: 'ok', text: `The command sends ${lent} F/A-18E` });
+    if (lent) news.push({ tone: 'ok', text: `Command sends ${lent} F/A-18E` });
     /* the money: what was earned on the way, and the thanks for a deployment that was won */
     H.funds = (C.funds || 0) + CAMPAIGN.bonus(C);
     H.escorts = C.escorts || 0;
@@ -313,16 +313,19 @@ const HOME = (() => {
     } else {
       /* (with permadeath nobody repairs it for nothing) */
       H.hull = H.perma ? C.hull : Math.max(40, C.hull);
-      if (C.hull < 40 && !H.perma) news.push({ tone: 'ok', text: 'The command repairs the ship to 40%' });
+      if (C.hull < 40 && !H.perma) news.push({ tone: 'ok', text: 'Command repairs the ship to 40%' });
     }
     for (const t in C.merits || {}) {
       const was = H.merits[t] || 0,
         now = (H.merits[t] = was + C.merits[t]);
       for (const id in EMBLEMS)
         if (need(t, id) > was && need(t, id) <= now)
-          news.push({ tone: 'ok', text: `${H.look.sq[t].name}: a new emblem, ${EMBLEMS[id].name.toLowerCase()}` });
+          news.push({
+            tone: 'ok',
+            text: `${H.look.sq[t].name}: new emblem unlocked, ${EMBLEMS[id].name.toLowerCase()}`,
+          });
     }
-    for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colors` });
+    for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colors unlocked` });
     return news;
   }
   /* ---- in port: each is false when there is no money or no room for it ---- */

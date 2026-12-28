@@ -35,19 +35,19 @@ const CAMPAIGN = (() => {
   /* Experience: what the crews learn from shift to shift, and what is left to them. A crew has three steps, each
      dearer than the one before; an initiative is bought once and can be switched off on deck. */
   const CREWS = {
-      fuel: { name: 'Fuel crews', says: 'walk and pump 12% faster' },
-      arm: { name: 'Weapons crews', says: 'walk and arm 12% faster' },
+      fuel: { name: 'Fuel crews', says: 'walk and refuel 12% faster' },
+      arm: { name: 'Weapons crews', says: 'walk and load weapons 12% faster' },
       fix: { name: 'Repair crews', says: 'repair 15% faster, on deck and in the hangar' },
-      tug: { name: 'Tractor drivers', says: 'drive 20% faster; a fourth tractor at level 2' },
+      tug: { name: 'Tug drivers', says: 'drive 20% faster, a fourth tug at level 2' },
       cat: { name: 'Catapult crews', says: 'connect and reset 15% faster' },
-      land: { name: 'Landing crew', says: 'clears the wires 15% faster, fewer bolters' },
+      land: { name: 'Landing crew', says: 'clear the wires 15% faster, fewer bolters' },
     },
     HELP = {
-      strike: { name: 'Clear the deck', cost: 2, says: 'Aircraft that do not fly again go to the hangar' },
-      park: { name: 'Park for service', cost: 2, says: 'Landed aircraft go to a spot where crews work' },
-      bring: { name: 'Bring up', cost: 2, says: 'Aircraft of the next launch come up from the hangar' },
-      bridge: { name: 'Watch the wind', cost: 2, says: 'The ship turns into the wind and away from it in time' },
-      launch: { name: 'Fill the catapults', cost: 4, says: 'Aircraft that are ready go to a free catapult' },
+      strike: { name: 'Clear the deck', cost: 2, says: 'Aircraft that are done flying go to the hangar' },
+      park: { name: 'Park after landing', cost: 2, says: 'Landed aircraft go to a spot with fuel and weapons' },
+      bring: { name: 'Empty the hangar', cost: 2, says: 'Aircraft for the next launch come up on deck' },
+      bridge: { name: 'Handle the wind', cost: 2, says: 'The ship turns for every launch and landing' },
+      launch: { name: 'Fill the catapults', cost: 4, says: 'Fueled and armed aircraft go to a free catapult' },
     },
     STEPS = [1, 2, 3],
     /* so many initiatives at once: all of them together would play the game by themselves */
@@ -337,7 +337,7 @@ const CAMPAIGN = (() => {
       C.shifts[C.at].task = f;
       add(
         f > 0.72 ? COST.task[1] * f : COST.task[0] * (1 - f) * WEIGH[C.hard],
-        f > 0.72 ? 'special task done' : f > 0.4 ? 'special task half done' : 'special task failed'
+        f > 0.72 ? 'special task completed' : f > 0.4 ? 'special task partly completed' : 'special task failed'
       );
     }
     const others = M.filter(m => !m.special && m.kind !== 'tanker'),
@@ -346,7 +346,7 @@ const CAMPAIGN = (() => {
     add(COST.urgent * bad * k, bad > 1 ? `${bad} urgent missions failed` : 'an urgent mission failed');
     const plain = failed.length - bad;
     add(COST.plain * plain * k, plain > 1 ? `${plain} missions failed` : 'a mission failed');
-    add(COST.half * others.filter(m => m.result === 'partial').length * k, 'missions half done');
+    add(COST.half * others.filter(m => m.result === 'partial').length * k, 'missions partly completed');
     add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down');
     add(COST.divert * c.diverts * k, 'aircraft diverted');
     add(-3 * (c.escorts || 0) * k, c.escorts > 1 ? `${c.escorts} escorts sunk` : 'an escort sunk');
@@ -396,7 +396,7 @@ const CAMPAIGN = (() => {
     if (harm >= GRAVE && known.length && chance(o) < 0.25 + harm / 100) {
       const k = known[Math.floor(chance(o) * known.length)];
       C.skill[k]--;
-      news.push({ tone: 'bad', text: `Losses among the ${CREWS[k].name.toLowerCase()}: a step of training is gone` });
+      news.push({ tone: 'bad', text: `${CREWS[k].name} took losses and lost a level of training` });
     }
     if (C.hull > 0 && C.hull < 100) C.hull = Math.min(100, C.hull + NIGHT);
     const up = (C.rise || []).map(t => C.wing[t]).filter(w => !w.lost);

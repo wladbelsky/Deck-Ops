@@ -46,7 +46,7 @@
     f35c: { name: 'F-35C', url: 'assets/models/f35c.glb?v=4' },
     e2d: { name: 'E-2D', url: 'assets/models/e2d.glb?v=2' },
     mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=4' },
-    tractor: { name: 'Tractor', url: 'assets/models/tractor.glb?v=4' },
+    tractor: { name: 'Tug', url: 'assets/models/tractor.glb?v=4' },
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
     ordnance: { name: 'Weapons', url: 'assets/models/ordnance.glb?v=3' },
     ship: { name: 'Ship', url: 'assets/models/ship.glb?v=5' },
