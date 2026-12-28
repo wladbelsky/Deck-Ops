@@ -154,7 +154,7 @@ const BOARD = (() => {
   }
 
   /* what tells its type on that outline: a dish, propellers, blades (js/types.js) */
-  function marks(type, x, y, h, spread) {
+  function marks(type, x, y, h, spread, color) {
     const M = TYPES.marks(type, spread);
     if (!M) return;
     const c = Math.cos(h),
@@ -177,7 +177,7 @@ const BOARD = (() => {
         g.moveTo(X(l[0], l[1]), Y(l[0], l[1]));
         g.lineTo(X(l[2], l[3]), Y(l[2], l[3]));
         g.lineWidth = Math.max(1, k * 0.26 * l[4]) + (wide ? 1.6 : 0);
-        g.strokeStyle = wide ? COL.ink : '#e4ebf0';
+        g.strokeStyle = wide ? COL.ink : color || '#e4ebf0';
         g.stroke();
       }
     g.lineCap = 'butt';
@@ -563,18 +563,22 @@ const BOARD = (() => {
           my = at.y + off * Math.sin(at.h);
         g.beginPath();
         g.arc(sx(mx), sy(my), TYPES.mh60.rotor * k, 0, TAU);
-        g.fillStyle = 'rgba(211,218,225,0.10)';
+        g.fillStyle = COL[role];
+        g.globalAlpha = 0.13;
         g.fill();
+        g.globalAlpha = 1;
         g.setLineDash([3, 3]);
         g.lineWidth = 1;
-        g.strokeStyle = COL.helo;
+        g.strokeStyle = COL[role];
         g.stroke();
         g.setLineDash([]);
         for (let i = 0; i < 4; i++) {
           const b = V.run * 5 + (i * Math.PI) / 2;
           path([mx, my, mx + Math.cos(b) * TYPES.mh60.rotor, my + Math.sin(b) * TYPES.mh60.rotor], true);
-          g.strokeStyle = 'rgba(211,218,225,0.55)';
+          g.strokeStyle = COL[role];
+          g.globalAlpha = 0.6;
           g.stroke();
+          g.globalAlpha = 1;
         }
       }
       const heli = a.helo || SIM.heli(a);
@@ -587,7 +591,8 @@ const BOARD = (() => {
       g.stroke();
       g.globalAlpha = 1;
       g.globalAlpha = air ? 0.75 : a.state === 'lift' ? 0.45 : 1;
-      marks(a.type, at.x, at.y, at.h, at.spread);
+      /* (a helicopter's blades cover most of it: they carry its color, too) */
+      marks(a.type, at.x, at.y, at.h, at.spread, heli ? COL[role] : '');
       g.globalAlpha = 1;
       const ch = Math.cos(at.h),
         sh = Math.sin(at.h);
@@ -603,19 +608,21 @@ const BOARD = (() => {
       }
       const no = a.helo ? 'HELO' : String(a.modex);
       if (heli) {
-        /* (its body is narrower than its number: light, with a dark rim, it reads on the deck as well) */
+        /* (its body is narrower than its number: that stands on a plate of its color) */
         const m = (TYPES[a.type].mast || 0) + 0.6,
           nx = sx(at.x + m * ch),
           ny = sy(at.y + m * sh);
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.lineWidth = 3.5;
-        g.lineJoin = 'round';
-        g.strokeStyle = COL.ink;
-        g.strokeText(no, nx, ny);
-        g.lineJoin = 'miter';
-        label(no, nx, ny, size, '#ffffff', 'center', true);
+        const w = g.measureText(no).width + size * 0.5,
+          h = size * 1.24;
+        g.beginPath();
+        g.roundRect(nx - w / 2, ny - h / 2, w, h, h * 0.3);
+        g.fillStyle = COL[role];
+        g.fill();
+        g.lineWidth = sel ? 2 : red ? 2 : 1;
+        g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : COL.ink;
+        g.stroke();
+        label(no, nx, ny, size, COL.ink, 'center', true);
       } else label(no, sx(at.x), sy(at.y), size, COL.ink, 'center', true);
       const cx = sx(at.x),
         cy = sy(at.y) + size * 1.05,

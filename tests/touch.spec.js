@@ -504,3 +504,36 @@ test('the full screen is offered as the page opens; not now is not now', async (
   await expect(page.locator('#offer')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test.describe(() => {
+  test.use({ viewport: { width: 794, height: 357 }, deviceScaleFactor: 2 });
+  test('a helicopter on the plan shows by its color what it is for, on a small screen as well', async ({ page }) => {
+    await open(page, 'view=board&missions=1');
+    /* how much of its place on the picture is in the color of those that are to launch */
+    const share = event =>
+      page.evaluate(event => {
+        const S = __t.G.S,
+          h = S.ac.find(a => a.state === 'parked' && SIM.heli(a) && !a.helo);
+        h.event = event;
+        __t.render();
+        const p = BOARD.where(S, h),
+          [x, y] = BOARD.screen(p.x, p.y),
+          cv = document.getElementById('board'),
+          k = cv.width / cv.clientWidth,
+          r = 14 * k,
+          d = cv.getContext('2d').getImageData(x * k - r / 2, y * k - r, r, 2 * r).data;
+        let yellow = 0,
+          drawn = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] > 200 && d[i + 1] > 140 && d[i + 1] < 200 && d[i + 2] < 100) yellow++;
+          else if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) drawn++;
+        }
+        return { yellow: yellow / (d.length / 4), white: drawn / (d.length / 4) };
+      }, event);
+    const to = await share(1),
+      no = await share(0);
+    expect(to.yellow).toBeGreaterThan(0.2);
+    expect(to.yellow).toBeGreaterThan(to.white * 3);
+    expect(no.yellow).toBeLessThan(0.02);
+  });
+});
