@@ -2797,3 +2797,43 @@ test('a place of the plan that the wing has nobody for is empty: it is no aircra
   }
   expect(empty).toBeGreaterThan(0);
 });
+
+test('the escorts keep their places over the water while all turn, and one that draws a missile is hit by it', () => {
+  const { MISSION: M, SCENARIO: C, SIM: R } = FAST,
+    make = more => R.create({ ...C.tasks(C.day(3, 2, 1)), ...more }),
+    S = make({ escorts: 8 }),
+    all = M.fleet(S, 0);
+  expect(all.length).toBe(8);
+  /* none near the ship, near another, or in the way of whoever comes in astern */
+  for (const q of all) {
+    expect(Math.hypot(q.x - 166, q.z)).toBeGreaterThan(450);
+    if (q.x < 0) expect(Math.abs(q.z)).toBeGreaterThan(350);
+    for (const o of all) if (o !== q) expect(Math.hypot(o.x - q.x, o.z - q.z)).toBeGreaterThan(280);
+  }
+  /* turned by a right angle to starboard: who was ahead is now to port */
+  const [f, r] = M.STATIONS[4],
+    t = M.fleet(S, Math.PI / 2)[4];
+  expect([t.x - 166, t.z].map(Math.round)).toEqual([r, -f]);
+  /* in a single shift two sail along that the rules know nothing of; a deployment without any has none */
+  expect([M.fleet(make({}), 0).length, make({}).escorts]).toEqual([2, 0]);
+  expect(M.fleet(make({ escorts: 0 }), 0)).toEqual([]);
+  /* attacks until one of them is sunk by it: the missile was on its way there from the beginning */
+  let hit = null;
+  for (let seed = 1; seed < 80 && !hit; seed++) {
+    const A = make({ escorts: 8 });
+    A.missions.rs = seed * 977;
+    M.raid(A, A.t + 5, 4);
+    const shot = A.raid.shots.find(s => s.off && s.off.sinks);
+    if (!shot) continue;
+    const i = A.raid.shots.indexOf(shot),
+      end = M.missile(A.raid, i, shot.t - 0.01);
+    expect(Math.hypot(end.x - shot.off.x, end.z - shot.off.z)).toBeLessThan(10);
+    while (A.t < shot.t + 1) R.tick(A);
+    hit = M.fleet(A, 0).find(q => q.i === shot.off.i);
+    expect(hit).toMatchObject({ sunk: true });
+    expect(hit.hit).toBeCloseTo(shot.t, 0);
+    expect(A.score.escorts).toBeGreaterThan(0);
+    expect(A.escorts).toBe(8 - A.score.escorts);
+  }
+  expect(hit).not.toBeNull();
+});

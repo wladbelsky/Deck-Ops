@@ -2,7 +2,7 @@
 /* The attack on the ship as it is seen in 3D (js/mission.js has the rules: `S.raid`): missiles low over the sea, the
    ship's guns and her own missiles against them, what is stopped and what hits. For js/deck3d.js.
    Whoever may fire is in `RAID.ships`: { guns: [[x, y, z]], boxes: [[x, y, z]] } in the deck's frame — the carrier's
-   are where her model has them; an escort adds its own (stage 7.8). */
+   are where her model has them. The escorts that sail with her are in `FLEET.company` (js/fleet.js). */
 const RAID = (() => {
   const edge = (sgn, x) => {
     const C = sgn > 0 ? DECK.STARBOARD : DECK.PORT;
@@ -20,7 +20,7 @@ const RAID = (() => {
     },
   ];
   /* tracers: at most so many, m/s, s they burn, m long, m wide, a gun's rounds a second; m at which guns open up */
-  const TR = { max: 420, v: 950, life: 1.5, long: 26, wide: 0.16, rate: 55, open: 1500 };
+  const TR = { max: 760, v: 950, life: 1.5, long: 26, wide: 0.16, rate: 55, open: 1500 };
   /* how long her own missile takes to its target, s */
   const SAM = 5.5;
   const FIRE = { life: 1, hex: 0x1c1a19, a: 1, heat: 0.8, rough: 1 },
@@ -249,11 +249,12 @@ const RAID = (() => {
           }
           T.point(p.x, p.y + 2, p.z, 0xffb46a, 90, 40);
         }
-        /* one of hers goes up against every other that is stopped */
-        if (!s.hit && s.sam) {
+        /* one of hers goes up against every other that is stopped, one of an escort's against the rest */
+        const by = s.sam ? null : escort(i);
+        if (!s.hit && (s.sam || by)) {
           const u = (now - (s.t - SAM)) / SAM;
           if (u > 0 && u < 1) {
-            const from = side(R, ships[0].boxes),
+            const from = by ? by.cells[i % by.cells.length] : side(R, ships[0].boxes),
               to = MISSION.missile(R, i, s.t - 0.01);
             if (to) {
               const v = u * u * (0.35 + 0.65 * u),
@@ -290,7 +291,19 @@ const RAID = (() => {
           /* (come back to after a jump of the clock: it is over) */
           if (now - s.t < 1.5) {
             const e = MISSION.missile(R, i, s.t - 0.01);
-            if (e && s.hit) {
+            if (e && s.off) {
+              /* (an escort's: she burns as long as js/fleet.js says) */
+              burst(T, e.x, e.y + 4, e.z, 11, true);
+              for (let k = 0; k < 3; k++)
+                later.push({
+                  at: now + 0.4 + 0.7 * k,
+                  x: e.x + 40 * (T.rnd() - 0.5),
+                  y: e.y + 6,
+                  z: e.z + 8 * (T.rnd() - 0.5),
+                  r: 5 + 4 * T.rnd(),
+                  low: false,
+                });
+            } else if (e && s.hit) {
               burst(T, e.x, e.y + 3, e.z, 10, true);
               /* what it has set off: smaller ones a moment later */
               for (let k = 0; k < 3; k++)
@@ -317,27 +330,14 @@ const RAID = (() => {
       if (dt && near.length) {
         near.sort((a, b) => a.d - b.d);
         const q = near[0];
+        escorts(q, now, dt, T);
         if (q.d < TR.open)
           for (const ship of ships)
             for (const [x, y, z] of ship.guns) {
               if (z * R.side < 0) continue;
               for (let n = TR.rate * dt + T.rnd(); n >= 1; n--) {
                 if (rounds.length >= TR.max) break;
-                const t = Math.hypot(q.x - x, q.z - z) / (TR.v + 270),
-                  ax = q.x + Math.cos(q.h) * 270 * t - x,
-                  ay = q.y - y,
-                  az = q.z + Math.sin(q.h) * 270 * t - z,
-                  d = Math.hypot(ax, ay, az) || 1,
-                  w = 0.012;
-                rounds.push({
-                  x,
-                  y,
-                  z,
-                  vx: (ax / d + (T.rnd() - 0.5) * w) * TR.v,
-                  vy: (ay / d + (T.rnd() - 0.4) * w) * TR.v,
-                  vz: (az / d + (T.rnd() - 0.5) * w) * TR.v,
-                  t: T.rnd() * dt,
-                });
+                rounds.push(tracer([x, y, z], q, dt, T));
               }
               WHITE.life = 0.06;
               T.puff(x + 0.5, y, z + R.side * 0.8, 0, 0, 0, 0.7 + 0.5 * T.rnd(), 0, WHITE);
@@ -345,6 +345,7 @@ const RAID = (() => {
             }
       }
     }
+    used = sail(S, now, dt, T, used);
     for (let i = used; i < bodies.length; i++) bodies[i].visible = false;
     if (dt)
       for (let i = embers.length - 1; i >= 0; i--) {
@@ -380,6 +381,80 @@ const RAID = (() => {
     after(T, now, dt);
     sheen.mesh.visible = T.night() && sheen.best > 0;
     trace(dt, T.eye);
+  }
+  /* the ship that sends a missile up against the i-th of them: those that have any, in turn */
+  function escort(i) {
+    const all = FLEET.company.filter(c => c.cells.length);
+    return all.length ? all[i % all.length] : null;
+  }
+  /* The escorts' guns: the close-in ones of whoever the missile passes near by, and now and then a round of a main gun */
+  function escorts(q, now, dt, T) {
+    const all = FLEET.company
+      .map(c => [Math.hypot(c.x - q.x, c.z - q.z), c])
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 3);
+    for (const [d, c] of all) {
+      if (d < 1300)
+        for (const p of c.ciws) {
+          for (let n = 24 * dt + T.rnd(); n >= 1 && rounds.length < TR.max; n--) rounds.push(tracer(p, q, dt, T));
+          WHITE.life = 0.07;
+          T.puff(p[0], p[1], p[2], 0, 0, 0, 1.6 + T.rnd(), 0, WHITE);
+          T.point(p[0], p[1] + 2, p[2], 0xffd08a, 260, 60);
+        }
+      if (d < 4000)
+        for (const p of c.guns) {
+          if (T.rnd() > dt / 1.6) continue;
+          WHITE.life = 0.14;
+          T.puff(p[0], p[1], p[2], 0, 0, 0, 4, 9, WHITE);
+          SOOT.life = 3;
+          for (let k = 0; k < 4; k++)
+            T.puff(p[0], p[1], p[2], 8 * (T.rnd() - 0.5), 2, 8 * (T.rnd() - 0.5), 2.4, 2.5, SOOT);
+          T.point(p[0], p[1] + 3, p[2], 0xffc070, 2600, 160);
+        }
+    }
+  }
+  /* a round that leaves p for where the missile q will be */
+  function tracer(p, q, dt, T) {
+    const t = Math.hypot(q.x - p[0], q.z - p[2]) / (TR.v + 270),
+      ax = q.x + Math.cos(q.h) * 270 * t - p[0],
+      ay = q.y - p[1],
+      az = q.z + Math.sin(q.h) * 270 * t - p[2],
+      d = Math.hypot(ax, ay, az) || 1,
+      w = 0.012;
+    return {
+      x: p[0],
+      y: p[1],
+      z: p[2],
+      vx: (ax / d + (T.rnd() - 0.5) * w) * TR.v,
+      vy: (ay / d + (T.rnd() - 0.4) * w) * TR.v,
+      vz: (az / d + (T.rnd() - 0.5) * w) * TR.v,
+      t: T.rnd() * dt,
+    };
+  }
+  /* The escorts have met a threat that nobody else went for (js/mission.js): two missiles out of one of them, up and away */
+  const AWAY = 9;
+  function sail(S, now, dt, T, used) {
+    const at = S.fleet && S.fleet.shot,
+      by = at === undefined || at === null || now < at || now > at + AWAY + 2 ? null : escort(0);
+    if (!by) return used;
+    for (let k = 0; k < 2; k++) {
+      const u = (now - at - 1.8 * k) / AWAY;
+      if (u <= 0 || u >= 1) continue;
+      const from = by.cells[(k * 3) % by.cells.length],
+        out = Math.sign(from[2] || 1),
+        far = 3800 * u * u,
+        x = from[0] + far * 0.55,
+        y = from[1] + 60 * Math.min(1, u * 5) + 620 * u * u,
+        z = from[2] + out * far * 0.8,
+        n = dt ? Math.min(10, Math.ceil((40 + 900 * u) * dt * 0.6)) : 0;
+      stand(body(used++), x, y, z, Math.atan2(out * 0.8, 0.55), u < 0.12 ? 1.4 : 0.35);
+      for (let i = 0; i < n; i++) {
+        TRAIL.life = 4 + 3 * T.rnd();
+        T.puff(x - 3 * i, y - i, z - 3 * out * i, T.rnd() - 0.5, 0, T.rnd() - 0.5, 3, 2.4, TRAIL);
+      }
+      T.point(x, y, z, 0xffc88a, 900, 160);
+    }
+    return used;
   }
   const side = (R, list) => list.find(p => p[2] * R.side > 0) || list[0];
   /* where on deck the hit is felt */

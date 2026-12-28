@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; **next: the escorts into the game** (the user), then 9.7; the escorts (7.8) are built as models on the second PC, pushed 2026-12-28 with the suite and Prettier not run there (not in the game yet); the port (7.9) is next there. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), built, wait for the user; then 9.7; the escorts (7.8) are built as models on the second PC, pushed 2026-12-28 with the suite and Prettier not run there (not in the game yet); the port (7.9) is next there. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → deck3d → app → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → fleet → deck3d → app → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=40` (`models.html` has its own: `v=18`).
+change the user will look at. Current: `v=41` (`models.html` has its own: `v=18`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -835,7 +835,15 @@ to last, the next build makes everything anew.
   - **Names are places of the game's own** (`js/operation.js`): TARSK 31, KELVARY 58, MERROW 74, ORLEN 12.
   - **How many of each place a ship has differs** (the supply ship fires only her two close-in guns): ask the
     file — `tests/models.spec.js` has the counts (`SHIPS`).
-  - Not done: they are not in the game yet (the first PC's session puts them there); the guns do not turn;
+  - **In the game** (`js/fleet.js`, built 2026-12-28 on the first PC): `MISSION.fleet(S, h)` (pure) says who there is, where,
+    who was hit. `STATIONS`: places ahead and to starboard of the carrier on the flying course; **all turn at once and keep
+    their places over the water**, so off the wind they are seen elsewhere from the deck, and each has the carrier's own
+    track for its wake (`SEA.off`). They stand in the sea's haze (`haze`), have lamps at night, fire when there is an attack
+    (`js/raid.js`: close-in guns, main guns, a missile from a cell against every other that is stopped; two that go up when
+    `S.fleet.shot` says that they met a threat). A missile that an escort draws is dealt when the attack begins
+    (`shot.off`), so it is seen to fly there; the ship burns, or falls astern and goes down. A single shift has two that
+    only sail along; low graphics show four at most. The far files only: the near ones are for the port.
+  - Not done: the guns do not turn;
     from afar no rails and no picture on their sides; from near by the rails are as thin as the carrier's (they
     fade a ship's length away), the decks are one plain color, nobody is aboard; the supply ship rides high and
     empty, and her hoses are stiff bights.

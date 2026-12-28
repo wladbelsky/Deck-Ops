@@ -649,12 +649,14 @@ const MISSION = (() => {
       d = (s.at - t) * FLY.v;
     if (d > FLY.from || t >= s.t) return null;
     const far = Math.max(0, d),
+      /* (one that an escort draws comes in at her) */
+      to = s.off || { x: R.x + s.dx, z: R.side * 31 },
       /* low over the sea, up a little before it comes in */
       y = -14 + 8 * clamp(1 - far / 900, 0, 1) + 16 * Math.sin(Math.PI * clamp(far / 900, 0, 1));
     return {
-      x: R.x + s.dx + Math.sin(s.b) * far,
+      x: to.x + Math.sin(s.b) * far,
       y,
-      z: R.side * (31 + Math.cos(s.b) * far),
+      z: to.z + R.side * Math.cos(s.b) * far,
       h: Math.atan2(-R.side * Math.cos(s.b), -Math.sin(s.b)),
       d: far,
     };
@@ -680,15 +682,16 @@ const MISSION = (() => {
         id: '',
       });
     }
+    /* (from the side of the ship the threat came from) */
+    let side = S.raid ? S.raid.side : roll(S) < 0.5 ? -1 : 1;
+    if (!S.raid && m && S.ship) side = Math.sin(threat(S, m).b - S.ship.h * DEG) < 0 ? -1 : 1;
+    for (const s of shots) if (s.hit) s.off = draws(S, side);
     if (S.raid) {
       S.raid.shots.push(...shots);
       S.raid.shots.sort((a, b) => a.t - b.t);
       return;
     }
     shots.sort((a, b) => a.t - b.t);
-    /* (from the side of the ship the threat came from) */
-    let side = roll(S) < 0.5 ? -1 : 1;
-    if (m && S.ship) side = Math.sin(threat(S, m).b - S.ship.h * DEG) < 0 ? -1 : 1;
     S.raid = { t: t0, side, x: 90 + 160 * roll(S), shots, told: false, i: 0 };
     M.raids = (M.raids || 0) + 1;
   }
@@ -697,18 +700,64 @@ const MISSION = (() => {
   const ESCORT = { stops: 0.05, takes: 0.05, sinks: 0.4 };
   function escorts(S, m) {
     if (!S.escorts || roll(S) >= S.escorts * ESCORT.stops) return false;
+    if (S.fleet) S.fleet.shot = S.t;
     SIM.say(S, `The escorts stopped the ${m.kind === 'boats' ? 'boats' : 'threat'}`, 'ok');
     return true;
   }
-  function taken(S) {
-    if (!S.escorts || roll(S) >= S.escorts * ESCORT.takes) return false;
-    const sunk = roll(S) < ESCORT.sinks;
-    if (sunk) {
+  /* a missile that was to hit goes for an escort: said when the attack begins, so that it is seen to fly there */
+  function draws(S, side) {
+    if (!S.escorts || roll(S) >= S.escorts * ESCORT.takes) return null;
+    /* (a shift kept from before they were counted one by one) */
+    if (!S.fleet) S.fleet = { n: S.escorts, hits: [] };
+    const all = fleet(S, S.ship && S.wind ? (S.ship.h - S.wind.from) * DEG : 0).filter(q => !q.sunk),
+      near = q => (q.z * side > 0 ? 0 : 4000) + Math.hypot(q.x - 166, q.z);
+    if (!all.length) return null;
+    const q = all.sort((a, b) => near(a) - near(b))[0];
+    return { i: q.i, x: q.x, z: q.z, sinks: roll(S) < ESCORT.sinks };
+  }
+  function taken(S, s) {
+    const F = S.fleet;
+    /* (it has been sunk by another in the meantime: this one finds nothing) */
+    if (F.hits.some(h => h.i === s.off.i && h.sunk)) return SIM.say(S, 'Missile shot down', 'ok');
+    F.hits.push({ i: s.off.i, t: S.t, sunk: s.off.sinks });
+    if (s.off.sinks) {
       S.escorts--;
       S.score.escorts++;
     }
-    SIM.say(S, sunk ? 'ESCORT SUNK: hit by a missile' : 'An escort was hit but stays afloat', 'bad');
-    return true;
+    SIM.say(S, s.off.sinks ? 'ESCORT SUNK: hit by a missile' : 'An escort was hit but stays afloat', 'bad');
+  }
+  /* Where they sail, m ahead of the carrier and to starboard of her, on the flying course: clear of whoever comes in astern
+     and of whoever has just been launched. They all turn at once and keep their places over the water, so that on
+     another course they are seen elsewhere from the deck */
+  const STATIONS = [
+    [470, -430],
+    [-330, 440],
+    [560, 560],
+    [-240, -620],
+    [980, 60],
+    [110, 820],
+    [-700, -560],
+    [330, -960],
+  ];
+  /* → [{ i, x, z (the deck's frame, her middle), hit: when or null, sunk }]; h: rad the carrier is off the flying course */
+  function fleet(S, h) {
+    const F = S.fleet || { n: S.escorts || 0, hits: [] },
+      c = Math.cos(h || 0),
+      s = Math.sin(h || 0),
+      out = [];
+    for (let i = 0; i < Math.min(F.n, STATIONS.length); i++) {
+      const [f, r] = STATIONS[i],
+        mine = F.hits.filter(q => q.i === i),
+        lost = mine.find(q => q.sunk);
+      out.push({
+        i,
+        x: 166 + f * c + r * s,
+        z: r * c - f * s,
+        hit: lost ? lost.t : mine.length ? mine[mine.length - 1].t : null,
+        sunk: !!lost,
+      });
+    }
+    return out;
   }
   /* what a hit puts out of order: whatever still works, by chance */
   function strike(S, shot) {
@@ -792,7 +841,7 @@ const MISSION = (() => {
       }
       while (R.i < R.shots.length && S.t >= R.shots[R.i].t) {
         const s = R.shots[R.i++];
-        if (s.hit && taken(S)) s.off = true;
+        if (s.off) taken(S, s);
         else if (s.hit) strike(S, s);
         else SIM.say(S, 'Missile shot down', 'ok');
       }
@@ -806,6 +855,8 @@ const MISSION = (() => {
     (!!S.missions && S.missions.list.some(m => m.state === 'flying' || (m.kind === 'alert5' && m.state === 'planned')));
 
   return {
+    STATIONS,
+    fleet,
     KINDS,
     T,
     suits,

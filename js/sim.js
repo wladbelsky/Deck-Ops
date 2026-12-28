@@ -227,6 +227,8 @@ const SIM = (() => {
       /* what the ship has been improved by, step by step (js/home.js); the ships that sail with her */
       up: sc.up ? { ...sc.up } : null,
       escorts: sc.escorts || 0,
+      /* which of them there are to be seen (js/mission.js, `fleet`): in a single shift two that only sail along */
+      fleet: { n: sc.escorts === undefined ? 2 : sc.escorts, hits: [] },
       special: sc.special || null,
       alarm: 0,
       /* the event the deck works for now */

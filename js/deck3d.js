@@ -2130,8 +2130,9 @@ const DECK3D = (() => {
     if (aim) steady(1 - Math.exp(-7 * Math.min(0.1, frameSec)));
     C.el = clamp(C.el, 0.03, 1.55);
     C.d = clamp(C.d, 8, 1400);
-    C.tgt.x = clamp(C.tgt.x, -250, 580);
-    C.tgt.z = clamp(C.tgt.z, -330, 330);
+    /* (as far as the nearer escorts) */
+    C.tgt.x = clamp(C.tgt.x, -500, 900);
+    C.tgt.z = clamp(C.tgt.z, -700, 700);
     camera.position.set(
       C.tgt.x + C.d * Math.cos(C.el) * Math.cos(C.az),
       C.tgt.y + C.d * Math.sin(C.el),
@@ -2210,11 +2211,12 @@ const DECK3D = (() => {
     );
   }
 
-  /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops */
+  /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops, how many
+     escorts are seen */
   const FINE = {
-    low: { ratio: 0.7, shadow: 1024, drops: 0.35 },
-    medium: { ratio: 1, shadow: 2048, drops: 0.7 },
-    high: { ratio: 2, shadow: 4096, drops: 1 },
+    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4 },
+    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8 },
+    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8 },
   };
   let level3 = 'high';
   const ratio = () => Math.min(FINE[level3].ratio, (window.devicePixelRatio || 1) * Math.min(1, FINE[level3].ratio));
@@ -2224,7 +2226,10 @@ const DECK3D = (() => {
     if (!renderer) return;
     renderer.setPixelRatio(ratio());
     if (sun) sun.shadow.mapSize.setScalar(FINE[name].shadow);
-    if (ready) RAIN.share(FINE[name].drops);
+    if (ready) {
+      RAIN.share(FINE[name].drops);
+      FLEET.few(FINE[name].ships);
+    }
   }
 
   function start(cv, o) {
@@ -2275,6 +2280,8 @@ const DECK3D = (() => {
         wetting();
         RAIN.share(FINE[level3].drops);
         RAID.make(scene, T.ordnance.nodes.harm);
+        FLEET.make(scene, level);
+        FLEET.few(FINE[level3].ships);
         fight.eye = camera.position;
         mood(false, 0);
         mouse();
@@ -2300,6 +2307,7 @@ const DECK3D = (() => {
     const lit3 = flashes.splice(0),
       seen3 = glares.splice(0);
     if (!LAMPS.lit) return;
+    FLEET.lamps();
     for (const q of lit3) LAMPS.point(...q);
     for (const q of seen3) LAMPS.dot(...q);
     const H = LAMPS.HEX;
@@ -2418,6 +2426,7 @@ const DECK3D = (() => {
     crews(S, dt);
     below(S, dt);
     blaze(S);
+    FLEET.draw(S, helm.h || 0, now, dt, fight, gdt);
     RAID.draw(S, now, gdt, fight);
     if (dt) SEA.step(dt);
     if (!look()) return false;

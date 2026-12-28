@@ -135,6 +135,9 @@ const REEL = (() => {
   function deal() {
     S = SIM.create(SCENARIO.day(1 + Math.floor(Math.random() * 500), 3, 0));
     S.wx = { sea: 0, ...SKIES[cuts++ % SKIES.length] };
+    /* (whoever sails with the player's ship) */
+    const H = SAVE.ship();
+    if (H && !H.sunk) S.fleet.n = H.escorts || 0;
     owed = ticks = 0;
     /* the first launch is about to go */
     while (S.t < 52) tick();

@@ -136,6 +136,23 @@ const BOARD = (() => {
     g.restore();
   }
 
+  /* a sign with a time beside it on one dark plate: it reads over an aircraft, the deck and the hangar alike, also where
+     the whole deck is no wider than a telephone (`size`: px of the figures) */
+  function told(x, y, size, icon, time, color) {
+    g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
+    const r = size * 0.62,
+      w = g.measureText(time).width + r * 2 + size * 0.62,
+      h = size * 1.42;
+    g.beginPath();
+    g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+    g.fillStyle = '#121a20';
+    g.fill();
+    g.lineWidth = 1;
+    g.strokeStyle = color;
+    g.stroke();
+    plate(x - w / 2 + r + size * 0.12, y, r, icon, color);
+    label(time, x + r + size * 0.02, y, size, COL.text, 'center', true);
+  }
   const shapes = {};
   /* an aircraft's outline at a pose, as the current path */
   function shape(type, x, y, h, spread, scale) {
@@ -641,10 +658,8 @@ const BOARD = (() => {
       } else if (T.icon || !T.pilot) {
         const c = { ok: COL.ok, wait: COL.wait, bad: COL.bad }[T.tone] || COL.text,
           py = cy + small * 0.35;
-        plate(T.time ? cx - small * 1.1 : cx, py, small * 0.78, T.icon || 'pilot', c);
-        if (T.time) {
-          label(T.time, cx + small * 0.95, py, small, COL.ink, 'center', true);
-        }
+        if (T.time) told(cx, py, Math.max(small, 9.5), T.icon || 'pilot', T.time, c);
+        else plate(cx, py, small * 0.78, T.icon || 'pilot', c);
         if (T.part !== null) bar(cx, py + small * 1.15, w, T.part, c);
       }
       /* the teams that work on it, in the colors of their shirts */

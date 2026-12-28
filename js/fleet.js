@@ -1,0 +1,260 @@
+'use strict';
+/* The escorts in 3D (stage 7.8): the ships that sail with the carrier, each on its station, with foam round it, its lamps at
+   night, its guns and missiles when the ship is attacked — and the one that a missile meant for the carrier has hit.
+   How many there are and where they stand is `MISSION.fleet` (js/mission.js); the models say of themselves where their
+   guns, cells, funnels and lamps are (`extras.point`). For js/deck3d.js.
+   `FLEET.make(scene, level)`; every frame `FLEET.draw(S, h, now, dt, T, sec)` — h: how far the carrier is off the flying
+   course —, then `FLEET.lamps()`; `FLEET.company`: what may fire now, for js/raid.js; `FLEET.few(n)`: at most so many. */
+const FLEET = (() => {
+  const FILES = {
+    destroyer: 'assets/models/destroyer.glb?v=1',
+    cruiser: 'assets/models/cruiser.glb?v=1',
+    frigate: 'assets/models/frigate.glb?v=1',
+    supply: 'assets/models/supply.glb?v=1',
+  };
+  /* who sails on which station (`MISSION.STATIONS`): names are places of the game's own */
+  const SHIPS = [
+    ['destroyer', 'TARSK', 31],
+    ['frigate', 'MERROW', 74],
+    ['cruiser', 'KELVARY', 58],
+    ['destroyer', 'DUNMERE', 33],
+    ['destroyer', 'VESNA', 36],
+    ['supply', 'ORLEN', 12],
+    ['frigate', 'HADRIN', 77],
+    ['cruiser', 'CORVIN', 59],
+  ];
+  /* the wake: m astern it is drawn, a row every so many (as the sea keeps the carrier's track); m/s of them all; s from the
+     hit until she goes down, and that it takes; s a fire burns on one that stays afloat */
+  const WAKE = { far: 700, step: 50 },
+    WAY = 10,
+    SINK = { wait: 12, take: 55 },
+    BURN = 100;
+  const FIRE = { life: 1, hex: 0x1c1a19, a: 1, heat: 0.85, rough: 1 },
+    SMOKE = { life: 6, hex: 0x35312e, a: 0.6, rough: 1 };
+  let scene = null,
+    level = 0,
+    most = 8,
+    run = 0,
+    foam = null;
+  const read = {},
+    ships = [],
+    company = [];
+
+  /* the far haze is the sea's own: a ship stands in it as the water round her does */
+  function haze(m) {
+    const { positionWorld, cameraPosition, exp, mix, vec4, output, float } = THREE.TSL,
+      U = SEA.U,
+      d = positionWorld.sub(cameraPosition).length(),
+      k = float(1).sub(exp(d.div(U.mist).pow(SEA.MIST[1]).negate()));
+    m.fog = false;
+    m.outputNode = vec4(mix(output.rgb, U.haze, k), output.a);
+  }
+  function make(where, sea) {
+    scene = where;
+    level = sea;
+    const S3 = THREE.TSL,
+      U = SEA.U,
+      T = SEA.T;
+    /* one material for every wake: lace that lies still on the water while the ship runs on over it */
+    foam = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    foam.userData.run = S3.uniform(0);
+    const at = S3.attribute('at', 'vec4'),
+      /* m along, m across, how strong, 0 … 1 across from the middle */
+      p = S3.vec2(at.x.add(foam.userData.run), at.y),
+      soft = S3.texture(T.soft, p.mul(1 / 90)),
+      grain = S3.texture(T.fine, p.mul(1 / 13)),
+      lace = S3.texture(T.fine, p.mul(1 / 34))
+        .g.mul(0.8)
+        .add(grain.b.mul(0.45)),
+      /* (its edges wander; whole only where it is thick, a net full of holes where it thins) */
+      out = at.w.add(soft.g.sub(0.5).mul(0.9)).add(grain.r.sub(0.5).mul(0.25)),
+      band = S3.smoothstep(0.4, 1, out).oneMinus(),
+      thick = at.z.mul(band),
+      white = S3.smoothstep(0.45, 1.05, thick.mul(lace.add(0.25)).mul(soft.r.mul(1.1).add(0.45))),
+      /* the water under it is pale with air for longer than there is foam on it */
+      pale = thick.sqrt().mul(0.42);
+    foam.colorNode = S3.mix(U.milk, U.foam, white);
+    foam.opacityNode = S3.max(white.mul(0.9), pale).clamp(0, 0.92);
+    haze(foam);
+    foam.outputNode = S3.vec4(foam.outputNode.rgb, S3.output.a);
+  }
+  /* her foam: a strip from ahead of her stem to far astern, as wide as she is and wider; its rows astern are moved every
+     frame to where her track lies — all of them steam as the carrier does, so it is the carrier's track */
+  function strip(W, len) {
+    const rows = [],
+      beam = x => {
+        const P = W.outline;
+        for (let i = 1; i < P.length; i++)
+          if (x <= P[i][0])
+            return lerp(P[i - 1][1], P[i][1], clamp((x - P[i - 1][0]) / Math.max(0.1, P[i][0] - P[i - 1][0]), 0, 1));
+        return 0;
+      },
+      wide = Math.max(...W.outline.map(q => q[1]));
+    for (let i = 0; i <= 12; i++) {
+      const f = i / 12,
+        x = lerp(len + 4, 0, f);
+      rows.push({ x, half: beam(x) + 2 + 7 * Math.sqrt(f), k: i ? 1.5 - 0.9 * f : 0 });
+    }
+    for (let s = WAKE.step / 2; s <= WAKE.far; s += WAKE.step / 2)
+      rows.push({
+        x: -s,
+        half: wide * (1 + 0.075 * Math.sqrt(s)),
+        k: (1.5 * Math.exp(-s / 130) + 0.55 * Math.exp(-s / 420)) * (1 - s / WAKE.far),
+      });
+    const n = rows.length,
+      pos = new Float32Array(n * 9),
+      at = new Float32Array(n * 12),
+      ix = [];
+    rows.forEach((r, i) => {
+      for (let k = 0; k < 3; k++) {
+        const z = (k - 1) * r.half;
+        pos.set([r.x, 0.25, z], (i * 3 + k) * 3);
+        at.set([r.x, z, r.k, Math.abs(k - 1)], (i * 3 + k) * 4);
+        if (i && k) {
+          const a = (i - 1) * 3 + k - 1,
+            b = i * 3 + k - 1;
+          ix.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('at', new THREE.BufferAttribute(at, 4));
+    g.setIndex(ix);
+    const mesh = new THREE.Mesh(g, foam);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1;
+    return { mesh, rows };
+  }
+  /* m off her middle line her track lies, s m astern (SEA.off has it every so many) */
+  function bent(s) {
+    const u = s / SEA.TRAIL.step,
+      i = Math.min(SEA.TRAIL.n - 2, Math.floor(u));
+    return lerp(SEA.off[i] || 0, SEA.off[i + 1] || 0, Math.min(1, u - i));
+  }
+
+  /* the i-th ship, once her file has been read */
+  function ship(i) {
+    const [kind, name, no] = SHIPS[i];
+    if (!read[kind]) {
+      read[kind] = { g: null };
+      GLB.load(FILES[kind]).then(
+        g => {
+          for (const k in g.materials) for (const m of g.materials[k]) haze(m);
+          read[kind].g = g;
+        },
+        e => console.warn('no ' + kind, e)
+      );
+    }
+    const file = read[kind].g;
+    if (!file) return null;
+    if (ships[i]) return ships[i];
+    const g = GLB.copy(file, { own: ['names'] }),
+      at = { gun: [], ciws: [], cell: [], stack: [], lamp: {} };
+    GLB.number(g, no);
+    GLB.write(g, 'ship', name);
+    g.root.updateMatrixWorld(true);
+    for (const k in g.extras) {
+      const what = g.extras[k] && g.extras[k].point;
+      if (!what) continue;
+      const p = g.nodes[k].getWorldPosition(new THREE.Vector3()).toArray();
+      if (what === 'lamp') at.lamp[k] = p;
+      else if (at[what]) at[what].push(p);
+    }
+    g.root.traverse(o => o.isMesh && (o.castShadow = o.receiveShadow = false));
+    g.root.rotation.order = 'YZX';
+    const len = file.scene.length,
+      w = strip(file.scene.waterline, len);
+    scene.add(g.root, w.mesh);
+    return (ships[i] = { g, at, len, wake: w, i, x: 0, y: 0, z: 0, roll: 0 });
+  }
+
+  /* dt: s of what moves by itself; sec: of the game, for smoke */
+  function draw(S, h, now, dt, T, sec) {
+    run += dt * WAY;
+    foam.userData.run.value = run % 16830;
+    const list = MISSION.fleet(S, h).slice(0, most),
+      here = new Set();
+    company.length = 0;
+    for (const q of list) {
+      const s = ship(q.i);
+      if (!s) continue;
+      const since = q.hit === null ? -1 : now - q.hit,
+        down = q.sunk ? clamp((since - SINK.wait) / SINK.take, 0, 1) : 0;
+      if (down >= 1) continue;
+      here.add(q.i);
+      const R = s.g.root,
+        /* one that is lost stops, and the others leave her astern */
+        back = q.sunk && since > 0 ? (since * since * WAY) / (since + 14) : 0,
+        sway = Math.sin(now * 0.55 + q.i * 2.1) * 0.011 * SEA.amp;
+      s.x = q.x - s.len / 2 - back;
+      s.y = level + 0.22 * Math.sin(now * 0.7 + q.i) * SEA.amp - 27 * down * down;
+      s.z = q.z;
+      s.roll = sway + 0.55 * down * (q.i % 2 ? 1 : -1);
+      R.visible = true;
+      R.position.set(s.x, s.y, s.z);
+      R.rotation.set(s.roll, 0, 0.004 * Math.sin(now * 0.43 + q.i) - 0.16 * down);
+      for (let k = 1; s.g.nodes['radar' + k]; k++) s.g.nodes['radar' + k].rotation.y = now * (k % 2 ? 1.3 : -2.1) + q.i;
+      const W = s.wake,
+        P = W.mesh.geometry.attributes.position;
+      W.mesh.visible = !(q.sunk && since > 0);
+      W.mesh.position.set(s.x, level, s.z);
+      W.rows.forEach((r, i) => {
+        const off = r.x < 0 ? bent(-r.x) : 0;
+        for (let k = 0; k < 3; k++) P.array[(i * 3 + k) * 3 + 2] = (k - 1) * r.half + off;
+      });
+      P.needsUpdate = true;
+      const X = p => [s.x + p[0], s.y + p[1], s.z + p[2]];
+      if (!(q.sunk && since > 0))
+        company.push({
+          i: q.i,
+          x: q.x,
+          z: q.z,
+          guns: s.at.gun.map(X),
+          ciws: s.at.ciws.map(X),
+          cells: s.at.cell.map(X),
+        });
+      /* the fire on one that was hit, and what comes out of the funnels of the others */
+      if (since > 0 && sec && (q.sunk || since < BURN)) burn(s, q, since, down, sec, T);
+    }
+    ships.forEach((s, i) => {
+      if (!s || here.has(i)) return;
+      s.g.root.visible = s.wake.mesh.visible = false;
+    });
+  }
+  function burn(s, q, since, down, dt, T) {
+    const x = s.x + s.len * 0.42,
+      y = Math.max(level + 1, s.y + 11),
+      k = (q.sunk ? 1 : 1 - since / BURN) * (1 - 0.6 * down);
+    for (let n = 30 * k * dt + T.rnd(); n >= 1; n--) {
+      const u = (T.rnd() - 0.5) * 24;
+      FIRE.life = 0.5 + 0.7 * T.rnd();
+      SMOKE.life = 6 + 5 * T.rnd();
+      T.puff(x + u, y, s.z + (T.rnd() - 0.5) * 9, -2, 4 + 3 * T.rnd(), 0, 2.6, 1.4, FIRE);
+      if (T.rnd() < 0.6) T.puff(x + u, y + 5, s.z, -7 - 3 * T.rnd(), 5 + 3 * T.rnd(), T.rnd() - 0.5, 4.5, 3.4, SMOKE);
+    }
+    T.glow(x, y + 3, s.z, 60 * k, 0xff7020, 0.6);
+  }
+  /* at night: a white one on the mast and one astern, red to port, green to starboard. Large, or they would be nothing at
+     that distance */
+  function lamps() {
+    const HUE = { mast: 0xfff4dc, stern: 0xfff4dc, port: 0xff2a1a, starboard: 0x38ff8a };
+    for (const s of ships) {
+      if (!s || !s.g.root.visible) continue;
+      for (const k in s.at.lamp) {
+        const p = s.at.lamp[k];
+        LAMPS.dot(s.x + p[0], s.y + p[1], s.z + p[2], k === 'mast' ? 5 : 3.4, HUE[k] || HUE.mast, 2);
+      }
+    }
+  }
+  return {
+    SHIPS,
+    company,
+    make,
+    draw,
+    lamps,
+    few: n => (most = n),
+    /* for the tests: those that are seen, and where */
+    seen: () => ships.filter(s => s && s.g.root.visible).map(s => ({ i: s.i, x: s.x + s.len / 2, y: s.y, z: s.z })),
+  };
+})();

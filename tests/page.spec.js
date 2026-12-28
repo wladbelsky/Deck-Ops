@@ -1468,3 +1468,41 @@ test('the loading screen names the ship: the first one, or the one the player ha
   await page.reload();
   expect(await head()).toBe('Flight deck ORCA · 7');
 });
+
+test('the escorts in 3D: as many as there are, where the rules have them, and one that is lost goes down', async ({
+  page,
+}) => {
+  test.setTimeout(2 * 60 * 1000);
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2&missions=1');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  const seen = () => page.evaluate(() => (__t.render(), FLEET.seen()));
+  await page.evaluate(() => (__t.G.S.fleet.n = 3));
+  await expect.poll(async () => (await seen()).length, { timeout: 40000 }).toBe(3);
+  const off = await page.evaluate(() => {
+    const S = __t.G.S,
+      want = MISSION.fleet(S, (S.ship.h - S.wind.from) * DEG);
+    return FLEET.seen().map(s => Math.hypot(s.x - want[s.i].x, s.z - want[s.i].z));
+  });
+  for (const d of off) expect(d).toBeLessThan(2);
+  /* they say where they fire from */
+  expect(await page.evaluate(() => FLEET.company.every(c => c.ciws.length > 0))).toBe(true);
+  const was = await seen();
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    S.fleet.hits.push({ i: 1, t: S.t, sunk: true });
+    __t.step(45);
+  });
+  const now = await seen(),
+    one = l => l.find(s => s.i === 1);
+  expect(one(now).y).toBeLessThan(one(was).y - 4);
+  /* (she has stopped: the others leave her astern) */
+  expect(one(now).x).toBeLessThan(one(was).x - 100);
+  expect(await page.evaluate(() => FLEET.company.length)).toBe(2);
+  await page.evaluate(() => __t.step(40));
+  expect((await seen()).map(s => s.i)).toEqual([0, 2]);
+  expect(errors).toEqual([]);
+});

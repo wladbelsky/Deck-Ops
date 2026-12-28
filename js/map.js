@@ -153,8 +153,12 @@ const MAP = (() => {
       out.push(`<path class="line bad hot" d="M${f1(ax)} ${f1(ay)}L0 0"/><circle class="bad hot" r="9"/>`);
     }
     /* the ships that sail with her, in a ring round her */
-    for (let i = 0; i < (S.escorts || 0); i++) {
-      const [ex, ey] = xy((S.ship ? S.ship.h : 0) * DEG + (TAU * (i + 0.5)) / S.escorts, 0.11 + 0.03 * (i % 2));
+    const head = (S.ship ? S.ship.h : 0) * DEG;
+    for (const q of MISSION.fleet(S, S.ship && S.wind ? head - S.wind.from * DEG : 0)) {
+      if (q.sunk) continue;
+      const f = q.x - 166,
+        /* (nearer in than they are: the map's edge is far away) */
+        [ex, ey] = xy(head + Math.atan2(q.z, f), 0.075 + (0.05 * Math.hypot(f, q.z)) / 1400);
       out.push(`<circle class="escort" cx="${f1(ex)}" cy="${f1(ey)}" r="1.4"/>`);
     }
     out.push(`<path class="ship" transform="rotate(${f1(S.ship ? S.ship.h : 0)})" d="M0 -7L2 -3V6H-2V-3Z"/>`);

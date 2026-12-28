@@ -639,3 +639,31 @@ test.describe(() => {
     expect(no.yellow).toBeLessThan(0.02);
   });
 });
+
+test.describe(() => {
+  test.use({ viewport: { width: 794, height: 357 }, deviceScaleFactor: 2 });
+  test('how long a repair takes is read on the whole plan, without enlarging it', async ({ page }) => {
+    await open(page, 'view=board');
+    const seen = await page.evaluate(() => {
+      const S = __t.G.S,
+        a = S.ac.find(a => a.state === 'hangar'),
+        said = [],
+        /* every word that is written, with its color and size */
+        g = document.getElementById('board').getContext('2d'),
+        write = g.fillText;
+      a.down = { kind: 'major', left: 90, what: 'radio failure' };
+      g.fillText = function (t, x, y) {
+        said.push([t, this.fillStyle, parseFloat(this.font.replace('600 ', ''))]);
+        return write.call(this, t, x, y);
+      };
+      __t.render();
+      g.fillText = write;
+      return said.filter(q => q[0] === '1:30');
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    for (const [, color, size] of seen) {
+      expect(color).toBe('#e8edf2');
+      expect(size).toBeGreaterThanOrEqual(9.5);
+    }
+  });
+});
