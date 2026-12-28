@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5 waits for the user's word on its plan; the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.1, the two scales and the kept ship, built (waits for the user); the escorts (7.8) wait for Blender. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → handler → save → icons → signs → raid → board → map → ui → glb → sea → tow → lamps → rain → deck3d → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → map → ui → glb → sea → tow → lamps → rain → deck3d → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -95,6 +95,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/mission.js` | `MISSION`: what the aircraft are sent for, how it goes, the attack on the ship, where things are on the map. **Pure**; read "Missions" below |
 | `js/operation.js` | `OPERATION`: the deployment's operations, their texts and special tasks. **Pure** |
 | `js/campaign.js` | `CAMPAIGN`: the deployment, shift after shift. **Pure**; read "The deployment" below |
+| `js/home.js` | `HOME`: the player's own ship between deployments. **Pure** |
 | `js/voyage.js` | `VOYAGE`: the deployment's pages in the menu |
 | `js/scenario.js` | `SCENARIO.tasks(sc)` turns a dealt day into missions (the page does it for `day`; `?missions=0` does not); `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
@@ -125,12 +126,12 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in metres, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
 | `js/menu.js` | `LOADING` (the loading screen), `REEL` (the shift that plays behind the main menu), `MENU` (its pages, the pause menu): read "The menu" below |
 
-The first eleven are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
+The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
 `tests/support/pure.js` loads them into a bare `vm` context. `board`, `ui` and `main` only read the state and hand
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=27` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=28` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -459,10 +460,11 @@ No local Node: everything runs in the Playwright Docker image.
   test). `target(kind, o, op)`: what a mission is sent against, in words (`m.what`).
 - **`js/campaign.js`** (pure): `begin(op, seed, hard)` → C, plain data; `shift(C)` → the next scenario; `close(C, S)`.
   Length by difficulty (`LENGTH`: 4 shifts of 1–2 launches … 8–16 of 2–6, once in a while 8). `man` puts the wing's
-  aircraft (13 E, 11 F, 4 G, the E-2D, 2 helicopters) into the places of the scenario: badly damaged ones stand below
+  aircraft (20 to begin with: 10 E, 5 F, 2 G, the E-2D, 2 helicopters) into the places of the scenario: badly damaged ones stand below
   and are mended, a place nobody is left for is empty (`gone`).
-- **Readiness** (`C.ready`, 100 … 0): eaten by failed missions, hits, losses (`COST`, `WEIGH` by difficulty, less a piece
-  in a long shift), won back by good shifts and the special task; at most −40 a shift; at 0 the ship is sent home.
+- **Two scales** (9.5.1; there was one, "readiness", and the user asked what it was): **ship condition** (`C.hull`: hits,
+  fires, collisions, `HULL`; +2 a night) and **command confidence** (`C.trust`: failed missions, losses, `COST`; won back by
+  good shifts and the special task). At most −40 of each a shift; at 0 of either the deployment is lost (`C.cause`).
 - **Losses stay**; now and then a new aircraft comes (`AGAIN`): the next shift begins with its landing (`arrive`: all of
   it is that much later, the first launch stands clear of the landing area).
 - **The way home** (`transit`): no launches; the whole wing lands 75 s apart and is put away. Goals: `SIM.packed` (all
@@ -471,9 +473,9 @@ No local Node: everything runs in the Playwright Docker image.
 - **Pages**: `js/voyage.js` (the three cards, the briefing with the ship's way, the end), flow in `TOUR` (`js/main.js`).
   A deployment and its shift that was left are kept beside the single shift (`SAVE.tour`, `kept(true)`); a shift of a
   deployment cannot be started again.
-- **Measured** with the handler (few runs: one takes a minute or two): easy always won with 100 % left, normal (5) always
-  with 85–100 %; hard: 4 of 5 won with 54–79 % left; the hardest is harsh: 3 of 7 won, those lost end after a third to two thirds of
-  the shifts. Crews that learn (9.4) end the same deployment at 76 instead of 24 %, or last a shift longer.
+- **Measured** with the handler that also trains its crews, after 9.5.1 (few runs: one takes a minute or two): hard 2 of 3
+  won, the hardest 2 of 5; two of the three that were lost there reached their last shift. Easy and normal were always
+  won before that (with one scale and a full wing) and have not been measured again.
 - Not done: what the ship's own equipment suffered is mended between two shifts; the operation is not seen on the
   tactical map; the length of a shift of 5–8 launches is 75–110 minutes at 1×.
 
@@ -488,6 +490,23 @@ No local Node: everything runs in the Playwright Docker image.
   Switched in the menu or by the buttons beside the crews on deck. **An aircraft the player has sent somewhere is the
   player's** (`a.mine`) until it has landed again or its order is cancelled (X).
 - Only in a deployment: a single shift has neither. The way home is not done by them.
+
+## The player's ship (9.5, begun 2026-12-28)
+The plan the user agreed to (four parts, a stop after each): **9.5.1** the two scales, the ship kept between deployments;
+**9.5.2** the port: one resource (Funds), repairs, buying aircraft, upgrades (defence, damage control, hangar +2 bays a
+step, elevators, radar, catapults that break down less), escorts, the F-35C; **9.5.3** looks: skins and colours by
+squadron, names, the ship's name, number, the colours of her markings, island **and hull** — opened by deeds, never
+sold; **9.5.4** permadeath (chosen when a ship is made, for good: at 0 condition she sinks; funds, aircraft, upgrades,
+training are gone, skins, deeds and her name in the list of lost ships stay) and deeds.
+- **Decided by the user**: the wing is not full at the start; without permadeath a ship at 0 loses the deployment and is
+  repaired for most of the money; training is kept, but heavy damage may cost a crew a step; **the F-35C is a dear
+  all-rounder** — the same good chance on every jet mission; **escorts are bought**, up to 8, each dearer than the last,
+  2 to begin with (their worth, proposed: about 5 % each to stop a threat without an aircraft, which counts as a half
+  success; they stop some missiles; they can be hit and sunk; drawn when 7.8 is done).
+- **9.5.1 is built**: `js/home.js` (`HOME.create`, `take(H, C)` — what a deployment leaves of her, also one that was given
+  up; never fewer than 14 jets: the command lends the rest), kept by `SAVE.ship`; `CAMPAIGN.begin(op, seed, hard, H)`
+  sails with her. A shift that costs 12 or more of her condition may cost a crew a step of training (`GRAVE`). Until
+  there is a port she is repaired for nothing between deployments.
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →
@@ -542,7 +561,8 @@ thing has the same name everywhere:
 | hangar; bring it up | below |
 | the selected aircraft | one, it that is chosen |
 | turning into / away from the wind; sea room | coming off the wind |
-Aircraft are "it"; the ship is "she" only in How to play. The radio starts with the aircraft's number or, when the
+Aircraft are "it", and so is the ship: "the ship", never "she" or "her" (the user, 2026-12-28; what is left of it goes
+in 9.6). The radio starts with the aircraft's number or, when the
 clock stops for it, with the alarm in capitals and a colon (`EMERGENCY FUEL: …` — the page shows what stands before
 the colon). A refusal (`why`) begins in lower case: the page puts the number before it. `js/handler.js` looks for
 "track" in `a.why`. A test reads the radio, the panels and the tips through four days for the old turns.
@@ -1099,7 +1119,8 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
     nought the ship is called home).
     **9.6, the words**: also the operations' descriptions — the user finds them "so-so" —; **"tug" in place of
     "tractor"** everywhere; all texts of the crews' initiatives anew — and **how the initiatives work is looked at again:
-    do they get in the way of playing?**
+    do they get in the way of playing?** And **the ship is "the ship", not "she"** in what the player reads (the user:
+    right by grammar, but it sounds odd): "The ship is towed to port".
     **It ends with the transit** (the user's idea, 2026-12-27; 2026-12-28: it belongs at the campaign's end):
     after a long operation (several shifts) the ship leaves for another station and the whole air wing comes
     aboard — every aircraft lands and has to be put somewhere: a puzzle of packing the deck and the hangar

@@ -217,7 +217,7 @@ const LESSONS = (() => {
       name: 'Wind',
       says: [
         'Nothing launches or lands without wind over the deck.',
-        '<kbd>W</kbd> turns the ship into the wind. She can hold that course only for a limited time.',
+        '<kbd>W</kbd> turns the ship into the wind. The ship can hold that course only for a limited time.',
       ],
       draw: () => {
         let o = '';
@@ -369,7 +369,7 @@ const LESSONS = (() => {
       name: 'Deployment',
       says: [
         'A deployment is one operation played in several shifts. Damage and losses stay with you.',
-        'Failed missions and hits lower readiness. At 0% the ship is sent home.',
+        'Hits wear the ship down, failures cost confidence. At 0% it is over.',
       ],
       draw: () => {
         const pts = [

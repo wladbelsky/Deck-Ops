@@ -243,7 +243,7 @@ const OPERATION = (() => {
       lifts: ['boats', 'boats', 'medevac'],
       task: {
         name: 'The flagship',
-        says: 'Recon finds her. Then three aircraft and their escort go for her at once.',
+        says: 'Recon finds the flagship. Then three aircraft and their escort attack at once.',
         calls: [
           { kind: 'recon', n: 1, at: 0.15, for: 360 },
           { kind: 'flagship', n: 3, at: 0.42, for: 600, cap: true, support: { kind: 'escort', n: 1 } },

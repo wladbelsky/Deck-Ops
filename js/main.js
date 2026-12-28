@@ -470,10 +470,12 @@ const GAME = (() => {
                 ? ' · the way home'
                 : '');
     },
+    /* the ship that sails: the one that is kept, or a new one */
+    home: () => SAVE.ship() || HOME.create(),
     offers: hard => OPERATION.offer(TOUR.seed, hard),
     reroll: () => (TOUR.seed = 1 + Math.floor(Math.random() * 99999)),
     begin(hard, i) {
-      G.C = CAMPAIGN.begin(TOUR.offers(hard)[i], TOUR.seed, hard);
+      G.C = CAMPAIGN.begin(TOUR.offers(hard)[i], TOUR.seed, hard, TOUR.home());
       SAVE.tour(G.C);
       SAVE.drop(true);
       TOUR.next();
@@ -515,7 +517,14 @@ const GAME = (() => {
       TOUR.next();
     },
     leave: () => (G.C = null),
+    /* over, or given up: what is left of it is the ship's */
     end() {
+      const C = G.C || CAMPAIGN.mend(SAVE.tour());
+      if (C) {
+        const H = TOUR.home();
+        HOME.take(H, C);
+        SAVE.ship(H);
+      }
       G.C = null;
       SAVE.tour(null);
       SAVE.drop(true);

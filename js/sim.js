@@ -255,6 +255,7 @@ const SIM = (() => {
         /* supplies that went back ashore; aircraft scorched by a fire */
         lost: 0,
         scorched: 0,
+        fires: 0,
         /* what the missions brought; hits on the ship; aircraft shot down (js/mission.js) */
         mission: 0,
         hits: 0,
@@ -1865,6 +1866,7 @@ const SIM = (() => {
   function ignite(S, a) {
     cancel(S, a.id);
     a.burn = true;
+    S.score.fires++;
     a.down = { kind: 'major', left: K.FIX.major, what: 'fire damage' };
     S.fire = { ac: a.id, t0: S.t, left: K.FIRE, spread: false };
     for (const m of S.crew.fix) send(S, 'fix', m, null);

@@ -2920,3 +2920,44 @@ body.menu #map {
   color: var(--launch);
   transform: rotate(180deg);
 }
+/* the two scales of a deployment, one under the other */
+.scales {
+  display: grid;
+  gap: 5px;
+}
+.scales .ready label {
+  width: 158px;
+}
+#card .scales {
+  margin: 12px 0 16px;
+}
+#card .scales .ready {
+  margin: 0;
+}
+#card table.after td:last-child {
+  color: var(--dim);
+  text-align: right;
+}
+#menu .own {
+  margin-bottom: 14px !important;
+  color: var(--dim);
+  font-size: 16px !important;
+}
+#menu .own b {
+  margin-right: 12px;
+  color: var(--text);
+}
+#menu .own .ic {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+#menu.wide tbody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#menu.wide tr {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+}

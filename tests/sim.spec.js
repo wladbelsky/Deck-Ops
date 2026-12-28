@@ -2220,7 +2220,7 @@ test('a deployment: as long as its difficulty has it, with its special task in i
     }
   expect(Math.max(...len[3])).toBeGreaterThan(Math.max(...len[0]));
 });
-test('what a shift leaves behind: losses and damage stay, a new aircraft lands first, readiness falls and is won back', () => {
+test('what a shift leaves behind: losses and damage stay, a new aircraft lands first, confidence falls and is won back', () => {
   const { OPERATION, CAMPAIGN, SIM } = FAST,
     C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 5 }), 5, 2);
   C.shifts.forEach(s => ((s.n = 2), (s.special = false)));
@@ -2232,7 +2232,9 @@ test('what a shift leaves behind: losses and damage stay, a new aircraft lands f
   fly[6].down = { kind: 'minor', left: 60, what: 'flat tyre' };
   Object.assign(S.score, { hits: 3, down: 1, points: 300, max: 1000 });
   const bad = CAMPAIGN.close(C, S);
-  expect(bad.ready).toBeLessThan(90);
+  /* two scales: what hits the ship is not what fails before the command */
+  expect([bad.hull, bad.lines.filter(l => l.to === 'hull').length]).toEqual([84, 1]);
+  expect(bad.trust).toBeLessThan(100);
   expect(C.wing[lost.tail].lost).toBe(true);
   /* (two are mended before the morning, what the deck can do is done) */
   expect(C.wing.filter(w => w.down).length).toBe(2);
@@ -2260,18 +2262,20 @@ test('what a shift leaves behind: losses and damage stay, a new aircraft lands f
   /* a good shift wins some back; it never falls by more than forty in one */
   Object.assign(S.score, { points: 950, max: 1000 });
   for (const m of S.missions.list) Object.assign(m, { state: 'done', result: 'success' });
-  expect(CAMPAIGN.close(C, S).ready).toBeGreaterThan(bad.ready);
-  const was = C.ready;
+  expect(CAMPAIGN.close(C, S).trust).toBeGreaterThan(bad.trust);
+  /* sixty hits take forty in one shift, not everything */
+  const was = C.hull;
   S = SIM.create(CAMPAIGN.shift(C));
   S.score.hits = 60;
   S.score.max = 1000;
-  CAMPAIGN.close(C, S);
-  expect(C.ready).toBe(Math.max(0, was - 40));
-  C.ready = 3;
+  C.skill.fuel = 2;
+  expect(CAMPAIGN.close(C, S).hull).toBe(was - 40);
+  C.hull = 3;
   C.at = Math.min(C.at, C.shifts.length - 1);
   S = SIM.create(CAMPAIGN.shift(C));
   S.score.hits = 60;
   CAMPAIGN.close(C, S);
+  expect(C.cause).toBe('hull');
   expect(C.state).toBe('lost');
 });
 test('the special tasks of all ten operations come up, with what goes with them', () => {
@@ -2295,8 +2299,11 @@ test('the special tasks of all ten operations come up, with what goes with them'
   }
 });
 test('the way home: the whole wing comes aboard and is put away', () => {
-  const { OPERATION, CAMPAIGN, SIM, HANDLER } = FAST,
-    C = CAMPAIGN.begin(OPERATION.make('truce', { rs: 2 }), 2, 1);
+  const { OPERATION, CAMPAIGN, HOME, SIM, HANDLER } = FAST,
+    H = HOME.create();
+  /* (a wing that has been bought full: this is where it is a puzzle) */
+  while (H.wing.length < 31) H.wing.push({ type: 'fa18e', modex: HOME.number(H.wing, 'fa18e'), shifts: 0 });
+  const C = CAMPAIGN.begin(OPERATION.make('truce', { rs: 2 }), 2, 1, H);
   C.state = 'transit';
   const S = SIM.create(CAMPAIGN.shift(C));
   expect(S.ac.length).toBe(C.wing.length);
@@ -2402,4 +2409,56 @@ test('experience: earned by shifts, spent on steps and initiatives, two of these
   expect(CAMPAIGN.assign(C.help, 'bring')).toBe(false);
   S = R.create(CAMPAIGN.shift(C));
   expect([S.tugs, S.help]).toEqual([4, { strike: true, park: false, launch: true }]);
+});
+
+/* ------------------------------------------------------------------ the player's own ship (stage 9.5) */
+test('the ship between deployments: the lost stay lost, the learnt stays learnt, and there are always jets to fly', () => {
+  const { OPERATION, CAMPAIGN, HOME, SIM: R } = FAST,
+    H = HOME.create(),
+    op = OPERATION.make('nofly', { rs: 3 });
+  expect(H.wing.length).toBe(20);
+  let C = CAMPAIGN.begin(op, 3, 2, H);
+  expect(C.wing.map(w => w.modex)).toEqual(H.wing.map(w => w.modex));
+  /* a wing that is not full can be sent out all the same */
+  for (C.at = 0; C.at < C.shifts.length; C.at++) R.create(CAMPAIGN.shift(C));
+  C.at = 0;
+  C.xp = 7;
+  C.skill.arm = 2;
+  C.help.park = true;
+  C.wing.filter(w => w.type === 'fa18f').forEach(w => (w.lost = true));
+  C.state = 'lost';
+  C.cause = 'trust';
+  const news = HOME.take(H, C);
+  expect(H.wing.some(w => w.type === 'fa18f')).toBe(false);
+  expect([H.xp, H.skill.arm, H.help.park, H.log.length]).toEqual([7, 2, true, 1]);
+  expect(H.log[0]).toMatchObject({ kind: 'nofly', state: 'lost', cause: 'trust' });
+  expect(HOME.jets(H.wing)).toBe(HOME.LEAST);
+  expect(news.length).toBe(1);
+  expect(new Set(H.wing.map(w => w.modex)).size).toBe(H.wing.length);
+  /* and off again with what there is */
+  C = CAMPAIGN.begin(op, 4, 1, H);
+  expect([C.wing.length, C.skill.arm, C.trust, C.hull]).toEqual([H.wing.length, 2, 100, 100]);
+  C.skill.arm = 1;
+  expect(H.skill.arm).toBe(2);
+  expect(JSON.parse(JSON.stringify(H))).toEqual(H);
+});
+test('a ship badly hit may lose a crew: a step of its training is gone', () => {
+  const { OPERATION, CAMPAIGN, SIM: R } = FAST;
+  let gone = 0,
+    light = 0;
+  for (let seed = 1; seed <= 30; seed++)
+    for (const hits of [5, 1]) {
+      const C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: seed }), seed, 2);
+      C.skill = { fuel: 2, arm: 2, fix: 2, tug: 2, cat: 2, land: 2 };
+      const S = R.create(CAMPAIGN.shift(C));
+      Object.assign(S.score, { hits, max: 1000, points: 500 });
+      CAMPAIGN.close(C, S);
+      const left = Object.values(C.skill).reduce((a, b) => a + b, 0);
+      expect(left).toBeGreaterThanOrEqual(11);
+      if (hits > 1) gone += 12 - left;
+      else light += 12 - left;
+    }
+  expect(gone).toBeGreaterThan(5);
+  expect(gone).toBeLessThan(27);
+  expect(light).toBe(0);
 });

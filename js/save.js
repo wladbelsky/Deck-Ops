@@ -8,7 +8,9 @@ const SAVE = (() => {
     KEY = 'deckops.shift',
     /* a deployment and the shift of it that was left: kept beside the single shift */
     TOUR = 'deckops.deployment',
-    TOUR_RULES = 1;
+    TOUR_RULES = 1,
+    /* the player's ship (js/home.js) */
+    SHIP = 'deckops.ship';
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -102,6 +104,10 @@ const SAVE = (() => {
     },
     drop(tour) {
       write(tour ? KEY + '.tour' : KEY, null);
+    },
+    /* the player's ship: read (null: there is none yet), or kept */
+    ship(H) {
+      return H === undefined ? read(SHIP) : write(SHIP, H);
     },
     /* the deployment (js/campaign.js: plain data): kept, read (null: none), given up */
     tour(C) {

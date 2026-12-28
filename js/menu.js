@@ -401,6 +401,7 @@ const MENU = (() => {
     offer() {
       return (
         '<h2>New deployment</h2>' +
+        VOYAGE.ship(api.tour.home()) +
         row(
           'Difficulty',
           'level',
@@ -432,7 +433,7 @@ const MENU = (() => {
     },
     crews: () => VOYAGE.crews(api.G.C) + back,
     abandon: () =>
-      '<h2>Abandon the deployment?</h2><p>Its progress will be lost.</p>' +
+      '<h2>Abandon the deployment?</h2><p>The ship returns to port. Lost aircraft stay lost.</p>' +
       item('scuttle', 'Abandon', '', '') +
       item('back', 'Keep it', '', 'first'),
     over: () =>

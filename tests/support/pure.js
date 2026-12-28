@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, '..', '..', 'js'),
     'operation',
     'scenario',
     'campaign',
+    'home',
     'handler',
     'tow',
     'rain',
@@ -42,6 +43,7 @@ const root = path.resolve(__dirname, '..', '..', 'js'),
     'MISSION',
     'OPERATION',
     'CAMPAIGN',
+    'HOME',
   ];
 
 /* load({ fast: true }): in Node's own context, with its own Math and Date — several times faster (in a bare context

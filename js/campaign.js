@@ -1,9 +1,11 @@
 'use strict';
 /* The deployment (stage 9.3). Pure. One operation (js/operation.js), its shifts one after another, the air wing that
-   flies them all, and the ship's readiness, which failures eat and good work wins back: at nought it is over.
+   flies them all, and two scales: the ship's condition (hits, fires, collisions: at nought she
+   is out of action) and the command's confidence (failed missions and losses; good work wins it back: at nought she is
+   called home).
    `begin(op, seed, hard)` → C, plain data that is kept as a shift is; `shift(C)` → the scenario of the next shift, or
-   of the transit home; `close(C, S)` takes its outcome: what was damaged, who is lost, what it did to readiness.
-   C = { op, seed, hard, shifts: [{ n, special, seed, result }], at, ready, wing: [{ tail, type, modex, down, lost, out,
+   of the transit home; `close(C, S)` takes its outcome: what was damaged, who is lost, what it did to the two scales.
+   C = { op, seed, hard, shifts: [{ n, special, seed, result }], at, hull, trust, cause, wing: [{ tail, type, modex, down, lost, out,
    shifts }], ferry: [tails that arrive with the next shift], last: what the last shift changed, state: 'running' |
    'transit' | 'won' | 'lost', total } */
 const CAMPAIGN = (() => {
@@ -14,15 +16,21 @@ const CAMPAIGN = (() => {
       { shifts: [7, 12], n: [2, 5] },
       { shifts: [8, 16], n: [2, 6], rare: 8 },
     ],
-    /* what each thing does to readiness, and how hard a difficulty makes the losses */
-    COST = { hit: -5, down: -4, crash: -3, divert: -1, urgent: -4, half: -1, plain: -2, task: [-26, 10] },
-    WEIGH = [0.6, 0.8, 1, 1],
+    /* what each thing does to the ship's condition … */
+    HULL = { hit: -6, fire: -4, crash: -2 },
+    /* … and to the command's confidence; how hard a difficulty makes the losses */
+    COST = { down: -4, divert: -1, urgent: -4, half: -1, plain: -2, task: [-26, 10] },
+    WEIGH = [0.6, 0.8, 0.9, 0.9],
     /* never more than that in one shift: a deployment is not lost by one */
     WORST = -40,
+    /* so much of her condition the ship's own people mend between two shifts; a shift that has cost her as much as
+       that may cost a crew a step of what it has learnt, too */
+    NIGHT = 2,
+    GRAVE = 12,
     /* the chance that a lost aircraft is replaced between two shifts, and how many of the badly damaged are mended */
     AGAIN = [0.9, 0.65, 0.5, 0.4],
     MEND = [3, 2, 2, 1],
-    WING = { fa18e: [13, [200, 300, 400]], fa18f: [11, [100]], ea18g: [4, [500]], e2d: [1, [600]], mh60s: [2, [620]] };
+    WING = { fa18e: [10, [200, 300, 400]], fa18f: [5, [100]], ea18g: [2, [500]], e2d: [1, [600]], mh60s: [2, [620]] };
 
   /* Experience: what the crews learn from shift to shift, and what is left to them. A crew has three steps, each
      dearer than the one before; an initiative is bought once and can be switched off on deck. */
@@ -57,7 +65,26 @@ const CAMPAIGN = (() => {
     return true;
   }
 
-  function begin(op, seed, hard) {
+  /* the air wing a ship begins with: not a full one */
+  function wing() {
+    const list = [];
+    for (const type in WING) {
+      const [n, from] = WING[type];
+      for (let i = 0; i < n; i++)
+        list.push({
+          tail: list.length,
+          type,
+          modex: from[i % from.length] + Math.floor(i / from.length),
+          down: null,
+          lost: false,
+          out: false,
+          shifts: 0,
+        });
+    }
+    return list;
+  }
+  /* H: the player's ship (js/home.js) as she sails; without her: a new one */
+  function begin(op, seed, hard, H) {
     const o = { rs: ((seed | 0) * 4099 + hard * 7 + 3) | 0 },
       r = n => Math.floor(chance(o) * n),
       L = LENGTH[hard],
@@ -75,33 +102,31 @@ const CAMPAIGN = (() => {
     if (count > 8) shifts[Math.floor(count * 0.4)].special = true;
     /* (one with its task in it is no shorter than two launches, and no longer than three) */
     for (const s of shifts) if (s.special) s.n = clamp(s.n, 2, 3);
-    const wing = [];
-    for (const type in WING) {
-      const [n, from] = WING[type];
-      for (let i = 0; i < n; i++)
-        wing.push({
-          tail: wing.length,
-          type,
-          modex: from[i % from.length] + Math.floor(i / from.length),
-          down: null,
-          lost: false,
-          out: false,
-          shifts: 0,
-        });
-    }
+    const own = H || { hull: 100, wing: wing(), xp: 2, skill: null, help: {} };
     return {
       op,
       seed: seed | 0,
       hard,
       shifts,
       at: 0,
-      ready: 100,
-      wing,
+      hull: own.hull,
+      trust: 100,
+      /* why it was lost: 'hull' or 'trust' */
+      cause: '',
+      wing: own.wing.map((w, tail) => ({
+        tail,
+        type: w.type,
+        modex: w.modex,
+        down: null,
+        lost: false,
+        out: false,
+        shifts: w.shifts || 0,
+      })),
       ferry: [],
       /* experience to spend; the crews' steps; the initiatives there are, each on or off */
-      xp: 2,
-      skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 },
-      help: {},
+      xp: own.xp,
+      skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0, ...own.skill },
+      help: { ...own.help },
       last: null,
       state: 'running',
       total: { points: 0, max: 0, lost: 0, hits: 0, missions: 0, done: 0 },
@@ -238,7 +263,7 @@ const CAMPAIGN = (() => {
   function close(C, S) {
     const c = S.score,
       lines = [],
-      add = (n, text) => Math.round(n) && lines.push({ n: Math.round(n), text }),
+      add = (n, text, to) => Math.round(n) && lines.push({ n: Math.round(n), text, to: to || 'trust' }),
       /* (a long shift has more missions, and more goes wrong: each counts for less) */
       long = S.events.filter(e => !e.alert).length,
       k = WEIGH[C.hard] * Math.min(1, 2.4 / Math.max(1, long)),
@@ -259,7 +284,7 @@ const CAMPAIGN = (() => {
     if (C.state === 'transit') {
       const goals = SIM.packed(S);
       C.state = 'won';
-      C.last = { transit: true, goals, points: c.points, max: c.max, lines: [], ready: C.ready, was: C.ready };
+      C.last = { transit: true, goals, points: c.points, max: c.max, lines: [], hull: C.hull, trust: C.trust };
       return C.last;
     }
     /* the special task counts as a whole */
@@ -280,18 +305,27 @@ const CAMPAIGN = (() => {
     const plain = failed.length - bad;
     add(COST.plain * plain * k, plain > 1 ? `${plain} missions failed` : 'a mission failed');
     add(COST.half * others.filter(m => m.result === 'partial').length * k, 'missions half done');
-    add(COST.hit * c.hits * k, c.hits > 1 ? `${c.hits} hits on the ship` : 'a hit on the ship');
     add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down');
-    add(COST.crash * c.crunches * k, 'collisions on deck');
     add(COST.divert * c.diverts * k, 'aircraft diverted');
     const share = c.points / Math.max(1, c.max);
     if (share >= 0.65) add(share >= 0.85 ? 7 : 4, share >= 0.85 ? 'an excellent shift' : 'a good shift');
-    const was = C.ready,
-      sum = Math.max(
-        WORST,
-        lines.reduce((n, l) => n + l.n, 0)
-      );
-    C.ready = clamp(was + sum, 0, 100);
+    /* what was done to the ship herself (a hit is a hit: it does not count for less in a long shift) */
+    const w = WEIGH[C.hard];
+    add(HULL.hit * c.hits * w, c.hits > 1 ? `${c.hits} hits on the ship` : 'a hit on the ship', 'hull');
+    add(HULL.fire * (c.fires || 0) * w, c.fires > 1 ? `${c.fires} fires on deck` : 'a fire on deck', 'hull');
+    add(
+      HULL.crash * c.crunches * w,
+      c.crunches > 1 ? `${c.crunches} collisions on deck` : 'a collision on deck',
+      'hull'
+    );
+    const sum = to =>
+        Math.max(
+          WORST,
+          lines.reduce((n, l) => n + (l.to === to ? l.n : 0), 0)
+        ),
+      harm = -sum('hull');
+    C.trust = clamp(C.trust + sum('trust'), 0, 100);
+    C.hull = clamp(C.hull - harm, 0, 100);
     /* what the crews have learnt: from the work itself, from work done well, from the special task */
     const xp = 1 + (share >= 0.5 ? 1 : 0) + (share >= 0.75 ? 1 : 0) + (C.shifts[C.at].task > 0.72 ? 1 : 0);
     C.xp += xp;
@@ -299,18 +333,29 @@ const CAMPAIGN = (() => {
     if (S.help) for (const k in C.help) C.help[k] = !!S.help[k];
     C.total.missions += others.length + task.length;
     C.total.done += others.concat(task).filter(m => m.result === 'success').length;
-    C.shifts[C.at].result = { points: c.points, max: c.max, ready: C.ready };
-    C.last = { lines, was, xp, ready: C.ready, points: c.points, max: c.max, news: between(C) };
+    C.shifts[C.at].result = { points: c.points, max: c.max, hull: C.hull, trust: C.trust };
+    const now = { hull: C.hull, trust: C.trust };
+    C.last = { lines, xp, ...now, points: c.points, max: c.max, news: between(C, harm) };
     C.at++;
-    if (C.ready <= 0) C.state = 'lost';
-    else if (C.at >= C.shifts.length) C.state = 'transit';
+    if (now.hull <= 0 || now.trust <= 0) {
+      C.state = 'lost';
+      C.cause = now.hull <= 0 ? 'hull' : 'trust';
+    } else if (C.at >= C.shifts.length) C.state = 'transit';
     return C.last;
   }
   /* between two shifts: the hangar mends some, and now and then a new aircraft is sent for a lost one */
-  function between(C) {
+  function between(C, harm) {
     const o = { rs: (C.shifts[C.at].seed * 577 + 41) | 0 },
       news = [];
     C.ferry = [];
+    /* badly hit: a crew may be gone, and those who take its place have to learn it anew */
+    const known = Object.keys(C.skill).filter(k => C.skill[k] > 0);
+    if (harm >= GRAVE && known.length && chance(o) < 0.25 + harm / 100) {
+      const k = known[Math.floor(chance(o) * known.length)];
+      C.skill[k]--;
+      news.push({ tone: 'bad', text: `Losses among the ${CREWS[k].name.toLowerCase()}: a step of training is gone` });
+    }
+    if (C.hull > 0 && C.hull < 100) C.hull = Math.min(100, C.hull + NIGHT);
     const hurt = C.wing.filter(w => !w.lost && w.down);
     for (const w of hurt.slice(0, MEND[C.hard])) {
       w.down = null;
@@ -337,7 +382,7 @@ const CAMPAIGN = (() => {
     const f = C.total.points / Math.max(1, C.total.max);
     return C.state === 'lost'
       ? 'Relieved'
-      : f > 0.88 && C.ready > 80
+      : f > 0.88 && C.trust > 80 && C.hull > 50
         ? 'Outstanding'
         : f > 0.75
           ? 'Commended'
@@ -353,6 +398,8 @@ const CAMPAIGN = (() => {
   function mend(C) {
     if (C && !C.skill)
       Object.assign(C, { xp: 2 + 2 * C.at, skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 }, help: {} });
+    /* (from when there was one scale) */
+    if (C && C.trust === undefined) Object.assign(C, { hull: 100, trust: C.ready, cause: '' });
     return C;
   }
   /* switch one on or off, in C.help or S.help: false — there are as many as there may be */
@@ -361,5 +408,5 @@ const CAMPAIGN = (() => {
     help[what] = !help[what];
     return true;
   }
-  return { LENGTH, CREWS, HELP, STEPS, MOST, mend, assign, price, learn, begin, shift, close, grade, strength };
+  return { LENGTH, CREWS, HELP, STEPS, MOST, mend, assign, price, learn, wing, begin, shift, close, grade, strength };
 })();

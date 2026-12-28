@@ -65,8 +65,17 @@ const VOYAGE = (() => {
       '</svg>'
     );
   }
-  const readiness = C =>
-    `<div class="ready ${C.ready > 60 ? 'ok' : C.ready > 30 ? 'warn' : 'bad'}" title="Failed missions and hits on the ship lower it. At 0% the ship is sent home"><label>Readiness</label><u><s style="width:${C.ready}%"></s></u><b>${C.ready}%</b></div>`;
+  const bar = (name, v, tip) =>
+    `<div class="ready ${v > 60 ? 'ok' : v > 30 ? 'warn' : 'bad'}" title="${tip}"><label>${name}</label><u><s style="width:${v}%"></s></u><b>${v}%</b></div>`;
+  const scales = C =>
+    '<div class="scales">' +
+    bar('Ship condition', C.hull, 'Hits, fires and collisions lower it. At 0% the ship is out of action') +
+    bar(
+      'Command confidence',
+      C.trust,
+      'Failed missions and losses lower it, good shifts win it back. At 0% the ship is called home'
+    ) +
+    '</div>';
   const wing = C => {
     const s = CAMPAIGN.strength(C);
     return (
@@ -80,6 +89,18 @@ const VOYAGE = (() => {
   return {
     SIGN,
     track,
+    /* the ship that is to sail: H (js/home.js) */
+    ship(H) {
+      const n = t => H.wing.filter(w => w.type === t).length;
+      return (
+        `<p class="own"><b>${H.name}</b> ${ICON('jet')}${H.wing.length} aircraft: ` +
+        ['fa18e', 'fa18f', 'ea18g', 'e2d', 'mh60s']
+          .filter(n)
+          .map(t => `${n(t)} ${TYPES[t].name}`)
+          .join(', ') +
+        '</p>'
+      );
+    },
     /* three to choose from */
     offer: list =>
       '<div class="ops">' +
@@ -104,7 +125,7 @@ const VOYAGE = (() => {
       return (
         `<h2>${C.op.name}</h2><p class="aim">${C.op.text.join(' ')}</p>` +
         track(C) +
-        `<div class="state">${readiness(C)}${wing(C)}<button class="learn ${C.xp ? 'some' : ''}" data-do="crews">Crews${C.xp ? `<b>${C.xp}</b>` : ''}</button></div>` +
+        `<div class="state">${scales(C)}${wing(C)}<button class="learn ${C.xp ? 'some' : ''}" data-do="crews">Crews${C.xp ? `<b>${C.xp}</b>` : ''}</button></div>` +
         (L && L.news && L.news.length
           ? `<ul class="news">${L.news
               .slice(0, 4)
@@ -160,8 +181,8 @@ const VOYAGE = (() => {
         L = C.last,
         row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
       return (
-        `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : 'The ship is sent home'}</p>` +
-        `<p class="aim">${won ? 'The deployment is over, and everybody is on the way home.' : 'Readiness is at 0%. Another ship takes over.'}</p>` +
+        `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : C.cause === 'hull' ? 'Out of action' : 'Called home'}</p>` +
+        `<p class="aim">${won ? 'The deployment is over, and everybody is on the way home.' : C.cause === 'hull' ? 'Too badly damaged to go on. The ship is towed to port.' : 'The command has lost its confidence. Another ship takes over.'}</p>` +
         track(C) +
         '<table>' +
         row('Shifts', `${C.shifts.filter(s => s.result).length} of ${C.shifts.length}`) +
@@ -169,7 +190,8 @@ const VOYAGE = (() => {
         row('Missions', `${T.done} of ${T.missions} successful`) +
         row('Aircraft lost', T.lost) +
         row('Hits on the ship', T.hits) +
-        (won ? row('Readiness', C.ready + '%') : '') +
+        row('Ship condition', C.hull + '%') +
+        row('Command confidence', C.trust + '%') +
         '</table>' +
         (L && L.goals
           ? `<ul class="news">${L.goals.map(g => `<li class="${g.ok ? 'ok' : 'bad'}">${g.name}</li>`).join('')}</ul>`
@@ -185,11 +207,11 @@ const VOYAGE = (() => {
         L.lines
           .map(
             l =>
-              `<tr class="${l.n > 0 ? 'ok' : 'bad'}"><td>${l.n > 0 ? '+' : ''}${l.n}%</td><td>${cap(l.text)}</td></tr>`
+              `<tr class="${l.n > 0 ? 'ok' : 'bad'}"><td>${l.n > 0 ? '+' : ''}${l.n}%</td><td>${cap(l.text)}</td><td>${l.to === 'hull' ? 'Ship' : 'Command'}</td></tr>`
           )
           .join('') +
-        (L.xp ? `<tr class="ok"><td>+${L.xp}</td><td>Experience for the crews</td></tr>` : '') +
-        `</table>${readiness(C)}`
+        (L.xp ? `<tr class="ok"><td>+${L.xp}</td><td>Experience</td><td>Crews</td></tr>` : '') +
+        `</table>${scales(C)}`
       );
     },
   };

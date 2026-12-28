@@ -1154,7 +1154,7 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
       SIM.tick(S);
     }
   });
-  await expect(page.locator('#card .ready')).toBeVisible();
+  await expect(page.locator('#card .scales .ready')).toHaveCount(2);
   await page.click('#card-tour');
   await expect(page.locator('#menu h3')).toContainText('Shift 2 of');
   expect(await cut()).toEqual([]);
@@ -1183,6 +1183,14 @@ test('a deployment: an operation is chosen, its shifts are played one after anot
   await expect(page.locator('#menu .verdict')).toBeVisible();
   await page.click('[data-do="finish"]');
   await expect(page.locator('[data-do="tour"]')).not.toContainText('shift');
+  /* the ship is kept, with what happened */
+  expect(await page.evaluate(() => [SAVE.ship().log.length, SAVE.ship().log[0].state, SAVE.tour()])).toEqual([
+    1,
+    'won',
+    null,
+  ]);
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .own')).toContainText('Meridian');
   expect(errors).toEqual([]);
 });
 
