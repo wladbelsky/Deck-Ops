@@ -3271,12 +3271,13 @@ body.menu #map {
 #menu .deeds {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px 20px;
+  gap: 1px 16px;
   margin: 0;
   padding: 0;
   color: var(--dim);
-  font-size: 16px;
+  font-size: 15px;
   list-style: none;
+  white-space: nowrap;
 }
 #menu .deeds .ic {
   width: 15px;
@@ -4406,16 +4407,16 @@ body {
 }
 #menu .liveries {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-bottom: 8px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 6px;
 }
 #menu .liveries button {
   display: grid;
-  grid-template-rows: 62px auto;
-  gap: 1px;
+  grid-template-rows: 49px auto;
+  gap: 0;
   min-width: 0;
-  padding: 3px 4px 5px;
+  padding: 2px 3px 3px;
   border: 1px solid #33424e;
   border-radius: 3px;
   background: rgba(10, 16, 21, 0.75);
@@ -4437,13 +4438,13 @@ body {
 }
 #menu .liveries img,
 #menu .liveries i {
-  height: 62px;
+  height: 49px;
   justify-self: center;
 }
 #menu .liveries b {
   overflow: hidden;
   color: #fff;
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -4454,8 +4455,8 @@ body {
   vertical-align: -1px;
 }
 #menu .aim.what {
-  min-height: 42px;
-  margin: 6px 0 4px;
+  min-height: 40px;
+  margin: 3px 0 1px;
   font-size: 15.5px;
 }
 #menu .dye .tabs.who {
@@ -4465,7 +4466,7 @@ body {
 #menu .dye .tabs.who button {
   width: auto;
   height: auto;
-  padding: 4px 9px;
+  padding: 2px 9px;
   background: rgba(10, 16, 21, 0.75);
   font-size: 15px;
 }
@@ -4502,4 +4503,36 @@ body {
   margin-left: 6px;
   padding: 0 8px;
   font-size: 13px;
+}
+#menu .dye .line {
+  flex-wrap: wrap;
+}
+#menu .dye .line .also {
+  margin: 0 8px 0 18px;
+  color: var(--dim);
+  font-size: 16px;
+}
+/* (the ship's name, number and letters in one line) */
+#menu .dye .line:has(.also) input {
+  box-sizing: border-box;
+  width: 182px;
+}
+#menu .dye .line input[data-write='number'],
+#menu .dye .line input[data-write='code'] {
+  width: 58px !important;
+}
+.phone #menu .dye .line .also {
+  margin: 0 6px 0 10px;
+  font-size: 13px;
+}
+.phone #menu .dye .line:has(.also) input {
+  width: 126px;
+}
+.phone #menu .dye .line input[data-write='number'],
+.phone #menu .dye .line input[data-write='code'] {
+  width: 46px !important;
+  padding: 0 8px;
+}
+#menu.paint h3 {
+  margin: 8px 0 5px;
 }

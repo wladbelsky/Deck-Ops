@@ -135,7 +135,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=57` (`models.html` has its own: `v=35`).
+change the user will look at. Current: `v=58` (`models.html` has its own: `v=35`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -558,7 +558,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
     every view of a type's picture so that it runs on from the back to the side (`views`, `sides` in `js/paint.js`; `low`,
     `turn`, `waist` in `FIN`). Winter is always white. Opened by achievements (`HOME.colors('camo')`). A new type wants its
     three numbers in `FIN`. Painted again while it is being painted, the later colors win (`runs`).
-  - **Special liveries** (9.7.2, the first nine; `js/special.js`; the page behind the button "Special livery" on Colors,
+  - **Special liveries** (9.7.2 and 9.7.3, eighteen, looked at on all six types; `js/special.js`; the page behind the button "Special livery" on Colors,
     `pictures` in `js/voyage.js`): painted on a type's picture by its shape (`BODY`), for a squadron's **lead aircraft** or all
     of it (`special`, `all`, `lead` of a squadron: a side number, 0: whoever has flown most; `HOME.leads` says who it is now, so
     one that is shot down is followed by the next). In a single shift the first of its type leads. The lead has a picture and
@@ -567,7 +567,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
     starboard alone (`across`, a number at every point of the painted parts: `GLB.across`).
   - **What is counted for achievements** (`CAMPAIGN.TALLY`, `H.tally`): intercepts and SEAD that went well, night sorties,
     landings in a row with no wave-off (`S.row`; a bolter does not break it, it is chance), perfect shifts, attacks beaten off
-    without a hit. All of it is counted since 9.7.2, also for the nine of 9.7.3. A deed is `ok(H)` or `far(H)` of `of`.
+    without a hit.  A deed is `ok(H)` or `far(H)` of `of`.
   - Behind the page a **studio** (`REEL.studio`): one aircraft on the empty deck, or the ship, turning slowly.
   - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `FIN` in `js/paint.js` has in
     meters where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
@@ -1505,9 +1505,9 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     tight (no launches; who goes below, who is chained down where, what must stay reachable). True to life: a
     carrier in transit carries its whole wing, the hangar holds less than half of it, and the deck is packed.
     **The plan of 9.7 the user agreed to (2026-12-28)**, a stop after each part: **9.7.1** the second color, eight patterns, the
-    ship's camouflage — built the same day, waits for the user; **9.7.2** a lead aircraft for each squadron (it alone wears a
+    ship's camouflage — pushed; **9.7.2**, pushed: a lead aircraft for each squadron (it alone wears a
     special livery: at first the one that has flown most, the player may choose another; shot down, the next one has it), a
-    switch for the whole squadron, the new achievements and the first nine liveries; **9.7.3** the other nine, all of them
+    switch for the whole squadron, the new achievements and the first nine liveries; **9.7.3**, pushed: the other nine, all of them
     looked at on all six types. Smaller pictures with low graphics. The liveries (what opens each; * a new achievement):
     Lone Wing, gray with one red wing (win with permadeath); Blue Wings (five stars); Ribbon, light gray with blue bands (25
     good intercepts*); Yellow Tips, camouflage with a yellow nose and wingtips (three aircraft with five stars*); Night Ghost,

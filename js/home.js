@@ -26,25 +26,45 @@ const HOME = (() => {
   const DEEDS = {
       win: { name: 'Win a deployment', ok: H => H.log.some(l => l.state === 'won') },
       /* (the ships before this one count; one that has just sunk is among them already) */
-      three: { name: 'Win three deployments', ok: H => H.fleet.reduce((n, f) => n + f.won, H.sunk ? 0 : wins(H)) > 2 },
+      three: { name: 'Win three deployments', of: 3, far: H => victories(H) },
       clean: { name: 'Win without losing an aircraft', ok: H => H.log.some(l => l.state === 'won' && l.lost === 0) },
       whole: { name: 'Win without a hit on the ship', ok: H => H.log.some(l => l.state === 'won' && l.hits === 0) },
       hard: { name: 'Win on Hard', ok: H => H.log.some(l => l.state === 'won' && l.hard > 1) },
       hardest: { name: 'Win on Hardest', ok: H => H.log.some(l => l.state === 'won' && l.hard > 2) },
       veteran: { name: 'Fly an aircraft to five stars', ok: H => H.wing.some(w => CAMPAIGN.stars(w.sorties) > 4) },
       aces: { name: 'Complete 25 intercepts', of: 25, far: H => H.tally.intercept },
-      smooth: { name: 'Land 50 aircraft in a row without a wave-off', of: 50, far: H => H.tally.best },
+      smooth: { name: 'Land 50 in a row, no wave-off', of: 50, far: H => H.tally.best },
       trio: {
         name: 'Fly three aircraft to five stars',
         of: 3,
         far: H => H.wing.filter(w => CAMPAIGN.stars(w.sorties) > 4).length,
       },
-      old: { name: 'Fly 100 sorties with one aircraft', of: 100, far: H => Math.max(0, ...H.wing.map(w => w.sorties)) },
+      old: { name: 'Fly one aircraft 100 times', of: 100, far: H => Math.max(0, ...H.wing.map(w => w.sorties)) },
       proud: {
-        name: 'Win on Hard without losing an aircraft',
+        name: 'Win on Hard, no aircraft lost',
         ok: H => H.log.some(l => l.state === 'won' && l.hard > 1 && l.lost === 0),
       },
       perma: { name: 'Win with permadeath on', ok: H => H.log.some(l => l.state === 'won' && l.perma) },
+      five: { name: 'Win five deployments', of: 5, far: H => victories(H) },
+      beach: {
+        name: 'Win a landing operation',
+        ok: H => H.log.some(l => l.state === 'won' && l.kind === 'landing'),
+      },
+      full: { name: 'Make every point of a shift', ok: H => H.tally.full > 0 },
+      nights: { name: 'Fly 50 sorties at night', of: 50, far: H => H.tally.night },
+      weasel: { name: 'Complete 10 SEAD missions', of: 10, far: H => H.tally.sead },
+      shield: { name: 'Beat off an attack without a hit', ok: H => H.tally.saved > 0 },
+      built: {
+        name: 'Buy every ship upgrade',
+        of: Object.values(UP).reduce((n, u) => n + u.most, 0),
+        far: H => Object.keys(UP).reduce((n, k) => n + (H.up[k] || 0), 0),
+      },
+      /* (the last of them: it asks for all the others) */
+      all: {
+        name: 'Unlock every other achievement',
+        of: 20,
+        far: H => Object.keys(DEEDS).filter(k => k !== 'all' && H.deeds[k]).length,
+      },
     },
     /* colors: of an aircraft's whole paint, of its fins and their stripes, of the ship. `hex` null: as it was made;
        `deed`: what opens it */
@@ -87,6 +107,15 @@ const HOME = (() => {
         king: { name: 'Old King', deed: 'old', says: 'Dark, with orange tips' },
         airshow: { name: 'Airshow', deed: 'smooth', says: 'Deep blue and yellow' },
         stars: { name: 'Star Show', deed: 'three', says: 'White, with red and blue wedges' },
+        free: { name: 'Independence', deed: 'win', says: 'Red, white and blue, with stars' },
+        red: { name: 'Red Show', deed: 'full', says: 'Red, with a white arrow' },
+        black: { name: 'Black Jet', deed: 'nights', says: 'Black, with a white line' },
+        skull: { name: 'Black Tail', deed: 'weasel', says: 'Gray, black fins edged in yellow' },
+        pacific: { name: 'Pacific', deed: 'shield', says: 'Sea blue over white, as in 1944' },
+        bands: { name: 'Stripes', deed: 'beach', says: 'Gray, with black and white bands' },
+        gull: { name: 'Gull Gray', deed: 'five', says: 'Gray over white with a bright fin, as in the 1960s' },
+        test: { name: 'Test Flight', deed: 'built', says: 'White and orange, a prototype' },
+        gold: { name: 'Gold', deed: 'all', says: 'Dark, lined with gold' },
       },
       /* … and the ship's */
       pattern: {
@@ -307,6 +336,8 @@ const HOME = (() => {
   /* permadeath for a ship there is: on, and never off again */
   const harden = H => !H.perma && !H.sunk && (H.perma = true);
   const wins = H => H.log.filter(l => l.state === 'won').length;
+  /* … with all the ships there were (one that has just sunk is among them already) */
+  const victories = H => H.fleet.reduce((n, f) => n + f.won, H.sunk ? 0 : wins(H));
   const NAMES = [
     'MERIDIAN',
     'HALCYON',
@@ -490,6 +521,7 @@ const HOME = (() => {
   }
   return {
     done,
+    deeds,
     wearAll,
     setLead,
     leads,

@@ -3165,6 +3165,24 @@ test('special liveries: opened by achievements that are counted, worn by the lea
     expect(HOME.open(H, 'special', id, 'fa18e')).toBe(id === 'none');
   }
   for (const k in HOME.DEEDS) expect([k, HOME.done(H, k)]).toEqual([k, false]);
+  /* every achievement opens something, and the last asks for all the others */
+  const opened = ['paint', 'camo', 'tail', 'hull', 'lines', 'pattern', 'special'].flatMap(p =>
+    Object.values(HOME.colors(p)).map(c => c.deed)
+  );
+  for (const k in HOME.DEEDS) expect(opened, k).toContain(k);
+  expect(HOME.DEEDS.all.of).toBe(Object.keys(HOME.DEEDS).length - 1);
+  /* the last upgrade is one, and it is known at once */
+  const R = HOME.create();
+  for (const k in HOME.UP) R.up[k] = HOME.UP[k].most;
+  R.up.guns--;
+  R.funds = 9999;
+  expect(HOME.deeds(R)).toEqual([]);
+  expect(HOME.improve(R, 'guns')).toBe(true);
+  expect(HOME.deeds(R)).toEqual(['Buy every ship upgrade']);
+  for (const k in HOME.DEEDS) if (k !== 'all') R.deeds[k] = true;
+  expect(HOME.deeds(R)).toEqual(['Unlock every other achievement']);
+  R.log.push({ state: 'won', kind: 'landing', hard: 0, lost: 1, hits: 1 });
+  expect(HOME.done(R, 'beach')).toBe(true);
   H.tally.intercept = 24;
   expect(HOME.done(H, 'aces')).toBe(false);
   H.tally.intercept = 25;

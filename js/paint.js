@@ -450,7 +450,7 @@ const PAINT = (() => {
     if (B.over)
       over(
         cv,
-        tinted(base, B.over.tone, GRAY.paint),
+        tinted(base, B.over.tone, B.over.pattern === 'two' ? 0.56 : GRAY.paint),
         CAMO.mask(B.over.pattern, cv.width, cv.height, views(F, cv.width, cv.height))
       );
     const x = cv.getContext('2d', { willReadFrequently: true });

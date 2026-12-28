@@ -1716,6 +1716,9 @@ test('lamps sorted into tiles light a picture moved aside as they light any othe
 
 test('the deck crews move their legs for as long as they walk', async ({ page }) => {
   test.setTimeout(90000);
+  /* (small pictures of the empty sea, and time to draw them: without a graphics card a hundred and forty of the whole deck
+     in one go were still being drawn when the next test wanted its page, and it waited two minutes for it) */
+  await page.setViewportSize({ width: 320, height: 200 });
   await page.goto('/index.html?noloop&gl=webgl2&seed=5&shift=cycle');
   await page.evaluate(() => {
     PREFS.set('quality', 'low');
@@ -1724,16 +1727,19 @@ test('the deck crews move their legs for as long as they walk', async ({ page })
     return __t.view(true);
   });
   await page.waitForFunction(() => DECK3D.ready, null, { timeout: 60000 });
-  const seen = await page.evaluate(() => {
+  const seen = await page.evaluate(async () => {
     const S = __t.G.S,
       out = { moved: 0, slid: 0, stood: 0, kicked: 0 },
       /* (a leg looked at ten times a second may be met twice at one angle, on its way out and back: not three times) */
       still = {};
+    DECK3D.cam(180, 10, 8, 900, 0);
+    DECK3D.scene.traverse(o => o.isDirectionalLight && (o.shadow.autoUpdate = false));
     /* until a team is on its way (the aircraft that stand on deck want nothing at first) */
     const wants = S.ac.find(a => a.state === 'parked' && a.event && !a.down);
     wants.fuel = 2;
     for (let i = 0; i < 140; i++) {
       const was = ['fuel0', 'fuel1'].map(k => DECK3D.walkers(k));
+      if (i % 5 === 0) await new Promise(requestAnimationFrame);
       SIM.tick(S);
       DECK3D.draw(S, { group: [], foul: [], sel: null, hover: null });
       ['fuel0', 'fuel1'].forEach((k, t) =>
@@ -2059,9 +2065,22 @@ test('the page of special liveries: what is open can be worn, what is not says h
     MENU.open('main');
     MENU.open('looks');
   });
+  /* (the ship's page, with all its achievements, is seen as a whole) */
+  const over = () =>
+    page.evaluate(() => {
+      const s = document.querySelector('#menu .side');
+      return s.scrollHeight - s.clientHeight;
+    });
+  await expect(page.locator('.deeds li')).toHaveCount(21);
+  expect(await over()).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('.deeds li')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)
+    )
+  ).toEqual([]);
   await page.click('[data-part="fa18e"]');
   await page.click('[data-fancy="true"]');
-  await expect(page.locator('.liveries button')).toHaveCount(10);
+  await expect(page.locator('.liveries button')).toHaveCount(19);
   await page.click('[data-peek="ribbon"]');
   await expect(page.locator('.aim.what')).toContainText('Unlocks when you: complete 25 intercepts (7 of 25)');
   await page.click('[data-color="blue"]');
@@ -2083,7 +2102,10 @@ test('the page of special liveries: what is open can be worn, what is not says h
   expect(await page.evaluate(() => SAVE.ship().look.sq.fa18e.all)).toBe(true);
   /* a helicopter has fewer */
   await page.click('[data-part="mh60s"]');
-  await expect(page.locator('.liveries button')).toHaveCount(8);
+  await expect(page.locator('.liveries button')).toHaveCount(17);
+  /* each has a picture of its own */
+  const urls = await page.locator('.liveries img').evaluateAll(l => l.map(e => e.src));
+  expect(new Set(urls).size).toBe(16);
   await page.click('[data-fancy="false"]');
   await expect(page.locator('[data-write="name"]')).toHaveValue('TERNS');
 });

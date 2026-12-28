@@ -288,9 +288,14 @@ const VOYAGE = (() => {
           .join('') +
         '</div>' +
         (ship
-          ? text('Name', 'name', H.name, 10) +
-            text('Number', 'number', H.number, 2) +
-            text('Tail code', 'code', HOME.code(H), 2) +
+          ? text(
+              'Name',
+              'name',
+              H.name,
+              10,
+              `<label class="also" for="w-number">Number</label><input id="w-number" data-write="number" value="${H.number}" maxlength="2" autocomplete="off" spellcheck="false">` +
+                `<label class="also" for="w-code">Code</label><input id="w-code" data-write="code" value="${HOME.code(H)}" maxlength="2" autocomplete="off" spellcheck="false">`
+            ) +
             row('Hull', 'hull') +
             row('Island', 'island') +
             camo('pattern', 'hull', 'shade') +
@@ -312,7 +317,7 @@ const VOYAGE = (() => {
             Object.entries(HOME.DEEDS)
               .map(
                 ([k, d]) =>
-                  `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}${!H.deeds[k] && d.of ? ` <small>${Math.min(d.far(H), d.of)} of ${d.of}</small>` : ''}</li>`
+                  `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}${!H.deeds[k] && d.of ? ` <small>${Math.min(d.far(H), d.of)}/${d.of}</small>` : ''}</li>`
               )
               .join('') +
             '</ul>'

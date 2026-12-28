@@ -735,8 +735,10 @@ const GAME = (() => {
     news: [],
     port(what, id) {
       const H = TOUR.home();
-      if (HOME[what](H, id)) SAVE.ship(H);
-      TOUR.news = [];
+      const done = HOME[what](H, id) ? HOME.deeds(H) : null;
+      if (done) SAVE.ship(H);
+      /* (the last upgrade is an achievement) */
+      TOUR.news = (done || []).map(d => ({ tone: 'ok', text: `${d}: new colors unlocked` }));
     },
     offers: hard => OPERATION.offer(TOUR.seed, hard),
     reroll: () => (TOUR.seed = 1 + Math.floor(Math.random() * 99999)),
