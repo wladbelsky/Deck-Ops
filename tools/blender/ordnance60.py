@@ -3,16 +3,16 @@
 Every store is a part of its own that lies along x through its own origin, nose to +x, and says where it is
 held (`hang`, as in ordnance.py): `sparrow` (the long missile, carried half sunk in a well under the body),
 `winder` (the short one, on a rail), `mk82` (a plain bomb of 500 lb), `bombs3` (three of them on a rack that
-hangs from one pylon), `tank370` (a wing's drop tank), `tank600` (the great one on the center line) and `jampod` (the pod that jams
-radars, with a windmill on its nose). They lie
-in cradles on one `stand`. An aircraft whose stores these are says so: its scene's `armory` is this file's
+hangs from one pylon), `tank370` (a wing's drop tank), `tank600` (the great one on the center line), `jampod`
+(the pod that jams radars, with a windmill on its nose) and `buddy60` (the pod a tanker fuels others from).
+They lie in cradles on one `stand`. An aircraft whose stores these are says so: its scene's `armory` is this file's
 name."""
 
 COLL = "ordnance60"
 L = 0.0
 STAGES = ["stand", "finish"]
 POSES = {"rest": {}}
-SHOW = ("sparrow", "winder", "mk82", "bombs3", "tank370", "tank600", "jampod")
+SHOW = ("sparrow", "winder", "mk82", "bombs3", "tank370", "tank600", "jampod", "buddy60")
 R82 = 0.1365
 
 
@@ -70,6 +70,21 @@ def jampod(m):
     prop(m, (2.02, 0, 0), 0.17)
 
 
+def buddy60(m):
+    """The pod a tanker fuels others from, 4.3 m: a white tank with a windmill on its nose and the hose's
+    drogue in its tail. A small attack aircraft carried it on its center line."""
+    m.use(mat("store60", 0xDADBD5, 0.45))
+    m.spin((2.15, 0, 0), (-1, 0, 0), [(0, 0.05), (0.1, 0.13), (0.4, 0.22), (0.9, 0.28), (3.1, 0.28), (3.8, 0.23), (4.25, 0.15), (4.3, 0.12), (4.12, 0.11)], 20, capB=False)
+    m.use(mat("dark", 0x0C0D0E, 0.8))
+    m.spin((-1.9, 0, 0), (-1, 0, 0), [(0, 0.115), (0.01, 0.115)], 14)
+    # the drogue's basket, stowed in the tail
+    m.use(mat("gear"))
+    m.spin((-2.0, 0, 0), (-1, 0, 0), [(0, 0.03), (0.02, 0.05), (0.12, 0.1), (0.13, 0.1), (0.03, 0.045)], 12, capB=False)
+    m.use(mat("band", 0xD9B23A, 0.6))
+    m.spin((-0.8, 0, 0), (-1, 0, 0), [(0, 0.2815), (0.1, 0.2815)], 20, capA=False, capB=False)
+    prop(m, (2.16, 0, 0), 0.13)
+
+
 def sparrow(m):
     """The long missile, 3.66 m: wings at its middle, fins at its tail."""
     missile(m, 3.66, 0.1015, (0.3, -0.42, 0.3), (-1.38, -1.8, 0.2))
@@ -96,6 +111,7 @@ def build_stand():
         ("tank370", tank370, -0.85, 0.33, 0.47, 0.0, 0.9, (0.2, 0.33)),
         ("tank600", tank600, -2.15, 0.4, 0.54, 0.0, 1.1, (0.0, 0.4)),
         ("jampod", jampod, -3.3, 0.25, 0.4, 0.0, 0.8, (0.1, 0.25)),
+        ("buddy60", buddy60, -4.3, 0.28, 0.43, 0.0, 0.8, (0.2, 0.28)),
     )
     m = Mesh()
     for name, fn, z, r, y, drop, dx, hang in rows:

@@ -250,7 +250,8 @@ const GLB = (() => {
 
   /* ---- what hangs under an aircraft ----
      An aircraft's file has hard points: nodes with no shape (`scene.hard` names them; a point's `roll`, degrees,
-     turns what hangs there about its length — a rail that holds from the side). The stores are parts of another
+     turns what hangs there about its length — a rail that holds from the side; its `pitch`, degrees, lifts the
+     store's nose — an aircraft that stands nose high on its wheels, as the A-4E does). The stores are parts of another
      file, the armory (assets/models/ordnance.glb), and each says where it is held (`hang`: along and up from its
      origin). A copy that shares the store's geometry is hung; no store takes off what hangs there */
   function hang(g, point, armory, store) {
@@ -263,7 +264,10 @@ const GLB = (() => {
     const held = new THREE.Group();
     held.name = point + ':' + store;
     held.userData.store = store;
+    /* rolled about its own length first, then leaned with the aircraft */
+    held.rotation.order = 'ZYX';
     held.rotation.x = ((g.extras[point].roll || 0) * Math.PI) / 180;
+    held.rotation.z = ((g.extras[point].pitch || 0) * Math.PI) / 180;
     for (const m of from.children) {
       if (!m.isMesh) continue;
       const copy = new THREE.Mesh(m.geometry, m.material);
