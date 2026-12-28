@@ -135,7 +135,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=58` (`models.html` has its own: `v=36`).
+change the user will look at. Current: `v=59` (`models.html` has its own: `v=36`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1322,6 +1322,14 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   in four minutes. Below the deck it stays dry (by height: the materials are the same). Lamps have wider halos.
   The rain falls by the page's clock: not faster at 8×; it hangs in the air while the game is paused. The sea's state
   (`S.wx.sea`) makes the sea higher (`SEA.amp`). `?rain` makes it rain all day, to look at.
+- **Snow** (7.10.1, pushed 2026-12-29; the user took all of the plan): `wx.snow` makes a day's squalls snow. **Rules** (`frost`,
+  `hookedUp` in `js/sim.js`): work at 70 %, bolters as in rain; an aircraft 3:00 in falling snow on deck is **iced**
+  (`SIM.iced`, `K.ICE`): its catapult takes 20 s more to spray the ice off; the hangar melts it, and it goes slowly by itself
+  after the snow. Helicopters have none. Its sign is the flake beside the others (`SIGNS.ice`). **Drawn** (`js/rain.js`):
+  flakes of their own (`FLAKES`), a white veil at 600 m, a pale sky (`daySnow`, `nightSnow`); it lies in drifts on the deck
+  (`lie`, `LIE`), more toward the edges, less where they land, none on the catapults' tracks, and on each aircraft as much as
+  it has caught (`p.frost`, asked for by every mesh: `onObjectUpdate`). Two of the crew spray it (`deice` in `js/deck3d.js`).
+  `?snow` to look at. A single shift has it now and then, a deployment only in the north (7.10.2).
   - Not done: no splashes thrown up and no spray behind what moves, no water running off, no wipers; nothing but
     the sky and the lamps is mirrored (no aircraft in the puddles); the ship does not pitch.
 - **Measured** (2026-12-28, UHD 770, WebGPU, the Browser pane at 1920 × 1080 — the 3D view 1920 × 797; seed 1

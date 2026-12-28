@@ -38,6 +38,7 @@ const SIGNS = (() => {
     if (a.state === 'trapped' && a.dead) return sign('tire', 'bad', left(a.until - S.t));
     if (cat && a.dead) return sign('engine', 'bad');
     if (a.hung > 0) return sign('arm', 'bad', '', a.hung < 1 ? { part: 1 - a.hung } : null);
+    if (cat && a.spray) return sign('snow', '', left(a.spray.to - S.t));
     if (cat && a.state === 'hookup')
       return sign('cat', '', '', {
         part: clamp(1 - ((a.until - S.t) * SIM.weather(S).work * SIM.speed(S, 'cat')) / K.HOOKUP, 0, 1),
@@ -71,7 +72,10 @@ const SIGNS = (() => {
     const ev = a.event && S.events[a.event - 1];
     return ev && !ev.alert && !ev.hold && SIM.role(a) === 'launch' && a.event > S.plan.n ? a.event : 0;
   }
+  /* does it carry ice that will have to be sprayed off: a small flake beside whatever else it shows */
+  const ice = (S, a) => !a.helo && !a.spray && SIM.onDeck(a) && SIM.iced(a);
   return {
+    ice,
     later,
     of,
     serves,

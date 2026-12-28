@@ -121,6 +121,7 @@ const REEL = (() => {
       { night: false, squalls: [] },
       { night: true, squalls: [{ from: -200, to: 1e5 }] },
       { night: false, squalls: [{ from: -200, to: 1e5 }] },
+      { night: false, squalls: [{ from: -400, to: 1e5 }], snow: true },
     ];
   let S = null,
     owed = 0,
@@ -486,6 +487,7 @@ const MENU = (() => {
         'renew'
       ),
       rain: icon(cloud + '<path d="M-3.4 5l-1.2 3M.4 5l-1.2 3M4.2 5L3 8"/>'),
+      snow: icon(cloud + '<path d="M-3.6 5v3M-5 6.5h2.8M.2 5.6v3M-1.2 7.1h2.8M4 5v3M2.6 6.5h2.8"/>'),
       dealt: icon(
         '<rect x="-5.6" y="-5.6" width="11.2" height="11.2" rx="2.4"/><circle cx="-2.4" cy="-2.4" r=".7"/><circle cx="2.4" cy="2.4" r=".7"/><circle r=".7"/>'
       ),
@@ -619,8 +621,8 @@ const MENU = (() => {
           : (wx && wx.night ? 'night' : 'day') +
             (wx && wx.squalls.length
               ? wx.squalls[0].from <= 0
-                ? ', rain'
-                : `, rain from ${clockText(wx.squalls[0].from)}`
+                ? `, ${wx.snow ? 'snow' : 'rain'}`
+                : `, ${wx.snow ? 'snow' : 'rain'} from ${clockText(wx.squalls[0].from)}`
               : '');
       return (
         `<h2>New shift</h2>` +
@@ -651,6 +653,7 @@ const MENU = (() => {
                 ['dealt', ICON.dealt + 'Random'],
                 ['clear', ICON.clear + 'Clear'],
                 ['rain', ICON.rain + 'Rain'],
+                ['snow', ICON.snow + 'Snow'],
               ],
               sky
             ) +

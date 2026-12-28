@@ -20,6 +20,8 @@ const SIM = (() => {
   const K = {
     /* s on the catapult before it can go; s down the track; s before the catapult takes the next */
     HOOKUP: 20,
+    /* s under falling snow until an aircraft on deck is iced, and s more its catapult then takes to spray the ice off */
+    ICE: { after: 180, spray: 20 },
     STROKE: 2.5,
     RESET: 10,
     /* s before the ramp at which a landing is waved off if the deck is foul; s in the wires; s to fold and unhook */
@@ -118,7 +120,7 @@ const SIM = (() => {
     ALERT: 90,
     /* the weather: what rain, night and each step of the sea's state add to the share of landings that miss the
        wires, and what rain and night take off the speed of all work on deck */
-    WX: { rain: [0.06, 0.25], night: [0.04, 0.2], sea: 0.04 },
+    WX: { rain: [0.06, 0.25], snow: [0.06, 0.3], night: [0.04, 0.2], sea: 0.04 },
     /* the teams: purple shirts (fuel), red (weapons), green (repairs on deck), and the hangar's own */
     CREW: { fuel: 2, arm: 2, fix: 1, hangar: 1 },
   };
@@ -213,7 +215,12 @@ const SIM = (() => {
          state: 'due' | 'down' | 'gone', told, late } or null; `alarm` counts what the page stops the clock for */
       troubles: (sc.troubles || []).map(d => ({ ...d, done: false })),
       wx: sc.wx
-        ? { night: !!sc.wx.night, sea: sc.wx.sea | 0, squalls: (sc.wx.squalls || []).map(q => ({ ...q })) }
+        ? {
+            night: !!sc.wx.night,
+            snow: !!sc.wx.snow,
+            sea: sc.wx.sea | 0,
+            squalls: (sc.wx.squalls || []).map(q => ({ ...q })),
+          }
         : null,
       catDown: {},
       fire: null,
@@ -519,6 +526,39 @@ const SIM = (() => {
     return mv;
   }
   /* it is let go where it is */
+  /* Snow lies on whoever stands in it (js/rain.js shows it); after a while it is ice, which has to be sprayed off on the
+     catapult before the launch. The hangar melts it, and it goes by itself, slowly, once it has stopped snowing.
+     `a.ice`: s of snow on it; `a.spray`: { from, to } while it is sprayed */
+  const iced = a => (a.ice || 0) >= K.ICE.after;
+  function hookedUp(S, a) {
+    const pace = weather(S).work * speed(S, 'cat'),
+      more = iced(a) ? K.ICE.spray / pace : 0;
+    a.spray = more ? { from: S.t, to: S.t + more } : null;
+    return S.t + more + K.HOOKUP / pace;
+  }
+  function frost(S) {
+    if (!S.wx || !S.wx.snow) return;
+    const falls = weather(S).snow;
+    for (const a of S.ac) {
+      if (a.helo || heli(a)) continue;
+      if (a.spray && (kindAt(a) !== 'cat' || S.t >= a.spray.to)) {
+        if (S.t >= a.spray.to) a.ice = 0;
+        a.spray = null;
+      }
+      if (!onDeck(a)) a.ice = 0;
+      else if (a.spray) continue;
+      else if (falls) a.ice = Math.min(K.ICE.after * 1.5, (a.ice || 0) + K.RETRY);
+      else a.ice = Math.max(0, (a.ice || 0) - K.RETRY / 3);
+      if (iced(a) && !S.froze) {
+        S.froze = true;
+        say(
+          S,
+          `Aircraft on deck are icing up: ${K.ICE.spray} s more on the catapult. The hangar melts the ice`,
+          'warn'
+        );
+      }
+    }
+  }
   function unhook(S, a) {
     if (a.tug && a.tow >= 0) {
       /* (off an elevator at once: it is wanted) */
@@ -639,7 +679,7 @@ const SIM = (() => {
       /* it had not left its catapult yet: it is hooked up again */
       if (kindAt(a) === 'cat') {
         a.state = 'hookup';
-        a.until = S.t + K.HOOKUP / (weather(S).work * speed(S, 'cat'));
+        a.until = hookedUp(S, a);
         a.spread = 1;
       }
     } else if (seg.k === 'turn') {
@@ -1454,7 +1494,7 @@ const SIM = (() => {
         if (a.pilot && a.rec >= 0 && !a.event && !a.spare) a.pilot = false;
         if (DECK.nodes[to].kind === 'cat') {
           a.state = 'hookup';
-          a.until = S.t + K.HOOKUP / (weather(S).work * speed(S, 'cat'));
+          a.until = hookedUp(S, a);
           unfold(S, a);
         } else {
           a.state = 'parked';
@@ -1921,16 +1961,21 @@ const SIM = (() => {
      how fast the deck's people work (1: as on a fine day) */
   function weather(S) {
     const w = S.wx,
-      rain = !!w && w.squalls.some(q => S.t >= q.from && S.t < q.to),
+      /* (what falls: rain, or snow in the cold) */
+      falls = !!w && w.squalls.some(q => S.t >= q.from && S.t < q.to),
+      snow = falls && !!w.snow,
+      rain = falls && !snow,
+      wet = falls ? K.WX[snow ? 'snow' : 'rain'] : [0, 0],
       night = !!w && w.night,
       sea = w ? w.sea : 0;
     return {
+      falls,
+      snow,
       rain,
       night,
       sea,
-      bolter:
-        (K.BOLTER + (rain ? K.WX.rain[0] : 0) + (night ? K.WX.night[0] : 0) + sea * K.WX.sea) / speed(S, 'land') ** 1.5,
-      work: 1 - (rain ? K.WX.rain[1] : 0) - (night ? K.WX.night[1] : 0),
+      bolter: (K.BOLTER + wet[0] + (night ? K.WX.night[0] : 0) + sea * K.WX.sea) / speed(S, 'land') ** 1.5,
+      work: 1 - wet[1] - (night ? K.WX.night[1] : 0),
     };
   }
   /* a time at the ramp, not before `t`, that is a landing's gap away from everybody else's */
@@ -2135,6 +2180,7 @@ const SIM = (() => {
     crews(S);
     if (Math.round(S.t * 10) % Math.round(K.RETRY * 10) === 0) {
       troubles(S);
+      frost(S);
       MISSION.step(S);
       airPlan(S);
       manUp(S);
@@ -2265,6 +2311,7 @@ const SIM = (() => {
   }
 
   return {
+    iced,
     quiet,
     DT,
     K,

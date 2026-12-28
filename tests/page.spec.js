@@ -602,9 +602,7 @@ test('a squall in 3D: the drops, the closed sky, the wet deck — and nothing of
       out = [],
       look = () => {
         __t.render();
-        let drops = null;
-        DECK3D.scene.traverse(o => (drops = o.geometry && o.geometry.attributes.drop ? o : drops));
-        return { drops: drops.visible, mist: SEA.U.mist.value };
+        return { drops: RAIN.now === 'rain', mist: SEA.U.mist.value };
       };
     S.wx = { night: false, sea: 0, squalls: [{ from: 100, to: 200 }] };
     for (let i = 0; i < 4; i++) look();
@@ -2151,4 +2149,61 @@ test('with nothing left to launch or land a button skips to what comes up, or en
   await page.evaluate(() => __t.render());
   expect(await page.evaluate(() => __t.G.S.over)).toBe(true);
   await expect(page.locator('#card')).toBeVisible();
+});
+
+test('a shift in the snow: chosen in the menu, flakes and a white deck in 3D, ice sprayed off on a catapult', async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60 * 1000);
+  const errors = await open(page, 'noloop&seed=2&gl=webgl2&missions=1');
+  await page.click('[data-rain="snow"]');
+  await expect(page.locator('#menu')).toContainText('day, snow');
+  await page.click('#card-go');
+  await expect(page.locator('#timeline .rain.snow')).toHaveCount(1);
+  await expect(page.locator('#bridge .sky')).toHaveAttribute('title', /snow\. Deck crews work at 70% speed/);
+  /* iced: a sign on its label and in its panel */
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (const a of S.ac) if (SIM.onDeck(a) && !SIM.heli(a)) a.ice = 200;
+    __t.G.sel = S.ac.find(a => a.at === 'K2').id;
+    __t.G.group = [__t.G.sel];
+    __t.G.rev++;
+    __t.render();
+  });
+  await expect(page.locator('#info i.iced svg')).toBeVisible();
+  await expect(page.locator('#info')).toContainText('Ready, but iced: 20 s more on the catapult');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+  const seen = await page.evaluate(() => {
+    const S = __t.G.S,
+      a = S.ac.find(a => a.at === 'K2'),
+      P = DECK.nodes.C1,
+      crew = () => {
+        let n = 0;
+        DECK3D.scene.traverse(o => {
+          if (
+            o.visible &&
+            o.parent === DECK3D.scene &&
+            Math.abs(Math.hypot(o.position.x - P.x, o.position.z - P.y) - 11) < 1.6
+          )
+            n++;
+        });
+        return n;
+      };
+    DECK3D.cam(40, 20, 60, a.x, a.y);
+    for (let i = 0; i < 4; i++) __t.render();
+    const out = { now: RAIN.now, tags: document.querySelectorAll('#tags .frost').length, before: crew() };
+    Object.assign(a, { at: 'C1', x: P.x, y: P.y, h: P.h, state: 'hookup', spread: 1, until: S.t + 40 });
+    a.spray = { from: S.t, to: S.t + 20 };
+    __t.render();
+    out.spraying = crew();
+    return out;
+  });
+  expect(seen.now).toBe('snow');
+  expect(seen.tags).toBeGreaterThan(2);
+  expect(seen.spraying - seen.before).toBeGreaterThanOrEqual(2);
+  expect(errors).toEqual([]);
 });

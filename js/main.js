@@ -21,7 +21,7 @@ const GAME = (() => {
     hard: query.has('hard') ? clamp(Number(query.get('hard')) | 0, 0, 3) : 1,
     /* the time of the day and the weather: as the day deals them, or as the player wants them */
     sky: query.has('night') ? 'night' : 'dealt',
-    rain: query.has('rain') ? 'rain' : 'dealt',
+    rain: query.has('snow') ? 'snow' : query.has('rain') ? 'rain' : 'dealt',
     speed: 1,
     paused: true,
     /* the id of the chosen aircraft (of several: the last one); all that are chosen, in the order they were; what
@@ -85,7 +85,8 @@ const GAME = (() => {
     sc.wx = { night: false, sea: 0, squalls: [], ...sc.wx };
     if (G.sky !== 'dealt') sc.wx.night = G.sky === 'night';
     if (G.rain === 'clear') sc.wx.squalls = [];
-    if (G.rain === 'rain') sc.wx.squalls = [{ from: -100, to: sc.limit || 3600 }];
+    if (G.rain === 'rain' || G.rain === 'snow') sc.wx.squalls = [{ from: -100, to: sc.limit || 3600 }];
+    if (G.rain !== 'dealt') sc.wx.snow = G.rain === 'snow';
     return sc;
   }
   function shift(seed) {

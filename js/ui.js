@@ -531,7 +531,7 @@ const UI = (() => {
     if (S.wx)
       for (const q of S.wx.squalls)
         if (q.from < end)
-          html += `<div class="rain" style="left:${at(q.from)};width:${at(Math.min(q.to, end) - q.from)}" title="Rain"></div>`;
+          html += `<div class="rain${S.wx.snow ? ' snow' : ''}" style="left:${at(q.from)};width:${at(Math.min(q.to, end) - q.from)}" title="${S.wx.snow ? 'Snow' : 'Rain'}"></div>`;
     html += `<div class="now" style="left:${at(S.t)}"></div>`;
     set($('timeline'), html);
   }
@@ -543,14 +543,15 @@ const UI = (() => {
     const w = SIM.weather(S),
       next = S.wx.squalls.filter(q => q.from > S.t).sort((a, b) => a.from - b.from)[0],
       parts = [w.night ? 'Night' : 'Day', SEA[w.sea]];
-    if (w.rain) parts.push('rain');
-    else if (next) parts.push(`rain from ${clockText(next.from)}`);
+    const kind = S.wx.snow ? 'snow' : 'rain';
+    if (w.falls) parts.push(kind);
+    else if (next) parts.push(`${kind} from ${clockText(next.from)}`);
     const tip = `${parts.join(', ')}. Deck crews work at ${Math.round(w.work * 100)}% speed, bolter chance ${Math.round(w.bolter * 100)}%`;
     return (
       `<div class="sky" title="${tip}">` +
       (w.night ? ICON('night') : '') +
       (w.sea ? ICON('sea') : '') +
-      (w.rain ? ICON('rain', 'on') : next ? `${ICON('rain')}<em>${clockText(next.from)}</em>` : '') +
+      (w.falls ? ICON(kind, 'on') : next ? `${ICON(kind)}<em>${clockText(next.from)}</em>` : '') +
       '</div>'
     );
   }
@@ -774,6 +775,7 @@ const UI = (() => {
       return need ? ['Bring it up: crews work at filled spots', 'warn'] : ['Click an elevator to bring it up', ''];
     }
     if (a.down && !minor) return ['Send it to the hangar for repair', 'bad'];
+    if (a.spray) return [`De-icing, ${left(a.spray.to - S.t)} left`, 'warn'];
     if (a.state === 'ready' && a.why) return [cap(a.why), 'warn'];
     if (still && (need || a.down) && !SIM.served(a)) return ['Move it: crews work at filled spots', 'warn'];
     if (a.down) return ['Waiting for the repair crew', 'warn'];
@@ -787,7 +789,10 @@ const UI = (() => {
       return /rotor/.test(a.why)
         ? [`${cap(a.why)}: move one of them`, 'warn']
         : ['Takes off from where it stands', 'ok'];
-    if (flies && a.state === 'parked') return ['Ready: send it to a catapult', 'ok'];
+    if (flies && a.state === 'parked')
+      return SIGNS.ice(S, a)
+        ? [`Ready, but iced: ${SIM.K.ICE.spray} s more on the catapult`, 'warn']
+        : ['Ready: send it to a catapult', 'ok'];
     return ['', ''];
   }
   const act = (what, key, icon, text, on) =>
@@ -824,7 +829,8 @@ const UI = (() => {
     if (sel === null) return set(el, `<div class="none">${ICON('jet')}<span>Select an aircraft</span></div>`);
     const a = S.ac[sel],
       st = brief(S, a),
-      [say, tone] = advice(S, a),
+      [word, tone] = advice(S, a),
+      say = word || (SIGNS.ice(S, a) ? `Iced: ${SIM.K.ICE.spray} s more on the catapult` : ''),
       role = SIM.role(a),
       what =
         role === 'launch'
@@ -848,7 +854,7 @@ const UI = (() => {
         `<li>${ICON(icon, 'c-' + cls)}<u class="g ${cls}"><s style="width:${Math.round(100 * clamp(f, 0, 1))}%"></s></u><time>${text}</time></li>`;
     set(
       el,
-      `<div class="who ${role}"><b>${a.modex}</b><span>${TYPES[a.type].name}</span>${a.stars ? `<i title="Stars for the sorties it has flown">${'★'.repeat(a.stars)}</i>` : ''}<em>${what}${isTanker(S, a) && !S.missions ? ', tanker' : ''}</em></div>` +
+      `<div class="who ${role}"><b>${a.modex}</b><span>${TYPES[a.type].name}</span>${a.stars ? `<i title="Stars for the sorties it has flown">${'★'.repeat(a.stars)}</i>` : ''}${SIGNS.ice(S, a) ? `<i class="iced" title="Iced: the catapult crew sprays it off first, ${SIM.K.ICE.spray} s more. The hangar melts it">${ICON('snow')}</i>` : ''}<em>${what}${isTanker(S, a) && !S.missions ? ', tanker' : ''}</em></div>` +
         `<div class="at ${st.tone}">${st.icon ? ICON(st.icon) : ''}<span>${st.long}</span>` +
         (a.down && ['Needs repair', 'Hangar repair', 'In hangar'].includes(st.text) ? `<em>${a.down.what}</em>` : '') +
         a.queue.map(q => `${ICON('go', 'then')}<span>${name(q)}</span>`).join('') +

@@ -473,7 +473,7 @@ const PAINT = (() => {
     for (const m of g.materials.paint || []) {
       if (!m.userData.coat) continue;
       const c = GLB.recoat(m, f.tex, side);
-      RAIN.soak([c]);
+      RAIN.soak([c], null, false, 'craft');
       f.mats.set(m, c);
     }
     return true;

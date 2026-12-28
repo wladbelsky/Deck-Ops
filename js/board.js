@@ -682,6 +682,29 @@ const BOARD = (() => {
         else plate(cx, py, small * 0.78, T.icon || 'pilot', c);
         if (T.part !== null) bar(cx, py + small * 1.15, w, T.part, c);
       }
+      if (SIGNS.ice(S, a)) plate(cx + w * 0.5 + small * 0.5, cy - small * 0.6, small * 0.62, 'snow', '#bfe3f7');
+      /* ice is sprayed off: one at either side, the spray over the wings */
+      if (a.spray) {
+        const u = clamp((S.t - a.spray.from) / (a.spray.to - a.spray.from), 0, 1),
+          along = lerp(-7, 6, u);
+        for (const d of [1, -1]) {
+          const X = v => a.x + along * ch - d * v * sh,
+            Y = v => a.y + along * sh + d * v * ch;
+          g.beginPath();
+          g.moveTo(sx(X(9)), sy(Y(9)));
+          g.lineTo(sx(X(2)), sy(Y(2)));
+          g.setLineDash([3, 4]);
+          g.lineDashOffset = ((V.clock || 0) * 30) % 7;
+          g.lineWidth = Math.max(2, k * 0.9);
+          g.strokeStyle = 'rgba(200, 232, 248, 0.8)';
+          g.stroke();
+          g.setLineDash([]);
+          g.beginPath();
+          g.arc(sx(X(9.6)), sy(Y(9.6)), Math.max(2.2, k * 0.6), 0, TAU);
+          g.fillStyle = '#e6e6e0';
+          g.fill();
+        }
+      }
       /* the teams that work on it, in the colors of their shirts */
       const ts = teams[a.id];
       if (ts)

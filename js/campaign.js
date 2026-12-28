@@ -171,6 +171,8 @@ const CAMPAIGN = (() => {
       /* (the first one is a little easier) */
       hard = C.at ? C.hard : Math.max(0, C.hard - 1),
       sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard), C.op, s.special);
+    /* (it snows in the north only) */
+    if (sc.wx) sc.wx.snow = false;
     man(C, sc);
     if (C.at) stand(C, sc);
     if (C.ferry.length) arrive(C, sc);

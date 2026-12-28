@@ -1528,7 +1528,15 @@ test('rain, night and the sea: more landings miss the wires, and the deck works 
         { at: 'H1', plan: [1] },
       ]
     );
-  expect(SIM.weather(T)).toEqual({ rain: false, night: false, sea: 0, bolter: SIM.K.BOLTER, work: 1 });
+  expect(SIM.weather(T)).toEqual({
+    falls: false,
+    snow: false,
+    rain: false,
+    night: false,
+    sea: 0,
+    bolter: SIM.K.BOLTER,
+    work: 1,
+  });
   const w = SIM.weather(S);
   expect([w.rain, w.night, w.sea]).toEqual([true, true, 2]);
   expect(w.bolter).toBeCloseTo(0.08 + 0.06 + 0.04 + 0.08, 5);
@@ -1687,15 +1695,15 @@ test('a squall: the sky closes before its rain, the deck is soaked by it and dri
   const { RAIN } = load(),
     wx = { squalls: [{ from: 300, to: 480 }] },
     at = t => RAIN.at(wx, t);
-  expect(RAIN.at(null, 100)).toEqual({ fall: 0, wet: 0, gloom: 0 });
-  expect(at(200)).toEqual({ fall: 0, wet: 0, gloom: 0 });
+  expect(RAIN.at(null, 100)).toEqual({ fall: 0, wet: 0, gloom: 0, lie: 0, snow: false });
+  expect(at(200)).toEqual({ fall: 0, wet: 0, gloom: 0, lie: 0, snow: false });
   expect(at(290).gloom).toBeGreaterThan(0.5);
   expect(at(290).fall).toBe(0);
-  expect(at(400)).toEqual({ fall: 1, wet: 1, gloom: 1 });
+  expect(at(400)).toEqual({ fall: 1, wet: 1, gloom: 1, lie: 0, snow: false });
   /* the rain is over, the deck is still wet */
   expect(at(500).fall).toBe(0);
   expect(at(500).wet).toBeGreaterThan(0.9);
-  expect(at(480 + 10 + RAIN.T.dry)).toEqual({ fall: 0, wet: 0, gloom: 0 });
+  expect(at(480 + 10 + RAIN.T.dry)).toEqual({ fall: 0, wet: 0, gloom: 0, lie: 0, snow: false });
   /* a short shower does not soak it, and nothing ever jumps */
   expect(RAIN.at({ squalls: [{ from: 0, to: 15 }] }, 15).wet).toBeLessThan(0.5);
   let was = at(0);
@@ -3305,4 +3313,86 @@ test('nothing left to launch or land: the shift may be skipped to what comes nex
   S = calls([{ at: 'S98' }, { eta: 400, fuel: 5, group: 'recover' }], more);
   run(S, 160);
   expect(SIM.quiet(S)).toBe('');
+});
+test('snow: slower work, ice on whoever stands in it, sprayed off on the catapult, melted in the hangar', () => {
+  const make = (snow, more) => {
+    const S = calls([{ at: 'H1', event: 1 }, { at: 'S98' }, { below: true }, { at: 'S200', type: 'mh60s' }], {
+      events: [{ open: 5000, close: 5300, end: 5450, back: null }],
+      wx: { night: false, sea: 0, snow, squalls: [{ from: 10, to: 1000 }] },
+      ...more,
+    });
+    return S;
+  };
+  const S = make(true),
+    T = make(false);
+  run(S, 60);
+  run(T, 60);
+  const w = SIM.weather(S),
+    r = SIM.weather(T);
+  expect([w.falls, w.snow, w.rain]).toEqual([true, true, false]);
+  expect([r.falls, r.snow, r.rain]).toEqual([true, false, true]);
+  expect(w.work).toBeCloseTo(0.7, 5);
+  expect(r.work).toBeCloseTo(0.75, 5);
+  expect(w.bolter).toBe(r.bolter);
+  /* three minutes of it, and no sooner; a helicopter and one in the hangar have none; rain leaves none */
+  run(S, 120);
+  expect(S.ac.map(a => SIM.iced(a))).toEqual([false, false, false, false]);
+  run(S, 25);
+  run(T, 145);
+  expect(S.ac.map(a => SIM.iced(a))).toEqual([true, true, false, false]);
+  expect(T.ac.some(a => SIM.iced(a))).toBe(false);
+  expect(radio(S, 'icing up')).toBe(true);
+  /* on the catapult: the spray first, twenty seconds of it at the pace there is, then the usual */
+  const hook = Q => {
+    SIM.order(Q, 0, 'C1');
+    for (let i = 0; i < 200 && Q.ac[0].state !== 'hookup'; i++) run(Q, 0.5);
+    expect(Q.ac[0].state).toBe('hookup');
+    const t = Q.t;
+    return [Q.ac[0].until - t, Q.ac[0].spray && Q.ac[0].spray.to - t];
+  };
+  const [cold, spray] = hook(S),
+    [wet, none] = hook(T);
+  expect(none).toBe(null);
+  expect(spray).toBeCloseTo(SIM.K.ICE.spray / 0.7, 0);
+  expect(cold - spray).toBeCloseTo(SIM.K.HOOKUP / 0.7, 0);
+  expect(wet).toBeCloseTo(SIM.K.HOOKUP / 0.75, 0);
+  expect(FAST.SIGNS.of(S, S.ac[0]).icon).toBe('snow');
+  run(S, spray + 1);
+  expect([S.ac[0].spray, SIM.iced(S.ac[0]), S.ac[0].state]).toEqual([null, false, 'hookup']);
+  /* the hangar melts it; on deck it goes by itself when the snow has stopped, slowly */
+  expect(FAST.SIGNS.ice(S, S.ac[1])).toBe(true);
+  SIM.order(S, 1, 'HANGAR');
+  for (let i = 0; i < 400 && S.ac[1].state !== 'hangar'; i++) run(S, 0.5);
+  run(S, 1);
+  expect([S.ac[1].state, S.ac[1].ice]).toEqual(['hangar', 0]);
+  const Q = make(true, { wx: { night: false, sea: 0, snow: true, squalls: [{ from: 0, to: 200 }] } });
+  run(Q, 200);
+  expect(SIM.iced(Q.ac[1])).toBe(true);
+  run(Q, 120);
+  expect(SIM.iced(Q.ac[1])).toBe(false);
+});
+test('snow lies on the deck and goes again; it falls now and then in a single shift, and not in every sea', () => {
+  const { RAIN, SCENARIO: C, CAMPAIGN, OPERATION, HOME } = FAST,
+    wx = { snow: true, squalls: [{ from: 100, to: 500 }] },
+    at = t => RAIN.at(wx, t);
+  expect(at(0)).toMatchObject({ fall: 0, wet: 0, lie: 0, snow: true });
+  expect(at(200).fall).toBe(1);
+  expect(at(200).lie).toBeGreaterThan(0.1);
+  expect(at(400)).toMatchObject({ wet: 0, lie: 1 });
+  expect(at(560).lie).toBe(1);
+  expect(at(800).lie).toBeGreaterThan(0.2);
+  expect(at(1200).lie).toBe(0);
+  expect(RAIN.at({ squalls: wx.squalls }, 400)).toMatchObject({ wet: 1, lie: 0, snow: false });
+  expect(RAIN.seen(at(400))).toBeLessThan(RAIN.seen({ snow: false }));
+  let snow = 0,
+    rain = 0;
+  for (let seed = 1; seed < 150; seed++) {
+    const wx = C.day(seed, 2, 3).wx;
+    if (wx.squalls.length) wx.snow ? snow++ : rain++;
+    else expect(wx.snow).toBe(false);
+  }
+  expect(snow).toBeGreaterThan(10);
+  expect(rain).toBeGreaterThan(snow * 2);
+  const K = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 5, 3, HOME.create());
+  for (K.at = 0; K.at < K.shifts.length; K.at++) expect(CAMPAIGN.shift(K).wx.snow).toBe(false);
 });

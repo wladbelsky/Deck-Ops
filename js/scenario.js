@@ -197,6 +197,8 @@ const SCENARIO = {
       night: chance(o) < [0, 0, 0.35, 0.5][hard],
       sea: hard > 2 ? 1 + r(2) : hard > 1 ? r(2) : 0,
       squalls,
+      /* (now and then it is snow; from a stream of its own: the day stays what it was) */
+      snow: squalls.length > 0 && chance({ rs: (sc.seed | 0) * 9973 + 5 }) < 0.2,
     };
     return sc;
   },

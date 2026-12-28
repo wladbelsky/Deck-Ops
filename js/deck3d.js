@@ -101,11 +101,15 @@ const DECK3D = (() => {
     /* … and the same under a squall */
     dayRain: { top: 0x69747d, mid: 0x98a3aa, low: 0x4f5a61, sun: 0xe6ecef, power: 0.6, hemi: 1.7, env: 0.95 },
     nightRain: { top: 0x030508, mid: 0x0a0e14, low: 0x030406, sun: 0x93a8cc, power: 0.3, hemi: 0.42, env: 0.22 },
+    daySnow: { top: 0xa6b0b8, mid: 0xc6cdd2, low: 0x868f96, sun: 0xeef3f8, power: 0.75, hemi: 1.75, env: 0.95 },
+    nightSnow: { top: 0x0a0d12, mid: 0x161b22, low: 0x070a0e, sun: 0xa7b6cc, power: 0.32, hemi: 0.5, env: 0.26 },
   };
   /* the color of the drops, by day and at night */
-  const DROP = { day: 0xd3dce1, night: 0x8f8c84 };
+  const DROP = { day: 0xd3dce1, night: 0x8f8c84, daySnow: 0xf6f9fb, nightSnow: 0xbdbcb8 };
   /* what no rain wets, by the material's name: it is under glass, or gives light itself */
   const DRY = /hangar|lamp|glass|screen|cockpit|seat|visor|strip|well|duct|skin|lips/,
+    /* the aircraft among the files: snow lies on each as it has caught it */
+    CRAFT = /^(fa18|ea18|f35|e2d|mh60)/,
     /* the flight deck's own: water stands on them */
     FLAT = ['deck', 'white', 'yellow', 'red', 'plate', 'track', 'pit', 'slot'];
   /* the last of the approach: s before the wires from which an aircraft is seen, its speed over the deck (m/s:
@@ -350,19 +354,20 @@ const DECK3D = (() => {
   }
   /* what shines is shone on by the sky there is: written anew as it closes, in eight steps (a night's is the
      day's, faint: `env`) */
-  function mirror(gloom) {
-    const k = Math.round(gloom * 8) / 8;
-    if (!air || air.k === k) return;
-    air.k = k;
-    paint(blend(SKY.day, SKY.dayRain, k, {}));
+  function mirror(gloom, snow) {
+    const k = Math.round(gloom * 8) / 8,
+      key = k + (snow ? 's' : '');
+    if (!air || air.k === key) return;
+    air.k = key;
+    paint(blend(SKY.day, snow ? SKY.daySnow : SKY.dayRain, k, {}));
     air.gen.fromScene(air.place, 0, 0.1, 9000, { renderTarget: air.map });
   }
   /* day, or a night shift; gloom: how far a squall has closed the sky, 0 … 1 */
-  const under = { night: null, gloom: 0 };
-  function mood(night, gloom) {
+  const under = { night: null, gloom: 0, snow: false };
+  function mood(night, gloom, snow) {
     const n = night ? 'night' : 'day',
-      sky = blend(SKY[n], SKY[n + 'Rain'], gloom, hues);
-    mirror(gloom);
+      sky = blend(SKY[n], SKY[n + (snow ? 'Snow' : 'Rain')], gloom, hues);
+    mirror(gloom, snow);
     paint(sky);
     sun.color.set(sky.sun);
     sun.intensity = sky.power;
@@ -375,6 +380,7 @@ const DECK3D = (() => {
     if (under.night !== night) LAMPS.night(night);
     under.night = night;
     under.gloom = gloom;
+    under.snow = snow;
   }
 
   /* ---- the weather: the squall's sky, the rain, the wet deck (js/rain.js) ---- */
@@ -384,9 +390,11 @@ const DECK3D = (() => {
       if (DRY.test(name)) continue;
       const mats = T.ship.materials[name];
       if (FLAT.includes(name)) RAIN.soak(mats, SEA.T.soft);
-      else RAIN.soak(mats, null, name === 'hull' || name === 'boot');
+      else RAIN.soak(mats, null, name === 'hull' || name === 'boot', true);
     }
-    for (const k of all) for (const name in T[k].materials) if (!DRY.test(name)) RAIN.soak(T[k].materials[name]);
+    for (const k of all)
+      for (const name in T[k].materials)
+        if (!DRY.test(name)) RAIN.soak(T[k].materials[name], null, false, CRAFT.test(k) ? 'craft' : false);
     RAIN.make(scene);
   }
   function weather(S) {
@@ -394,12 +402,13 @@ const DECK3D = (() => {
       night = !!(S.wx && S.wx.night);
     /* (the sky is painted anew only when it can be seen to have changed) */
     const end = W.gloom === 0 || W.gloom === 1;
-    if (under.night !== night || Math.abs(W.gloom - under.gloom) > (end ? 0 : 0.01)) mood(night, W.gloom);
+    if (under.night !== night || under.snow !== W.snow || Math.abs(W.gloom - under.gloom) > (end ? 0 : 0.01))
+      mood(night, W.gloom, W.snow);
     /* it rains no faster when the game runs fast, and hangs in the air while it is paused */
     drip = still ? now : drip + (gdt > 0 ? frameSec : 0);
-    RAIN.show(W, hues.mid, hue.set(night ? DROP.night : DROP.day), drip);
+    RAIN.show(W, hues.mid, hue.set(DROP[(night ? 'night' : 'day') + (W.snow ? 'Snow' : '')]), drip);
     LAMPS.haze(W.fall);
-    SEA.mist(1 / lerp(1 / SEA.MIST[0], 1 / RAIN.SEEN, Math.sqrt(W.fall)));
+    SEA.mist(1 / lerp(1 / SEA.MIST[0], 1 / RAIN.seen(W), Math.sqrt(W.fall)));
   }
 
   /* ---- a model that stands in the scene ---- */
@@ -782,6 +791,9 @@ const DECK3D = (() => {
     p.seen = false;
     /* (a helicopter has room for two signs) */
     if (a.modex !== undefined) GLB.number(p.g, p.heli ? a.modex % 100 : a.modex);
+    /* (what the snow on it is asked by: js/rain.js) */
+    p.frost = 0;
+    p.g.root.traverse(o => o.isMesh && (o.userData.host = p));
     p.type = a.type;
     p.stars = a.stars;
     p.lead = lead(a);
@@ -857,6 +869,9 @@ const DECK3D = (() => {
         continue;
       }
       /* (one that was out of sight is as it should be at once: nobody saw its wings unfold) */
+      /* the snow it has caught: gone from the tail forward as it is sprayed */
+      p.frost = clamp((a.ice || 0) / SIM.K.ICE.after, 0, 1);
+      if (a.spray) p.frost *= clamp((a.spray.to - now) / (a.spray.to - a.spray.from), 0, 1);
       const seen = p.seen;
       /* (a helicopter's model stands about its mast, which is ahead of where the rules have it) */
       p.off = TYPES[a.type].mast || 0;
@@ -1592,6 +1607,65 @@ const DECK3D = (() => {
     }
   }
 
+  /* ---- ice is sprayed off on a catapult: two of its crew, one at either side, walk from the tail to the nose and spray ---- */
+  const SPRAY = { shirt: 0xe6e6e0, side: 9.4, from: -7, to: 6, rate: 70 },
+    MIST = { life: 1, hex: 0xeef5f9, a: 0.5, rough: 0.5 },
+    sprayers = {};
+  function deice(S, dt) {
+    for (const id in DECK.cats) {
+      const a = S.ac.find(o => o.at === id && o.spray && now < o.spray.to);
+      let two = sprayers[id];
+      if (!a) {
+        if (two) for (const f of two) f.g.root.visible = false;
+        continue;
+      }
+      if (!two)
+        two = sprayers[id] = [1, -1].map(side => {
+          const f = thing(T.crew, { mats: ['shirt'] });
+          GLB.tint(f.g, 'shirt', SPRAY.shirt);
+          f.side = side;
+          f.steps = side > 0 ? 0 : 0.6;
+          return f;
+        });
+      const u = clamp((now - a.spray.from) / (a.spray.to - a.spray.from), 0, 1),
+        L = TYPES[a.type].len / 18,
+        wide = TYPES[a.type].jet ? SPRAY.side : 7,
+        c = Math.cos(a.h),
+        s = Math.sin(a.h);
+      for (const f of two) {
+        const along = lerp(SPRAY.from, SPRAY.to, u) * L,
+          x = a.x + along * c - f.side * wide * s,
+          z = a.y + along * s + f.side * wide * c,
+          to = Math.atan2(a.y + along * s - z, a.x + along * c - x),
+          was = f.g.root.position,
+          way = f.g.root.visible ? Math.min(0.35, Math.hypot(x - was.x, z - was.z) / STEP) : 0;
+        f.steps = (f.steps + way) % 2;
+        put(f, x, 0, z, to);
+        if (overCut({ x, y: 0, z })) f.g.root.visible = false;
+        /* (the legs walk sideways, both arms hold the lance) */
+        const P = { ...gait(f.steps), armL: 62, armR: 70, foreL: 26, foreR: 12 };
+        pose(f, P, RATE.gait, dt);
+        /* the jet: from the lance up over the wing and the back, falling as mist */
+        f.owed = (f.owed || 0) + dt * SPRAY.rate;
+        while (f.owed > 1) {
+          f.owed -= 1;
+          const k = 7 + 4 * rnd(),
+            v = to + (rnd() - 0.5) * 0.5;
+          puff(
+            x + Math.cos(to) * 0.9,
+            1.5,
+            z + Math.sin(to) * 0.9,
+            Math.cos(v) * k,
+            2.2 + 2.4 * rnd(),
+            Math.sin(v) * k,
+            0.22,
+            1.7,
+            MIST
+          );
+        }
+      }
+    }
+  }
   /* ---- the ship's own parts ---- */
   function vessel(S, dt) {
     const poses = ship.g.scene.poses;
@@ -1629,6 +1703,7 @@ const DECK3D = (() => {
       const P = m.g.scene.poses;
       if (m.g.root.visible) pose(m, on && on.state !== 'stroke' ? P.signal : P.point, RATE.limb, dt);
     }
+    deice(S, dt);
     turned += dt;
     ease(ship, 'radar', (turned * 36) % 360);
     ease(ship, 'radar2', (turned * 90) % 360);
@@ -2049,6 +2124,7 @@ const DECK3D = (() => {
       if (C.d > 520 && !(sel || over || hot || tone === 'bad')) continue;
       const after = SIGNS.later(S, a);
       let html = `<b>${a.helo ? '' : a.modex}</b>${after ? `<em>${after}</em>` : ''}`;
+      if (SIGNS.ice(S, a)) html += ICON('snow', 'frost');
       if (full && T.icon) html += ICON(T.icon);
       if (full && !T.pilot) html += ICON('pilot');
       if (full && T.time) html += `<time>${T.time}</time>`;

@@ -4536,3 +4536,25 @@ body {
 #menu.paint h3 {
   margin: 8px 0 5px;
 }
+#timeline .rain.snow {
+  background: #eaf1f6;
+  opacity: 0.95;
+}
+/* ice on an aircraft */
+.tag .ic.frost {
+  width: 13px;
+  height: 13px;
+  color: #bfe3f7 !important;
+}
+#info .who i.iced {
+  color: #bfe3f7;
+}
+#info .who i.iced .ic {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+}
+/* (four kinds of weather have no room for their pictures on a telephone) */
+.phone #menu .pick div:has(button:nth-child(4)) svg {
+  display: none;
+}
