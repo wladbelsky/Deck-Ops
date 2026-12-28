@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), built, wait for the user; then 9.7; the escorts (7.8) are built as models on the second PC, pushed 2026-12-28 with the suite and Prettier not run there (not in the game yet); the port (7.9) is next there. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), built, wait for the user; then 9.7; the escorts' models (7.8) were built on the second PC and pushed 2026-12-28; the port (7.9) is built there as a model the same day and pushed, with the suite and Prettier not run there on it (not behind the port's page yet): it waits for the user. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -119,7 +119,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/airframes.js` | `MODELS.fa18e()` → `{ parts: [{ name, parent, pivot, axis, groups: [{ mat, pos, nrm, col }] }], lo, hi, tris, poses }`. Model space: x forward, y up, z to starboard, the middle of its length at x = 0, the wheels on y = 0. `poses` (`parked`, `spread`, `launch`, `flight`): degrees by the kind of part (`wing` the folding panel, `flap`, `ail`, `slat`, `slat2`, `stab`, `rud`, `canopy`, `bar`, `hook`). **Pure** |
 | `js/glb.js` | `GLB.load(url)` → `{ root, nodes, extras, materials, scene, tris, lo, hi }`: our own small reader of a `.glb` (the bundle has no glTF loader and the second PC has no Node to rebuild it — the user may still prefer three.js's own). It reads what Blender's exporter writes for us and no more: one buffer, meshes, named nodes, metallic-roughness materials with their pictures, `extras`. `GLB.write(g, word, text)` writes a word a model shows anew (`number`, `squadron`, `ship`; `GLB.number(g, n)` is the side number), `GLB.hang(g, point, armory, store)` hangs a store out of the weapons' file on a hard point and `GLB.arm(g, armory, set)` a whole set, `GLB.tint(g, name, hex)` sets the color of a material by its name (a shirt), `GLB.skin(g, url)` puts another livery on the material `paint` (a promise; nothing given — the file's own again), `GLB.copy(g, { own, mats })` is another of the same model for a scene that shows many — it shares the geometry and the materials but for the parts named in `own` (`names`: `GLB.write` moves their uv) and the materials named in `mats` (a shirt, a skin), and has nodes and `extras` of its own; a material worn by a picture may have no livery under it and uv of its own for the wear (`TEXCOORD_1` → `uv1`, `occlusionTexture.texCoord`): the deck's paint |
 | `js/sea.js` | `SEA`: the sea, for the showroom now and the game later — fishy's sea (`../fishy/js/water.js`, `wake.js`) taken as the basis (the user, 2026-12-27). `SEA.ship({ outline, stern, stem, speed })` first (the ship that steams through it: her waterline as [x, half breadth] points), then `SEA.mesh({ sky: { top, mid }, sun, light })` → a flat mesh, level at its own y = 0; `SEA.step(dt)` runs its clock and moves the sea past the ship; `SEA.turn(head, pivot, anew)` turns the scene in the sea's frame — the ship on another heading — about a point of her middle line; `SEA.height(x, z)` the same sea asked from JS (its three longest waves); `SEA.sky`, `SEA.light`, `SEA.dusk(k)` (how much light is on the water: its own colors and its foam, 0.2 at night), `SEA.amp` (the sea's state). One seeded table of a dozen waves for JS and TSL (`WAVES`), each fading as a pixel outgrows it; the water's color modeled by the waves' slope against a lowered sun, the sky mirrored by Fresnel, the sun's path, haze to the horizon; foam where crests pile up (`FOAM`), torn by a lace, older foam trailing — and **from afar** (the user found it a static of dashes there) only the waves a pixel can show say where it breaks, a whitecap is the whole heart of its patch and old foam a veil (`LOOK.heart`, `unseen`, `veil`). **The ship's water is analytic in her frame** (`WAKE`), and astern it is written about her track, which bends when she turns (`trail`: where her stern has been; `track` → `off`, 24 offsets 50 m apart, and `live`, how far astern it runs before it comes back alongside): the wash along her waterline, the bow wave's ridge, the churned band astern that thins into lace and a slick, her foam graded by its thickness over water milky with air (`wk.air`, `COL.milk`, `LOOK.film`, `milk` — it was one flat white), the Kelvin waves from stem and stern. Her shadow lies on it (a lighting model that gives out the shadow alone; the color is made in `outputNode` — a uniform met only inside the lighting model is written once in r187, and the sea stood still). Noise is three seeded 256² tiles (`chance`), no files |
-| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colors, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship=`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
+| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colors, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship= &x= &z= &alone`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
 | `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=41` (`models.html` has its own: `v=18`).
+change the user will look at. Current: `v=41` (`models.html` has its own: `v=21`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -729,6 +729,7 @@ to last, the next build makes everything anew.
 | Cruiser | `escort`, `cruiser`; 0.4 MB — near 2.1 MB | 6 950 / 19 444 | 5 (6 near) + 18 places | 173 × 21 m: a gun at either end (`gun1` forward, `gun2` aft), two fields of cells, two funnels, two masts of three legs, `radar1`…`radar3`; number 58, KELVARY |
 | Frigate | `escort`, `frigate`; 0.3 MB — near 1.7 MB | 4 986 / 14 296 | 4 (5 near) + 11 places | 135 × 17 m: one gun, one field of cells (`cell1`–`4`), one close-in gun on the hangar, one funnel, a closed mast with `radar1` turning on its head; number 74, MERROW |
 | Supply ship | `escort`, `supply`; 0.5 MB — near 2.3 MB | 7 522 / 21 684 | 4 (5 near) + 7 places | 230 × 32 m, the deck 10 m over the water: the house, the funnel and a helicopter's deck aft, three stations she fuels from (posts, a beam, arms with hoses), pipes and a walk along her deck, two cranes; **no `gun` and no `cell`**, `ciws1`–`2`, `stack1`; number 12, ORLEN |
+| Port | `escort`, `port`; 2.2 MB | 33 836 | 6 + 4 berths + 20 lamps | in the ship's own frame (see "The port"): `ground` (the quays, the yard, the hills), `port` (all that stands still, the woods too), `crane1`…`crane3` whose tops turn, `brows` (the stairs to her hangar; can be taken off); `berth1`…`berth4`, `lamp1`…`lamp20` |
 
 - **The ship** (7.4, built 2026-12-27: a first cut, waits for the user):
   - **Her frame is the deck's**, not a model's about its middle: x from the stern (0) to the bow (333), z = the
@@ -847,6 +848,47 @@ to last, the next build makes everything anew.
     from afar no rails and no picture on their sides; from near by the rails are as thin as the carrier's (they
     fade a ship's length away), the decks are one plain color, nobody is aboard; the supply ship rides high and
     empty, and her hoses are stiff bights.
+- **The port** (7.9, built 2026-12-28 on the second PC, a first cut: waits for the user): one model, seen
+  behind the port's page. **The ship is not in it.**
+  - **Its frame is the ship's own** — x from her stern (0) to her bow (333), z to starboard, her flight deck on
+    y = 0 — so the ship's file is put into it as it is. The scene says `sea` (−19.5, as her file does), `quay`
+    (the quays' top, −16.5), `face` (z of the quay she lies at, 23), `kind`. **No `waterline`**: it is no ship.
+  - **She lies starboard side to** the long quay (her side 2.6 m off it, on rafts); the basin's head is ahead
+    of her (x = 420), and across the water from her port side a pier (x −40…420, z −134…−110) for her escorts.
+  - **Berths** (`berth1`…`berth4`: nodes with no shape, `extras.point` = `berth`): the node is where a ship's
+    stern is, at the water's level, 0.6 m off the quay's fenders; `head` [dx, dz] is the way her bow looks,
+    `out` [dx, dz] the way the water is, `room` the length it takes (190, 200, 245 — the supply ship's —, 160).
+    A ship's own origin goes to the node + `out` × half her beam, turned by atan2(−head z, head x) about y, her
+    waterline to `sea`. Two lie on the pier's near side and two on its far side, all bows toward the sea.
+  - **Parts**: `ground` (the quays and the yard as slabs with walls down into the water, the hills behind; its
+    concrete is the file's one picture, a 12 m tile laid by where a face is; no baked shadows), `port` (all
+    that stands still: fenders, bollards, the yellow line, rafts, the cranes' rails and gates, pipes to her
+    side, three sheds, a workshop, offices, a tower, fuel tanks, a yard of boxes, trucks, cars, fork lifts,
+    crates, the town, a chimney, two harbor tugs, the pier's light, the woods and a village on the hills;
+    plain colors and baked shadows),
+    `crane1`, `crane2` (on her quay, clear of her deck's edge) and `crane3` (on the pier): the house and the
+    jib, turning about the post (pose `turn`), `brows` — two stair towers with bridges to her side under
+    elevators 1 and 3, at the hangar's height: they suppose those elevators up, so the part can be taken off
+    (`show`). `lamp1`…`lamp20`: the heads of the light masts and the pier's light (`point` = `lamp`).
+  - **The hills are not bare** (the user: "the land looks empty"): they are a height written as a formula
+    (`hill(x, z)`, a 32 m grid; grass, dry grass or rock by slope and place, `cover`), with some 900 trees on
+    them where `grove` says a wood grows — a fir is two cones, 10 triangles, a leafy tree a round crown of 16
+    or 20 —, thick near the town and thinner behind, a village of some thirty houses on the lower slopes, a
+    row of trees behind the sheds and trees between the town's houses. The trees are a third of the file's
+    triangles: it is at 33 800 of the 35 000 it may have, so anything more wants something taken out.
+  - `tools/blender/port.py`: `slab`, `along` (what stands along an edge, made along x and turned into place),
+    `edge`, `mast`, `tug`, `crane_on_rails`, `shed`, `offices`, `truck`, `car`, `forklift`, `hill`, `terrain`,
+    `height`, `steep`, `grove`, `cover`, `tree`; `BERTHS`, `BROWS`.
+  - **The showroom shows it with its ships** (`FILES.port.guests`, `guests()` in `js/show.js`): the ship as she
+    is and a near escort at every berth, by the rule above; `&alone` shows the port by itself. The sea stands
+    still and is quieter there (`SEA.amp` 0.35, no hull, no way).
+  - **A build writes only its own facts now** (`save` in `lib.py` clears the scene's properties first): the
+    port's first file said it had the supply ship's waterline, and the sea made a wake for it. `hangar.glb`,
+    built after the ship, still carries her `sea`, `hangar` and `waterline` (nobody reads them there).
+  - Not done: it is not in the game; nobody is on the quay; the cranes' hooks hang at one length and the jibs
+    do not luff; the town is boxes with window bands; the land ends in straight walls; no roads on the hills;
+    no mooring lines (the game would draw them: it knows where the ships are); nothing is lit (the lamps are
+    places only); the water is the open sea's, only lower.
 - **The air wing** (the user: other versions meant other aircraft too, "there is surely somebody besides the
   Hornet"): a real wing has F/A-18E/F, EA-18G, F-35C, E-2D, MH-60R/S and a transport (C-2A, now CMV-22B). The
   E-2D and the F-35C were chosen as the two that look least like a Hornet on deck; the transport is not built.
@@ -1186,6 +1228,8 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
      near by; putting them into the game is the first PC's.
    - 7.9 **The port** (the user, 2026-12-28): one model is enough — a dock with the ship lying in it, the escorts beside
      it, cranes, sheds and what else belongs there; seen behind the port's page (9.5.2). **In Blender, on the second PC.**
+     **The model is built** (2026-12-28: "The port" above), with a berth for each escort; it waits for the user.
+     Putting it behind the page is the first PC's.
    - 7.10 **Snow in place of rain** in some places, with a couple of northern ones added to `PLACES` (the user, the same
      day): flakes, a white veil, snow on the deck's edges, ice on the water perhaps. Needs no Blender.
    **Assets may be files** (the user: this is not a wallpaper and will not be run without a web server): models,

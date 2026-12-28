@@ -40,6 +40,7 @@ MODELS = {
     "frigate_near": ["near", "steel", "escort", "frigate"],
     "supply": ["escort", "supply"],
     "supply_near": ["near", "steel", "escort", "supply"],
+    "port": ["escort", "port"],
 }
 
 

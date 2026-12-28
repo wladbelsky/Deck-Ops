@@ -955,6 +955,9 @@ def save():
         ob.hide_render = ob.hide_viewport = False
     # what the game has to know travels in the file, as the scene's own properties
     sc = bpy.context.scene
+    # (nothing of the model built before this one in the same Blender: a port once said it had a ship's waterline)
+    for k in list(sc.keys()):
+        del sc[k]
     sc["poses"] = {k: v for k, v in POSES.items() if k != "rest"}
     sc["hidden"] = {k: list(v) for k, v in HIDDEN.items()}
     sc["show"] = list(SHOW)

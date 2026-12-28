@@ -910,3 +910,103 @@ test('the escorts: the water on y = 0, aerials that turn, the places they fire f
     said[kind] = says;
   }
 });
+
+test('the port: the ship’s own frame, a quay clear of her side, a berth for every escort, lamps, cranes', () => {
+  const F = file('port.glb'),
+    N = F.nodes,
+    S = F.scene,
+    ship = file('ship.glb'),
+    box = k => {
+      const lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of N[k].prims) {
+        const a = F.J.accessors[p.attributes.POSITION];
+        for (let i = 0; i < 3; i++) {
+          lo[i] = Math.min(lo[i], a.min[i] + N[k].at[i]);
+          hi[i] = Math.max(hi[i], a.max[i] + N[k].at[i]);
+        }
+      }
+      return { lo, hi };
+    };
+  expect(F.bytes).toBeLessThan(3e6);
+  expect(F.J.buffers.length).toBe(1);
+  expect(F.tris).toBeGreaterThan(12000);
+  expect(F.tris).toBeLessThan(35000);
+  /* plain colors and baked shadows: the one picture is the concrete's tile */
+  expect((F.J.images || []).length).toBeLessThan(2);
+  for (const k in N) {
+    expect(N[k].node.rotation, k).toBeUndefined();
+    expect(N[k].node.scale, k).toBeUndefined();
+  }
+  /* her frame: the water where her own file has it, the quays a little over it, their walls down in it */
+  expect(S.kind).toBe('port');
+  /* (it is no ship: a build once left the last ship's waterline in it, and the sea made a wake for the quay) */
+  expect(S.waterline).toBeUndefined();
+  expect(S.length).toBeUndefined();
+  expect(S.sea).toBe(ship.scene.sea);
+  expect(S.quay).toBeGreaterThan(S.sea + 2);
+  expect(S.quay).toBeLessThan(S.sea + 5);
+  expect(F.lo[1]).toBeLessThan(S.sea - 3);
+  /* she lies starboard side to: the quay's face is beyond her waterline, and no further than a brow reaches */
+  const half = Math.max(...ship.scene.waterline.outline.map(p => p[1]));
+  expect(S.face).toBeGreaterThan(half + 1.5);
+  expect(S.face).toBeLessThan(half + 5);
+  const parts = Object.keys(N)
+    .filter(k => N[k].prims.length)
+    .sort();
+  expect(parts).toEqual(['brows', 'crane1', 'crane2', 'crane3', 'ground', 'port']);
+  /* the cranes' tops turn about their posts; the two on her quay stand clear of her deck's edge */
+  for (const k of ['crane1', 'crane2', 'crane3']) {
+    expect(N[k].extras.axis, k).toEqual([0, 1, 0]);
+    expect(Math.abs(S.poses.turn[k]), k).toBeGreaterThan(0);
+    expect(N[k].at[1], k).toBeGreaterThan(S.quay + 8);
+  }
+  expect(N.crane1.at[2]).toBeGreaterThan(40);
+  expect(N.crane2.at[2]).toBeGreaterThan(40);
+  /* the stairs to her hangar can be taken off; their bridges end at her side, under the flight deck */
+  expect(S.show).toEqual(['brows']);
+  const brows = box('brows');
+  expect(brows.lo[2]).toBeGreaterThan(half);
+  expect(brows.lo[2]).toBeLessThan(half + 1);
+  expect(brows.hi[1]).toBeLessThan(-5);
+  /* the berths: where the stern is, the way the bow looks, the way the water is, how long a ship it takes */
+  const B = Object.keys(N)
+      .filter(k => N[k].extras.point === 'berth')
+      .sort(),
+    lies = [{ lo: [0, -45], hi: [ship.hi[0], 40] }];
+  expect(B).toEqual(['berth1', 'berth2', 'berth3', 'berth4']);
+  for (const k of B) {
+    const E = N[k].extras,
+      at = N[k].at,
+      /* the room a ship of that length takes there, were she as broad as the broadest of them */
+      ends = [
+        [at[0], at[2]],
+        [at[0] + E.head[0] * E.room + E.out[0] * 32, at[2] + E.head[1] * E.room + E.out[1] * 32],
+      ],
+      room = {
+        lo: [0, 1].map(i => Math.min(ends[0][i], ends[1][i])),
+        hi: [0, 1].map(i => Math.max(ends[0][i], ends[1][i])),
+      };
+    expect(N[k].prims.length, k).toBe(0);
+    expect(at[1], k).toBe(S.sea);
+    expect(Math.hypot(...E.head), k).toBeCloseTo(1, 6);
+    expect(Math.hypot(...E.out), k).toBeCloseTo(1, 6);
+    expect(E.head[0] * E.out[0] + E.head[1] * E.out[1], k).toBeCloseTo(0, 6);
+    /* nobody lies where another does, or where the ship is */
+    for (const o of lies) expect([0, 1].some(i => room.lo[i] >= o.hi[i] || room.hi[i] <= o.lo[i]), k).toBe(true);
+    lies.push(room);
+  }
+  /* each of her escorts has a berth long enough */
+  const escorts = ['destroyer', 'cruiser', 'frigate', 'supply'].map(k => file(k + '.glb').scene.length),
+    lens = escorts.sort((a, b) => a - b),
+    rooms = B.map(k => N[k].extras.room).sort((a, b) => a - b);
+  lens.forEach((len, i) => expect(rooms[i], 'the berth for ' + len + ' m').toBeGreaterThan(len + 4));
+  /* the lamps: numbered from 1, over the quays */
+  const L = Object.keys(N).filter(k => N[k].extras.point === 'lamp');
+  expect(L.length).toBeGreaterThan(11);
+  L.forEach((k, i) => {
+    expect(N['lamp' + (i + 1)], 'lamp' + (i + 1)).toBeTruthy();
+    expect(N[k].prims.length, k).toBe(0);
+    expect(N[k].at[1], k).toBeGreaterThan(S.quay + 6);
+  });
+});

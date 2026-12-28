@@ -2,7 +2,7 @@
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
    ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|mh60s|tractor|crew|ordnance|ship &pose=parked|spread|launch|flight|…
-   &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's color) &load=strike (what hangs under it)
+   &az= &el= &d= &y= &x= &z= (the point looked at) &alone (a port without its ships) &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's color) &load=strike (what hangs under it)
    &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
    &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
    A model is written as formulas (MODELS) or kept as a file made in Blender (FILES, read by GLB). A file says of
@@ -58,6 +58,12 @@
     frigate_near: { name: 'Frigate (near)', url: 'assets/models/frigate_near.glb?v=1' },
     supply: { name: 'Supply ship', url: 'assets/models/supply.glb?v=1' },
     supply_near: { name: 'Supply ship (near)', url: 'assets/models/supply_near.glb?v=1' },
+    /* the port is shown with the ship at its quay and an escort at every berth (`&alone`: without them) */
+    port: {
+      name: 'Port',
+      url: 'assets/models/port.glb?v=3',
+      guests: ['ship', 'cruiser_near', 'destroyer_near', 'supply_near', 'frigate_near'],
+    },
   };
   /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
   let armory = null,
@@ -299,11 +305,25 @@
       ? { d: size * 4, floor: (level === undefined ? 0 : level) + 1.5, y0: model.lo[1], y1: model.hi[1], big }
       : { d: 200, floor: 0.15, y0: 0, y1: 8 };
     /* far enough for its length, and for its height when it is a thing that stands */
+    /* (the address's own distance is taken here: before the model came the camera's limits were an aircraft's) */
     if (!first || !QS.has('d')) S.d = clamp(Math.max(size * 1.65, model.hi[1] * 3.4), 3, big ? S.lim.d : 80);
-    S.tgt.set(mid[0], !first || !QS.has('y') ? (big ? 0 : model.hi[1] * 0.45) : S.tgt.y, mid[2]);
+    else S.d = clamp(num('d', 30), 3, S.lim.d);
+    S.tgt.set(
+      first ? num('x', mid[0]) : mid[0],
+      !first || !QS.has('y') ? (big ? 0 : model.hi[1] * 0.45) : S.tgt.y,
+      first ? num('z', mid[2]) : mid[2]
+    );
     first = false;
-    const W = model.file && model.file.scene.waterline;
-    if (W) SEA.ship({ outline: W.outline, stern: W.stern, stem: W.stem });
+    /* a ship steams through the sea; a port, and whoever lies in it, stands still in it */
+    const W = model.file && model.file.scene.waterline,
+      none = [
+        [-9000, 0.1],
+        [-8999, 0.1],
+      ];
+    if (W) SEA.ship({ outline: W.outline, stern: W.stern, stem: W.stem, speed: 20 * 0.5144 });
+    else if (level !== undefined) SEA.ship({ outline: none, stern: -9000, stem: -8999, speed: 0 });
+    /* the water of a harbor is quieter than the open sea */
+    SEA.amp = W || level === undefined ? 1 : 0.35;
     ground.visible = level === undefined;
     sea.visible = level !== undefined;
     sea.position.set(mid[0], level || 0, mid[2]);
@@ -346,11 +366,34 @@
       ' m';
     if (QS.has('noloop')) frame();
   }
+  /* who lies in a port: the first of its guests is the ship, whose frame the port's is; the others go to its
+     berths, one each — a berth says where the stern is, the way the bow looks and the way the water is */
+  function guests(name, g) {
+    const list = QS.has('alone') ? [] : FILES[name].guests || [],
+      berths = Object.keys(g.nodes)
+        .filter(k => g.extras[k].point === 'berth')
+        .sort();
+    return Promise.all(list.map(k => GLB.load(FILES[k].url))).then(all => {
+      all.forEach((h, i) => {
+        const B = i ? g.extras[berths[i - 1]] : null;
+        if (i && !B) return;
+        if (B) {
+          const at = g.nodes[berths[i - 1]].position,
+            half = h.scene.beam / 2;
+          h.root.position.set(at.x + B.out[0] * half, g.scene.sea - h.scene.sea, at.z + B.out[1] * half);
+          h.root.rotation.y = Math.atan2(-B.head[1], B.head[0]);
+        }
+        g.root.add(h.root);
+      });
+      return g;
+    });
+  }
   function show(name) {
     S.m = name;
     if (!FILES[name]) return put(name, MODELS[name]());
     GLB.load(FILES[name].url)
       .then(g => ((g.scene.hard || []).length ? stores().then(() => g) : g))
+      .then(g => (FILES[name].guests ? guests(name, g) : g))
       .then(
         g => S.m === name && put(name, null, g),
         e => (document.getElementById('i').textContent = String(e))
