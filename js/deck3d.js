@@ -164,6 +164,7 @@ const DECK3D = (() => {
     wait: 0xe9b13c,
     bad: 0xff4a3d,
     hint: 0x7fd4ff,
+    mark: 0x7fd4ff,
     white: 0xffffff,
     launch: 0xe9b13c,
     stay: 0x8496aa,
@@ -2099,6 +2100,24 @@ const DECK3D = (() => {
         left = S.fire.t0 + SIM.K.SPREAD - S.t;
       tint(COL.bad, 1);
       circle(f.x, f.y, SIM.K.NEAR, 0.5, [2, 1.5]);
+    }
+    /* what a lesson points at: it beats, whatever the clock does */
+    const mark = V.mark;
+    if (mark) {
+      const f = (V.clock % 1.2) / 1.2,
+        p = mark.ac !== null ? at(mark.ac) : null,
+        P = mark.place && DECK.nodes[mark.place],
+        ringAt = (x, z, y) => {
+          tint(COL.mark, 1, y);
+          circle(x, z, 11, 0.8);
+          tint(COL.mark, 1 - f, y);
+          circle(x, z, 11 + 7 * f, 0.8);
+        };
+      if (p) ringAt(p.x, p.z, p.y);
+      if (P) {
+        ringAt(P.x, P.y);
+        tag(P.x, 0.3, P.y, 'place mark', P.name, { id: 'mark', rank: 0 });
+      }
     }
     /* where the helicopter is coming down, and when */
     const Hc = S.helo;

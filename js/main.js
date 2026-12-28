@@ -51,6 +51,8 @@ const GAME = (() => {
     aim: null,
     /* a telephone: the panel that is slid out */
     drawer: '',
+    /* the lesson that is played (js/coach.js), or null */
+    school: null,
   };
   const V = {
     sel: null,
@@ -67,6 +69,8 @@ const GAME = (() => {
     run: 0,
     part: 1,
     below: false,
+    /* what a lesson points at: { ac, place } */
+    mark: null,
   };
   let key = '',
     canvas,
@@ -91,6 +95,7 @@ const GAME = (() => {
     return sc;
   }
   function shift(seed) {
+    G.school = null;
     G.seed = seed;
     G.S = SIM.create(deal(seed));
     G.par = null;
@@ -107,6 +112,30 @@ const GAME = (() => {
     crunches = 0;
     G.rev++;
   }
+
+  /* a lesson: a deck of its own, nothing of it is kept, and the shift or the deployment that was left stays as it is */
+  function lesson(i) {
+    G.C = null;
+    shift(G.seed);
+    G.S = SIM.create(SCHOOL.LIST[i].deal());
+    G.hint = false;
+    see((query.get('view') || PREFS.now.view) === '3d');
+    G.school = COACH.begin(i, G);
+    closeCard();
+  }
+  const COACHED = {
+    retry: () => {
+      COACH.retry(G);
+      crunches = G.S.score.crunches;
+      alarms = G.S.alarm;
+    },
+    again: () => lesson(G.school.i),
+    next: () => lesson(G.school.i + 1),
+    leave: () => {
+      openMenu('main');
+      MENU.open('school');
+    },
+  };
 
   /* what the board needs beyond the state: worked out twice a second of the game, and when something is chosen */
   function view() {
@@ -155,13 +184,15 @@ const GAME = (() => {
       });
   }
   function render() {
+    V.mark = COACH.update(G);
     const S = G.S;
     if (!G.paused || G.card) G.why = null;
     const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
     if (G.group.some(gone)) G.group = G.group.filter(id => !gone(id));
     if (G.sel !== null && gone(G.sel)) G.sel = G.group.length ? G.group[G.group.length - 1] : null;
     /* a collision stops the clock: look at what has happened */
-    if (S.score.crunches > crunches) {
+    if (S.score.crunches > crunches && G.school) crunches = S.score.crunches;
+    else if (S.score.crunches > crunches) {
       crunches = S.score.crunches;
       stop(1);
       G.why[0].head = 'COLLISION ON DECK';
@@ -330,7 +361,7 @@ const GAME = (() => {
   }
   /* do what the handler would do now */
   function doHints() {
-    if (G.S.over) return;
+    if (G.S.over || G.school) return;
     HANDLER.play(G.S);
     G.played = true;
     G.rev++;
@@ -636,7 +667,7 @@ const GAME = (() => {
   let kept = 0;
   function keep() {
     const S = G.S;
-    if (!S || S.over || S.t === 0 || KIND !== 'day') return false;
+    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school) return false;
     kept = performance.now();
     const { events, hard, sky, rain, seed, played } = G;
     return SAVE.keep(S, {
@@ -941,7 +972,7 @@ const GAME = (() => {
         if (G.sel !== null) none();
         else openMenu('pause');
       } else if (e.code === 'KeyQ') {
-        G.hint = !G.hint;
+        G.hint = !G.hint && !G.school;
         G.rev++;
       } else if (e.code === 'KeyE') doHints();
       else if (e.code === 'KeyV') view3d(!G.three);
@@ -1013,6 +1044,10 @@ const GAME = (() => {
       if (a && G.sel !== a.id) choose(a.id);
       if (at && G.three && DECK3D.ready) DECK3D.look(at.x, at.y);
     });
+    document.getElementById('coach').addEventListener('click', e => {
+      const b = e.target.closest('[data-coach]');
+      if (b) COACHED[b.dataset.coach]();
+    });
     document.getElementById('skip').addEventListener('click', () => {
       G.skip = true;
       G.paused = false;
@@ -1076,7 +1111,8 @@ const GAME = (() => {
       resumeKept: () => resumeKept(false),
       tour: TOUR,
       resume: () => closeCard(),
-      restart: () => closeCard(G.seed),
+      restart: () => (G.school ? lesson(G.school.i) : closeCard(G.seed)),
+      lesson,
       end() {
         closeCard();
         SIM.end(G.S);
@@ -1198,6 +1234,7 @@ const GAME = (() => {
     render,
     par,
     keep,
+    lesson,
     menu: openMenu,
     /* the deck in 3D (true) or the board: a promise of which it is once it is there */
     view: view3d,

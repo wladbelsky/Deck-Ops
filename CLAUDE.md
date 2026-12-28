@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -100,6 +100,8 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/home.js` | `HOME`: the player's own ship between deployments. **Pure** |
 | `js/voyage.js` | `VOYAGE`: the deployment's pages in the menu |
 | `js/scenario.js` | `SCENARIO.tasks(sc)` turns a dealt day into missions (the page does it for `day`; `?missions=0` does not); `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
+| `js/school.js` | `SCHOOL`: the lessons one plays, their decks and steps. **Pure**; read "The lessons" below |
+| `js/coach.js` | `COACH`: a lesson on the page |
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
@@ -135,7 +137,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=60` (`models.html` has its own: `v=37`).
+change the user will look at. Current: `v=61` (`models.html` has its own: `v=37`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -639,6 +641,21 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - The plan keeps clear of the right side and the foot (`BOARD.fit`).
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
+
+## The lessons (10.1, pushed 2026-12-29)
+- **A lesson is a real, small shift** with one thing to do at a time; a step is over when it is done, there is no "next".
+  `js/school.js` (`SCHOOL`, pure): what stands on deck (`deal`) and the steps (`says`, `note`, `mark`, `done`, `fail`, `begin`,
+  `stop`, `look`, `show`); `js/coach.js` (`COACH`): the panel, the ring round a control, the menu's page. `G.school` is the
+  lesson under way. `__t.lesson(i)`.
+- **It cannot be lost**: the state is packed as a step begins (`SAVE.pack`), a collision or a window that closes says so and
+  the step is taken again from there. "Repeat step" does the same at any time.
+- **Nothing of it is kept**, and a shift or a deployment that was left stays. Lessons played: `deckops.school`.
+- Only the panels a lesson has come to are seen (`show` → `data-school` on the body). The plan leaves room for the panel
+  (`BOARD.fit`): over the deck, on a telephone beside it.
+- **What is pointed at must be safe to obey**: `tests/school.spec.js` has a pupil who does only that, in every lesson, without a
+  collision. It found that 203 and 204 were sent into each other. A new lesson goes into `LIST` and is tested by the same.
+- Words: `SCHOOL.words(touch, twice, phone)` — "Click" or "Tap", a key or a button; a telephone has buttons in place of the
+  panels, so a step that speaks of a panel has to say something else there.
 
 ## The words (8.4 and 9.6, 2026-12-28)
 The operations' descriptions are a briefing, not a tale (9.6; the user found the first ones "so-so"): what happened, where
@@ -1635,7 +1652,14 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     - To know beforehand: both sides of a model share one picture, so **one red wing cannot be painted in it** — it wants a
       mask by the side in the material (TSL: the sign of the model's z, within the wing) or another atlas from Blender.
       Every new livery has to be looked at on all six types, and later on the sixties' aircraft.
-10. **Lessons** — the five lessons, hints from the handler. **With pictures** (the user, 2026-12-27: "now it
+10. **Lessons** — the plan the user agreed to (2026-12-29), a stop after each part. **Five**: Moving and launch (they had the
+    first two made one), Landings, Turnaround, Incidents, Full cycle. **10.1** the machinery, the page, the first — built
+    ("The lessons" above); **10.2** Landings and Turnaround (Shift+click, to queue, belongs there); **10.3** Incidents and
+    Full cycle (no pointing in it: a hint only when the player is stuck), the first lesson offered once when the game is
+    opened for the first time, How to play leading to the lessons, short lines in the usual game the first time something
+    happens (ice, an urgent mission, the port; `PREFS` to turn them off), an achievement with an emblem for all five;
+    **10.4 all of the stage's texts read through once more** (the user asked for it as the last part). What was said of it
+    before: hints from the handler. **With pictures** (the user, 2026-12-27: "now it
     is simply a great deal of text"): the start card's wall of text goes; each rule is shown — a picture or a
     short animation of the board with the thing pointed at — and tried by the player, one at a time.
 11. **Sound** — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):

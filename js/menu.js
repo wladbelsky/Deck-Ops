@@ -504,6 +504,10 @@ const MENU = (() => {
   const back = '<button class="back" data-do="back">Back <kbd>Esc</kbd></button>';
 
   const LEAVES = LESSONS.all;
+  const lessons = () => {
+    const n = COACH.passed().length;
+    return n ? `${n} of ${SCHOOL.LIST.length} complete` : '';
+  };
 
   const PAGES = {
     main() {
@@ -514,6 +518,7 @@ const MENU = (() => {
           : '') +
         item('tour', 'Deployment', api.tour.says(), k ? '' : 'first') +
         item('new', 'Single shift') +
+        item('school', 'Lessons', lessons()) +
         item('rules', 'How to play') +
         item('settings', 'Settings')
       );
@@ -522,11 +527,11 @@ const MENU = (() => {
       '<h2>Paused</h2>' +
       item('resume', 'Resume', '', 'first') +
       /* (in a deployment what has happened has happened) */
-      (api.G.C ? '' : item('restart', 'Restart shift')) +
+      (api.G.C ? '' : item('restart', api.G.school ? 'Restart lesson' : 'Restart shift')) +
       item('rules', 'How to play') +
       item('settings', 'Settings') +
-      item('end', 'End shift') +
-      item('leave', 'Main menu', 'progress will be saved'),
+      (api.G.school ? '' : item('end', 'End shift')) +
+      item('leave', 'Main menu', api.G.school ? '' : 'progress will be saved'),
     commission() {
       const H = api.tour.ship();
       if (!draft) draft = { ...HOME.after(H || { name: '', number: 96, fleet: [] }), perma: false };
@@ -715,6 +720,8 @@ const MENU = (() => {
         [true, 'On'],
       ]) +
       back,
+    /* the lessons one plays: the first that is not done yet is offered */
+    school: () => COACH.page() + back,
     rules() {
       const L = LEAVES[leaf];
       return (
@@ -824,6 +831,7 @@ const MENU = (() => {
       draw();
     },
     rules: () => ((leaf = 0), open('rules')),
+    school: () => open('school'),
     settings: () => open('settings'),
     back: goBack,
     go: () => api.go(),
@@ -849,6 +857,7 @@ const MENU = (() => {
       }, 330);
       return;
     }
+    if (d.lesson !== undefined) return api.lesson(Number(d.lesson));
     if (d.op !== undefined) {
       api.tour.begin(level, Number(d.op));
       from = ['main'];

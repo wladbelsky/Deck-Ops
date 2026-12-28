@@ -626,7 +626,13 @@ test('the main menu: a shift is dealt as it is asked for, paused, left and gone 
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/index.html?view=board&seed=3');
-  await expect(page.locator('#menu .item')).toHaveText([/Deployment/, /Single shift/, /How to play/, /Settings/]);
+  await expect(page.locator('#menu .item')).toHaveText([
+    /Deployment/,
+    /Single shift/,
+    'Lessons',
+    /How to play/,
+    /Settings/,
+  ]);
   await expect(page.locator('#panels')).toBeHidden();
   /* behind it another shift plays by itself, and the player's own waits */
   await page.waitForFunction(() => REEL.S && REEL.S.t > 53);

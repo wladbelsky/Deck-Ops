@@ -9,6 +9,7 @@ const BOARD = (() => {
   /* the i-th bay on the strip under the deck: closer together when there are more than ten */
   const bay = (S, i) => (S.bays > 10 ? 43 + (i * 247) / (S.bays - 1) : HANGAR.first + i * HANGAR.step);
   const COL = {
+    mark: '#7fd4ff',
     sea: '#0d1a24',
     deck: '#3a4148',
     edge: '#59636d',
@@ -62,12 +63,16 @@ const BOARD = (() => {
     /* (the panels at the right side and along the foot are kept clear of the deck) */
     const z = PREFS.now.text,
       B = document.body.classList,
+      /* (a lesson: what it says stands over the deck, on a telephone beside it — js/coach.js) */
+      L = !!document.body.dataset.school,
       /* (a telephone: its bar above, its buttons at the left, what is selected below — js/touch.js) */
       [l, t, r1, b] = B.contains('phone')
-        ? [62, 48, 10, 60]
-        : B.contains('fingers')
-          ? [0, 0, 200 * z, 62 * z]
-          : [0, 0, 200 * z, 46 * z],
+        ? [62, 48, L ? 216 : 10, 60]
+        : L
+          ? [0, 150 * z, 200 * z, 8]
+          : B.contains('fingers')
+            ? [0, 0, 200 * z, 62 * z]
+            : [0, 0, 200 * z, 46 * z],
       w = W - l - r1,
       h = H - t - b;
     base = Math.min(w / (VIEW.x1 - VIEW.x0), h / (VIEW.y1 - VIEW.y0));
@@ -463,6 +468,33 @@ const BOARD = (() => {
         g.globalAlpha = 1;
         label(String(a.modex), sx(P.x), sy(P.y), Math.max(8, k * 2.1), COL.recover);
       }
+  }
+
+  /* what a lesson points at: it beats, whatever the clock does */
+  function drawMark(S, V) {
+    const m = V.mark;
+    if (!m) return;
+    const f = (V.clock % 1.2) / 1.2,
+      a = m.ac !== null && pose(S, S.ac[m.ac], {}),
+      P = m.place && DECK.nodes[m.place],
+      ringAt = q => {
+        for (const [r, al] of [
+          [11, 1],
+          [11 + 7 * f, 1 - f],
+        ]) {
+          g.beginPath();
+          g.arc(sx(q.x), sy(q.y), r * k, 0, TAU);
+          g.globalAlpha = al;
+          g.lineWidth = 3;
+          g.strokeStyle = COL.mark;
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+      };
+    if (a) ringAt(a);
+    if (!P) return;
+    ringAt(P);
+    label(P.name, sx(P.x), sy(P.y), Math.max(11, k * 2.4), COL.text);
   }
 
   function drawWays(S, V) {
@@ -967,6 +999,7 @@ const BOARD = (() => {
       drawPlaces(S, V);
       drawWays(S, V);
       drawAircraft(S, V);
+      drawMark(S, V);
       if (SIM.weather(S).rain) drawRain(V);
       drawNotes(S);
     },

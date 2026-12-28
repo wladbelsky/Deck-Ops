@@ -4568,3 +4568,245 @@ body {
   color: #bfe3f7;
   vertical-align: -2px;
 }
+/* a lesson (js/coach.js): what to do now, what points at it, and only the panels it has come to */
+#coach {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(500px, 44vw);
+  padding: 10px 16px 12px;
+  border: 2px solid #7fd4ff;
+  border-radius: 8px;
+  background: rgba(13, 24, 33, 0.97);
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+}
+#coach[hidden],
+#coach-ring[hidden] {
+  display: none;
+}
+#coach.ok {
+  border-color: var(--ok);
+}
+#coach.bad {
+  border-color: var(--bad);
+}
+#coach h4 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 4px;
+  color: #7fd4ff;
+  font-size: 14px;
+  font-weight: 600;
+}
+#coach h4 b {
+  font-weight: 600;
+}
+#coach p .ic {
+  width: 17px;
+  height: 17px;
+  vertical-align: -3px;
+}
+#coach h4 span {
+  flex: 1;
+  color: var(--dim);
+  font-weight: 400;
+}
+#coach h4 button {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+#coach p {
+  margin: 0;
+  color: #fff;
+  font-size: 19px;
+  line-height: 1.32;
+}
+#coach small {
+  display: block;
+  margin-top: 5px;
+  color: #b9c5d0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+#coach small .ok {
+  color: var(--ok);
+}
+#coach small .warn {
+  color: var(--warn);
+}
+#coach small .bad {
+  color: var(--bad);
+}
+#coach h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 2px 0 6px;
+  color: var(--ok);
+  font-size: 23px;
+  font-weight: 600;
+}
+#coach.bad h3 {
+  color: #ff8a7e;
+}
+#coach h3 .ic {
+  width: 28px;
+  height: 28px;
+}
+#coach footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+#coach footer button {
+  padding: 7px 14px;
+  font-size: 16px;
+}
+#coach .go {
+  border-color: #7fd4ff;
+  background: #7fd4ff;
+  color: #0b1822;
+  font-weight: 700;
+}
+#coach-ring {
+  position: fixed;
+  z-index: 7;
+  border: 3px solid #7fd4ff;
+  border-radius: 9px;
+  pointer-events: none;
+  animation: coach 1.2s ease-out infinite;
+}
+@keyframes coach {
+  from {
+    box-shadow: 0 0 0 0 rgba(127, 212, 255, 0.75);
+  }
+  to {
+    box-shadow: 0 0 0 14px rgba(127, 212, 255, 0);
+  }
+}
+#tags .tag.mark {
+  padding: 2px 8px;
+  background: rgba(8, 18, 26, 0.94);
+  text-shadow: none;
+  color: #7fd4ff;
+  font-size: 15px;
+  font-weight: 700;
+}
+[data-school~='lesson'] #score,
+[data-school~='lesson'] #hint,
+[data-school~='lesson'] #open-map,
+[data-school~='lesson'] #crew,
+[data-school~='lesson'] #radio,
+[data-school~='lesson'] #paused,
+[data-school~='lesson'] #alarm,
+[data-school~='lesson'] #panels .panel:nth-child(2),
+[data-school~='lesson']:not([data-school~='launch']) #timeline,
+[data-school~='lesson']:not([data-school~='launch']) #panels .panel:nth-child(1),
+[data-school~='lesson']:not([data-school~='wind']) #side {
+  visibility: hidden;
+}
+[data-school~='lesson'] #panels {
+  background: var(--panel);
+}
+[data-school~='lesson'] #dock button:not([data-drawer='launch'], [data-drawer='wind']),
+[data-school~='lesson']:not([data-school~='launch']) #dock [data-drawer='launch'],
+[data-school~='lesson']:not([data-school~='wind']) #dock [data-drawer='wind'] {
+  display: none;
+}
+.fingers #coach button {
+  min-height: 40px;
+}
+.phone #coach {
+  top: 50px;
+  right: 8px;
+  left: auto;
+  width: 200px;
+  padding: 6px 11px 8px;
+  transform: none;
+}
+.phone #coach h4 {
+  margin: 0 0 3px;
+  font-size: 12.5px;
+}
+.phone #coach h4 b {
+  display: none;
+}
+.phone #coach h4 button {
+  min-height: 30px;
+  padding: 2px 10px;
+}
+.phone #coach p {
+  font-size: 15.5px;
+  line-height: 1.25;
+}
+.phone #coach small {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.phone #coach h3 {
+  margin: 0 0 2px;
+  font-size: 18px;
+}
+.phone #coach footer {
+  margin-top: 6px;
+}
+/* the lessons' page of the menu */
+#menu .school {
+  display: grid;
+  gap: 8px;
+  max-width: 620px;
+}
+#menu .school button {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #2c3a46;
+  border-left: 3px solid #51616f;
+  border-radius: 0;
+  background: rgba(9, 15, 20, 0.75);
+  text-align: left;
+}
+#menu .school button.first {
+  border-left-color: var(--launch);
+}
+#menu .school button.ok {
+  border-left-color: var(--ok);
+}
+#menu .school button:hover,
+#menu .school button:focus-visible {
+  border-color: var(--launch);
+}
+#menu .school span {
+  flex: 1;
+}
+#menu .school b,
+#menu .school em {
+  display: block;
+  font-style: normal;
+}
+#menu .school b {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 500;
+}
+#menu .school em {
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 15px;
+}
+#menu .school .ic {
+  width: 26px;
+  height: 26px;
+  color: var(--launch);
+}
+#menu .school .done {
+  color: var(--ok);
+}
