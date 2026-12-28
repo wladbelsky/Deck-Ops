@@ -164,5 +164,9 @@ const RAIN = (() => {
     /* (drawn a few times at the start with nothing to be seen of it: its shader is made then, not when the rain comes) */
     mesh.visible = W.fall > 0.01 || warm++ < 3;
   }
-  return { T, SEEN, at, soak, make, show };
+  /* how many of the drops are drawn, 0 … 1 (a slower computer) */
+  function share(k) {
+    if (mesh) mesh.geometry.instanceCount = Math.round(DROPS.n * k);
+  }
+  return { T, SEEN, at, soak, make, show, share };
 })();

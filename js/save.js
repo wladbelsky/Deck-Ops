@@ -1,0 +1,130 @@
+'use strict';
+/* What the game keeps between two visits. `SAVE.pack(S)` → text and `SAVE.unpack(text)` → the same state are pure:
+   a state is plain objects, arrays, sets and maps, and a thing that two of them share is shared again after. The
+   rest is the browser's own store (`localStorage`), and does without it where there is none.
+   RULES goes up whenever a state of the older rules would not play on: such a shift is dropped. */
+const SAVE = (() => {
+  const RULES = 1,
+    KEY = 'deckops.shift';
+  /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
+  const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
+    word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
+  function pack(S) {
+    const seen = new Map(),
+      out = [];
+    const put = v => {
+      if (v === undefined || (typeof v === 'number' && !isFinite(v))) return code(v);
+      if (v === null || typeof v !== 'object') return v;
+      if (seen.has(v)) return [seen.get(v)];
+      const i = out.length;
+      seen.set(v, i);
+      out.push(null);
+      if (Array.isArray(v)) out[i] = ['a', ...v.map(put)];
+      else if (v instanceof Set) out[i] = ['s', ...[...v].map(put)];
+      else if (v instanceof Map) out[i] = ['m', ...[...v].flat().map(put)];
+      else {
+        const o = {};
+        for (const k in v) o[k] = put(v[k]);
+        out[i] = o;
+      }
+      return [i];
+    };
+    put(S);
+    return JSON.stringify(out);
+  }
+  function unpack(text) {
+    const from = JSON.parse(text),
+      made = [];
+    const get = v => {
+      if (!Array.isArray(v)) return v;
+      if (typeof v[0] === 'string') return word[v[0]];
+      const i = v[0];
+      if (i in made) return made[i];
+      const f = from[i];
+      if (!Array.isArray(f)) {
+        const o = (made[i] = {});
+        for (const k in f) o[k] = get(f[k]);
+        return o;
+      }
+      const kind = f[0];
+      if (kind === 'a') {
+        const a = (made[i] = []);
+        for (let j = 1; j < f.length; j++) a.push(get(f[j]));
+        return a;
+      }
+      if (kind === 's') {
+        const s = (made[i] = new Set());
+        for (let j = 1; j < f.length; j++) s.add(get(f[j]));
+        return s;
+      }
+      const m = (made[i] = new Map());
+      for (let j = 1; j < f.length; j += 2) m.set(get(f[j]), get(f[j + 1]));
+      return m;
+    };
+    return get([0]);
+  }
+
+  /* ---- the browser's store ---- */
+  const read = key => {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch (e) {
+      return null;
+    }
+  };
+  const write = (key, v) => {
+    try {
+      if (v === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(v));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  return {
+    RULES,
+    pack,
+    unpack,
+    read,
+    write,
+    /* the one shift that is kept; `about`: how it was dealt and what the menu says of it */
+    keep(S, about) {
+      return write(KEY, { rules: RULES, about, state: pack(S) });
+    },
+    /* → { about, load() } or null */
+    kept() {
+      const k = read(KEY);
+      if (!k || k.rules !== RULES || !k.state || !k.about) return null;
+      return { about: k.about, load: () => unpack(k.state) };
+    },
+    drop() {
+      write(KEY, null);
+    },
+  };
+})();
+
+/* the player's settings: PREFS.now is what they are, `set` keeps them */
+const PREFS = (() => {
+  const KEY = 'deckops.settings',
+    /* what may be chosen; the first is what one begins with */
+    MAY = {
+      quality: ['medium', 'low', 'high'],
+      fps: [60, 30, 120, 0],
+      view: ['3d', 'board'],
+      text: [1, 1.15, 1.3],
+      hints: [false, true],
+    },
+    now = {};
+  const old = SAVE.read(KEY) || {};
+  for (const k in MAY) now[k] = MAY[k].includes(old[k]) ? old[k] : MAY[k][0];
+  return {
+    MAY,
+    now,
+    set(k, v) {
+      if (!MAY[k] || !MAY[k].includes(v)) return false;
+      now[k] = v;
+      SAVE.write(KEY, now);
+      return true;
+    },
+  };
+})();

@@ -306,7 +306,7 @@ const DECK3D = (() => {
     scene.add(sun.target);
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 672);
     sun.castShadow = true;
-    sun.shadow.mapSize.setScalar(4096);
+    sun.shadow.mapSize.setScalar(FINE[level3].shadow);
     Object.assign(sun.shadow.camera, { left: -208, right: 208, top: 208, bottom: -208, near: 1, far: 1344 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.25;
@@ -1597,7 +1597,7 @@ const DECK3D = (() => {
     }
     if (SIM.fetching(S, a) > 1) return ['TRACTOR ' + clockText(Math.ceil(SIM.fetching(S, a))), ''];
     if (a.state === 'trapped' && a.dead) return ['TYRE ' + left(a.until), 'bad'];
-    if (cat && a.dead) return ['NO START', 'bad'];
+    if (cat && a.dead) return ['ENGINE FAULT', 'bad'];
     if (a.hung > 0 && !air) return ['HUNG WEAPON', 'bad'];
     if (cat && a.state === 'hookup') return ['HOOKING UP', ''];
     if (cat) return a.why ? ['HOLD', 'wait'] : ['READY', 'ok'];
@@ -1615,9 +1615,26 @@ const DECK3D = (() => {
   }
 
   /* ---- everything the player is told on the deck and over it ---- */
+  /* the picture moved aside, a share of its width: the menu stands on the left of it */
+  let aside = 0;
+  function shift(k) {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight,
+      key = k ? k * w + ':' + w + ':' + h : 0;
+    if (key === aside) return;
+    aside = key;
+    if (k) camera.setViewOffset(w, h, -k * w, 0, w, h);
+    else camera.clearViewOffset();
+  }
   function marks(S, V) {
     ink.n = tagN = 0;
     V = V || {};
+    /* (behind the menu nothing is painted and nothing written) */
+    if (V.bare) {
+      ink.mesh.visible = false;
+      if (layer) for (const el of layer.children) el.className = 'tag off';
+      return;
+    }
     const one = V.sel !== null && V.sel !== undefined ? [V.sel] : [],
       chosen = V.group && V.group.length ? V.group : one,
       red = new Set(),
@@ -1853,7 +1870,7 @@ const DECK3D = (() => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return false;
-    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -1923,6 +1940,23 @@ const DECK3D = (() => {
     );
   }
 
+  /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops */
+  const FINE = {
+    low: { ratio: 0.7, shadow: 1024, drops: 0.35 },
+    medium: { ratio: 1, shadow: 2048, drops: 0.7 },
+    high: { ratio: 2, shadow: 4096, drops: 1 },
+  };
+  let level3 = 'high';
+  const ratio = () => Math.min(FINE[level3].ratio, (window.devicePixelRatio || 1) * Math.min(1, FINE[level3].ratio));
+  function quality(name) {
+    if (!FINE[name] || name === level3) return;
+    level3 = name;
+    if (!renderer) return;
+    renderer.setPixelRatio(ratio());
+    if (sun) sun.shadow.mapSize.setScalar(FINE[name].shadow);
+    if (ready) RAIN.share(FINE[name].drops);
+  }
+
   function start(cv, o) {
     if (starting) return starting;
     canvas = cv;
@@ -1934,7 +1968,7 @@ const DECK3D = (() => {
     } catch (e) {
       return (starting = Promise.reject(e));
     }
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(ratio());
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
@@ -1969,6 +2003,7 @@ const DECK3D = (() => {
         fogMake();
         LAMPS.make(scene, clustered);
         wetting();
+        RAIN.share(FINE[level3].drops);
         mood(false, 0);
         mouse();
         ready = true;
@@ -2104,6 +2139,7 @@ const DECK3D = (() => {
     blaze(S);
     if (dt) SEA.step(dt);
     if (!look()) return false;
+    shift((V && V.aside) || 0);
     camera.updateMatrixWorld();
     marks(S, V);
     fogDraw(gdt);
@@ -2127,6 +2163,13 @@ const DECK3D = (() => {
     C,
     get ready() {
       return ready;
+    },
+    quality,
+    /* the camera as a shift begins */
+    home() {
+      aim = null;
+      Object.assign(C, { az: -2.3, el: 0.4, d: 330 });
+      C.tgt.set(170, 0, 0);
     },
     get scene() {
       return scene;

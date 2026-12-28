@@ -500,7 +500,7 @@ const BOARD = (() => {
       else if (a.burn) label('ON FIRE', cx, cy, small, COL.bad, 'center', true);
       else if (a.state === 'trapped' && a.dead)
         label('TYRE ' + clockText(Math.ceil(a.until - S.t)), cx, cy, small, COL.bad, 'center', true);
-      else if (cat && a.dead) label('NO START', cx, cy, small, COL.bad, 'center', true);
+      else if (cat && a.dead) label('ENGINE FAULT', cx, cy, small, COL.bad, 'center', true);
       else if (a.hung > 0 && !air) {
         /* a weapon that did not release: red until the red shirts have made it safe */
         label('HUNG WEAPON', cx, cy, small, COL.bad, 'center', true);

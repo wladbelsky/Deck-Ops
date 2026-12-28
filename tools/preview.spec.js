@@ -463,3 +463,46 @@ test('the deck in 3D in the rain, by day and at night', async ({ page }) => {
     }
   }
 });
+
+test('the loading screen, the main menu with its pages, a paused shift', async ({ page }) => {
+  test.setTimeout(5 * 60 * 1000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const snap = name => page.screenshot({ path: out(name) });
+  await page.goto('/index.html?noloop&seed=1&gl=webgl2');
+  await page.evaluate(() => (LOADING.show(), LOADING.step(5, 8, 'the aircraft')));
+  await page.waitForTimeout(1200);
+  await snap('116-loading');
+  await page.evaluate(() => (LOADING.hide(true), __t.view(true)));
+  /* the shift behind the menu, run by hand to a shot of this kind and `sec` s into it */
+  const reel = (kind, sec) =>
+    page.evaluate(
+      ([kind, sec]) => {
+        const skip = () => {},
+          show = (S, V) => DECK3D.draw(S, V);
+        for (let i = 0; i < 20000 && !(REEL.shot && REEL.shot.kind === kind && !REEL.shot.old); i++)
+          REEL.frame(0.1, false, skip);
+        REEL.shot.old = true;
+        for (let i = 0; i < sec * 10; i++) REEL.frame(0.1, true, show);
+      },
+      [kind, sec]
+    );
+  await page.evaluate(() => (MENU.close(), __t.menu('main')));
+  await reel('launch', 5);
+  await snap('117-menu');
+  await reel('landing', 9);
+  await page.evaluate(() => MENU.open('new'));
+  await snap('118-menu-new');
+  await page.evaluate(() => (MENU.close(), __t.menu('main'), MENU.open('settings')));
+  await snap('119-menu-settings');
+  await page.evaluate(() => (MENU.close(), __t.menu('main'), MENU.open('rules')));
+  const leaves = await page.evaluate(() => LESSONS.all.length);
+  for (let i = 0; i < leaves; i++) {
+    await page.waitForTimeout(2200);
+    await page.locator('#menu .side').screenshot({ path: out('12' + i + '-rules') });
+    if (i < leaves - 1) await page.click('[data-leaf="1"]');
+  }
+  await page.evaluate(() => (MENU.close(), __t.menu('new')));
+  await page.click('#card-go');
+  await page.evaluate(() => (__t.step(30), __t.menu('pause')));
+  await snap('130-menu-pause');
+});

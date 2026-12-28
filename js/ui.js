@@ -365,7 +365,7 @@ const UI = (() => {
       else if (a.state === 'trapped' && a.dead)
         add('bad', 'BURST TYRE', `${a.modex} in the wires: a tractor can take it in ${left(a.until - S.t)}`);
       else if (a.dead && kind === 'cat')
-        add('bad', 'NO START', `${a.modex} on ${name(a.at)}: tow it to a parking place`);
+        add('bad', 'ENGINE FAULT', `${a.modex} on ${name(a.at)}: tow it to a parking place`);
       else if (a.dead && kind === 'trap') add('bad', 'BURST TYRE', `${a.modex}: tow it clear of the landing area`);
       if (a.hung > 0 && a.state !== 'trapped')
         add(
@@ -576,84 +576,6 @@ const UI = (() => {
   }
 
   const CARDS = {
-    start: (S, G) =>
-      S.ship
-        ? '<h1>Deck Ops</h1><h3>The air plan of a day</h3>' +
-          `<p class="pick">Launches today: ${[2, 3, 4]
-            .map(n => `<button data-events="${n}" class="${S.events.length === n ? 'on' : ''}">${n}</button>`)
-            .join('')} <em>${S.events.length} launches is about ${Math.round(S.limit / 60) - 6} minutes at 1×` +
-          `${S.events.length > 2 ? ' — a long day' : ''}</em></p>` +
-          `<p class="pick">What goes wrong: ${['nothing', 'a little', 'a lot', 'everything']
-            .map((t, h) => `<button data-hard="${h}" class="${G.hard === h ? 'on' : ''}">${t}</button>`)
-            .join('')}${
-            S.wx
-              ? ` <em>today: ${sky(S)
-                  .replace(/<[^>]+>/g, '')
-                  .split(' · ')
-                  .slice(0, 3)
-                  .join(', ')
-                  .toLowerCase()}</em>`
-              : ''
-          }</p>` +
-          '<p><b class="c-launch">Launch 1</b> stands ready. Every launch <b class="c-recover">comes back</b> after the ' +
-          'launch that follows it, is fuelled and armed again and flies two launches later. The time line on top is the plan.</p>' +
-          '<ul><li>Click an aircraft, then a place, an elevator or the hangar. A catapult launches whoever is on it, is listed ' +
-          'for the launch and is fit: <b class="c-fuel">fuelled</b>, <b class="c-arm">armed</b>, not down, its pilot in it. ' +
-          '<kbd>Shift</kbd>+click a place: go there <i>after</i>.</li>' +
-          '<li><b>The wind.</b> Nothing launches and nothing lands without wind over the deck: ask the bridge to turn ' +
-          'into the wind with <kbd>W</kbd> — the turn takes about a minute. The ship can hold that course only for so ' +
-          'long (<b>sea room</b>); a minute and a half off the wind wins it back. Come off it whenever nothing flies.</li>' +
-          '<li><b>The stack.</b> Those who come back land a minute apart, the one with the least fuel first. A wave-off ' +
-          'costs fuel; with too little left an aircraft goes to the <b>tanker</b> — one aircraft of every launch — or, with ' +
-          'no tanker overhead, ashore. <kbd>T</kbd> sends one there yourself, <kbd>D</kbd> puts the whole stack in the <b>holding pattern</b> until you call it in — for when the landing area cannot be cleared in time; it costs them fuel.</li>' +
-          '<li>Whoever has not flown a launch two and a half minutes after its window is closed has missed it.</li>' +
-          '<li>The crews work on deck only — <b>nobody fuels or arms in the hangar</b>. Three tractors; pilots come five ' +
-          'minutes before their window. Nobody stops two aircraft under way from running into each other: <kbd>H</kbd> holds one.</li>' +
-          (G.hard
-            ? '<li><b>What goes wrong</b> is said on the radio and stays listed at the top left until it is over: a ' +
-              'catapult or an elevator out of order; an aircraft that <b class="bad">will not start</b> (tow it off its ' +
-              'catapult), a <b class="bad">burst tyre</b> in the wires, a <b class="bad">weapon that did not release</b> ' +
-              '(park it at the edge, not below)' +
-              (G.hard > 1 ? '; emergency fuel, a helicopter that needs its place clear, a man overboard' : '') +
-              (G.hard > 2 ? '; a fire, an alert launch' : '') +
-              '. Rain, night and the sea make the deck slower and more landings miss the wires.</li>'
-            : '') +
-          '</ul>' +
-          '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>. Stuck? ' +
-          '<kbd>Q</kbd> shows what the handler would do now.</p>' +
-          '<button id="card-go">Take the deck</button>'
-        : S.events.length < 2
-          ? '<h1>Deck Ops</h1><h3>First shift — a launch and a recovery</h3>' +
-            '<p>You run the flight deck. <b class="c-launch">Six aircraft</b> must be launched inside the launch window; a few ' +
-            'minutes later <b class="c-recover">six more</b> come back, a minute apart, each with fuel for only a pass or two.</p>' +
-            '<ul><li>Click an aircraft, then a place. A catapult launches whoever is on it and is due to fly.</li>' +
-            '<li>No two aircraft share a place, and one that is in the way has to be moved first.</li>' +
-            '<li><b>Nobody stops two aircraft that are under way from running into each other</b> — hold one with ' +
-            '<kbd>H</kbd> when the red warning shows.</li>' +
-            '<li>A landing needs the whole landing area clear ten seconds before it — or it is waved off and comes round again.</li></ul>' +
-            '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>.</p>' +
-            '<button id="card-go">Take the deck</button>'
-          : '<h1>Deck Ops</h1><h3>A whole cycle — two launches and a recovery between them</h3>' +
-            '<p><b class="c-launch">Launch 1</b> stands ready on deck. Then <b class="c-recover">six come back</b>, and ' +
-            '<b class="c-launch">launch 2</b> is made of three of them and of three that stand in the hangar.</p>' +
-            '<ul><li>Click an aircraft, then a place, an elevator or the hangar. A catapult launches whoever is on it, is listed ' +
-            'for the launch and is fit: <b class="c-fuel">fuelled</b>, <b class="c-arm">armed</b>, not down, its pilot in it.</li>' +
-            '<li><b>Four catapults</b>: two on the bow, two on the waist — those lie on the landing area, and an aircraft on ' +
-            'one fouls it.</li>' +
-            '<li>An aircraft with nobody in it is towed, and so is every push back into a place at the edge or onto an ' +
-            'elevator: there are <b>three tractors</b>. Pilots come five minutes before their window.</li>' +
-            '<li><kbd>Shift</kbd>+click a place gives an order for <i>after</i>: "park there, then the catapult" — it goes on ' +
-            'to the catapult once it is fit. <kbd>Shift</kbd>+click aircraft to choose several.</li>' +
-            '<li>The crews work by themselves, two aircraft at a time each, on whatever is parked <b>on deck</b> — not on a ' +
-            'catapult, an elevator or in the wires. <b>Nobody fuels or arms in the hangar</b>: it keeps aircraft out of ' +
-            'the way and mends them. Bring up early what is to fly. <kbd>P</kbd> puts an aircraft first.</li>' +
-            '<li>Some come back <b class="bad">down</b>. A small fault is mended on deck; a big one only in the hangar — or the ' +
-            'spare flies in its place: put it on a catapult.</li>' +
-            '<li><b>Nobody stops two aircraft that are under way from running into each other.</b> A way is checked when it ' +
-            'is begun; after that, hold one with <kbd>H</kbd> when the red warning shows. A collision puts both down.</li>' +
-            '<li>A landing needs the landing area clear ten seconds before it.</li></ul>' +
-            '<p>The clock is stopped: look round, give your first orders, then press <kbd>Space</kbd>.</p>' +
-            '<button id="card-go">Take the deck</button>',
     end: (S, G) => {
       const c = S.score,
         p = G.par,
@@ -719,7 +641,8 @@ const UI = (() => {
             '</table>'
           : '') +
         par +
-        '<button id="card-again">The same shift again</button> <button id="card-next">Another shift</button>'
+        '<button id="card-again">The same shift again</button> <button id="card-next">Another shift</button> ' +
+        '<button id="card-menu">Main menu</button>'
       );
     },
   };
@@ -750,7 +673,7 @@ const UI = (() => {
       info(S, G.sel, G.group);
       log(S);
     },
-    /* show a card ('start' | 'end'), or none */
+    /* show a card (there is one: 'end'), or none */
     card(kind, S, G) {
       const el = $('card');
       el.hidden = !kind;

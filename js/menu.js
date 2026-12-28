@@ -1,0 +1,611 @@
+'use strict';
+/* What is seen before a shift and round it: the loading screen (`LOADING`), the main menu with its pages and the
+   menu of a paused shift (`MENU`), and the shift that plays by itself behind the main menu (`REEL`). The page's own
+   doings (js/main.js) are given to `MENU.init` as functions: the menu only asks. */
+
+/* ---- the loading screen: the ship's plan is drawn as her files are read, an aircraft comes up the deck, and when
+   all is there it is launched ---- */
+const LOADING = (() => {
+  const SAYS = [
+    'Nothing launches or lands without wind over the deck.',
+    'Fuel and weapons are loaded on deck, never in the hangar.',
+    'Pilots may not see each other. Preventing collisions is your job.',
+    'The landing area must be clear ten seconds before touchdown.',
+    'The aircraft with the least fuel lands first.',
+    'Park with the next launch in mind.',
+    'An aircraft without a pilot needs a tractor.',
+  ];
+  let el = null,
+    timer = 0,
+    n = 0,
+    done = null;
+  function build() {
+    el = document.getElementById('loading');
+    const pts = a => {
+        let s = '';
+        for (let i = 0; i < a.length; i += 2) s += (i ? 'L' : 'M') + a[i].toFixed(1) + ' ' + a[i + 1].toFixed(1);
+        return s + 'Z';
+      },
+      LA = DECK.LA,
+      line = (x0, y0, x1, y1, c) => `<path class="${c}" pathLength="1" d="M${x0} ${y0}L${x1} ${y1}"/>`,
+      I = DECK.island,
+      cats = Object.values(DECK.cats)
+        .map(c => line(c.x, c.y, c.ex, c.ey, 'cat'))
+        .join(''),
+      wires = LA.wires.map(x => line(x - 2, LA.y(x) - 12, x + 2, LA.y(x) + 12, 'wire')).join('');
+    /* (her frames, every 20 m, numbered from the stern as on a drawing) */
+    let frames = '';
+    for (let x = 0; x <= 333; x += 20)
+      frames +=
+        `<path class="frame" d="M${x} -50V-46M${x} 40V44"/>` + (x % 100 ? '' : `<text x="${x}" y="51">${x}</text>`);
+    el.innerHTML =
+      '<div class="trim"></div><div class="load">' +
+      '<div class="head"><div class="mark">DECK OPS</div><p>Flight deck <b>Meridian</b> · 97</p></div>' +
+      '<svg viewBox="-8 -52 372 106" aria-hidden="true">' +
+      frames +
+      `<path class="ghost" d="${pts(DECK.outline)}"/>` +
+      Object.values(DECK.lifts)
+        .map(l => `<rect class="ghost" x="${l.x0}" y="${l.y0}" width="${l.x1 - l.x0}" height="${l.y1 - l.y0}"/>`)
+        .join('') +
+      `<path class="edge" pathLength="1" d="${pts(DECK.outline)}"/>` +
+      `<path class="area" pathLength="1" d="M${LA.x0 + 4} ${LA.y(LA.x0 + 4)}L${LA.x1 - 6} ${LA.y(LA.x1 - 6)}"/>` +
+      cats +
+      wires +
+      `<rect class="isle" x="${I.x0}" y="${I.y0}" width="${I.x1 - I.x0}" height="${I.y1 - I.y0}"/>` +
+      `<g id="loading-jet"><path d="${pts(TYPES.outline('fa18e', true))}"/></g></svg>` +
+      '<div class="run"><i></i></div>' +
+      '<div class="foot"><span id="loading-text"></span><span id="loading-part"></span></div>' +
+      '<div class="says" id="loading-says"></div></div>';
+  }
+  function say() {
+    const s = document.getElementById('loading-says');
+    s.classList.remove('in');
+    setTimeout(() => {
+      s.textContent = SAYS[n++ % SAYS.length];
+      s.classList.add('in');
+    }, 350);
+  }
+  function put(part) {
+    el.style.setProperty('--part', part);
+    /* up the starboard side of the deck to the first catapult */
+    const C = DECK.cats.C1;
+    document.getElementById('loading-jet').style.transform = `translate(${lerp(14, C.x, part)}px, ${C.y}px)`;
+  }
+  return {
+    show() {
+      if (!el) build();
+      if (!el.hidden && timer) return;
+      clearTimeout(done);
+      n = Math.floor(performance.now()) % SAYS.length;
+      el.className = '';
+      el.hidden = false;
+      put(0);
+      document.getElementById('loading-text').textContent = 'Coming aboard';
+      document.getElementById('loading-part').textContent = '';
+      say();
+      timer = setInterval(say, 4200);
+    },
+    step(k, of, what) {
+      if (!el || el.hidden) return;
+      put(k / of);
+      document.getElementById('loading-text').textContent = what[0].toUpperCase() + what.slice(1);
+      document.getElementById('loading-part').textContent = Math.round((100 * k) / of) + '%';
+    },
+    /* the last of it: `now` — gone at once */
+    hide(now) {
+      if (!el || el.hidden) return;
+      clearInterval(timer);
+      timer = 0;
+      if (now) return (el.hidden = true);
+      put(1);
+      document.getElementById('loading-text').textContent = 'Launch';
+      el.className = 'go';
+      done = setTimeout(() => (el.hidden = true), 1300);
+    },
+    get on() {
+      return !!el && !el.hidden && timer !== 0;
+    },
+  };
+})();
+
+/* ---- the shift behind the main menu: the handler plays it, and it is cut like a film — a launch, a landing, the
+   crews at work, the ship from afar; between two shots the screen is dark for a moment and the clock runs on to the
+   next thing worth seeing ---- */
+const REEL = (() => {
+  const DARK = 0.55,
+    SKIES = [
+      { night: false, squalls: [] },
+      { night: true, squalls: [] },
+      { night: false, squalls: [] },
+      { night: true, squalls: [{ from: -200, to: 1e5 }] },
+      { night: false, squalls: [{ from: -200, to: 1e5 }] },
+    ];
+  let S = null,
+    owed = 0,
+    ticks = 0,
+    phase = 'seek',
+    left = 0,
+    shot = null,
+    turn = 0,
+    cuts = 0,
+    seekTo = 0;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function deal() {
+    S = SIM.create(SCENARIO.day(1 + Math.floor(Math.random() * 500), 3, 0));
+    S.wx = { sea: 0, ...SKIES[cuts++ % SKIES.length] };
+    owed = ticks = 0;
+    /* the first launch is about to go */
+    while (S.t < 52) tick();
+  }
+  function tick() {
+    if (ticks++ % 5 === 0) HANDLER.play(S);
+    SIM.tick(S);
+  }
+  /* what there is to be seen now: a shot { kind, id, for, x, z, az, el, d, by, follow } or null */
+  function event() {
+    for (const a of S.ac) {
+      if (a.state === 'hookup' && a.until - S.t < 4 && DECK.cats[a.at]) {
+        const c = DECK.cats[a.at],
+          /* (the island stands to starboard of the waist: from there one looks from port) */
+          v = pick(
+            c.waist
+              ? [
+                  [-155, 9, 62],
+                  [-100, 12, 70],
+                ]
+              : [
+                  [-152, 11, 66],
+                  [158, 9, 62],
+                  [-28, 7, 78],
+                ]
+          );
+        return {
+          kind: 'launch',
+          n: c.n,
+          id: a.id,
+          for: 17,
+          x: c.x + 6,
+          z: c.y,
+          az: v[0],
+          el: v[1],
+          d: v[2],
+          by: 9,
+          follow: 0.62,
+        };
+      }
+      if (a.state === 'final' && a.eta - S.t < 9 && a.eta - S.t > 5) {
+        const v = pick([
+          [-160, 8, 105],
+          [-62, 9, 90],
+          [-20, 10, 120],
+        ]);
+        return {
+          kind: 'landing',
+          id: a.id,
+          for: 17,
+          x: 92,
+          z: DECK.LA.y(92),
+          az: v[0],
+          el: v[1],
+          d: v[2],
+          by: 8,
+          follow: 0.12,
+        };
+      }
+    }
+    return null;
+  }
+  function calm() {
+    for (const k of ['arm', 'fuel'])
+      for (const m of S.crew[k] || []) {
+        if (m.ac === null || S.t < m.t1 + 3) continue;
+        const a = S.ac[m.ac];
+        if (SIM.onDeck(a) && !a.move && turn % 2)
+          return {
+            kind: 'crew',
+            id: a.id,
+            for: 11,
+            x: a.x,
+            z: a.y,
+            az: a.y > 0 ? -115 : 100,
+            el: 13,
+            d: 36,
+            by: 22,
+            follow: 0,
+          };
+      }
+    const v = pick([
+      [-128, 14, 400],
+      [-60, 11, 330],
+      [-150, 24, 360],
+      [115, 9, 380],
+    ]);
+    return { kind: 'ship', id: null, for: 12, x: 166, z: 0, az: v[0], el: v[1], d: v[2], by: 14, follow: 0 };
+  }
+  /* the ship's own cameras: what this one is called, and what the deck does just now */
+  const NAMES = { launch: 'CATAPULT', landing: 'RAMP', crew: 'FLIGHT DECK', ship: 'PLANE GUARD' };
+  let told = 0;
+  function tell() {
+    const put = (id, text) => {
+        const el = document.getElementById(id);
+        if (el.textContent !== text) el.textContent = text;
+      },
+      a = shot.id === null ? null : S.ac[shot.id],
+      n = f => S.ac.filter(f).length,
+      ev = S.events.find(e => S.t < e.close),
+      wod = S.ship ? Math.round(SIM.wod(S).head) : 0;
+    put('cam-name', NAMES[shot.kind] + (shot.n ? ' ' + shot.n : '') + (a ? ' · ' + a.modex : ''));
+    put('cam-time', clockText(S.t));
+    put(
+      'cam-says',
+      [
+        `ON DECK ${n(x => SIM.onDeck(x))}`,
+        `BELOW ${n(x => x.state === 'hangar')}`,
+        `AIRBORNE ${n(x => x.state === 'airborne' || x.state === 'inbound' || x.state === 'final')}`,
+        `WIND ${wod} KT`,
+        ev ? (S.t < ev.open ? `LAUNCH ${ev.n} IN ${clockText(ev.open - S.t)}` : `LAUNCH ${ev.n} OPEN`) : 'RECOVERY',
+      ].join('   ·   ')
+    );
+  }
+  const dark = on => document.getElementById('menu-dark').classList.toggle('on', on);
+
+  return {
+    /* begin with another day, on a shot of the ship */
+    begin() {
+      deal();
+      turn = 0;
+      shot = calm();
+      left = shot.for;
+      phase = 'play';
+      dark(false);
+    },
+    stop() {
+      S = null;
+      dark(false);
+    },
+    get S() {
+      return S;
+    },
+    get shot() {
+      return shot;
+    },
+    /* `dt` s of it; draw(S, V) shows it. three: the 3D deck is there, and has a camera to be moved */
+    frame(dt, three, draw) {
+      if (!S) this.begin();
+      if (phase === 'seek') {
+        const t0 = performance.now();
+        /* (a few ms a frame: what plays unseen may not hold the page up) */
+        while (performance.now() - t0 < 8) {
+          const next = turn % 2 || S.t > seekTo ? calm() : event();
+          if (next) {
+            shot = next;
+            left = shot.for;
+            told = 0;
+            phase = 'play';
+            turn++;
+            dark(false);
+            break;
+          }
+          if (S.over || S.t > 2300) {
+            deal();
+            seekTo = S.t + 500;
+          }
+          tick();
+        }
+        if (phase === 'seek') return;
+      }
+      owed += Math.min(dt, 0.1);
+      while (owed >= SIM.DT) {
+        tick();
+        owed -= SIM.DT;
+      }
+      left -= dt;
+      if ((told -= dt) <= 0) {
+        told = 0.25;
+        tell();
+      }
+      if (left < DARK) dark(true);
+      if (left <= 0) {
+        phase = 'seek';
+        seekTo = S.t + 500;
+      }
+      if (three) {
+        const f = 1 - clamp(left / shot.for, 0, 1),
+          at = shot.id === null ? null : DECK3D.at(shot.id);
+        shot.fx = shot.fx || 0;
+        shot.fz = shot.fz || 0;
+        if (at && shot.follow) {
+          const k = 1 - Math.exp(-2.6 * dt);
+          shot.fx += ((at.x - shot.x) * shot.follow - shot.fx) * k;
+          shot.fz += ((at.z - shot.z) * shot.follow - shot.fz) * k;
+        }
+        DECK3D.cam(shot.az + shot.by * f, shot.el, shot.d * (1 - 0.06 * f), shot.x + shot.fx, shot.z + shot.fz);
+      }
+      draw(S, { part: owed / SIM.DT, bare: true, aside: 0.19, group: [], foul: [], sel: null, hover: null });
+    },
+  };
+})();
+
+/* ---- the menus ---- */
+const MENU = (() => {
+  const $ = id => document.getElementById(id);
+  let api = null,
+    page = null,
+    from = [],
+    leaf = 0,
+    going = 0;
+  /* small drawings: an aircraft from above (its nose to the right), and what the sky does */
+  let plan = '';
+  const jet = () => {
+    if (!plan) {
+      const o = TYPES.outline('fa18e', true);
+      for (let i = 0; i < o.length; i += 2) plan += (i ? 'L' : 'M') + o[i].toFixed(1) + ' ' + o[i + 1].toFixed(1);
+    }
+    return `<svg class="jet" viewBox="-11 -8 20 16"><path d="${plan}Z"/></svg>`;
+  };
+  const ray = [0, 45, 90, 135, 180, 225, 270, 315]
+      .map(a => `<path d="M0 -6.4V-8.6" transform="rotate(${a})"/>`)
+      .join(''),
+    cloud = '<path d="M-5.5 2.5a3 3 0 0 1 .4-6 4.2 4.2 0 0 1 8-.4 3.3 3.3 0 0 1 2.4 6.4z"/>',
+    icon = (d, cls) => `<svg class="icon ${cls || ''}" viewBox="-10 -10 20 20">${d}</svg>`,
+    ICON = {
+      day: icon('<circle r="3.8"/>' + ray),
+      night: icon('<path d="M3.5 5.6A6.6 6.6 0 1 1 1.6 -6.6 5.4 5.4 0 0 0 3.5 5.6z"/>'),
+      clear: icon('<circle r="3.8"/>' + ray),
+      rain: icon(cloud + '<path d="M-3.4 5l-1.2 3M.4 5l-1.2 3M4.2 5L3 8"/>'),
+      dealt: icon(
+        '<rect x="-5.6" y="-5.6" width="11.2" height="11.2" rx="2.4"/><circle cx="-2.4" cy="-2.4" r=".7"/><circle cx="2.4" cy="2.4" r=".7"/><circle r=".7"/>'
+      ),
+    };
+  /* (each stands on a track of its own: the aircraft before it is its catapult's) */
+  const item = (act, text, note, cls) =>
+    `<button class="item ${cls || ''}" data-do="${act}">${jet()}<b>${text}</b>${note ? `<span>${note}</span>` : ''}</button>`;
+  /* a row of choices, one of them taken: [[value, word], …] */
+  const row = (name, key, now, all, note) =>
+    `<div class="pick by-${key}"><label>${name}</label><div>${all
+      .map(([v, w]) => `<button data-${key}="${v}" class="${String(v) === String(now) ? 'on' : ''}">${w}</button>`)
+      .join('')}</div>${note ? `<em>${note}</em>` : ''}</div>`;
+  const back = '<button class="back" data-do="back">Back <kbd>Esc</kbd></button>';
+
+  const LEAVES = LESSONS.all;
+
+  const PAGES = {
+    main() {
+      const k = api.kept();
+      return (
+        (k
+          ? item('continue', 'Continue', `${clockText(k.t)} · ${k.points} points${k.sky ? ' · ' + k.sky : ''}`, 'first')
+          : '') +
+        item('new', 'New shift', '', k ? '' : 'first') +
+        item('rules', 'How to play') +
+        item('settings', 'Settings')
+      );
+    },
+    pause: () =>
+      '<h2>Paused</h2>' +
+      item('resume', 'Resume', '', 'first') +
+      item('restart', 'Restart shift') +
+      item('rules', 'How to play') +
+      item('settings', 'Settings') +
+      item('end', 'End shift') +
+      item('leave', 'Main menu', 'progress will be saved'),
+    new() {
+      const G = api.G,
+        S = G.S,
+        day = !!S.ship,
+        wx = S.wx,
+        sky = !day
+          ? ''
+          : (wx && wx.night ? 'night' : 'day') +
+            (wx && wx.squalls.length
+              ? wx.squalls[0].from <= 0
+                ? ', rain'
+                : `, rain from ${clockText(wx.squalls[0].from)}`
+              : '');
+      return (
+        `<h2>New shift</h2>` +
+        (day
+          ? row(
+              'Launches',
+              'events',
+              G.events,
+              [2, 3, 4].map(n => [n, n]),
+              `about ${Math.round(S.limit / 60) - 6} minutes at 1×`
+            ) +
+            row('Incidents', 'hard', G.hard, [
+              [0, 'None'],
+              [1, 'A little'],
+              [2, 'A lot'],
+              [3, 'Everything'],
+            ]) +
+            row('Time', 'sky', G.sky, [
+              ['dealt', ICON.dealt + 'Random'],
+              ['day', ICON.day + 'Day'],
+              ['night', ICON.night + 'Night'],
+            ]) +
+            row(
+              'Weather',
+              'rain',
+              G.rain,
+              [
+                ['dealt', ICON.dealt + 'Random'],
+                ['clear', ICON.clear + 'Clear'],
+                ['rain', ICON.rain + 'Rain'],
+              ],
+              sky
+            ) +
+            `<div class="pick"><label>Seed</label><div><button data-seed="-1">‹</button><output id="menu-seed">${G.seed}` +
+            `</output><button data-seed="1">›</button><button data-seed="0">Any</button></div></div>`
+          : `<p>${S.events.length < 2 ? 'First shift: a launch and a recovery.' : 'A whole cycle: two launches, one recovery.'}</p>`) +
+        '<button id="card-go" class="go" data-do="go">Take the deck' +
+        jet() +
+        '</button>' +
+        back
+      );
+    },
+    settings: () =>
+      '<h2>Settings</h2>' +
+      row('Graphics', 'quality', PREFS.now.quality, [
+        ['low', 'Low'],
+        ['medium', 'Medium'],
+        ['high', 'High'],
+      ]) +
+      row('Frame limit', 'fps', PREFS.now.fps, [
+        [30, '30'],
+        [60, '60'],
+        [120, '120'],
+        [0, 'None'],
+      ]) +
+      row('Default view', 'view', PREFS.now.view, [
+        ['3d', '3D'],
+        ['board', '2D plan'],
+      ]) +
+      row('Text', 'text', PREFS.now.text, [
+        [1, 'Normal'],
+        [1.15, 'Large'],
+        [1.3, 'Larger'],
+      ]) +
+      row('Hints', 'hints', PREFS.now.hints, [
+        [false, 'Off'],
+        [true, 'On'],
+      ]) +
+      row('Full screen', 'full', !!document.fullscreenElement, [
+        [false, 'Off'],
+        [true, 'On'],
+      ]) +
+      back,
+    rules() {
+      const L = LEAVES[leaf];
+      return (
+        `<h2>${L.name}</h2><div class="leaf">${L.draw()}${L.says.map(t => `<p>${t}</p>`).join('')}</div>` +
+        `<div class="leaves"><button data-leaf="-1"${leaf ? '' : ' disabled'}>‹</button>` +
+        LEAVES.map((r, i) => `<i class="${i === leaf ? 'on' : ''}"></i>`).join('') +
+        `<button data-leaf="1"${leaf < LEAVES.length - 1 ? '' : ' disabled'}>›</button></div>` +
+        back
+      );
+    },
+  };
+
+  function draw() {
+    const root = from[0] || page;
+    $('menu').hidden = false;
+    $('menu').className = root === 'pause' ? 'pause' : 'main';
+    document.body.classList.toggle('menu', root !== 'pause');
+    $('menu-body').innerHTML = PAGES[page]();
+    LESSONS.start($('menu-body'));
+  }
+  function open(name) {
+    if (page && page !== name) from.push(page);
+    page = name;
+    draw();
+    const b = $('menu-body').querySelector('.first, .go');
+    if (b) b.focus({ preventScroll: true });
+  }
+  function close() {
+    page = null;
+    from = [];
+    $('menu').hidden = true;
+    document.body.classList.remove('menu');
+  }
+  function goBack() {
+    if (from.length) {
+      page = from.pop();
+      draw();
+    } else if (page === 'pause') api.resume();
+    else if (page === 'new' && !api.direct) {
+      page = 'main';
+      draw();
+    }
+  }
+  const DO = {
+    /* (dealt anew: what stands on deck may be a shift that was left) */
+    new: () => (api.deal({}), open('new')),
+    rules: () => ((leaf = 0), open('rules')),
+    settings: () => open('settings'),
+    back: goBack,
+    go: () => api.go(),
+    continue: () => api.resumeKept(),
+    resume: () => api.resume(),
+    restart: () => api.restart(),
+    end: () => api.end(),
+    leave: () => api.leave(),
+  };
+  function click(e) {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.do) {
+      /* (what is chosen goes off its catapult first) */
+      if (api.direct || !b.querySelector('.jet')) return DO[d.do]();
+      if (going) return;
+      b.classList.add('shot');
+      going = setTimeout(() => {
+        going = 0;
+        b.classList.remove('shot');
+        DO[d.do]();
+      }, 330);
+      return;
+    }
+    if (d.leaf) leaf = clamp(leaf + Number(d.leaf), 0, LEAVES.length - 1);
+    else if (d.events) api.deal({ events: Number(d.events) });
+    else if (d.hard) api.deal({ hard: Number(d.hard) });
+    else if (d.sky) api.deal({ sky: d.sky });
+    else if (d.rain) api.deal({ rain: d.rain });
+    else if (d.seed) {
+      const n = Number(d.seed);
+      api.deal({ seed: n ? Math.max(1, api.G.seed + n) : 1 + Math.floor(Math.random() * 9999) });
+    } else if (d.full) {
+      const on = d.full === 'true';
+      const p = on
+        ? document.documentElement.requestFullscreen()
+        : document.fullscreenElement && document.exitFullscreen();
+      /* (it answers a little later, and may be refused) */
+      if (p) p.then(draw, draw);
+      return;
+    } else
+      for (const k in PREFS.MAY)
+        if (d[k] !== undefined) {
+          PREFS.set(
+            k,
+            PREFS.MAY[k].find(v => String(v) === d[k])
+          );
+          api.apply(k);
+        }
+    draw();
+  }
+  /* a key while a menu is open: taken by it, or not */
+  function key(e) {
+    if (e.code === 'Escape') goBack();
+    else if (e.code === 'Enter' && document.activeElement.tagName !== 'BUTTON') {
+      const b = $('menu-body').querySelector('.first, .go');
+      if (b) b.click();
+    } else if (page === 'rules' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+      leaf = clamp(leaf + (e.code === 'ArrowRight' ? 1 : -1), 0, LEAVES.length - 1);
+      draw();
+    } else if (/^Arrow/.test(e.code)) {
+      const all = [...$('menu-body').querySelectorAll('button:not(:disabled)')],
+        i = all.indexOf(document.activeElement),
+        n = i + (e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1);
+      if (all.length) all[(n + all.length) % all.length].focus();
+    } else return;
+    e.preventDefault();
+  }
+
+  return {
+    init(a) {
+      api = a;
+      $('menu').addEventListener('click', click);
+    },
+    open,
+    close,
+    draw,
+    key,
+    get page() {
+      return page;
+    },
+    /* the main menu, or a page reached from it: the shift behind it is the reel's */
+    get main() {
+      return page !== null && (from[0] || page) !== 'pause';
+    },
+  };
+})();

@@ -6,7 +6,7 @@ const open = async (page, query) => {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
-  /* (stage 2's shift, where the wind is always right: what these tests are about is the deck) */
+  /* (under ?noloop the page opens with the menu's new shift. Stage 2's shift, where the wind is always right: what these tests are about is the deck) */
   await page.goto('/index.html?' + (query || 'noloop&seed=1&shift=cycle'));
   await expect(page.locator('#card-go')).toBeVisible();
   return errors;
@@ -21,9 +21,9 @@ const state = (page, place) =>
 
 test('the page boots: the card, the board, the lists', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('#card-body')).toContainText('Deck Ops');
+  await expect(page.locator('#menu-body')).toContainText('New shift');
   await page.click('#card-go');
-  await expect(page.locator('#card')).toBeHidden();
+  await expect(page.locator('#menu')).toBeHidden();
   await expect(page.locator('#paused')).toBeVisible();
   await expect(page.locator('#launch-list li')).toHaveCount(6);
   await expect(page.locator('#recover-list li')).toHaveCount(6);
@@ -102,8 +102,12 @@ test('a returning aircraft is promised a place from the list, and goes there onc
 });
 
 test('the clock runs with Space, at the speed chosen; the shift ends with its score', async ({ page }) => {
-  const errors = await open(page, 'seed=2');
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('/index.html?seed=2&view=board');
+  await page.click('[data-do="new"]');
   await page.click('#card-go');
+  await expect(page.locator('#menu')).toBeHidden();
   await page.keyboard.press('Digit3');
   await page.waitForFunction(() => __t.G.S.t > 3);
   expect(await page.evaluate(() => [__t.G.speed, __t.G.paused])).toEqual([4, false]);
@@ -112,7 +116,8 @@ test('the clock runs with Space, at the speed chosen; the shift ends with its sc
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => __t.G.S.t)).toBe(t);
   await expect(page.locator('#paused')).toBeVisible();
-  await page.click('#end');
+  await page.click('#open-menu');
+  await page.click('[data-do="end"]');
   await expect(page.locator('#card-body')).toContainText('Shift over');
   await expect(page.locator('#card-body')).toContainText('never launched');
   await page.click('#card-next');
@@ -122,7 +127,7 @@ test('the clock runs with Space, at the speed chosen; the shift ends with its sc
 
 test('the short shift of stage 1 is still there', async ({ page }) => {
   const errors = await open(page, 'noloop&seed=1&shift=first');
-  await expect(page.locator('#card-body')).toContainText('First shift');
+  await expect(page.locator('#menu-body')).toContainText('First shift');
   await page.click('#card-go');
   await expect(page.locator('#launch-head button')).toHaveCount(0);
   await expect(page.locator('#launch-list li')).toHaveCount(6);
@@ -232,7 +237,8 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
   await expect(page.locator('#flash')).toContainText('Collision on deck');
   await expect(page.locator('#launch-list li.bad')).toHaveCount(2);
   await expect(page.locator('#log-list')).toContainText('COLLISION');
-  await page.click('#end');
+  await page.click('#open-menu');
+  await page.click('[data-do="end"]');
   await page.evaluate(() => __t.render());
   await expect(page.locator('#card-body')).toContainText('collisions on deck');
   expect(errors).toEqual([]);
@@ -242,12 +248,12 @@ test('a day: the bridge is asked for the wind, the air plan is on the time line,
   page,
 }) => {
   const errors = await open(page, 'noloop&seed=1&hard=0');
-  await expect(page.locator('#card-body')).toContainText('The air plan of a day');
+  await expect(page.locator('#menu-body')).toContainText('about 26 minutes');
   await expect(page.locator('#bridge')).toBeHidden();
   /* a longer day, dealt from the same seed */
-  await page.click('#card-body [data-events="3"]');
+  await page.click('#menu-body [data-events="3"]');
   expect(await page.evaluate(() => [__t.G.S.events.length, __t.G.S.score.max])).toEqual([3, 3600]);
-  await page.click('#card-body [data-events="2"]');
+  await page.click('#menu-body [data-events="2"]');
   await page.click('#card-go');
   await expect(page.locator('#score')).toContainText('of 2400');
   await expect(page.locator('#timeline .win')).toHaveCount(2);
@@ -310,7 +316,8 @@ test('a day: the bridge is asked for the wind, the air plan is on the time line,
   await expect(page.locator('#info')).toContainText('a pass costs');
   await page.keyboard.press('KeyD');
   expect(await page.evaluate(() => [__t.G.S.score.deltas, __t.G.S.marshal])).toEqual([2, true]);
-  await page.click('#end');
+  await page.click('#open-menu');
+  await page.click('[data-do="end"]');
   await page.evaluate(() => __t.render());
   await expect(page.locator('#card-body table.events tr')).toHaveCount(3);
   await expect(page.locator('#card-body')).toContainText('launch: 1 on time');
@@ -324,15 +331,12 @@ test('what goes wrong is chosen on the card, listed while it lasts, and stops th
   const errors = await open(page, 'noloop&seed=2');
   /* "a little" is the day the page opens with; the same day is dealt again with more, or with nothing */
   expect(await page.evaluate(() => [__t.G.hard, __t.G.S.troubles.length > 0 || !!__t.G.S.wx])).toEqual([1, true]);
-  await expect(page.locator('#card-body')).toContainText('will not start');
-  await page.click('#card-body [data-hard="0"]');
+  await page.click('#menu-body [data-hard="0"]');
   expect(await page.evaluate(() => [__t.G.S.troubles.length, __t.G.S.wx])).toEqual([0, null]);
-  await expect(page.locator('#card-body')).not.toContainText('will not start');
-  await page.click('#card-body [data-hard="3"]');
+  await page.click('#menu-body [data-hard="3"]');
   const dealt = await page.evaluate(() => __t.G.S.troubles.map(T => T.kind));
   expect(dealt.length).toBeGreaterThan(2);
-  await expect(page.locator('#card-body')).toContainText('a fire, an alert launch');
-  await page.click('#card-body [data-hard="0"]');
+  await page.click('#menu-body [data-hard="0"]');
   await page.click('#card-go');
   await expect(page.locator('#trouble')).toContainText('Next at the ramp');
   /* a quiet day, with what goes wrong put in by hand: a catapult, an elevator, rain at night */
@@ -377,7 +381,7 @@ test('what goes wrong is chosen on the card, listed while it lasts, and stops th
         }
   });
   expect(await page.evaluate(id => [__t.G.S.ac[id].state, __t.G.S.ac[id].dead], id)).toEqual(['ready', true]);
-  await expect(page.locator('#trouble')).toContainText('NO START');
+  await expect(page.locator('#trouble')).toContainText('ENGINE FAULT');
   await page.click(`#launch-list li[data-id="${id}"]`);
   await page.evaluate(() => __t.render());
   await expect(page.locator('#info')).toContainText('It does not run: a tractor tows it');
@@ -603,4 +607,134 @@ test('a squall in 3D: the drops, the closed sky, the wet deck — and nothing of
   expect(seen[1].mist).toBeLessThan(1000);
   expect(seen[2].mist).toBeGreaterThan(2500);
   if (Array.isArray(errors)) expect(errors).toEqual([]);
+});
+
+/* ---- the menu ---- */
+test('the main menu: a shift is dealt as it is asked for, paused, left and gone on with after the page was closed', async ({
+  page,
+}) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('/index.html?view=board&seed=3');
+  await expect(page.locator('#menu .item')).toHaveText([/New shift/, /How to play/, /Settings/]);
+  await expect(page.locator('#panels')).toBeHidden();
+  /* behind it another shift plays by itself, and the player's own waits */
+  await page.waitForFunction(() => REEL.S && REEL.S.t > 53);
+  expect(await page.evaluate(() => __t.G.S.t)).toBe(0);
+  await page.click('[data-do="new"]');
+  await page.click('#menu-body [data-events="3"]');
+  await page.click('#menu-body [data-sky="night"]');
+  await page.click('#menu-body [data-rain="rain"]');
+  await page.click('#card-go');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('#panels')).toBeVisible();
+  const was = await page.evaluate(() => {
+    const w = SIM.weather(__t.G.S);
+    __t.step(75);
+    __t.G.S.ac[0].modex = 777;
+    return { n: __t.G.S.events.length, night: w.night, rain: w.rain, seed: __t.G.seed };
+  });
+  expect(was).toEqual({ n: 3, night: true, rain: true, seed: 3 });
+  /* Esc: the clock waits; the main menu keeps the shift */
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toContainText('Paused');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.click('[data-do="leave"]');
+  await expect(page.locator('#menu .item').first()).toContainText('Continue');
+  await page.goto('/index.html?view=board');
+  await expect(page.locator('#menu .item').first()).toContainText('1:15');
+  await page.click('[data-do="continue"]');
+  await expect(page.locator('#paused')).toBeVisible();
+  expect(
+    await page.evaluate(() => [Math.round(__t.G.S.t), __t.G.S.ac[0].modex, __t.G.S.events.length, __t.G.seed])
+  ).toEqual([75, 777, 3, 3]);
+  /* a shift that is over is kept no more */
+  await page.click('#open-menu');
+  await page.click('[data-do="end"]');
+  await expect(page.locator('#card-body')).toContainText('Shift over');
+  await page.click('#card-menu');
+  await expect(page.locator('#menu .item').first()).toContainText('New shift');
+  expect(errors).toEqual([]);
+});
+
+test('the settings hold: the text, the limit of the frame rate, the view the game opens in', async ({ page }) => {
+  await page.goto('/index.html?view=board');
+  await page.click('[data-do="settings"]');
+  await page.click('[data-text="1.3"]');
+  await page.click('[data-fps="30"]');
+  await page.click('[data-quality="low"]');
+  await page.reload();
+  expect(await page.evaluate(() => PREFS.now)).toEqual({
+    quality: 'low',
+    fps: 30,
+    view: '3d',
+    text: 1.3,
+    hints: false,
+  });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--zoom'))).toBe('1.3');
+  /* frames are drawn no oftener than the limit says */
+  const drawn = await page.evaluate(
+    () =>
+      new Promise(done => {
+        const real = REEL.frame;
+        let n = 0;
+        REEL.frame = function (...a) {
+          n++;
+          return real.apply(REEL, a);
+        };
+        setTimeout(() => done(n), 2000);
+      })
+  );
+  expect(drawn).toBeGreaterThan(5);
+  expect(drawn).toBeLessThan(66);
+});
+
+test('behind the menu: launches and landings, one shot after another', async ({ page }) => {
+  await page.goto('/index.html?noloop&seed=1');
+  const kinds = await page.evaluate(() => {
+    const seen = [];
+    for (let i = 0; i < 9000 && seen.length < 14; i++) {
+      REEL.frame(0.1, false, () => {});
+      if (REEL.shot && seen[seen.length - 1] !== REEL.shot) seen.push(REEL.shot);
+    }
+    return seen.map(s => s.kind);
+  });
+  expect(kinds.length).toBe(14);
+  expect(kinds).toContain('launch');
+  expect(kinds).toContain('landing');
+  expect(kinds.filter(k => k === 'ship' || k === 'crew').length).toBeGreaterThan(3);
+});
+
+test('how to play: every leaf has a picture that moves, and few words', async ({ page }) => {
+  await page.goto('/index.html?view=board');
+  await page.click('[data-do="rules"]');
+  /* the first one moves at once (it stood still for five seconds: the user) */
+  const where = () =>
+    page.evaluate(() => [...document.querySelectorAll('.lesson .j')].map(j => (m => [m.e, m.f])(j.getCTM())));
+  await expect(page.locator('.lesson')).toBeVisible();
+  const was = await where();
+  await page.waitForTimeout(700);
+  const now = await where();
+  expect(Math.max(...now.map((p, i) => Math.hypot(p[0] - was[i][0], p[1] - was[i][1])))).toBeGreaterThan(3);
+  const n = await page.evaluate(() => LESSONS.all.length);
+  for (let i = 0; i < n; i++) {
+    if (i < n - 1)
+      expect(
+        await page.evaluate(() => document.querySelector('.leaf').getAnimations({ subtree: true }).length)
+      ).toBeGreaterThan(1);
+    const words = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('.leaf p')]
+          .map(p => p.textContent)
+          .join(' ')
+          .split(/\s+/).length
+    );
+    expect(words).toBeLessThan(32);
+    if (i < n - 1) await page.click('[data-leaf="1"]');
+  }
+  await expect(page.locator('.keys kbd')).toHaveCount(12);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu .item').first()).toContainText('New shift');
 });

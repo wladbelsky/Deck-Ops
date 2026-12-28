@@ -1278,9 +1278,9 @@ test('one that will not start is towed off its catapult, mended at the edge, and
   SIM.order(S, 1, 'C2');
   run(S, 40);
   const a = S.ac[0];
-  expect([a.state, a.why, a.dead, a.down.what]).toEqual(['ready', 'it is down', true, 'it will not start']);
+  expect([a.state, a.why, a.dead, a.down.what]).toEqual(['ready', 'it is down', true, 'an engine fault']);
   expect(S.ac[1].state, 'only the first of them').toBe('airborne');
-  expect(radio(S, `${a.modex} will not start on catapult 1`)).toBe(true);
+  expect(radio(S, `${a.modex} has an engine fault on catapult 1`)).toBe(true);
   /* nobody mends it on the catapult; it does not run, so a tractor takes it */
   run(S, 100);
   expect(a.down.left).toBe(SIM.K.FIX.start);
@@ -1697,4 +1697,37 @@ test('a squall: the sky closes before its rain, the deck is soaked by it and dri
     for (const k of ['fall', 'wet', 'gloom']) expect(Math.abs(W[k] - was[k])).toBeLessThan(0.25);
     was = W;
   }
+});
+
+test('a shift that is packed away and taken out again plays on just the same', () => {
+  const L = load({ fast: true }),
+    { SIM, SCENARIO, HANDLER, SAVE } = L,
+    play = (S, sec) => {
+      for (let i = 0; i < sec / SIM.DT && !S.over; i++) {
+        if (Math.round(S.t / SIM.DT) % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+      }
+    };
+  for (const [seed, hard] of [
+    [1, 1],
+    [4, 3],
+  ]) {
+    const S = SIM.create(SCENARIO.day(seed, 2, hard));
+    play(S, 500);
+    const text = SAVE.pack(S),
+      R = SAVE.unpack(text);
+    expect(R).toEqual(S);
+    /* (what two things share they share again: an order changed in one place is changed in the other) */
+    expect(SAVE.pack(R)).toBe(text);
+    expect(text.length).toBeLessThan(200000);
+    play(S, 700);
+    play(R, 700);
+    expect(R).toEqual(S);
+  }
+  /* what JSON has no words for */
+  const odd = { a: Infinity, b: -Infinity, c: undefined, d: new Map([[1, new Set([2])]]), e: [[]] };
+  odd.f = odd.e;
+  const back = SAVE.unpack(SAVE.pack(odd));
+  expect(back).toEqual(odd);
+  expect(back.f).toBe(back.e);
 });

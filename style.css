@@ -309,52 +309,6 @@ main {
 #strike.ok:hover {
   background: rgba(95, 211, 138, 0.16);
 }
-/* while the 3D deck's files are read: over the board, which is drawn until then */
-#loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(8, 13, 18, 0.82);
-}
-#loading[hidden] {
-  display: none;
-}
-#loading .box {
-  width: min(360px, 80%);
-  padding: 20px 24px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-}
-#loading .title {
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-#loading-text {
-  margin: 8px 0 10px;
-  color: var(--dim);
-}
-#loading .bar {
-  height: 6px;
-  border-radius: 3px;
-  background: #1b2731;
-  overflow: hidden;
-}
-#loading-bar {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--text);
-  transition: width 0.15s ease-out;
-}
-#loading .note {
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--dim);
-}
 #paused {
   position: absolute;
   top: 12px;
@@ -611,7 +565,6 @@ main {
   padding: 9px 20px;
   font-weight: 600;
 }
-#card-go,
 #card-again {
   background: var(--text);
   color: var(--bg);
@@ -730,19 +683,6 @@ main {
   stroke: var(--recover);
   stroke-width: 2;
   stroke-linecap: round;
-}
-#card .pick button {
-  padding: 4px 12px;
-  margin-right: 4px;
-}
-#card .pick button.on {
-  background: var(--text);
-  color: var(--bg);
-}
-#card .pick em {
-  color: var(--dim);
-  font-style: normal;
-  margin-left: 6px;
 }
 #card table.events td:first-child {
   color: var(--launch);
@@ -866,4 +806,816 @@ main {
 }
 #card-body p.par b {
   color: var(--text);
+}
+
+/* ---- the menus (js/menu.js) ---- */
+:root {
+  --zoom: 1;
+}
+#top,
+#panels,
+#trouble,
+#bridge,
+#hints,
+#card-body,
+#menu .side {
+  zoom: var(--zoom);
+}
+.tag {
+  font-size: calc(11px * var(--zoom));
+}
+.tag b {
+  font-size: calc(12px * var(--zoom));
+}
+/* the main menu has the whole window: nothing of a shift is seen */
+body.menu #top,
+body.menu #panels,
+body.menu #tags,
+body.menu #trouble,
+body.menu #flash {
+  display: none;
+}
+#menu-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: #04080b;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+body.menu #menu-dark.on {
+  opacity: 1;
+}
+/* DIN is what is stencilled on ships and signs; where it is not at hand something narrow will do */
+.mark,
+#menu,
+#loading {
+  font-family: Bahnschrift, 'DIN Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
+}
+/* (cut through as a stencil is) */
+.mark {
+  font-size: 74px;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: 0.05em;
+  line-height: 0.95;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(#f2f5f7 0 47%, transparent 47% 51%, #f2f5f7 51%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+}
+#menu[hidden] {
+  display: none;
+}
+#menu.pause {
+  background: rgba(4, 9, 13, 0.55);
+}
+/* a piece of the flight deck: non-skid with its tie-downs, and the landing area's edge along it */
+#menu > .deck {
+  position: absolute;
+  inset: 0 auto 0 -30vh;
+  width: calc(30vh + 560px * var(--zoom));
+  transform: skewX(-9.5deg);
+  transform-origin: 0 100%;
+  overflow: hidden;
+  border-right: 3px solid #e9edf0;
+  background-color: rgba(17, 23, 28, 0.93);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.75) 0 3px, rgba(150, 165, 176, 0.16) 3.5px 5px, transparent 5.5px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .8 0 0 0 0 .85 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
+  background-size:
+    96px 96px,
+    220px 220px;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+}
+#menu > .deck::before,
+#menu > .deck::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+#menu > .deck::before {
+  right: 13px;
+  width: 9px;
+  background: repeating-linear-gradient(#c23b30 0 38px, #e9edf0 38px 76px);
+}
+#menu > .deck::after {
+  right: 34px;
+  width: 2px;
+  background: rgba(233, 177, 60, 0.75);
+}
+#menu .hull {
+  position: absolute;
+  right: 40px;
+  bottom: -9vh;
+  font-size: 62vh;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: rgba(226, 233, 238, 0.05);
+}
+#menu .side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 510px;
+  max-width: 100%;
+  height: calc(100% / var(--zoom));
+  padding: 24px 0 24px 58px;
+  overflow: auto;
+}
+#menu .head p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+#menu .head p b {
+  font-weight: 600;
+  color: var(--launch);
+}
+#menu-body {
+  margin-top: 34px;
+}
+#menu h2 {
+  margin: 0 0 18px;
+  font-size: 27px;
+  font-weight: 600;
+  font-stretch: 80%;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--launch);
+}
+.jet {
+  fill: currentColor;
+}
+/* an item is a catapult: its aircraft waits at the left, and the track is run when it is chosen */
+#menu .item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  color: #c9d3db;
+}
+#menu .item::before,
+#menu .item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 24px;
+  bottom: 2px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(154, 166, 178, 0.32) 0 14px, transparent 14px 20px);
+}
+#menu .item::after {
+  background: var(--launch);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.28s cubic-bezier(0.5, 0, 0.2, 1);
+}
+#menu .item .jet {
+  flex: none;
+  width: 30px;
+  height: 24px;
+  color: #5b6a76;
+  transition:
+    transform 0.2s,
+    color 0.2s;
+}
+#menu .item b {
+  font-size: 30px;
+  font-weight: 600;
+  font-stretch: 80%;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+#menu .item span {
+  font-size: 15px;
+  color: var(--dim);
+}
+#menu .item:hover,
+#menu .item:focus-visible {
+  outline: none;
+  color: #fff;
+}
+#menu .item:hover::after,
+#menu .item:focus-visible::after {
+  transform: scaleX(1);
+}
+#menu .item:hover .jet,
+#menu .item:focus-visible .jet {
+  color: var(--launch);
+  transform: translateX(4px) scale(1.12);
+}
+#menu .item.shot .jet {
+  color: #fff;
+  transform: translateX(620px) scale(1.12);
+  transition: transform 0.34s cubic-bezier(0.7, 0, 0.9, 0.6);
+}
+#menu .pick {
+  display: grid;
+  grid-template-columns: 96px auto;
+  align-items: center;
+  gap: 3px 12px;
+  margin-bottom: 13px;
+}
+#menu .pick label {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+#menu .pick > div {
+  display: flex;
+  align-items: center;
+}
+#menu .pick em {
+  grid-column: 2;
+  font-size: 14px;
+}
+#menu .pick output {
+  min-width: 58px;
+  text-align: center;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#menu .pick button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 3px;
+  padding: 6px 13px;
+  border: 1px solid #33424e;
+  border-radius: 2px;
+  background: rgba(10, 16, 21, 0.75);
+  font-size: 15px;
+  transform: skewX(-9.5deg);
+}
+#menu .pick button:hover {
+  border-color: #7c8d9b;
+}
+#menu .pick button.on {
+  border-color: #e9edf0;
+  background: #e9edf0;
+  color: #0b1218;
+}
+#menu .by-hard button.on[data-hard='1'] {
+  border-color: var(--launch);
+  background: var(--launch);
+}
+#menu .by-hard button.on[data-hard='2'] {
+  border-color: #e98a3c;
+  background: #e98a3c;
+}
+#menu .by-hard button.on[data-hard='3'] {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+#menu .icon {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#menu .go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 12px 22px 12px 26px;
+  border: 0;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(-50deg, #14181b 0 9px, var(--launch) 9px 18px) 0 100% / 100% 5px no-repeat,
+    var(--launch);
+  color: #1a1405;
+  font-size: 22px;
+  font-weight: 700;
+  font-stretch: 80%;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: skewX(-9.5deg);
+}
+#menu .go .jet {
+  width: 34px;
+  height: 27px;
+  transition: transform 0.2s;
+}
+#menu .go:hover,
+#menu .go:focus-visible {
+  outline: none;
+  filter: brightness(1.1);
+}
+#menu .go:hover .jet {
+  transform: translateX(5px);
+}
+#menu .go.shot .jet {
+  transform: translateX(700px);
+  transition: transform 0.34s cubic-bezier(0.7, 0, 0.9, 0.6);
+}
+#menu .back {
+  display: block;
+  margin-top: 22px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  color: var(--dim);
+}
+#menu .back:hover {
+  color: var(--text);
+}
+/* how to play: a drawing that moves, and a line or two */
+#menu .leaf {
+  min-height: 268px;
+  margin-right: 46px;
+}
+#menu .leaf p {
+  margin: 10px 0 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.lesson,
+.woes svg {
+  display: block;
+  width: 100%;
+  border: 1px solid #33424e;
+  background: #0b1319;
+}
+.lesson *,
+.woes svg * {
+  vector-effect: non-scaling-stroke;
+}
+#menu .leaf svg {
+  fill: none;
+  stroke-width: 1.5;
+}
+#menu .leaf .deck {
+  fill: #1c252c;
+}
+#menu .leaf .under {
+  fill: #151d23;
+  stroke: #33424e;
+}
+#menu .leaf .j {
+  stroke: none;
+}
+#menu .leaf .j.launch {
+  fill: var(--launch);
+}
+#menu .leaf .j.recover {
+  fill: var(--recover);
+}
+#menu .leaf .j.stay {
+  fill: #7e8f9d;
+}
+#menu .leaf .j.fire {
+  fill: #ff8a3c;
+}
+#menu .leaf .cat {
+  stroke: #e9edf0;
+  stroke-width: 2;
+}
+#menu .leaf .wire {
+  stroke: #7e8f9d;
+}
+#menu .leaf .edge {
+  stroke: #e9edf0;
+  stroke-width: 2;
+}
+#menu .leaf .way {
+  stroke: rgba(236, 242, 246, 0.45);
+  stroke-dasharray: 5 4;
+}
+#menu .leaf .way.then {
+  stroke: rgba(233, 177, 60, 0.75);
+}
+#menu .leaf .clash {
+  stroke: var(--bad);
+  stroke-width: 3;
+}
+#menu .leaf .ring {
+  stroke: #fff;
+}
+#menu .leaf .ring.bad {
+  stroke: var(--bad);
+}
+#menu .leaf .p {
+  stroke-dasharray: 4 3;
+}
+#menu .leaf .p.ok,
+#menu .leaf .strip.ok {
+  fill: rgba(95, 211, 138, 0.22);
+  stroke: var(--ok);
+}
+#menu .leaf .p.warn {
+  fill: rgba(233, 177, 60, 0.2);
+  stroke: var(--warn);
+}
+#menu .leaf .p.bad,
+#menu .leaf .strip.bad {
+  fill: rgba(236, 95, 85, 0.22);
+  stroke: var(--bad);
+}
+#menu .leaf .bar {
+  fill: rgba(154, 166, 178, 0.2);
+}
+#menu .leaf .win {
+  fill: var(--launch);
+}
+#menu .leaf .tick {
+  fill: var(--recover);
+}
+#menu .leaf .now {
+  stroke: #fff;
+  stroke-width: 2;
+}
+#menu .leaf rect.fuel,
+#menu .leaf circle.fuel,
+#menu .leaf .man.fuel {
+  fill: var(--fuel);
+}
+#menu .leaf rect.arm,
+#menu .leaf circle.arm,
+#menu .leaf .man.arm {
+  fill: var(--arm);
+}
+#menu .leaf .man.fix {
+  fill: var(--fix);
+}
+#menu .leaf .cross path {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+#menu .leaf .room {
+  fill: var(--recover);
+}
+#menu .leaf .gust {
+  stroke: rgba(79, 196, 180, 0.65);
+  stroke-width: 2;
+}
+#menu .leaf .ship {
+  fill: #38454f;
+  stroke: #e9edf0;
+}
+#menu .leaf .lamp.ok {
+  fill: var(--ok);
+}
+#menu .leaf .lamp.bad {
+  fill: var(--bad);
+}
+#menu .leaf .ptr {
+  fill: #fff;
+  stroke: #0b1319;
+}
+#menu .leaf .tug {
+  fill: #ffd23c;
+}
+#menu .leaf .cap rect {
+  fill: #e9edf0;
+}
+#menu .leaf svg text {
+  fill: #0b1218;
+  font-size: 6px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+#menu .leaf svg text.cap-s {
+  fill: #7e8f9d;
+  font-size: 5px;
+  text-anchor: start;
+}
+#menu .leaf svg text.cap-l {
+  fill: var(--recover);
+  font-size: 5px;
+}
+#menu .leaf .no circle {
+  fill: #e9edf0;
+}
+#menu .woes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  font-size: 15px;
+}
+#menu .woes b {
+  display: block;
+  margin-top: 7px;
+}
+#menu .keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 14px;
+  font-size: 17px;
+}
+#menu .keys kbd {
+  display: inline-block;
+  min-width: 36px;
+  margin-right: 10px;
+  padding: 3px 7px;
+  border-color: #cfd8df;
+  background: #e9edf0;
+  color: #0b1218;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+#menu .leaves {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+#menu .leaves i {
+  width: 16px;
+  height: 4px;
+  background: #3b4954;
+  transform: skewX(-9.5deg);
+}
+#menu .leaves i.on {
+  background: var(--launch);
+}
+#menu .leaves button:disabled {
+  opacity: 0.3;
+}
+/* the shift behind the menu comes through one of the ship's own cameras */
+#menu-cam {
+  position: absolute;
+  inset: 24px 28px 24px calc(560px * var(--zoom) + 16.7vh + 34px);
+  color: rgba(236, 242, 246, 0.92);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 5px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+#menu.pause #menu-cam {
+  display: none;
+}
+#menu-cam > i {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 0 solid rgba(236, 242, 246, 0.8);
+}
+#menu-cam > i:nth-of-type(1) {
+  top: 0;
+  left: 0;
+  border-width: 2px 0 0 2px;
+}
+#menu-cam > i:nth-of-type(2) {
+  top: 0;
+  right: 0;
+  border-width: 2px 2px 0 0;
+}
+#menu-cam > i:nth-of-type(3) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 2px 2px;
+}
+#menu-cam > i:nth-of-type(4) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+}
+/* (the cross of the camera that looks down the landing area) */
+#menu-cam > u {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 74px;
+  height: 74px;
+  background:
+    linear-gradient(rgba(236, 242, 246, 0.5), rgba(236, 242, 246, 0.5)) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(rgba(236, 242, 246, 0.5), rgba(236, 242, 246, 0.5)) 50% 50% / 1px 100% no-repeat;
+  -webkit-mask: radial-gradient(circle, transparent 11px, #000 12px);
+  mask: radial-gradient(circle, transparent 11px, #000 12px);
+  transform: translate(-50%, -50%);
+}
+#menu-cam .live,
+#menu-cam .tick {
+  padding: 5px 12px;
+  background: rgba(6, 12, 17, 0.5);
+}
+#menu-cam .live {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  left: 14px;
+  display: flex;
+  gap: 16px;
+}
+#menu-cam .live b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ff5b4d;
+}
+#menu-cam .live b::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live 1.6s steps(2, jump-none) infinite;
+}
+@keyframes live {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+#menu-cam time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+#menu-cam .tick {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  font-size: 14px;
+  white-space: pre;
+  text-align: right;
+}
+
+/* ---- the loading screen ---- */
+#loading {
+  --part: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 90% at 50% 45%, #10222d 0, #081017 55%, #04080b 100%);
+}
+#loading[hidden] {
+  display: none;
+}
+/* (a drawing board: her plan on squared paper, the landing area's edge across the corner) */
+#loading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(127, 170, 200, 0.055) 1px, transparent 1px) 0 0 / 100% 40px,
+    linear-gradient(90deg, rgba(127, 170, 200, 0.055) 1px, transparent 1px) 0 0 / 40px 100%;
+}
+#loading .trim {
+  position: absolute;
+  top: -10vh;
+  right: 7vw;
+  width: 26px;
+  height: 120vh;
+  border-right: 3px solid #e9edf0;
+  border-left: 2px solid rgba(233, 177, 60, 0.75);
+  background: repeating-linear-gradient(#c23b30 0 38px, #e9edf0 38px 76px) 7px 0 / 9px 100% no-repeat;
+  opacity: 0.85;
+  transform: skewX(-9.5deg);
+}
+#loading .load {
+  position: relative;
+  width: min(1040px, 76vw);
+  margin-right: 8vw;
+}
+#loading .head p {
+  margin: 12px 0 0;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+#loading .head p b {
+  font-weight: 600;
+  color: var(--launch);
+}
+#loading .ghost {
+  stroke: rgba(127, 149, 166, 0.26);
+  stroke-width: 0.6;
+}
+#loading .frame {
+  stroke: rgba(127, 149, 166, 0.45);
+  stroke-width: 0.5;
+}
+#loading text {
+  fill: rgba(154, 166, 178, 0.7);
+  font-size: 6px;
+  text-anchor: middle;
+}
+/* the track runs with the aircraft */
+#loading .run {
+  height: 6px;
+  margin-bottom: 14px;
+  background: rgba(127, 149, 166, 0.16);
+  overflow: hidden;
+  transform: skewX(-30deg);
+}
+#loading .run i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--launch) 0 22px, #14181b 22px 34px);
+  transform: translateX(calc(-100% + 100% * var(--part)));
+  transition: transform 0.5s ease-out;
+}
+#loading .mark {
+  font-size: clamp(44px, 6vw, 86px);
+}
+#loading svg {
+  display: block;
+  width: 100%;
+  margin: 34px 0 10px;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#loading svg path[pathLength] {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--part));
+  transition: stroke-dashoffset 0.5s ease-out;
+}
+#loading .edge {
+  stroke: #7f95a6;
+  stroke-width: 0.9;
+}
+#loading .area {
+  stroke: #e8edf2;
+  stroke-width: 0.6;
+}
+#loading .cat {
+  stroke: var(--launch);
+  stroke-width: 0.8;
+}
+#loading .wire {
+  stroke: #56707f;
+  stroke-width: 0.5;
+}
+#loading .isle {
+  fill: rgba(127, 149, 166, 0.16);
+  stroke: #56707f;
+  stroke-width: 0.6;
+  opacity: var(--part);
+}
+#loading-jet {
+  fill: #e8edf2;
+  transition: transform 0.6s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+#loading.go #loading-jet {
+  transform: translate(560px, 9px) !important;
+  transition: transform 0.75s cubic-bezier(0.7, 0, 0.9, 0.5);
+}
+#loading.go {
+  opacity: 0;
+  transition: opacity 0.6s ease 0.65s;
+  pointer-events: none;
+}
+#loading .foot {
+  display: flex;
+  font-size: 19px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+#loading .says {
+  height: 24px;
+  margin-top: 20px;
+  font-size: 17px;
+  color: var(--dim);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+#loading .says.in {
+  opacity: 1;
+}
+@media (max-width: 1500px) {
+  #menu-cam .tick {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
 }

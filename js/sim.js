@@ -1612,12 +1612,12 @@ const SIM = (() => {
       T.count = (T.count || 0) + 1;
       if (T.count < T.nth) continue;
       T.done = true;
-      a.down = { kind: 'minor', left: K.FIX.start, what: 'it will not start' };
+      a.down = { kind: 'minor', left: K.FIX.start, what: 'an engine fault' };
       a.dead = true;
       const n = DECK.cats[a.at].n;
       say(
         S,
-        `${a.modex} will not start on catapult ${n}: tow it off — the deck crew mends it at a parking place`,
+        `${a.modex} has an engine fault on catapult ${n}: tow it off — the deck crew mends it at a parking place`,
         'bad'
       );
     }

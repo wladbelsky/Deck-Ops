@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Deck Ops</title>
-    <link rel="stylesheet" href="style.css?v=19" />
+    <link rel="stylesheet" href="style.css?v=20" />
   </head>
   <body>
     <header id="top">
@@ -20,7 +20,7 @@
       <div id="timeline"></div>
       <div id="score"></div>
       <button id="view" title="The deck in 3D, or the board (V)">3D</button>
-      <button id="end" title="End the shift now and see the score">End shift</button>
+      <button id="open-menu" title="Menu (Esc)">Menu</button>
     </header>
     <main>
       <canvas id="board"></canvas>
@@ -28,14 +28,6 @@
       <div id="tags" hidden></div>
       <button id="below" hidden></button>
       <button id="strike" hidden></button>
-      <div id="loading" hidden>
-        <div class="box">
-          <div class="title">THE DECK IN 3D</div>
-          <div id="loading-text">Making it ready…</div>
-          <div class="bar"><i id="loading-bar"></i></div>
-          <div class="note">The board is still there: <kbd>V</kbd> goes back to it.</div>
-        </div>
-      </div>
       <div id="paused" hidden>PAUSED — give your orders, then press Space</div>
       <div id="alarm" hidden></div>
       <div id="flash"></div>
@@ -63,24 +55,41 @@
       </div>
     </section>
     <div id="card" hidden><div id="card-body"></div></div>
+    <div id="menu-dark"></div>
+    <div id="menu" hidden>
+      <div id="menu-cam">
+        <i></i><i></i><i></i><i></i><u></u>
+        <div class="live"><b>LIVE</b><span id="cam-name"></span><time id="cam-time"></time></div>
+        <div class="tick" id="cam-says"></div>
+      </div>
+      <div class="deck"><span class="hull">97</span></div>
+      <div class="side">
+        <div class="head"><div class="mark">DECK OPS</div><p>Flight deck <b>Meridian</b></p></div>
+        <div id="menu-body"></div>
+      </div>
+    </div>
+    <div id="loading" hidden></div>
 
     <script src="lib/three.min.js"></script>
-    <script src="js/core.js?v=19"></script>
-    <script src="js/geom.js?v=19"></script>
-    <script src="js/types.js?v=19"></script>
-    <script src="js/deck.js?v=19"></script>
-    <script src="js/route.js?v=19"></script>
-    <script src="js/sim.js?v=19"></script>
-    <script src="js/scenario.js?v=19"></script>
-    <script src="js/handler.js?v=19"></script>
-    <script src="js/board.js?v=19"></script>
-    <script src="js/ui.js?v=19"></script>
-    <script src="js/glb.js?v=19"></script>
-    <script src="js/sea.js?v=19"></script>
-    <script src="js/tow.js?v=19"></script>
-    <script src="js/lamps.js?v=19"></script>
-    <script src="js/rain.js?v=19"></script>
-    <script src="js/deck3d.js?v=19"></script>
-    <script src="js/main.js?v=19"></script>
+    <script src="js/core.js?v=20"></script>
+    <script src="js/geom.js?v=20"></script>
+    <script src="js/types.js?v=20"></script>
+    <script src="js/deck.js?v=20"></script>
+    <script src="js/route.js?v=20"></script>
+    <script src="js/sim.js?v=20"></script>
+    <script src="js/scenario.js?v=20"></script>
+    <script src="js/handler.js?v=20"></script>
+    <script src="js/save.js?v=20"></script>
+    <script src="js/board.js?v=20"></script>
+    <script src="js/ui.js?v=20"></script>
+    <script src="js/glb.js?v=20"></script>
+    <script src="js/sea.js?v=20"></script>
+    <script src="js/tow.js?v=20"></script>
+    <script src="js/lamps.js?v=20"></script>
+    <script src="js/rain.js?v=20"></script>
+    <script src="js/deck3d.js?v=20"></script>
+    <script src="js/lessons.js?v=20"></script>
+    <script src="js/menu.js?v=20"></script>
+    <script src="js/main.js?v=20"></script>
   </body>
 </html>

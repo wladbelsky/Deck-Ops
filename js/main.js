@@ -1,5 +1,6 @@
 'use strict';
 /* The game as it runs in the page: the clock that drives SIM, what is chosen and pointed at, the keys and the clicks.
+   It opens with the main menu (js/menu.js); under ?noloop with its page of a new shift.
    ?seed=N picks the day, ?events=2…4 its length, ?hard=0…3 how much goes wrong (?night: a night shift whatever
    the day has dealt); ?shift=cycle is stage 2's shift and ?shift=first the short one of
    stage 1; ?noloop leaves the clock to the tests (window.__t); ?view=3d opens the deck in 3D (key V; ?gl=webgl2
@@ -16,6 +17,9 @@ const GAME = (() => {
     events: Math.max(2, Math.min(4, Number(query.get('events')) || 2)),
     /* how much goes wrong: 0 nothing … 3 everything */
     hard: query.has('hard') ? clamp(Number(query.get('hard')) | 0, 0, 3) : 1,
+    /* the time of the day and the weather: as the day deals them, or as the player wants them */
+    sky: query.has('night') ? 'night' : 'dealt',
+    rain: query.has('rain') ? 'rain' : 'dealt',
     speed: 1,
     paused: true,
     /* the id of the chosen aircraft (of several: the last one); all that are chosen, in the order they were; what
@@ -25,8 +29,8 @@ const GAME = (() => {
     hover: null,
     /* the launch the list shows: 0 — the one the deck works for */
     tab: 0,
-    /* 'start' | 'end' | null */
-    card: 'start',
+    /* what stands before the deck: 'menu' (js/menu.js), 'pause' — the same over a shift that waits —, 'end', null */
+    card: 'menu',
     /* goes up with every order: what was worked out for the board is stale */
     rev: 0,
     /* what the handler would do now is shown (hints); what it made of this very day, once it has been worked
@@ -60,12 +64,13 @@ const GAME = (() => {
     crunches = 0,
     alarms = 0;
 
-  /* (?rain: it rains all day, whatever was dealt) */
   function deal(seed) {
     const sc = SCENARIO[KIND](seed, G.events, G.hard);
-    if (query.has('night') && sc.wind) sc.wx = { sea: 0, squalls: [], ...sc.wx, night: true };
-    if (query.has('rain') && sc.wind)
-      sc.wx = { night: false, sea: 0, ...sc.wx, squalls: [{ from: -100, to: sc.limit || 3600 }] };
+    if (!sc.wind || (G.sky === 'dealt' && G.rain === 'dealt')) return sc;
+    sc.wx = { night: false, sea: 0, squalls: [], ...sc.wx };
+    if (G.sky !== 'dealt') sc.wx.night = G.sky === 'night';
+    if (G.rain === 'clear') sc.wx.squalls = [];
+    if (G.rain === 'rain') sc.wx.squalls = [{ from: -100, to: sc.limit || 3600 }];
     return sc;
   }
   function shift(seed) {
@@ -79,6 +84,7 @@ const GAME = (() => {
     G.sel = G.hover = null;
     G.group = [];
     G.tab = 0;
+    G.hint = PREFS.now.hints;
     crunches = 0;
     G.rev++;
   }
@@ -127,6 +133,7 @@ const GAME = (() => {
       G.card = 'end';
       /* the handler plays the same day, a little every frame: its score is what the player's is set against */
       if (G.played && KIND === 'day' && !G.par) G.par = { S: SIM.create(deal(G.seed)), done: false };
+      if (!NOLOOP) SAVE.drop();
       UI.card('end', S, G);
     }
     const v = view();
@@ -160,43 +167,45 @@ const GAME = (() => {
      8 MB); until it is ready the board is drawn with the loading screen over it, and it stays the view if the
      3D deck cannot be made here */
   function shown() {
-    const three = G.three && DECK3D.ready;
+    /* (behind the main menu it is the 3D deck whenever there is one, whatever the shift was looked at in) */
+    const three = (G.three || MENU.main) && DECK3D.ready;
     canvas3.hidden = !three;
     document.getElementById('tags').hidden = !three;
     canvas.hidden = three;
     document.getElementById('view').classList.toggle('on', G.three);
     document.body.classList.toggle('three', three);
-    document.getElementById('loading').hidden = !G.three || DECK3D.ready;
     if (!three) BOARD.fit();
-  }
-  /* the loading screen: how many of the steps are done, and which was the last */
-  function loading(done, of, what) {
-    document.getElementById('loading-bar').style.width = Math.round((done / of) * 100) + '%';
-    document.getElementById('loading-text').textContent = done < of ? `Read: ${what} · ${done} of ${of}` : 'Ready';
   }
   function view3d(on) {
     G.three = !!on;
     G.hover = null;
     shown();
-    render();
+    if (!G.three) LOADING.hide(true);
+    else if (!DECK3D.ready) LOADING.show();
+    if (!MENU.main) render();
     if (!G.three) return Promise.resolve(false);
     const first = !DECK3D.ready;
     const opt = {
       webgl: query.get('gl') === 'webgl2',
       still: NOLOOP,
-      progress: loading,
+      progress: LOADING.step,
       tags: document.getElementById('tags'),
     };
     return DECK3D.start(canvas3, opt).then(
       () => {
         shown();
-        render();
-        if (first && G.three) UI.flash('Click as on the board · drag: look round · right button: move · wheel');
+        if (!MENU.main) {
+          render();
+          LOADING.hide(NOLOOP);
+        } else if (NOLOOP) LOADING.hide(true);
+        if (first && G.three && !MENU.main)
+          UI.flash('Click as on the board · drag: look round · right button: move · wheel');
         return G.three;
       },
       e => {
         G.three = false;
         shown();
+        LOADING.hide(true);
         UI.flash('No 3D here: ' + (e && e.message ? e.message : e));
         return false;
       }
@@ -328,11 +337,85 @@ const GAME = (() => {
     if (G.sel === null) return UI.flash('Choose one that is in the stack first');
     ask(SIM.tank(G.S, G.sel));
   };
+  /* on with the shift there is, or with another day */
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
+    const menu = MENU.main;
+    MENU.close();
+    REEL.stop();
     G.card = null;
     UI.card(null);
+    shown();
+    /* (behind the menu the camera went its own ways) */
+    if (menu && DECK3D.ready) DECK3D.home();
     render();
+  }
+  function openMenu(name) {
+    G.card = name === 'pause' ? 'pause' : 'menu';
+    G.below = false;
+    UI.card(null);
+    MENU.open(name);
+    shown();
+    if (NOLOOP) render();
+  }
+
+  /* ---- the shift that is kept (js/save.js): one, written every few seconds and whenever it is left ---- */
+  let kept = 0;
+  function keep() {
+    const S = G.S;
+    if (!S || S.over || S.t === 0 || KIND !== 'day') return false;
+    kept = performance.now();
+    const { events, hard, sky, rain, seed, played } = G;
+    return SAVE.keep(S, {
+      events,
+      hard,
+      sky,
+      rain,
+      seed,
+      played,
+      t: S.t,
+      points: S.score.points,
+      three: G.three,
+      says: S.wx && S.wx.night ? 'night' : '',
+    });
+  }
+  function resumeKept() {
+    const k = SAVE.kept();
+    let S = null;
+    try {
+      S = k && k.load();
+    } catch (e) {
+      console.warn('the kept shift cannot be read', e);
+    }
+    if (!S) {
+      SAVE.drop();
+      return MENU.draw();
+    }
+    const { events, hard, sky, rain, seed, played } = k.about;
+    Object.assign(G, { events, hard, sky, rain });
+    shift(seed);
+    G.S = S;
+    G.played = played;
+    crunches = S.score.crunches;
+    alarms = S.alarm;
+    see(k.about.three);
+    closeCard();
+  }
+  /* the view a shift is played in; the 3D deck is read now if it was not yet */
+  function see(three) {
+    if (NOLOOP) return;
+    G.three = !!three;
+    if (three && !DECK3D.ready) view3d(true);
+  }
+  /* what a setting changes at once */
+  function apply(k) {
+    if (k === 'quality' || !k) DECK3D.quality(PREFS.now.quality);
+    if (k === 'text' || !k) document.documentElement.style.setProperty('--zoom', PREFS.now.text);
+    if (k === 'hints') {
+      G.hint = PREFS.now.hints;
+      G.rev++;
+    }
+    BOARD.fit();
   }
 
   function wire() {
@@ -370,16 +453,18 @@ const GAME = (() => {
     });
     window.addEventListener('resize', BOARD.fit);
     window.addEventListener('keydown', e => {
-      if (G.card) {
-        if (e.code === 'Enter' && G.card === 'start') closeCard();
-        return;
-      }
+      if (LOADING.on) return;
+      if (MENU.page) return MENU.key(e);
+      if (G.card) return;
       if (e.code === 'Space') {
         e.preventDefault();
         G.paused = !G.paused;
       } else if (/^Digit[1234]$/.test(e.code)) setSpeed(SPEEDS[Number(e.code[5]) - 1]);
-      else if (e.code === 'Escape') none();
-      else if (e.code === 'KeyQ') {
+      else if (e.code === 'Escape') {
+        /* (first what is chosen is let go, then the menu) */
+        if (G.sel !== null) none();
+        else openMenu('pause');
+      } else if (e.code === 'KeyQ') {
         G.hint = !G.hint;
         G.rev++;
       } else if (e.code === 'KeyE') doHints();
@@ -404,7 +489,7 @@ const GAME = (() => {
       const b = e.target.closest('[data-speed]');
       if (b) setSpeed(Number(b.dataset.speed));
     });
-    document.getElementById('end').addEventListener('click', () => SIM.end(G.S));
+    document.getElementById('open-menu').addEventListener('click', () => !G.card && openMenu('pause'));
     document.getElementById('view').addEventListener('click', () => view3d(!G.three));
     document.getElementById('hints').addEventListener('click', e => {
       if (e.target.closest('button')) doHints();
@@ -423,18 +508,58 @@ const GAME = (() => {
         if (li) choose(Number(li.dataset.id), e.shiftKey);
       });
     document.getElementById('card').addEventListener('click', e => {
-      const n = e.target.dataset && Number(e.target.dataset.events),
-        hard = e.target.dataset && e.target.dataset.hard;
-      if (n || hard !== undefined) {
-        /* another length of day, or more that goes wrong: the same seed, dealt again */
-        if (n) G.events = n;
-        else G.hard = Number(hard);
-        shift(G.seed);
-        UI.card('start', G.S, G);
-        render();
-      } else if (e.target.id === 'card-go') closeCard();
-      else if (e.target.id === 'card-again') closeCard(G.seed);
+      if (e.target.id === 'card-again') closeCard(G.seed);
       else if (e.target.id === 'card-next') closeCard(G.seed + 1);
+      else if (e.target.id === 'card-menu') openMenu('main');
+    });
+    MENU.init({
+      G,
+      direct: NOLOOP,
+      /* the same seed dealt again: another length, more that goes wrong, another sky — or another seed */
+      deal(o) {
+        Object.assign(G, o);
+        shift(G.seed);
+      },
+      /* (the shift that was kept is given up only here) */
+      go() {
+        SAVE.drop();
+        see((query.get('view') || PREFS.now.view) === '3d');
+        closeCard();
+      },
+      kept() {
+        const k = SAVE.kept();
+        return k && { t: k.about.t, points: k.about.points, sky: k.about.says };
+      },
+      resumeKept,
+      resume: () => closeCard(),
+      restart: () => closeCard(G.seed),
+      end() {
+        closeCard();
+        SIM.end(G.S);
+        render();
+      },
+      leave() {
+        keep();
+        MENU.close();
+        openMenu('main');
+      },
+      apply,
+    });
+    /* (a page that is left may never be heard of again) */
+    const off = () => !NOLOOP && !MENU.main && keep();
+    window.addEventListener('pagehide', off);
+    document.addEventListener('visibilitychange', () => document.hidden && off());
+  }
+
+  /* behind the main menu a shift plays by itself — in 3D once that is there, else on the board */
+  function behind(dt) {
+    const three = DECK3D.ready;
+    if (G.three && !three) return;
+    REEL.frame(dt, three, (S, v) => {
+      if (three) DECK3D.draw(S, v);
+      else BOARD.draw(S, { ...V, ...v, reach: null, preview: null, next: null, landing: false, hints: null });
+      /* (the first frame has every shader made: the loading screen stays until it is seen) */
+      if (LOADING.on) LOADING.hide();
     });
   }
 
@@ -444,13 +569,21 @@ const GAME = (() => {
     BOARD.init(canvas);
     shift(Number(query.get('seed')) || 1);
     wire();
-    UI.card('start', G.S, G);
-    render();
-    if (query.get('view') === '3d') view3d(true);
-    if (NOLOOP) return;
+    apply();
+    openMenu(NOLOOP ? 'new' : 'main');
+    if (NOLOOP) {
+      if (query.get('view') === '3d') view3d(true);
+      return;
+    }
+    if ((query.get('view') || PREFS.now.view) === '3d') view3d(true);
     let last = performance.now(),
+      due = 0,
       owed = 0;
     const frame = now => {
+      /* the limit of the frame rate: a frame that comes too soon is let go by */
+      const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
+      if (now < due - 1.5) return requestAnimationFrame(frame);
+      due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (!G.paused && !G.card && !G.S.over) {
@@ -463,8 +596,12 @@ const GAME = (() => {
         }
         G.part = owed / SIM.DT;
       }
-      par(6);
-      render();
+      if (MENU.main) behind(dt);
+      else {
+        par(6);
+        render();
+        if (!G.paused && now - kept > 10000) keep();
+      }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -477,6 +614,8 @@ const GAME = (() => {
     step,
     render,
     par,
+    keep,
+    menu: openMenu,
     /* the deck in 3D (true) or the board: a promise of which it is once it is there */
     view: view3d,
     /* where a point of the deck is on the page when it is shown in 3D, in client pixels (null: out of sight) */

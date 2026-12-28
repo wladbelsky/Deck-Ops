@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → scenario → handler → board → ui → glb → sea → tow → lamps → rain → deck3d → main`
+`core → geom → types → deck → route → sim → scenario → handler → save → board → ui → glb → sea → tow → lamps → rain → deck3d → lessons → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -94,6 +94,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/sim.js` | `SIM`: the rules — `create`, `tick`, `order`, `cancel`, `hold`, `prefer`, `reach`, `preview`, `check`, `teamAt`, `tugsFree`, `keptFor`, `flown`, `away`, `wod`, `steer`, `delta`, `tank`, `tanker`, `weather`, `nearFire`, the score |
 | `js/scenario.js` | `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
+| `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
 | `js/main.js` | `GAME`: the clock, the selection (one aircraft or several), keys and clicks; which view is shown (`G.three`, key V, the button `#view`, `?view=3d`, `?gl=webgl2`) and the loading screen while the 3D deck is made (`#loading`); a click is the same in both views (`act` on what `BOARD.pick` or `DECK3D.pick` says), the hangar's button in 3D (`#below`); `G.part` — how much of the rules' next step has gone by; `window.__t` for the tests (`__t.view(on)` → a promise, `__t.at3(x, y)` — a point of the deck on the page in 3D) |
@@ -113,13 +114,15 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
 | `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
+| `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in metres, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
+| `js/menu.js` | `LOADING` (the loading screen), `REEL` (the shift that plays behind the main menu), `MENU` (its pages, the pause menu): read "The menu" below |
 
 The first eight are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
 `tests/support/pure.js` loads them into a bare `vm` context. `board`, `ui` and `main` only read the state and hand
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=19` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=20` (`models.html` has its own: `v=13`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -377,7 +380,7 @@ No local Node: everything runs in the Playwright Docker image.
   the worst days is mostly a launch missed behind a trouble at a bad moment. Run it again after any change to the
   handler or to the rules, and look at the days it names.
 - Pictures to look at: `tools/test.ps1 -c tools/preview.config.js` → `review/*.png` (the handler plays in the page; a
-  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; `108`–`111`: a night shift — the ship, a launch, a landing, the pack; `112`–`115`: rain, by day and at night; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
+  collision in three pictures; `30`–`38`: one of every trouble, at night; `41`–`42`: a hint, the end card; `50`–`54`: the F/A-18E in the showroom, `55`–`59`: the one made in Blender from the same places, `60`–`67`: the helicopter, the tractor, the deck's people, the weapons, `68`: the helicopter folded, `70`–`74`: the F/A-18F and the EA-18G with sets of stores and words written anew, `75`–`79`: the E-2D and the F-35C, `80`–`81`: another livery on the F/A-18E, `82`–`92`: the ship, `93`–`100`: the game in 3D — the day as it begins, the pack, the island's foot, a catapult with its deflector up, a landing, the deck later, an aircraft chosen with its places and a way, the ship from afar; `101`–`107`: what moves — on the stroke, off the bow, in the wires, the teams with their hose and their cart, the hangar with the deck cut away, a tractor at a nose wheel; `108`–`111`: a night shift — the ship, a launch, a landing, the pack; `112`–`115`: rain, by day and at night; `116`–`130`: the loading screen, the menu, its pages, a paused shift; the showroom's test has eight minutes, its forty pictures do not fit the usual two). `tools/play.js [seed] [day|day3|day4|cycle|first] [v|q|-] [0…3]` (the last: how much goes wrong) prints a shift played by the bot, its score and
   every event's (run it
   with `node` inside the image).
 - **The PC is shared**: the Earth Fleet Task Force and Flight Level sessions run their own Docker tests (the user,
@@ -386,6 +389,30 @@ No local Node: everything runs in the Playwright Docker image.
 - Preview: `deck-ops` in `../.claude/launch.json` (`tools/serve.py`, port 8789). `?seed=N` picks the shift,
   `?shift=first` the short one, `?events=2…4` the day's length, `?hard=0…3` how much goes wrong, `?noloop` leaves the clock to the tests (`window.__t`: `G`, `step(sec)`,
   `render()`, `at(x, y)` / `at('HANGAR')`, `ac(id)`).
+
+## The menu (8.1, built 2026-12-28)
+- **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →
+  Continue, New shift, How to play, Settings; Esc in a shift (once nothing is chosen) or the button "Menu" →
+  Resume, Start again, …, Main menu. Under `?noloop` the page opens at "New shift" with no 3D and nothing kept.
+  Arrows and Enter work; an item's aircraft goes off its catapult before the item is done (0.33 s).
+- **Its look** (the user found the first, a bare list, "too simple": "let us add style, decorations"): a slanted
+  piece of the flight deck — non-skid, tie-downs, the foul line's red and white along its edge, the hull number —
+  and to the right of it the ship's own camera: a frame, LIVE, the camera's name, what the deck does now. DIN
+  letters (`Bahnschrift` on Windows), the title cut as a stencil. The loading screen is her plan on squared paper,
+  drawn as the files are read, an aircraft moving up the deck and launched when all is there. Keep to these.
+- **Behind it a shift plays by itself** (`REEL`; asked for: "let it launch and land aircraft too"): the handler
+  plays a day at `hard` 0, cut like a film — the ship, a launch, the crews, a landing —, dark for a moment between
+  two shots while the clock runs on to the next event (8 ms of work a frame); another sky each time the menu is
+  opened. It is only the menu's background: **not a Watch mode**. It is in 3D whenever that is loaded, also when
+  the shift was left on the board (the user's bug); the shift keeps its own view (`G.three`).
+- **How to play is pictures** (the user: "still a mountain of text"): eleven leaves, few words (a test counts them).
+  The lessons one plays are stage 10.
+- **A shift is kept** every 10 s, when the page is hidden and when it is left for the menu; one only, dropped when
+  it ends or another is begun.
+- **Settings** (`PREFS`): graphics (`DECK3D.quality`: low 0.7 of the pixels, shadows 1024², a third of the rain;
+  medium 1, 2048²; high up to 2, 4096²), **the frame limit** (30 / 60 / 120 / none; 60 to begin with), the view a
+  shift opens in, the text's size (`--zoom`), the handler's hints, full screen.
+- `?view=board` or `=3d`, `?night`, `?rain`, `?seed=` set what the menu begins with.
 
 ## The models made in Blender (built 2026-12-27 on the second PC; wait for the user)
 The user compared the F/A-18E written as formulas with the same aircraft made in Blender, chose Blender, said to
@@ -852,7 +879,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
    **The user (2026-12-28): there is too much text, some of it does not fit, above all when something breaks —
    to be mended after the main menu.** The plan the user agreed to the same day, in three parts, each with a
    report and a stop:
-   - 8.1 **The main menu**: over the ship in 3D that launches and lands by itself; New shift (length, difficulty,
+   - 8.1 **The main menu** — built 2026-12-28 ("The menu" above), the user: "otherwise good", pushed: over the ship in 3D that launches and lands by itself; New shift (length, difficulty,
      day or night, weather, seed), Continue (a shift is saved at once, not with the campaign), How to play (today's
      rules in short pages; the lessons with pictures stay stage 10), Settings (graphics quality **with a limit of
      the frame rate**, the view at the start, the text's size, hints), a pause menu on Esc; **a stylish loading
@@ -860,11 +887,16 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
      opens in 3D**, the board stays on V.
    - 8.2 **Less text**: three columns below (launches, landings, what is chosen), the crews and the radio as small
      blocks at the edges; the chosen aircraft's card with buttons in place of "Orders"; states as icons and bars;
-     troubles as an icon, a number, a time and two to four words of what to do; the bridge as an arrow, a yes or
+     troubles as an icon, a number, a time and two to four words of what to do; **the aircraft
+     that come back as small icons in a column at the side** (the user, 2026-12-28: in 3D they are out of sight and
+     cannot be managed there — today only by their lines in the Recovery list); the bridge as an arrow, a yes or
      no and the sea room, numbers on pointing.
    - 8.3 **Plain on the deck**: icons over the aircraft in place of words, where one can be served seen when a
      place is chosen, labels that neither show through panels nor lie on each other; a test that no text is cut
      at 1280, 1600 and 1920 px with everything going wrong at once.
+   - 8.4 **Every word of the interface read over**, once all of it is done (the user: "trouble", "shift no.",
+     "advice" sound odd — those are Incidents, Seed, Hints now; "will not start" is an engine fault). How they want it: plain, usual game English — say
+     "aircraft", not "one"; "queue a move order", "the selected aircraft"; no clipped or bookish turns.
 9. **The campaign** — the deployment's shifts, the debrief and the score, experience and delegation, saves.
     **It ends with the transit** (the user's idea, 2026-12-27; 2026-12-28: it belongs at the campaign's end):
     after a long operation (several shifts) the ship leaves for another station and the whole air wing comes
