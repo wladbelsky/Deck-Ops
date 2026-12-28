@@ -179,7 +179,7 @@ const SCENARIO = {
         troubles.push({
           kind,
           t: backAt(r(E)) + 30 + r(10) * 10,
-          ac: sc.aircraft.filter(d => d.at === 'K1' || d.at === 'P108').map(index),
+          ac: sc.aircraft.filter(d => d.idle).map(index),
           n: 2,
           for: 300,
         });
@@ -376,6 +376,21 @@ const SCENARIO = {
     return sc;
   },
 
+  /* How the deck of a day may stand when it begins: `launch` — the six of launch 1, `idle` — two that fly nothing and are in
+     somebody's way, `reserve` — three that may fly later. The user met the same cork at the start of every shift: three for
+     the launch in the landing area behind one that stays */
+  LAYOUTS: [
+    /* the cork: the head of the pack stays */
+    { launch: ['K2', 'K3', 'K4', 'P119', 'P129', 'F77'], idle: ['K1', 'P108'], reserve: ['S98', 'F45', 'F56'] },
+    /* the landing area is clear; two on the bow stand in the catapults' way */
+    { launch: ['P108', 'P119', 'P129', 'S200', 'S210', 'F87'], idle: ['B4', 'B8'], reserve: ['F45', 'F56', 'F66'] },
+    /* the pack can go at once, the last of it stays */
+    { launch: ['K1', 'K2', 'K3', 'F66', 'F77', 'F87'], idle: ['K4', 'P129'], reserve: ['S98', 'F45', 'F56'] },
+    /* all along the edges, one forgotten in the wires */
+    { launch: ['S200', 'S210', 'S221', 'P108', 'P119', 'F87'], idle: ['K3', 'P129'], reserve: ['S98', 'F56', 'F77'] },
+    /* two behind the bow catapults already */
+    { launch: ['H1', 'H2', 'S200', 'P119', 'P129', 'F77'], idle: ['K1', 'B6'], reserve: ['S98', 'F45', 'F66'] },
+  ],
   day(seed, n, hard) {
     const E = Math.max(1, Math.min(8, n | 0 || 2)),
       o = { rs: (seed | 0) * 7919 + 43 },
@@ -403,14 +418,15 @@ const SCENARIO = {
         return d;
       };
     /* launch 1: on deck, fueled and armed */
-    for (const at of ['K2', 'K3', 'K4', 'P119', 'P129', 'F77'])
-      aircraft.push(add({ modex: pickFrom(launchNo), group: 'launch', at }, 1));
-    /* not flying yet: the head of the pack and one on the port side stand on the landing area */
+    const deck = SCENARIO.LAYOUTS[Math.floor(chance({ rs: (seed | 0) * 6151 + 17 }) * SCENARIO.LAYOUTS.length)];
+    for (const at of deck.launch) aircraft.push(add({ modex: pickFrom(launchNo), group: 'launch', at }, 1));
+    /* not flying yet */
     const reserve = [];
-    for (const at of ['K1', 'P108', 'S98', 'F45', 'F56']) {
+    for (const at of deck.idle) aircraft.push({ modex: pickFrom(stayNo), group: 'stay', at, idle: true });
+    for (const at of deck.reserve) {
       const d = { modex: pickFrom(stayNo), group: 'stay', at };
       aircraft.push(d);
-      if (at[0] !== 'K' && at[0] !== 'P') reserve.push(d);
+      reserve.push(d);
     }
     /* below: three for launch 2 and a spare, without fuel or weapons, and two more that fly only on a long day */
     const idle = [];

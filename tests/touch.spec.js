@@ -3,10 +3,10 @@ const { test, expect } = require('@playwright/test');
 
 test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
 
-async function open(page, query) {
+async function open(page, query, seed) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('/index.html?noloop&seed=5&' + query);
+  await page.goto(`/index.html?noloop&seed=${seed || 5}&${query}`);
   await page.evaluate(() => {
     MENU.close();
     __t.G.card = null;
@@ -223,7 +223,8 @@ test('fingers on the map: it is enlarged and moved, and a mission is still tappe
 
 test('fingers in 3D: one turns, two come nearer and move, a tap selects and shows the way', async ({ page }) => {
   test.setTimeout(2 * 60 * 1000);
-  const T = await open(page, 'gl=webgl2');
+  /* (a day with nobody on the bow) */
+  const T = await open(page, 'gl=webgl2', 2);
   await page.evaluate(() => {
     PREFS.set('quality', 'low');
     return __t.view(true);

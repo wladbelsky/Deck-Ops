@@ -444,7 +444,8 @@ test("the handler: Q shows what it would do, E does it, and the end card sets it
 test('V shows the deck in 3D — the same state and the same clicks — and V again the board', async ({ page }) => {
   /* (drawn without a graphics card: over a minute when the other tests run beside it) */
   test.setTimeout(4 * 60 * 1000);
-  await open(page, 'noloop&seed=1&gl=webgl2');
+  /* (a day that begins with the pack in the landing area: K2) */
+  await open(page, 'noloop&seed=2&gl=webgl2');
   await page.click('#card-go');
   await expect(page.locator('#deck3d')).toBeHidden();
   await page.keyboard.press('v');
@@ -469,7 +470,7 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
     DECK3D.cam(-90, 60, 120, 87, 5);
     __t.render();
     const a = __t.G.S.ac.find(a => a.at === 'K2');
-    return { id: a.id, at: __t.at3(a.x, a.y), to: __t.at3(DECK.nodes.F87.x, DECK.nodes.F87.y) };
+    return { id: a.id, no: String(a.modex), at: __t.at3(a.x, a.y), to: __t.at3(DECK.nodes.F87.x, DECK.nodes.F87.y) };
   });
   await page.mouse.click(...k2.at);
   expect(await page.evaluate(() => __t.G.sel)).toBe(k2.id);
@@ -479,7 +480,7 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
   expect(await page.evaluate(id => __t.G.S.ac[id].move.to, k2.id)).toBe('F87');
   /* every aircraft on deck has its number written over it */
   await page.evaluate(() => __t.render());
-  expect(await page.locator('#tags .tag:visible b').allTextContents()).toContain('202');
+  expect(await page.locator('#tags .tag:visible b').allTextContents()).toContain(k2.no);
   /* the hangar is under the deck: a button sends the chosen one below … */
   await page.mouse.click(...k2.at);
   await page.evaluate(() => __t.render());

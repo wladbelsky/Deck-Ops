@@ -166,6 +166,7 @@ const CAMPAIGN = (() => {
       hard = C.at ? C.hard : Math.max(0, C.hard - 1),
       sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard), C.op, s.special);
     man(C, sc);
+    if (C.at) stand(C, sc);
     if (C.ferry.length) arrive(C, sc);
     if (!C.at) {
       /* (nothing has been launched before the first shift: the rest of the wing flies aboard from shore, as it does when a
@@ -181,7 +182,8 @@ const CAMPAIGN = (() => {
     const free = C.wing.filter(w => !w.lost && !C.ferry.includes(w.tail)),
       list = sc.aircraft,
       flies = d => (d.plan || []).length > 0,
-      rank = d => (flies(d) ? d.plan[0] : d.spare ? 20 : d.below ? 40 : 30),
+      /* (those who are still in the air when a shift begins come before those who only stand about) */
+      rank = d => (flies(d) ? d.plan[0] : d.spare ? 20 : d.group === 'recover' && C.deck ? 25 : d.below ? 40 : 30),
       kinds = i => sc.missions.filter(m => m.ac.includes(i)).map(m => m.kind),
       order = list.map((d, i) => i).sort((a, b) => rank(list[a]) - rank(list[b]) || a - b),
       hurt = w => !!(w.down && w.down.kind === 'major');
@@ -189,6 +191,17 @@ const CAMPAIGN = (() => {
       const d = list[i],
         need = kinds(i),
         nurse = d.below && !flies(d) && !d.spare,
+        was = w => (C.deck && C.deck[w.tail]) || {},
+        /* (who was in the air when the last shift ended lands first in this one; the first launch is made of those who
+           stand on deck, when they are as good for it) */
+        near = w =>
+          d.group === 'recover'
+            ? was(w).air
+              ? -60
+              : 0
+            : (was(w).air ? 40 : 0) +
+              (flies(d) && d.plan[0] === 1 && was(w).at ? -15 : 0) +
+              (d.below && was(w).below ? -8 : 0),
         cost = w => {
           if (hurt(w) !== nurse && hurt(w)) return Infinity;
           if (w.type !== d.type) {
@@ -196,6 +209,7 @@ const CAMPAIGN = (() => {
             if (need.some(k => MISSION.suits(k, w.type) < 0.5)) return Infinity;
           }
           return (
+            near(w) +
             (nurse && !hurt(w) ? 50 : 0) +
             (w.type === 'f35c' ? (need.length ? -5 : 40) : w.type !== d.type ? 20 : 0) +
             w.shifts +
@@ -219,16 +233,97 @@ const CAMPAIGN = (() => {
       if (w.down) d.down = { ...w.down };
     }
     for (const m of sc.missions) m.ac = m.ac.filter(i => !list[i].gone);
+    /* a large wing has more aircraft than the plan has places: the rest are aboard too, and fly nothing for now */
+    let bays = SIM.K.BAYS + 2 * ((C.up && C.up.hangar) || 0) - list.filter(d => d.below && !d.gone).length;
+    for (const w of free) {
+      if (!C.deck && bays-- < 1) break;
+      list.push({
+        modex: w.modex,
+        type: w.type,
+        tail: w.tail,
+        stars: stars(w.sorties),
+        group: 'stay',
+        below: true,
+        down: w.down ? { ...w.down } : undefined,
+      });
+    }
     /* (trouble finds nobody who is not there) */
     if (sc.troubles) sc.troubles = sc.troubles.filter(t => t.kind !== 'fuel' || !list[t.ac].gone);
   }
-  /* Replacements land before anything else (the user's idea): the whole shift is moved back by as long as that takes,
-     and the first launch stands clear of the landing area instead of in the pack */
-  const CLEAR = { K1: 'S200', K2: 'S210', K3: 'S221', K4: 'F87', P108: 'F66', P119: 'B4', P129: 'B8' };
-  function arrive(C, sc) {
-    const dt = 150 + 60 * C.ferry.length;
+  /* ---- the deck as it was left (the user's idea: "keep the places of the last shift") ---- */
+  /* where each of the wing is when a shift ends: { [tail]: { at } | { below } | { air } }; one that rolls has the place it was
+     going to; whoever stands on a catapult or in the wires is put somewhere else by the morning ({}) */
+  function left(S) {
+    const out = {};
+    for (const a of S.ac) {
+      if (a.tail < 0 || a.state === 'lost') continue;
+      const at = a.move ? a.move.to : a.at,
+        P = at && DECK.nodes[at];
+      out[a.tail] =
+        a.state === 'hangar' || a.state === 'lift' || a.below
+          ? { below: true }
+          : ['airborne', 'inbound', 'hover', 'final', 'diverted', 'stroke', 'spool'].includes(a.state)
+            ? { air: true }
+            : P && P.place && KEPT[P.kind]
+              ? { at }
+              : {};
+    }
+    return out;
+  }
+  const KEPT = { spot: 1, pack: 1, bow: 1, hold: 1, lift: 1 },
+    /* s more before the first launch: the deck may have to be put in order */
+    TIDY = 180,
+    /* where there may be room, the best first */
+    ROOM = 'S168 S200 S210 S221 S98 F87 F77 F66 F56 F45 P108 P119 P129 K4 K3 K2 K1 B8 B7 B6 B5 B4 B3 B2 B1'.split(' ');
+  function stand(C, sc) {
+    const put = [],
+      bays = SIM.K.BAYS + 2 * ((C.up && C.up.hangar) || 0),
+      here = sc.aircraft.filter(d => !d.gone && d.group !== 'recover'),
+      was = d => (C.deck || {})[d.tail] || {},
+      hurt = d => !!(d.down && d.down.kind === 'major'),
+      foot = (d, at, pad) => {
+        const P = DECK.nodes[at];
+        return TYPES.foot(d.type, P.x, P.y, P.h, 0, pad);
+      },
+      place = (d, at) => {
+        const mine = foot(d, at, 0.25);
+        if (put.some(q => q.at === at || GEOM.touch(mine, q.foot))) return false;
+        delete d.below;
+        d.at = at;
+        put.push({ at, foot: foot(d, at, 0) });
+        return true;
+      };
+    let below = 0;
+    const under = d => {
+      if (below >= bays) return false;
+      below++;
+      d.below = true;
+      delete d.at;
+      return true;
+    };
+    const rest = [];
+    for (const d of here) if (hurt(d)) under(d);
+    for (const d of here) {
+      if (hurt(d)) continue;
+      if (!(was(d).at && place(d, was(d).at))) rest.push(d);
+    }
+    /* (whoever flies first is brought up in the night) */
+    const first = d => (d.plan || [])[0] === 1;
+    for (const d of rest.slice().sort((a, b) => first(b) - first(a))) {
+      const own = d.at;
+      if (!first(d) && (was(d).below || (d.below && !was(d).at)) && under(d)) continue;
+      if (own && place(d, own)) continue;
+      /* (no room anywhere: it stays ashore for this shift; without its number, or it would count as lost) */
+      if (!ROOM.some(at => place(d, at)) && !under(d))
+        Object.assign(d, { gone: true, tail: -1, plan: [], spare: false });
+    }
+    later(sc, TIDY);
+  }
+  /* everything of a shift dt s later */
+  function later(sc, dt) {
     for (const e of sc.events)
       for (const k of ['open', 'close', 'end', 'back']) if (typeof e[k] === 'number') e[k] += dt;
+    for (const m of sc.missions || []) if (typeof m.by === 'number') m.by += dt;
     for (const t of sc.troubles || []) t.t += dt;
     for (const c of sc.calls || []) c.t += dt;
     if (sc.wx)
@@ -236,11 +331,14 @@ const CAMPAIGN = (() => {
         q.from += dt;
         q.to += dt;
       }
-    for (const d of sc.aircraft) {
-      if (d.eta) d.eta += dt;
-      if (CLEAR[d.at]) d.at = CLEAR[d.at];
-    }
+    for (const d of sc.aircraft) if (d.eta) d.eta += dt;
     sc.limit += dt;
+  }
+  /* Replacements land before anything else (the user's idea): the whole shift is moved back by as long as that takes,
+     and there are five minutes to clear the landing area for them */
+  function arrive(C, sc) {
+    const dt = 150 + 60 * C.ferry.length;
+    later(sc, dt);
     sc.ferry = C.ferry.length;
     C.ferry.forEach((tail, i) => {
       const w = C.wing[tail];
@@ -250,7 +348,7 @@ const CAMPAIGN = (() => {
         stars: stars(w.sorties),
         tail,
         group: 'recover',
-        eta: 135 + i * 60,
+        eta: 135 + TIDY + i * 60,
         fuel: 5.5,
       });
     });
@@ -329,6 +427,7 @@ const CAMPAIGN = (() => {
       w.down =
         a.down && a.down.kind === 'major' && !w.lost ? { kind: 'major', left: a.down.left, what: a.down.what } : null;
     }
+    C.deck = left(S);
     if (C.state === 'transit') {
       const goals = SIM.packed(S);
       C.state = 'won';

@@ -249,7 +249,11 @@ const UI = (() => {
           );
         })
         .join('') +
-      Array.from({ length: Math.max(0, m.need - m.ac.length) }, () => '<div class="one none">–</div>').join('') +
+      Array.from(
+        { length: Math.max(0, m.need - m.ac.length) },
+        () =>
+          `<div class="one none">${m.state === 'planned' ? `Needs ${k.only || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : '–'}</div>`
+      ).join('') +
       '</li>'
     );
   }
@@ -299,7 +303,14 @@ const UI = (() => {
       n = recovery(S),
       back = S.ac.filter(a => a.rec === n),
       away = ev.score.onTime + ev.score.late,
-      total = away + ev.score.missed + launch.filter(a => !flown(a)).length,
+      /* (with those that are still to be chosen for an urgent flight) */
+      lack =
+        S.missions && ev.alert
+          ? S.missions.list
+              .filter(m => m.ev === ev.n && m.state === 'planned')
+              .reduce((n, m) => n + Math.max(0, m.need - m.ac.length), 0)
+          : 0,
+      total = away + ev.score.missed + launch.filter(a => !flown(a)).length + lack,
       aboard = back.filter(
         a => !['airborne', 'inbound', 'hover', 'final', 'rollout', 'diverted', 'lost'].includes(a.state)
       ).length,

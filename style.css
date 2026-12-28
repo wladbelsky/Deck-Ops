@@ -2390,6 +2390,7 @@ body.menu #menu-dark.on {
 }
 .flight .one.none {
   color: var(--dim);
+  white-space: nowrap;
   cursor: default;
 }
 .panel h2 button .ic {

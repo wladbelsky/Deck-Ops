@@ -134,7 +134,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=53` (`models.html` has its own: `v=34`).
+change the user will look at. Current: `v=55` (`models.html` has its own: `v=34`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -416,6 +416,9 @@ No local Node: everything runs in the Playwright Docker image.
 - **Urgent ones** come up in the middle of a shift (`calls`), with a launch of their own: intercept, CAS, combat
   rescue (after an aircraft was shot down). **Alert 5**: one kept ready on a catapult until a time (`ev.hold`); when
   a threat comes it is the one that goes. A day with calls is 150 s longer for each.
+- **An urgent flight never comes empty** (the user got a recon with no aircraft, 2026-12-28): with nobody free one is taken
+  from a launch at least `T.ahead` = 8:00 off and replaced there (`borrow`); with none of those either the message and the
+  list say which type is wanted and the player assigns one; with no such type aboard it is not called at all.
 - **Nobody stays in the air** (the user lost a spare, 2026-12-28): an event's aircraft are called home once; whoever took off
   after that (an evacuation may be left late, its recovery is near) is called alone, `K.ALONE` later (`SIM.homeAt`). A spare
   that an urgent flight takes (`a.lent`) is the spare again when it is back or has missed it.
@@ -479,6 +482,13 @@ No local Node: everything runs in the Playwright Docker image.
   it is that much later, the first launch stands clear of the landing area).
 - **The first shift** (`sc.ashore`; the user found it odd that others come back than were launched): whoever lands first flies
   in from shore, as an air wing does when its carrier has left port. The same aircraft as before, only told so.
+- **The deck stays as it was left** (the user, 2026-12-28: every shift began with the same cork in the landing area): `left(S)`
+  keeps where each of the wing is (`C.deck`), `stand` puts them there in the next shift. Who was still in the air lands first
+  (they fill `recover` before anybody else), the first launch is made of those on deck where they are as good for it, one of
+  it that stood below is brought up in the night; from a catapult or the wires an aircraft is put on a free spot. Everything is
+  `TIDY` = 3:00 later, to put the deck in order. **A wing larger than the plan has places is aboard as a whole** (the rest was
+  missing from the shift). A single day and the first shift begin in one of five ways (`SCENARIO.LAYOUTS`, by the seed; the
+  handler makes 92–95 % with three of them and about 85 % with the bow or its holds taken).
 - **The way home** (`transit`): no launches; the whole wing lands 75 s apart and is put away. Goals: `SIM.packed` (all
   aboard, a fighter ready on a bow catapult, two elevators free, nothing moving), 150 points each; it ends when all four
   are met. The handler packs too (`pack`): 72–98 % of the points.

@@ -163,6 +163,8 @@ const MISSION = (() => {
     pilot: 520,
     /* support has to be off no later than so many s after what it supports */
     with: 60,
+    /* an aircraft may be taken from a launch that opens no sooner than so many s from now */
+    ahead: 480,
     /* … a rescue helicopter waits longer for its escort; how much earlier an E-2D sees a threat, and what it adds to
        the odds */
     cover: 180,
@@ -512,6 +514,37 @@ const MISSION = (() => {
     S.events.push(ev);
     return ev;
   }
+  /* Nobody is free for an urgent flight: one that is listed for a launch well ahead goes, and somebody else takes its place
+     there, if there is anybody. The user was given a recon that no aircraft went with: every F/A-18F was on the plan */
+  function borrow(S, kind) {
+    const late = a => {
+        const ev = a.event && S.events[a.event - 1];
+        return ev && !ev.alert && !ev.hold && ev.open > S.t + T.ahead ? ev.open : 0;
+      },
+      [a] = S.ac
+        .filter(
+          a =>
+            can(S, a) &&
+            suits(kind, a.type) > 0.5 &&
+            late(a) &&
+            !['inbound', 'hover', 'final'].includes(a.state) &&
+            !(a.down && a.down.kind === 'major')
+        )
+        .sort((a, b) => late(b) - late(a) || suits(kind, b.type) - suits(kind, a.type) || b.arm - a.arm || a.id - b.id);
+    if (!a) return null;
+    const was = of(S, a);
+    if (was) {
+      was.ac.splice(was.ac.indexOf(a.id), 1);
+      a.event = 0;
+      const [r] = pick(S, was.kind, 2).filter(b => b !== a);
+      if (r) {
+        was.ac.push(r.id);
+        list(S, r, was);
+        r.spare = false;
+      }
+    }
+    return a;
+  }
   function call(S, c) {
     const M = S.missions,
       n = c.n || 2;
@@ -520,6 +553,9 @@ const MISSION = (() => {
     if (KINDS[c.kind].threat && up(S, 'radar')) c = { ...c, for: c.for + 25 * up(S, 'radar') };
     /* (nobody to send) */
     if (KINDS[c.kind].only === 'mh60s' && !S.ac.some(a => heliOk(S, a))) return null;
+    const fit = a =>
+      suits(c.kind, a.type) > 0 && !['lost', 'diverted'].includes(a.state) && !(a.down && a.down.kind === 'major');
+    if (!S.ac.some(fit)) return null;
     if (c.kind === 'alert5') {
       const [a] = pick(S, 'alert5', 1);
       if (!a) return;
@@ -569,11 +605,22 @@ const MISSION = (() => {
       if (a.spare) a.lent = true;
       a.spare = false;
     }
+    while (m.ac.length < n) {
+      const a = borrow(S, c.kind);
+      if (!a) break;
+      m.ac.push(a.id);
+      list(S, a, m);
+    }
     S.manned[ev.n] = 1;
     S.score.max += 100 * m.ac.length * (ev.back !== null ? 2 : 1);
     S.alarm++;
     const no = m.ac.map(i => S.ac[i].modex),
-      who = no.length > 1 ? no.slice(0, -1).join(', ') + ' and ' + no[no.length - 1] : String(no[0] || 'aircraft');
+      /* (all of them are in the air or on the launch now: the player has to say which) */
+      lack = n - no.length,
+      kin = TYPES[best(c.kind)].name,
+      more = lack ? (lack > 1 ? `${lack} ${kin}` : `one ${no.length ? 'more ' : ''}${kin}`) + ' (choose which)' : '',
+      all = no.map(String).concat(more || []),
+      who = all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1] : all[0];
     SIM.say(
       S,
       {

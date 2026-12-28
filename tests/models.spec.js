@@ -432,7 +432,8 @@ test('the A-6A: its size, outer wings that fold up and inward, two seats side by
   for (const k of ['wing', 'slat', 'slat2', 'flap', 'flap2', 'brakeUp', 'brakeDn', 'stab', 'gear']) {
     for (const side of 'LR') expect(N[k + side], k + side).toBeTruthy();
   }
-  for (const k of ['rud', 'noseGear', 'bar', 'hook', 'canopy', 'pilot', 'bn', 'pylons', 'names']) expect(N[k], k).toBeTruthy();
+  for (const k of ['rud', 'noseGear', 'bar', 'hook', 'canopy', 'pilot', 'bn', 'pylons', 'names'])
+    expect(N[k], k).toBeTruthy();
   /* it rolled by spoilers: no ailerons. The outer panels are parts of their own, from 3.86 m out, and carry
      their own slat, flap and the two leaves of the brake at the tip */
   expect(N.ailR).toBeUndefined();
@@ -513,7 +514,8 @@ test('the EA-6A: the A-6A with a pod on its fin, pods of its own trade and anoth
   expect(Object.keys(F.scene.poses)).toEqual(Object.keys(A.scene.poses));
   for (const [name, pose] of Object.entries(F.scene.poses)) {
     expect(Object.keys(pose), name).toEqual(Object.keys(A.scene.poses[name]));
-    for (const k of Object.keys(pose)) expect(Math.abs(pose[k] - A.scene.poses[name][k]), name + ' ' + k).toBeLessThan(0.01);
+    for (const k of Object.keys(pose))
+      expect(Math.abs(pose[k] - A.scene.poses[name][k]), name + ' ' + k).toBeLessThan(0.01);
   }
   expect(F.scene.hidden).toEqual(A.scene.hidden);
   expect(F.scene.show).toEqual(A.scene.show);
