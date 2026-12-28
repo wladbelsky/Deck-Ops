@@ -48,6 +48,26 @@ const HOME = (() => {
         black: { name: 'Black', hex: 0x202327, deed: 'hardest' },
         crimson: { name: 'Crimson', hex: 0x6e2226, deed: 'veteran' },
         bronze: { name: 'Bronze', hex: 0x8c6c33, deed: 'perma' },
+        brown: { name: 'Earth brown', hex: 0x5f4a35, deed: 'win' },
+        sky: { name: 'Sky blue', hex: 0x7f9fb6, deed: 'whole' },
+      },
+      /* camouflage: where the second color lies (js/camo.js); `only`: the color it has, whatever is chosen */
+      camo: {
+        none: { name: 'Plain' },
+        two: { name: 'Two-tone' },
+        soft: { name: 'Soft' },
+        splinter: { name: 'Splinter', deed: 'win' },
+        waves: { name: 'Waves', deed: 'whole' },
+        digital: { name: 'Digital', deed: 'hard' },
+        tiger: { name: 'Tiger', deed: 'veteran' },
+        winter: { name: 'Winter', only: 0xc9ced1, deed: 'three' },
+        dazzle: { name: 'Dazzle', deed: 'hardest' },
+      },
+      /* … and the ship's */
+      pattern: {
+        none: { name: 'Plain' },
+        two: { name: 'Two-tone' },
+        dazzle: { name: 'Dazzle', deed: 'win' },
       },
       tail: {
         none: { name: 'As the aircraft', hex: null },
@@ -130,11 +150,30 @@ const HOME = (() => {
   const looks = () => {
     const sq = {};
     for (const t in SQUADRONS)
-      sq[t] = { name: SQUADRONS[t].name, paint: 'gray', tail: 'none', stripe: 'yellow', emblem: FIRST[t] };
-    return { hull: 'gray', island: 'gray', lines: 'yellow', sq };
+      sq[t] = {
+        name: SQUADRONS[t].name,
+        paint: 'gray',
+        camo: 'none',
+        second: 'dark',
+        tail: 'none',
+        stripe: 'yellow',
+        emblem: FIRST[t],
+      };
+    return { hull: 'gray', island: 'gray', pattern: 'none', shade: 'dark', lines: 'yellow', sq };
   };
   /* which list a part takes its colors from */
-  const LIST = { paint: 'paint', tail: 'tail', stripe: 'tail', hull: 'ship', island: 'ship', lines: 'lines' };
+  const LIST = {
+    paint: 'paint',
+    camo: 'camo',
+    second: 'paint',
+    tail: 'tail',
+    stripe: 'tail',
+    hull: 'ship',
+    island: 'ship',
+    pattern: 'pattern',
+    shade: 'ship',
+    lines: 'lines',
+  };
   const colors = part => (part === 'emblem' ? EMBLEMS : COLORS[LIST[part]]);
   const open = (H, part, id, type) => {
     if (part === 'emblem') return !!EMBLEMS[id] && !!type && (H.merits[type] || 0) >= need(type, id);
@@ -338,9 +377,9 @@ const HOME = (() => {
       if (!H.merits) Object.assign(H, { merits: {}, code: '' });
       /* (a color or an emblem there is no more: the first one) */
       const fresh = looks();
-      for (const k of ['hull', 'island', 'lines']) if (!colors(k)[H.look[k]]) H.look[k] = fresh[k];
+      for (const k of ['hull', 'island', 'pattern', 'shade', 'lines']) if (!colors(k)[H.look[k]]) H.look[k] = fresh[k];
       for (const t in H.look.sq)
-        for (const k of ['paint', 'tail', 'stripe', 'emblem'])
+        for (const k of ['paint', 'camo', 'second', 'tail', 'stripe', 'emblem'])
           if (!colors(k)[H.look.sq[t][k]]) H.look.sq[t][k] = fresh.sq[t][k];
     }
     if (H && !H.look) Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(), name: clean(H.name, 10) });

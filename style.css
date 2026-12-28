@@ -358,6 +358,93 @@ main {
   letter-spacing: 0.04em;
   pointer-events: none;
 }
+/* why the game has stopped by itself: nobody should have to look for it */
+#why {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(560px, 44vw);
+  padding: 14px 18px 12px;
+  border: 2px solid var(--bad);
+  border-radius: 8px;
+  background: rgba(24, 14, 15, 0.985);
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%);
+  animation: why 0.3s ease-out;
+}
+#why[hidden] {
+  display: none;
+}
+/* (the map has that place when it is open: below it, clear of its button) */
+main:has(#map:not([hidden])) #why {
+  top: auto;
+  bottom: 60px;
+}
+@keyframes why {
+  from {
+    transform: translateX(-50%) scale(1.12);
+    opacity: 0;
+  }
+}
+#why > div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#why .ic {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  color: #ff7a6e;
+}
+#why p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+#why p b {
+  display: block;
+  color: #ff8a7e;
+  font-size: 27px;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+}
+#why p span {
+  display: block;
+  margin-top: 3px;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1.3;
+}
+#why footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#why footer span {
+  flex: 1;
+  color: var(--dim);
+}
+#why button {
+  flex: none;
+  padding: 7px 14px;
+  font-size: 16px;
+}
+#why .go {
+  border-color: var(--launch);
+  background: var(--launch);
+  color: #1a1405;
+  font-weight: 700;
+}
+#why .go kbd {
+  margin-left: 8px;
+  border-color: rgba(26, 20, 5, 0.4);
+  background: none;
+  color: inherit;
+}
 #alarm {
   position: absolute;
   top: 48px;
@@ -2931,8 +3018,9 @@ body.menu #map {
   color: var(--ok);
 }
 #bridge button {
-  padding-right: 9px;
-  padding-left: 9px;
+  gap: 5px;
+  padding-right: 6px;
+  padding-left: 6px;
 }
 #menu .again {
   display: flex;
@@ -3068,7 +3156,7 @@ body.menu #map {
   display: grid;
   grid-template-columns: 110px 1fr;
   align-items: center;
-  min-height: 48px;
+  min-height: 42px;
 }
 #menu .dye label {
   color: var(--dim);
@@ -3077,10 +3165,10 @@ body.menu #map {
 #menu .dye > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 #menu .dye button {
-  width: 38px;
+  width: 34px;
   height: 34px;
   padding: 0;
   border: 2px solid #33424e;
@@ -3104,6 +3192,22 @@ body.menu #map {
   height: 15px;
   color: #fff;
   filter: drop-shadow(0 0 2px #000);
+}
+#menu .dye button.camo {
+  position: relative;
+  width: 47px;
+  overflow: hidden;
+}
+#menu .dye button.camo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#menu .dye button.camo .ic {
+  position: absolute;
+  inset: 0;
+  margin: auto;
 }
 #menu .dye input {
   width: 230px;
@@ -3856,8 +3960,11 @@ body {
   gap: 3px;
 }
 .phone #menu .dye button {
-  width: 32px;
+  width: 30px;
   height: 36px;
+}
+.phone #menu .dye button.camo {
+  width: 33px;
 }
 .phone #menu .dye > div:has(.badge) {
   grid-template-columns: repeat(9, 37px);
@@ -4206,4 +4313,35 @@ body {
 }
 .phone #top button[data-tip] {
   min-width: 48px;
+}
+.fingers #why button {
+  min-height: 44px;
+}
+.fingers #why kbd {
+  display: none;
+}
+.phone #why {
+  top: 50px;
+  width: min(470px, 62vw);
+  padding: 8px 12px;
+}
+.phone #why > div {
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.phone #why .ic {
+  width: 30px;
+  height: 30px;
+}
+.phone #why p b {
+  font-size: 19px;
+}
+.phone #why p span {
+  margin-top: 0;
+  font-size: 14.5px;
+}
+.phone #why button {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 14.5px;
 }

@@ -96,6 +96,7 @@ const GAME = (() => {
     G.played = false;
     alarms = hits = 0;
     G.paused = true;
+    G.why = null;
     G.sel = G.hover = null;
     G.group = [];
     G.tab = 0;
@@ -126,26 +127,49 @@ const GAME = (() => {
     return V;
   }
 
+  /* why the game has stopped by itself: the last n bad news, as large as they matter. They stay until the game goes on or
+     the player does something on the deck */
+  function stop(n) {
+    const S = G.S,
+      who = text => {
+        const no = (text.match(/\b\d{3}\b/g) || []).map(Number),
+          a = S.ac.find(a => no.includes(a.modex) && !['airborne', 'diverted', 'lost'].includes(a.state));
+        return a ? { id: a.id, no: a.modex } : null;
+      };
+    G.paused = true;
+    G.why = S.log
+      .filter(l => l.tone === 'bad')
+      .slice(-n)
+      .map(l => {
+        const i = l.text.indexOf(':'),
+          rest = l.text.slice(i + 1).trim();
+        return {
+          head: i < 0 ? 'INCIDENT' : l.text.slice(0, i),
+          text: rest[0].toUpperCase() + rest.slice(1),
+          ac: who(l.text),
+        };
+      });
+  }
   function render() {
     const S = G.S;
+    if (!G.paused || G.card) G.why = null;
     const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
     if (G.group.some(gone)) G.group = G.group.filter(id => !gone(id));
     if (G.sel !== null && gone(G.sel)) G.sel = G.group.length ? G.group[G.group.length - 1] : null;
     /* a collision stops the clock: look at what has happened */
     if (S.score.crunches > crunches) {
       crunches = S.score.crunches;
-      G.paused = true;
-      UI.flash('Collision on deck');
+      stop(1);
+      G.why[0].head = 'COLLISION ON DECK';
     }
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
     if (S.alarm > alarms) {
+      const n = S.alarm - alarms;
       alarms = S.alarm;
       /* (an urgent flight is what the list shows now) */
       const ev = S.events[S.events.length - 1];
       if (ev.alert && !ev.hold && S.t - ev.open < 1) G.tab = ev.n;
-      const said = S.log.filter(l => l.tone === 'bad').pop();
-      G.paused = true;
-      UI.flash(said ? said.text.split(':')[0] : 'Incident');
+      stop(Math.min(3, n));
     }
     /* (a hit does not: it is to be seen) */
     if (S.score.hits > hits) {
@@ -177,6 +201,7 @@ const GAME = (() => {
   }
   function map() {
     G.map = !G.map && !!G.S.missions;
+    if (G.map) G.why = null;
   }
   /* The hangar in 3D, where it is under the deck: one button says how many stand below and cuts the deck away
      to look at them (key G; one is chosen there by a click, then a place on deck or an elevator is clicked), the
@@ -189,7 +214,7 @@ const GAME = (() => {
       put = (id, text, cls, on) => {
         const b = document.getElementById(id);
         b.hidden = !on;
-        if (b.innerHTML !== text) b.innerHTML = text;
+        UI.set(b, text);
         if (b.className !== cls) b.className = cls;
       },
       who = G.group.length > 1 ? 'them' : a ? a.modex : '';
@@ -361,6 +386,7 @@ const GAME = (() => {
   }
   /* a click on what the board or the 3D deck says is there: { ac } | { place } | null */
   function act(p, shift) {
+    G.why = null;
     if (p && p.ac !== undefined) choose(p.ac, shift);
     else if (p && G.sel !== null) send(p.place, shift);
     else none();
@@ -368,6 +394,7 @@ const GAME = (() => {
   /* The same with fingers. There is no hovering: the first tap on a place shows the way there, as the mouse does over it,
      the second sends (PREFS.taps: or the first). A finger that stays on an aircraft adds it, and so do the taps after it */
   function tap(p) {
+    G.why = null;
     if (G.drawer) G.drawer = '';
     if (p && p.ac !== undefined) {
       G.hover = G.aim = null;
@@ -417,11 +444,10 @@ const GAME = (() => {
         `<button data-hand="queue" title="Queue the next orders" class="${G.queue ? 'on' : ''}">${ICON('clock')}<span>Queue</span></button>` +
         `<button data-hand="many" title="Add more aircraft" class="${G.many ? 'on' : ''}">${ICON('jet')}<span>Add</span></button>` +
         `<button data-hand="none" title="Deselect">${ICON('cancel')}</button>`;
-    if (was !== html) b.innerHTML = was = html;
+    UI.set(b, html);
   }
   /* A telephone has no room for the panels: a button for each at the left edge, which says the most of it, and slides it
      out (`G.drawer`) */
-  let docked = '';
   function dock(v) {
     const D = document.getElementById('dock'),
       on = TOUCH.phone && !G.card,
@@ -448,12 +474,11 @@ const GAME = (() => {
         (wod ? b('wind', 'wind', wod.ok ? 'OK' : 'No', wod.ok ? 'ok' : 'warn', 'Wind and landings') : '') +
         b('radio', 'radio', '', '', 'Radio log') +
         b('hints', 'hint', '', G.hint ? 'on' : '', 'Hints');
-    if (docked !== html) D.innerHTML = docked = html;
+    UI.set(D, html);
     document.getElementById('log-list').classList.toggle('all', open === 'radio');
     const pace = document.getElementById('pace');
     if (pace.textContent !== G.speed + '×') pace.textContent = G.speed + '×';
   }
-  let was = '';
   const HAND = {
     send: () => G.aim && sendAimed(G.aim),
     queue: () => (G.queue = !G.queue),
@@ -951,6 +976,15 @@ const GAME = (() => {
         at = a && (SIM.onDeck(a) || a.state === 'trapped') ? a : li.dataset.place ? DECK.nodes[li.dataset.place] : null;
       if (a && G.sel !== a.id) choose(a.id);
       if (at && G.three && DECK3D.ready) DECK3D.look(at.x, at.y);
+    });
+    document.getElementById('why').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.why === 'go') G.paused = false;
+      const a = b.dataset.why === 'show' ? G.S.ac[b.dataset.ac] : null;
+      if (a && G.sel !== a.id) choose(a.id);
+      if (a && SIM.onDeck(a) && G.three && DECK3D.ready) DECK3D.look(a.x, a.y);
+      G.why = null;
     });
     /* the radio: its last words, or a longer list of them */
     document.getElementById('log-list').addEventListener('click', e => e.currentTarget.classList.toggle('all'));

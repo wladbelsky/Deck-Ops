@@ -3,8 +3,7 @@
    the way out and back, and a threat that comes in. Only looks at the state; where things are is `MISSION.spot`. */
 const MAP = (() => {
   const R = 100;
-  let el = null,
-    was = '';
+  let el = null;
   const xy = (b, r) => [R * r * Math.sin(b), -R * r * Math.cos(b)];
   const f1 = v => v.toFixed(1);
   const sign = (name, x, y, s, cls) =>
@@ -198,7 +197,7 @@ const MAP = (() => {
       }
       if (!on) return;
       const html = draw(S, sel);
-      if (html !== was) el.firstElementChild.innerHTML = was = html;
+      UI.set(el.firstElementChild, html);
     },
   };
 })();

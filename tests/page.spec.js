@@ -240,7 +240,7 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
   await page.evaluate(() => (__t.step(40), __t.render()));
   expect(await page.evaluate(() => [__t.G.S.score.crunches, __t.G.paused])).toEqual([1, true]);
   await expect(page.locator('#alarm')).toBeHidden();
-  await expect(page.locator('#flash')).toContainText('Collision on deck');
+  await expect(page.locator('#why b')).toHaveText('COLLISION ON DECK');
   await expect(page.locator('#launch-list li.bad')).toHaveCount(2);
   await page.click('#log-list');
   await page.evaluate(() => __t.render());
@@ -376,7 +376,7 @@ test('what goes wrong is chosen on the card, listed while it lasts, and stops th
     __t.render();
   });
   expect(await page.evaluate(() => __t.G.paused)).toBe(true);
-  await expect(page.locator('#flash')).toContainText('MAN OVERBOARD');
+  await expect(page.locator('#why b')).toHaveText('MAN OVERBOARD');
   await expect(page.locator('#trouble li.bad')).toContainText('No launches or landings');
   /* one that will not start says so in its line and when it is chosen */
   const id = await page.evaluate(() => {
@@ -1006,7 +1006,14 @@ test('the tactical map: missions, flights on their way and a threat; its marks d
     return [MISSION.get(__t.G.S, Number(b.dataset.mission)).ev, __t.G.tab];
   });
   expect(ev[1]).toBe(ev[0]);
-  await page.click('#map button');
+  /* (what has stopped the game is told below it: the map can still be closed) */
+  await page.evaluate(() => {
+    __t.G.S.alarm++;
+    SIM.say(__t.G.S, 'MAN OVERBOARD: no launches or landings', 'bad');
+    __t.render();
+  });
+  await expect(page.locator('#why')).toBeVisible();
+  await page.click('#map button', { timeout: 5000 });
   await page.evaluate(() => __t.render());
   await expect(page.locator('#map')).toBeHidden();
   expect(errors).toEqual([]);
@@ -1303,12 +1310,17 @@ test('colors: the ship and the squadrons are painted and named, and wear it in 3
   await page.click('[data-part="fa18e"]');
   await page.locator('[data-write="name"]').fill('Sea Foxes');
   await page.locator('[data-write="name"]').press('Enter');
-  await expect(page.locator('.dye')).toHaveCount(4);
-  await page.click('[data-dye="tail"][data-color="red"]');
   await expect(page.locator('.dye')).toHaveCount(5);
+  await page.click('[data-dye="tail"][data-color="red"]');
+  await expect(page.locator('.dye')).toHaveCount(6);
   await expect(page.locator('[data-color="ace"]')).toHaveAttribute('title', /200 successful missions/);
   await page.click('[data-dye="emblem"][data-color="serpent"]');
   await page.click('[data-dye="paint"][data-color="dark"]');
+  /* a pattern has a second color; the locked ones say what opens them */
+  await expect(page.locator('[data-dye="camo"][data-color="tiger"]')).toHaveAttribute('title', /five stars/);
+  await page.click('[data-dye="camo"][data-color="two"]');
+  await expect(page.locator('.dye')).toHaveCount(7);
+  await page.click('[data-dye="second"][data-color="light"]');
   expect(
     await page.evaluate(() => {
       const s = document.querySelector('#menu .side');
@@ -1352,14 +1364,24 @@ test('colors: the ship and the squadrons are painted and named, and wear it in 3
   });
   expect(seen).not.toBeNull();
   expect(seen.reds / seen.all).toBeGreaterThan(0.01);
-  expect(seen.dark / seen.all).toBeGreaterThan(0.6);
+  /* (dark above, light below) */
+  expect(seen.dark / seen.all).toBeGreaterThan(0.35);
+  expect(seen.dark / seen.all).toBeLessThan(0.7);
   expect(seen.plate[0]).toBeLessThan(-1.2);
   expect(seen.plate[1]).toBeGreaterThan(1.2);
   expect(seen.crest).toBeGreaterThan(6);
   expect(await page.evaluate(() => [SAVE.ship().name, SAVE.ship().number, SAVE.ship().look.sq.fa18e])).toEqual([
     'ORCA-7',
     12,
-    { name: 'SEA FOXES', paint: 'dark', tail: 'red', stripe: 'yellow', emblem: 'serpent' },
+    {
+      name: 'SEA FOXES',
+      paint: 'dark',
+      camo: 'two',
+      second: 'light',
+      tail: 'red',
+      stripe: 'yellow',
+      emblem: 'serpent',
+    },
   ]);
   expect(errors).toEqual([]);
 });
@@ -1510,7 +1532,8 @@ test('the escorts in 3D: as many as there are, where the rules have them, and on
 test('in port: the quay behind the menu, with the escorts there are and her own aircraft; at sea it is gone', async ({
   page,
 }) => {
-  test.setTimeout(2 * 60 * 1000);
+  /* (its files are large, and without a graphics card a frame of it takes a second) */
+  test.setTimeout(5 * 60 * 1000);
   const errors = await open(page, 'noloop&seed=5&gl=webgl2');
   await page.evaluate(() => {
     PREFS.set('quality', 'low');
@@ -1534,7 +1557,7 @@ test('in port: the quay behind the menu, with the escorts there are and her own 
     MENU.open('main');
     MENU.open('port');
   });
-  await expect.poll(async () => (await frame()).moored, { timeout: 60000 }).toBe(1);
+  await expect.poll(async () => (await frame()).moored, { timeout: 110000 }).toBe(1);
   const at = await frame();
   expect(at).toMatchObject({ port: true, way: 0 });
   /* one of every kind she has is on deck */
@@ -1546,7 +1569,7 @@ test('in port: the quay behind the menu, with the escorts there are and her own 
     SAVE.ship(H);
     MENU.draw();
   });
-  await expect.poll(async () => (await frame()).moored, { timeout: 60000 }).toBe(2);
+  await expect.poll(async () => (await frame()).moored, { timeout: 110000 }).toBe(2);
   /* her colors are looked at out at sea */
   await page.evaluate(() => MENU.open('looks'));
   const sea = await frame();
@@ -1724,4 +1747,212 @@ test('the deck crews move their legs for as long as they walk', async ({ page })
   expect(seen.moved, JSON.stringify(seen)).toBeGreaterThan(30);
   expect(seen.slid, JSON.stringify(seen)).toBeLessThan(seen.moved * 0.05);
   expect(seen.kicked, JSON.stringify(seen)).toBeLessThan(20);
+});
+
+test('every pattern has room for both colors, on every view, and is another than the rest', async ({ page }) => {
+  await page.goto('/index.html?noloop&view=board&seed=5');
+  const seen = await page.evaluate(() =>
+    CAMO.ALL.map(id => {
+      const views = [
+          { x: 0, y: 0, w: 512, h: 190, k: [27.5, 27.5], s: 0, u: 0 },
+          { x: 0, y: 190, w: 512, h: 190, k: [27.5, 27.5], s: 0, u: 0, low: 0 },
+          { x: 0, y: 380, w: 512, h: 132, k: [27.5, 26], s: 0, u: -1.4, low: 1.72 },
+        ],
+        c = CAMO.mask(id, 512, 512, views).getContext('2d'),
+        share = v => {
+          const d = c.getImageData(v.x, v.y, v.w, v.h).data;
+          let n = 0;
+          for (let i = 3; i < d.length; i += 4) n += d[i];
+          return n / (255 * v.w * v.h);
+        };
+      return { id, share: views.map(share), url: CAMO.url(id, '#98a1a6', '#2c3f5e') };
+    })
+  );
+  const known = await page.evaluate(() => [
+    Object.keys(HOME.colors('camo')).filter(k => k !== 'none'),
+    Object.keys(HOME.colors('pattern')).filter(k => k !== 'none'),
+  ]);
+  expect(known[0].sort()).toEqual(seen.map(q => q.id).sort());
+  for (const k of known[1]) expect(known[0]).toContain(k);
+  expect(new Set(seen.map(q => q.url)).size).toBe(seen.length);
+  for (const { id, share } of seen) {
+    if (id === 'two') {
+      expect(share[0]).toBe(0);
+      expect(share[1]).toBe(1);
+      expect(share[2]).toBeGreaterThan(0.2);
+      expect(share[2]).toBeLessThan(0.6);
+    } else
+      for (const v of share) {
+        expect(v, id + ' ' + share).toBeGreaterThan(0.12);
+        expect(v, id + ' ' + share).toBeLessThan(0.88);
+      }
+  }
+});
+
+test('an aircraft that is painted again while it is being painted has the later colors', async ({ page }) => {
+  test.setTimeout(100000);
+  await page.goto('/index.html?noloop&gl=webgl2&seed=5&missions=1');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 80000 });
+  const seen = await page.evaluate(async () => {
+    /* (the aircraft are there once they have been drawn) */
+    MENU.close();
+    __t.G.card = null;
+    __t.render();
+    const H = HOME.create(),
+      dress = (paint, camo) => {
+        const N = JSON.parse(JSON.stringify(H));
+        Object.assign(N.look.sq.mh60s, { paint, camo, second: 'black' });
+        Object.assign(N.look, { hull: paint === 'crimson' ? 'white' : 'gray', pattern: 'dazzle', shade: 'black' });
+        return DECK3D.dress(N);
+      };
+    await Promise.all([dress('gray', 'none'), dress('crimson', 'splinter')]);
+    let red = 0,
+      dark = 0;
+    const out = { hull: null };
+    DECK3D.scene.traverse(o => {
+      const l = o.isMesh && o.material.userData && o.material.userData.livery,
+        cv = l && l.value.image;
+      if (!(cv instanceof HTMLCanvasElement)) return;
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let r = 0,
+        k = 0,
+        w = 0,
+        n = 0;
+      for (let i = 0; i < d.length; i += 4 * 211, n++) {
+        if (d[i] > 70 && d[i + 1] < d[i] * 0.45) r++;
+        if (d[i] < 75 && d[i + 2] < 80) k++;
+        if (d[i] > 160 && d[i + 2] > 160) w++;
+      }
+      if (cv.width / cv.height === 4 && cv.width > 2500) out.hull = [k / n, w / n];
+      if (r / n > red) [red, dark] = [r / n, k / n];
+    });
+    return { ...out, red, dark };
+  });
+  expect(seen.red, JSON.stringify(seen)).toBeGreaterThan(0.25);
+  expect(seen.dark, JSON.stringify(seen)).toBeGreaterThan(0.15);
+  /* the ship in black and white stripes */
+  expect(seen.hull, JSON.stringify(seen)).not.toBeNull();
+  for (const share of seen.hull) expect(share, JSON.stringify(seen)).toBeGreaterThan(0.2);
+});
+
+test('when the game stops by itself it says why in large letters, until it goes on', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, 'noloop&view=board&seed=5&missions=1');
+  await page.evaluate(() => {
+    MENU.close();
+    __t.G.card = null;
+    BOARD.fit();
+    __t.render();
+  });
+  const why = page.locator('#why'),
+    call = kind =>
+      page.evaluate(kind => {
+        __t.G.paused = false;
+        MISSION.call(__t.G.S, { kind, n: 1, for: 300 });
+        __t.render();
+      }, kind);
+  await expect(why).toBeHidden();
+  await expect(page.locator('#paused')).toBeVisible();
+  await call('medevac');
+  await expect(why.locator('b')).toHaveText('MEDEVAC');
+  await expect(why).toContainText('A patient has to go ashore, launch 62');
+  await expect(page.locator('#paused')).toBeHidden();
+  /* large, and clear of the panels */
+  const seen = await page.evaluate(() => {
+    const box = id => document.getElementById(id).getBoundingClientRect(),
+      el = document.getElementById('why'),
+      w = box('why'),
+      cross = id => {
+        const r = box(id);
+        return r.width && r.left < w.right && w.left < r.right && r.top < w.bottom && w.top < r.bottom;
+      };
+    return {
+      size: parseFloat(getComputedStyle(el.querySelector('b')).fontSize),
+      over: ['side', 'trouble', 'top', 'crew'].filter(cross),
+      /* (and the bridge's own buttons do not stand out of it) */
+      out: Math.max(
+        ...[...document.querySelectorAll('#bridge button')].map(
+          b => b.getBoundingClientRect().right - document.getElementById('bridge').getBoundingClientRect().right
+        )
+      ),
+      cut: el.scrollWidth - el.clientWidth,
+    };
+  });
+  expect(seen).toMatchObject({ over: [], cut: 0 });
+  expect(seen.size).toBeGreaterThan(24);
+  expect(seen.out).toBeLessThan(0);
+  /* its button selects the aircraft; the game still waits */
+  await why.getByText('Select 62').click();
+  await page.evaluate(() => __t.render());
+  await expect(why).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S.ac[__t.G.sel].type, __t.G.paused])).toEqual(['mh60s', true]);
+  /* Space goes on, and it is gone */
+  await call('cas');
+  await expect(why.locator('b')).toHaveText('CAS');
+  await page.keyboard.press('Space');
+  await page.evaluate(() => __t.render());
+  await expect(why).toBeHidden();
+  expect(await page.evaluate(() => __t.G.paused)).toBe(false);
+  /* paused by the player: nothing to explain */
+  await page.keyboard.press('Space');
+  await page.evaluate(() => __t.render());
+  await expect(why).toBeHidden();
+  await expect(page.locator('#paused')).toBeVisible();
+});
+
+test('what is under the mouse stays the same element while the times run at 8×', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, 'noloop&view=board&seed=5&missions=1');
+  const seen = await page.evaluate(() => {
+    MENU.close();
+    const G = __t.G;
+    G.card = null;
+    G.paused = false;
+    G.sel = G.S.ac.find(a => a.state === 'parked' && a.event).id;
+    G.group = [G.sel];
+    __t.render();
+    const marks = {},
+      find = () => ({
+        stack: document.querySelector('#stack li'),
+        launch: document.querySelector('#launch-list li'),
+        wind: document.querySelector('#steer'),
+        act: document.querySelector('#info [data-act]'),
+      });
+    Object.assign(marks, find());
+    const first = marks.stack.textContent;
+    /* (a frame at 8×: 0.13 s of the game) */
+    for (let i = 0; i < 60; i++) {
+      __t.step(0.2);
+      G.paused = false;
+      __t.render();
+    }
+    const now = find(),
+      out = { first, last: now.stack.textContent };
+    for (const k in marks) out[k] = !!marks[k] && marks[k] === now[k];
+    /* the whole of it is what it would be if it were written anew */
+    const el = document.getElementById('stack'),
+      copy = document.createElement('div');
+    copy.innerHTML = el._html;
+    out.same = copy.innerHTML === el.innerHTML;
+    /* a list that grows, shrinks and changes its kind */
+    const box = document.createElement('ul');
+    for (const html of [
+      '<li class="a" title="x">1</li>',
+      '<li>1<b>2</b></li><li>3</li>',
+      'words <svg viewBox="0 0 2 2"><path d="M0 0"/></svg>',
+      '<li>4</li>',
+      '',
+    ]) {
+      UI.set(box, html);
+      copy.innerHTML = html;
+      if (box.innerHTML !== copy.innerHTML) out.same = [box.innerHTML, copy.innerHTML];
+    }
+    return out;
+  });
+  expect(seen.first).not.toBe(seen.last);
+  expect(seen).toMatchObject({ stack: true, launch: true, wind: true, act: true, same: true });
 });

@@ -70,6 +70,11 @@ const SIM = (() => {
     QUEUE: 4,
     /* s before a recovery's time its aircraft are called into the stack */
     CALL: 150,
+    /* … and one that took off when the others had been called already: s it is away before it is called by itself */
+    ALONE: 120,
+    /* s an aircraft needs from its landing to its next launch, and how far a launch waits for those who land late */
+    TURN2: 330,
+    SLIP: 240,
     /* the tanker: fuel it has to give, what one aircraft takes, s the visit costs it */
     GIVE: 6,
     SIP: 2.4,
@@ -566,7 +571,7 @@ const SIM = (() => {
       const mine = TYPES.foot(a.type, cat.x + ux * d, cat.y + uy * d, cat.h, 1);
       for (const o of S.ac) {
         if (o === a || !onDeck(o)) continue;
-        if (GEOM.touch(mine, TYPES.foot(o.type, o.x, o.y, o.h, o.spread))) return o;
+        if (GEOM.touch(mine, TYPES.slim(o.type, o.x, o.y, o.h, o.spread, 0.2))) return o;
         if (!o.move) continue;
         for (let k = 1; k <= 4; k++) {
           ROUTE.poseAt(o.move, S.t + k - o.move.t0, p);
@@ -585,7 +590,7 @@ const SIM = (() => {
     for (const o of S.ac) {
       if (o === a || !onDeck(o)) continue;
       if (!o.move) {
-        if (GEOM.touch(mine, TYPES.foot(o.type, o.x, o.y, o.h, o.spread, 0))) return o;
+        if (GEOM.touch(mine, TYPES.slim(o.type, o.x, o.y, o.h, o.spread, 0))) return o;
         continue;
       }
       /* (twice a second of its way: one that turns at a corner sweeps round in a moment) */
@@ -1032,12 +1037,7 @@ const SIM = (() => {
           const dx = pa.x - pb.x,
             dy = pa.y - pb.y;
           if (dx * dx + dy * dy > R * R) continue;
-          if (
-            GEOM.touch(
-              TYPES.foot(a.type, pa.x, pa.y, pa.h, 0, 0.15),
-              TYPES.foot(o.type, pb.x, pb.y, pb.h, o.move ? 0 : o.spread, 0.15)
-            )
-          ) {
+          if (meet(a, pa, 0, o, pb, o.move ? 0 : o.spread, 0.15)) {
             out.push({ a: a.id, b: o.id, in: k });
             break;
           }
@@ -1061,14 +1061,18 @@ const SIM = (() => {
     /* it has happened: no longer a warning */
     S.warn = S.warn.filter(w => w.a !== a.id && w.b !== a.id && w.a !== o.id && w.b !== o.id);
   }
+  /* do two that stand there touch: asked of their boxes first, as that is far quicker, then of their true shapes */
+  const meet = (a, p, sa, b, q, sb, pad) =>
+    GEOM.touch(TYPES.foot(a.type, p.x, p.y, p.h, sa, pad), TYPES.foot(b.type, q.x, q.y, q.h, sb, pad)) &&
+    GEOM.touch(TYPES.slim(a.type, p.x, p.y, p.h, sa, pad), TYPES.slim(b.type, q.x, q.y, q.h, sb, pad));
   function collide(S) {
     const on = S.ac.filter(onDeck),
-      body = o => TYPES.foot(o.type, o.x, o.y, o.h, o.spread, 0);
+      near = (a, b) => meet(a, a, a.spread, b, b, b.spread, 0);
     for (const key in S.touch) {
       const [i, j] = key.split('|'),
         a = S.ac[i],
         b = S.ac[j];
-      if (!onDeck(a) || !onDeck(b) || !GEOM.touch(body(a), body(b))) delete S.touch[key];
+      if (!onDeck(a) || !onDeck(b) || !near(a, b)) delete S.touch[key];
     }
     for (const a of on) {
       if (a.state !== 'moving') continue;
@@ -1079,7 +1083,7 @@ const SIM = (() => {
           dx = a.x - o.x,
           dy = a.y - o.y;
         if (dx * dx + dy * dy > R * R || S.touch[pairKey(a, o)]) continue;
-        if (!GEOM.touch(body(a), body(o))) continue;
+        if (!near(a, o)) continue;
         crunch(S, a, o);
         break;
       }
@@ -1211,6 +1215,12 @@ const SIM = (() => {
       if (S.t > 0 && !ev.alert && S.ac.some(a => a.event === ev.n && !a.pilot && !GONE[a.state]))
         say(S, `Pilots are boarding for launch ${ev.n}`);
     }
+    /* (a spare that was taken for an urgent flight is the spare again when that is over) */
+    for (const a of S.ac)
+      if (a.lent && !a.event && !GONE[a.state] && a.state !== 'rollout') {
+        a.lent = false;
+        a.spare = true;
+      }
     for (const a of S.ac)
       if (!a.pilot && !GONE[a.state] && ((a.event && S.manned[a.event]) || (a.spare && any))) a.pilot = true;
   }
@@ -1702,8 +1712,13 @@ const SIM = (() => {
   /* the launch an aircraft is listed for after launch `n`: 0 — none */
   const listed = (a, n) => (a.plan && a.plan.find(e => e > n)) || 0;
   /* is it in the air on a sortie it comes back from in this shift */
-  const away = (S, a) => a.state === 'airborne' && a.rec > 0 && a.rec === a.flew && !S.events[a.rec - 1].called;
-  /* An event's aircraft are called into the stack: the one with the least fuel first, the tanker last, a minute
+  const away = (S, a) => a.state === 'airborne' && a.rec > 0 && a.rec === a.flew;
+  /* when that one is back: with its launch's recovery, or by itself when it took off too late for that */
+  const homeAt = (S, a) => {
+    const ev = S.events[a.rec - 1];
+    return ev.called ? Math.max(ev.back, a.t0 + K.ALONE + K.CALL) : ev.back;
+  };
+  /* An event's aircraft are called into the stack: who flies again soonest first, the tanker last, a minute
      apart from the event's time on. Whoever has not flown an event when it ends has missed it. */
   /* what an aircraft comes back with from the sortie it is on */
   function home(S, a) {
@@ -1716,7 +1731,33 @@ const SIM = (() => {
     a.passes = a.bolted = 0;
     a.first = false;
   }
+  /* the launch an aircraft that is still in the air has next */
+  const nextOf = a => (flown(a) ? listed(a, a.flew) : a.event);
+  /* A launch waits for its aircraft when the landings are late: its window closes so much later that the last of them can
+     still be made ready (the user: "they want to launch though they are only just landing"). With landings on time nothing
+     changes */
+  function slip(S, ev) {
+    if (ev.alert || ev.hold || S.t > ev.close || ev.open > S.t + 900) return;
+    let need = 0;
+    for (const a of S.ac)
+      if ((a.state === 'inbound' || a.state === 'final') && nextOf(a) === ev.n) need = Math.max(need, a.eta + K.TURN2);
+    if (need <= ev.close) return;
+    if (ev.due === undefined) ev.due = ev.close;
+    const to = Math.min(ev.due + K.SLIP, Math.ceil(need / 30) * 30),
+      more = to - ev.close;
+    if (more <= 0) return;
+    const was = ev.close;
+    ev.close = to;
+    ev.end += more;
+    S.limit += more;
+    MISSION.wait(S, ev, was);
+    if (ev.told === undefined || to - ev.told >= 60) {
+      ev.told = to;
+      say(S, `Landings are late, launch ${ev.n} now closes at ${clockText(to)}`, 'warn');
+    }
+  }
   function airPlan(S) {
+    for (const ev of S.events) slip(S, ev);
     for (const ev of S.events) {
       if (S.t > ev.end)
         for (const a of S.ac) {
@@ -1734,23 +1775,31 @@ const SIM = (() => {
         ev.shut = true;
         MISSION.closed(S, ev);
       }
-      if (ev.back === null || ev.called || S.t < ev.back - K.CALL) continue;
-      const all = S.ac.filter(a => away(S, a) && a.rec === ev.n),
+      if (ev.back === null || S.t < ev.back - K.CALL) continue;
+      /* (who took off when the rest had been called is called alone: the user lost aircraft that stayed in the air for
+         good) */
+      const all = S.ac.filter(a => away(S, a) && a.rec === ev.n && (!ev.called || S.t >= homeAt(S, a) - K.CALL)),
         stack = all.filter(a => !heli(a));
+      if (!all.length && ev.called) continue;
+      const at = ev.called ? S.t + K.CALL : ev.back;
       ev.called = true;
       /* (helicopters do not wait for the wires) */
       for (const a of all) {
         if (!heli(a)) continue;
         home(S, a);
-        a.eta = ev.back;
+        a.eta = at;
         a.state = 'hover';
         recOf(S, a).size++;
         say(S, `${a.modex} is returning, lands at ${clockText(a.eta)}`, 'warn');
       }
       if (!stack.length) continue;
       for (const a of stack) home(S, a);
-      stack.sort((a, b) => (a.id === ev.tanker) - (b.id === ev.tanker) || a.fuel - b.fuel || a.id - b.id);
-      const t0 = behind(S, null, ev.back);
+      /* (who flies again soonest lands first, the tanker last; then the least fuel) */
+      const soon = a => listed(a, ev.n) || 99;
+      stack.sort(
+        (a, b) => (a.id === ev.tanker) - (b.id === ev.tanker) || soon(a) - soon(b) || a.fuel - b.fuel || a.id - b.id
+      );
+      const t0 = behind(S, null, at);
       stack.forEach((a, i) => {
         a.eta = t0 + i * K.GAP;
         a.state = 'inbound';
@@ -2220,6 +2269,7 @@ const SIM = (() => {
     keptFor,
     flown,
     away,
+    homeAt,
     wod,
     steer,
     delta,

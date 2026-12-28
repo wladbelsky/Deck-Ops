@@ -566,6 +566,7 @@ const MISSION = (() => {
     for (const a of pick(S, c.kind, n - m.ac.length)) {
       m.ac.push(a.id);
       list(S, a, m);
+      if (a.spare) a.lent = true;
       a.spare = false;
     }
     S.manned[ev.n] = 1;
@@ -588,6 +589,10 @@ const MISSION = (() => {
     /* what goes with it: its SEAD, its escort */
     if (c.support) call(S, { ...c.support, for: c.for, with: m.id, special: c.special });
     return m;
+  }
+  /* a launch waits for those who land late: so do its missions; `was`: when it was to close */
+  function wait(S, ev, was) {
+    if (S.missions) for (const m of S.missions.list) if (m.ev === ev.n && m.by === was) m.by = ev.close;
   }
   /* an alert is over: how much of it somebody stood ready */
   function finish(S, m) {
@@ -855,6 +860,7 @@ const MISSION = (() => {
     (!!S.missions && S.missions.list.some(m => m.state === 'flying' || (m.kind === 'alert5' && m.state === 'planned')));
 
   return {
+    wait,
     STATIONS,
     fleet,
     KINDS,

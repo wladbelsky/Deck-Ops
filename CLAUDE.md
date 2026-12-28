@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → paint → fleet → harbor → deck3d → app → lessons → voyage → menu → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → paint → fleet → harbor → deck3d → app → lessons → voyage → menu → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -95,6 +95,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/mission.js` | `MISSION`: what the aircraft are sent for, how it goes, the attack on the ship, where things are on the map. **Pure**; read "Missions" below |
 | `js/operation.js` | `OPERATION`: the deployment's operations, their texts and special tasks. **Pure** |
 | `js/campaign.js` | `CAMPAIGN`: the deployment, shift after shift. **Pure**; read "The deployment" below |
+| `js/camo.js` | `CAMO`: the camouflage patterns: `mask` for a model's picture, `url` for the menu |
 | `js/home.js` | `HOME`: the player's own ship between deployments. **Pure** |
 | `js/voyage.js` | `VOYAGE`: the deployment's pages in the menu |
 | `js/scenario.js` | `SCENARIO.tasks(sc)` turns a dealt day into missions (the page does it for `day`; `?missions=0` does not); `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
@@ -133,7 +134,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=48` (`models.html` has its own: `v=24`).
+change the user will look at. Current: `v=53` (`models.html` has its own: `v=24`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -254,9 +255,12 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   - An event: `{ n, open, close, end, back, tanker, give, called, score: { onTime, late, missed } }`. Whoever has
     not flown it at `end` (2:30 after `close`) **has missed it** (−100 at once, `score.scrub`) and is listed for its
     next one; between `close` and `end` a launch is late. `S.recs[n]` is a recovery's tally.
-  - **The stack**: 2:30 before `back` an event's aircraft are called (`airPlan`): the least fuel first, the tanker
+  - **The stack**: 2:30 before `back` an event's aircraft are called (`airPlan`): who flies again soonest first, then the least fuel, the tanker
     last, a minute apart. `SIM.delta(S)` (key D) makes the whole stack wait 2:00 for 0.4 of fuel each — refused if
     one of them has no fuel to wait with. (The handler's; the page's D is the holding pattern.)
+  - **A launch waits for late landings** (`slip`; the user, 2026-12-28: aircraft "want to launch though they are only just
+    landing"): while one that is listed for it is still to land, its window closes no sooner than `K.TURN2` = 5:30 after that
+    landing, at most `K.SLIP` = 4:00 later than planned (six were no better: the launch after it suffers); the missions' time and the shift's limit go with it.
   - **The holding pattern** (`SIM.marshal(S, on)`, `S.marshal`, key D / "Hold the stack"; the user, 2026-12-27:
     "they come, they are waved off, and I have one sitting at the edge with a hung weapon"): while it is on
     nobody in the stack comes nearer (`eta` moves with the clock) and each burns `K.HOLD` a `K.DELTA` on top of
@@ -412,6 +416,9 @@ No local Node: everything runs in the Playwright Docker image.
 - **Urgent ones** come up in the middle of a shift (`calls`), with a launch of their own: intercept, CAS, combat
   rescue (after an aircraft was shot down). **Alert 5**: one kept ready on a catapult until a time (`ev.hold`); when
   a threat comes it is the one that goes. A day with calls is 150 s longer for each.
+- **Nobody stays in the air** (the user lost a spare, 2026-12-28): an event's aircraft are called home once; whoever took off
+  after that (an evacuation may be left late, its recovery is near) is called alone, `K.ALONE` later (`SIM.homeAt`). A spare
+  that an urgent flight takes (`a.lent`) is the spare again when it is back or has missed it.
 - **An intercept that fails** → `raid`: missiles from the side the threat came from (`missile(R, i, t)` is where one
   is, a function of the time), half of them stopped; a hit puts out a catapult, an elevator, a tractor, a crew, or
   sets a parked aircraft on fire. 3D: `js/raid.js`; on the plan: `BOARD`.
@@ -434,7 +441,8 @@ No local Node: everything runs in the Playwright Docker image.
   their first mission and keep it (500s: EA-18G); an E-2D (600) goes with launches 1 and 3; two MH-60S (620 on deck at
   `S128`, 621 below) wait for calls.
 - **An E-2D in the air** (`eyes`): threats are called 80 s earlier, the odds are 8 % better. It is wider than the gap
-  between two catapults: on one it keeps its wings folded until there is room (`unfold`, "wings blocked by 207").
+  between two catapults: on one it keeps its wings folded until there is room (`unfold`, "wings blocked by 207"). What
+  touches what is asked of `TYPES.slim` (a jet's nose is a point), not of the boxes the ways keep to (`TYPES.foot`).
 - **The player's helicopters** (`rotors` in `js/sim.js`): no catapult, no wires, no wind wanted. Always towed. One that is
   listed, fit and manned takes off **from the spot it stands on** once its rotor touches nobody (`crowded`; "rotor blocked
   by …"): `spool` 25 s → `airborne`; back at its event's `back`: `hover` → lands on the spot it was told (`a.after`) or
@@ -533,6 +541,11 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   - `js/paint.js`: a livery is a picture of flat colors, painted anew on a canvas (`mix`: grays keep how light they are,
     rust and red warnings stay) and put under the model's own wear with `GLB.skin`; the ship's hull and island the same
     way; the deck's yellow is a uniform (`userData.tint`). `DECK3D.dress(H)`; only what has changed is painted.
+  - **Camouflage** (9.7.1; `js/camo.js`): eight patterns of our own over the paint in a **second color** (`camo`, `second` of a
+    squadron; the ship's are `pattern` — plain, two-tone, dazzle — and `shade`). A pattern is drawn once, in meters, and laid on
+    every view of a type's picture so that it runs on from the back to the side (`views`, `sides` in `js/paint.js`; `low`,
+    `turn`, `waist` in `FIN`). Winter is always white. Opened by achievements (`HOME.colors('camo')`). A new type wants its
+    three numbers in `FIN`. Painted again while it is being painted, the later colors win (`runs`).
   - Behind the page a **studio** (`REEL.studio`): one aircraft on the empty deck, or the ship, turning slowly.
   - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `FIN` in `js/paint.js` has in
     meters where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
@@ -592,6 +605,12 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **At the left**: what is wrong (`trouble`: an icon, who, the time there is, what to do in a few words); a click
   chooses the aircraft and in 3D looks at the place (`DECK3D.look`). Along the foot the crews, tractors and
   elevators (`#crew-list`), at the right the radio's last three lines — a click shows sixteen.
+- **When the game stops by itself it says why in large letters** (`#why`, `stop` in `js/main.js`; the user, 2026-12-28: "I am
+  always lost why it paused"): the sign, the name, what to do, a button that selects the aircraft, Continue. It stays until
+  the game goes on or the deck is clicked. A new alarm: one line of the radio with the tone `bad` and a colon, `S.alarm++`,
+  its sign in `SIGN` (`js/ui.js`).
+- **A panel is written with `UI.set`, never with `innerHTML`**: it changes only what is new, so what is under the mouse stays
+  the same element (at 8× the light under it flickered, the user, 2026-12-28).
 - The plan keeps clear of the right side and the foot (`BOARD.fit`).
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
@@ -1361,6 +1380,20 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     aboard — every aircraft lands and has to be put somewhere: a puzzle of packing the deck and the hangar
     tight (no launches; who goes below, who is chained down where, what must stay reachable). True to life: a
     carrier in transit carries its whole wing, the hangar holds less than half of it, and the deck is packed.
+    **The plan of 9.7 the user agreed to (2026-12-28)**, a stop after each part: **9.7.1** the second color, eight patterns, the
+    ship's camouflage — built the same day, waits for the user; **9.7.2** a lead aircraft for each squadron (it alone wears a
+    special livery: at first the one that has flown most, the player may choose another; shot down, the next one has it), a
+    switch for the whole squadron, the new achievements and the first nine liveries; **9.7.3** the other nine, all of them
+    looked at on all six types. Smaller pictures with low graphics. The liveries (what opens each; * a new achievement):
+    Lone Wing, gray with one red wing (win with permadeath); Blue Wings (five stars); Ribbon, light gray with blue bands (25
+    good intercepts*); Yellow Tips, camouflage with a yellow nose and wingtips (three aircraft with five stars*); Night Ghost,
+    black and red (win on Hardest); Three Claws, dark gray with three light strokes on the fin (no aircraft lost on Hard*); Old
+    King, dark with orange wingtips (100 sorties of one aircraft*); Airshow, blue and yellow (100 landings in a row without
+    going around*); Star Show, white with red and blue wedges (three wins); Red Show, red with a white stripe (a shift at
+    100 %*); Independence, red, white and blue (win); Black Jet, black with a white stripe (50 night sorties*); Black Tail,
+    gray with black fins edged in yellow (10 good SEAD missions*); Pacific, navy blue over white (an attack beaten off without
+    a hit*); Stripes, gray with black and white bands (win operation Windbreaker*); Gull Gray, light gray and white with a
+    bright fin (five wins*); Test Flight, white and orange (every upgrade of the ship*); Gold, dark with gold (all the rest*).
     **9.7, more to paint** (the user, 2026-12-28: **right after T4**, **more liveries than
     the examples below, and a plan of them goes to the user first**):
     - **Camouflage** and **a second color** on an aircraft: patterns (splinter, two-tone above and below, desert, sea, a

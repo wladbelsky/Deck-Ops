@@ -8,7 +8,8 @@ const PAINT = (() => {
      tools/blender say the same). half: the nose is so far ahead of the model's middle; k: pixels a meter along and up;
      row, top: the row where the side view begins and the height there; fin: the fins and all that is behind them at
      that height; band: the stripe across them; old: the marks the file has, to be painted over; code: the middle of the
-     two letters, how high they are; emblem: the crest's middle and how wide it is */
+     two letters, how high they are; emblem: the crest's middle and how wide it is; low: the row where the view from below
+     begins; turn: the height where the back turns into the side; waist: where the lower color of a two-tone one begins */
   const lead = (s0, y0, k) => y => s0 + (y - y0) * k;
   const hornet = lead(11.3, 2.42, 0.951),
     f35 = lead(10.7, 2.12, 0.905);
@@ -29,6 +30,9 @@ const PAINT = (() => {
     code: [13.1, 3.25, 0.62],
     emblem: [13.42, 3.88, 0.62],
     spine: true,
+    low: 760,
+    turn: 2.6,
+    waist: 1.88,
   };
   const FIN = {
     fa18e: HORNET,
@@ -44,6 +48,9 @@ const PAINT = (() => {
       old: [12.4, 3.42, 13.4, 3.92],
       code: [13.36, 3.5, 0.5],
       emblem: [12.62, 3.52, 0.62],
+      low: 760,
+      turn: 2.4,
+      waist: 1.7,
     },
     e2d: {
       half: 8.8,
@@ -55,6 +62,9 @@ const PAINT = (() => {
       old: [16.15, 3.76, 17.25, 4.32],
       code: [17.14, 3.98, 0.46],
       emblem: [16.46, 4.0, 0.58],
+      low: 1370,
+      turn: 2.9,
+      waist: 1.9,
     },
     mh60s: {
       half: 4.7,
@@ -66,6 +76,9 @@ const PAINT = (() => {
       old: [13.45, 2.56, 14.45, 3.12],
       code: [14.02, 2.72, 0.5],
       emblem: [14.18, 3.26, 0.48],
+      low: 310,
+      turn: 2.6,
+      waist: 1.35,
     },
   };
   const FILE = { mh60s: 'mh60' };
@@ -131,11 +144,48 @@ const PAINT = (() => {
     return tex;
   }
   const css = hex => '#' + hex.toString(16).padStart(6, '0');
-  /* an aircraft's livery: its paint, its fins, the stripe → { cv, ink }: `ink` — what is written on the
+  /* a second color over the first, where the pattern has it: `cv` is painted on */
+  function over(cv, second, where) {
+    const x = second.getContext('2d');
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(where, 0, 0);
+    cv.getContext('2d').drawImage(second, 0, 0);
+    return cv;
+  }
+  /* the three views of an aircraft's picture, as a pattern sees them (js/camo.js) */
+  const views = (F, w, h) => [
+    { x: 0, y: 0, w, h: F.low, k: [F.k[0], F.k[0]], s: 0, u: 0 },
+    { x: 0, y: F.low, w, h: F.row - F.low, k: [F.k[0], F.k[0]], s: 0, u: 0, low: 0 },
+    /* (down the side it goes on from where the back ends, a meter out) */
+    { x: 0, y: F.row, w, h: h - F.row, k: F.k, s: 0, u: 1 + F.turn - F.top, low: 1 + F.turn - F.waist },
+  ];
+  /* the ship's sides, 12 px a meter in a picture 4096 wide: starboard, port, and the two ends; the island's four walls, 20
+     in one 2048 wide (tools/blender/ship_paint.py) */
+  const HULL = { size: 13, wide: 4096, low: 10 },
+    ISLE = { size: 5, wide: 2048 };
+  const sides = {
+    hull: k => [
+      { x: 0, y: 0, w: 4096 * k, h: 384 * k, k: [12 * k, 12 * k], s: 0, u: 0, low: HULL.low },
+      { x: 0, y: 384 * k, w: 4096 * k, h: 384 * k, k: [12 * k, 12 * k], s: 5, u: 9, low: HULL.low + 9 },
+      { x: 0, y: 768 * k, w: 1600 * k, h: 256 * k, k: [8 * k, 8 * k], s: 60, u: 0, low: HULL.low },
+    ],
+    island: k =>
+      [0, 520, 1040, 1360].map((x, i) => ({
+        x: x * k,
+        y: 0,
+        w: (i < 2 ? 520 : 320) * k,
+        h: 440 * k,
+        k: [20 * k, 20 * k],
+        s: i * 24,
+        u: i * 4,
+      })),
+  };
+  /* an aircraft's livery: its paint, its camouflage, its fins, the stripe → { cv, ink }: `ink` — what is written on the
      fins with, light on dark and dark on light unless it is the stripe's color */
   function livery(type, base, q) {
     const F = FIN[type],
       cv = tinted(base, hexOf('paint', q.paint), GRAY.paint),
+      camo = q.camo && q.camo !== 'none' ? HOME.colors('camo')[q.camo] : null,
       x = cv.getContext('2d', { willReadFrequently: true }),
       at = (s, y) => [s * F.k[0], F.row + (F.top - y) * F.k[1]],
       area = list => {
@@ -144,10 +194,16 @@ const PAINT = (() => {
         x.closePath();
         x.fill();
       },
-      tail = hexOf('tail', q.tail),
-      /* the paint beside the old marks */
-      p = x.getImageData(...at(F.old[0] - 0.08, F.old[1] + 0.1).map(Math.round), 1, 1).data,
-      under = tail === null ? css((p[0] << 16) | (p[1] << 8) | p[2]) : css(tail),
+      tail = hexOf('tail', q.tail);
+    if (camo)
+      over(
+        cv,
+        /* (seen from below everything is lighter: there the second color is to be what it says) */
+        tinted(base, camo.only || hexOf('paint', q.second), q.camo === 'two' ? 0.56 : GRAY.paint),
+        CAMO.mask(q.camo, cv.width, cv.height, views(F, cv.width, cv.height))
+      );
+    /* what the letters stand on, taken together */
+    const p = mean(x, at(F.old[0], F.old[3]), at(F.old[2], F.old[1])),
       dark = tail === null ? lum(p[0], p[1], p[2]) < 0.36 : lum(...parts(tail)) < 0.36,
       ink =
         tail === null
@@ -159,13 +215,8 @@ const PAINT = (() => {
               ? 0x8a949b
               : 0x4c555d
             : hexOf('stripe', q.stripe);
-    x.fillStyle = under;
-    if (tail === null) {
-      const [s0, y0, s1, y1] = F.old,
-        [ax, ay] = at(s0, y1),
-        [bx, by] = at(s1, y0);
-      x.fillRect(ax, ay, bx - ax, by - ay);
-    } else {
+    if (tail !== null) {
+      x.fillStyle = css(tail);
       area(F.fin);
       if (F.spine) {
         x.beginPath();
@@ -347,42 +398,81 @@ const PAINT = (() => {
     if (made[key]) made[key].dispose();
     made[key] = tex;
   }
+  /* the color of a piece of a picture, on the whole */
+  function mean(x, a, b) {
+    const D = x.getImageData(Math.round(a[0]), Math.round(a[1]), Math.round(b[0] - a[0]), Math.round(b[1] - a[1])).data,
+      c = [0, 0, 0];
+    for (let i = 0; i < D.length; i += 28) for (let k = 0; k < 3; k++) c[k] += D[i + k];
+    return c.map(v => (v * 28) / D.length);
+  }
+  /* an aircraft's own picture without the marks the file has on its fins: painted over with what is beside them */
+  function bare(type, base) {
+    if (!base) return null;
+    const F = FIN[type],
+      [s0, y0, s1, y1] = F.old,
+      px = (s, y) => [Math.round(s * F.k[0]), Math.round(F.row + (F.top - y) * F.k[1])],
+      D = base.data,
+      W = base.width,
+      [ox, oy] = px(s0 - 0.08, y0 + 0.1),
+      o = (oy * W + ox) * 4,
+      [ax, ay] = px(s0, y1),
+      [bx, by] = px(s1, y0);
+    for (let y = ay; y <= by; y++)
+      for (let x = ax; x <= bx; x++) for (let k = 0, i = (y * W + x) * 4; k < 3; k++) D[i + k] = D[o + k];
+    return base;
+  }
   /* the file's own picture of a material */
   function own(g, name) {
     const m = (g.materials[name] || []).find(m => m.userData.own);
     return m ? read(m.userData.own.image) : null;
   }
 
+  let runs = 0;
   async function wear(T, planes, H) {
-    const L = H.look;
+    const L = H.look,
+      run = ++runs;
     letters(HOME.code(H));
     for (const type in L.sq) {
       const g = T[FILE[type] || type],
         q = L.sq[type],
-        key = [q.paint, q.tail, q.tail === 'none' ? '' : q.stripe].join('|');
+        key = [q.paint, q.camo, q.camo === 'none' ? '' : q.second, q.tail, q.tail === 'none' ? '' : q.stripe].join('|');
       if (!g) continue;
       crest(type, g, q);
       if (done[type] === key) continue;
       done[type] = key;
-      const base = pixels[type] || (pixels[type] = own(g, 'paint'));
+      const base = pixels[type] || (pixels[type] = bare(type, own(g, 'paint')));
       if (!base) continue;
       const { cv, ink } = livery(type, base, q);
       put(g, textured(cv), 'paint', type);
       coded(type, g, ink);
       /* (six pictures of four million points: the page has to breathe between them) */
       await new Promise(r => setTimeout(r, 0));
+      /* (painted again meanwhile: the later one does what is left, with the later colors) */
+      if (run !== runs) return;
     }
     for (const name of ['hull', 'island']) {
-      if (done[name] === L[name]) continue;
+      /* (two-tone is the hull's: dark below, as ships were painted once; the island stays as it is) */
+      const camo = L.pattern && L.pattern !== 'none' && !(name === 'island' && L.pattern === 'two') ? L.pattern : '',
+        key = [L[name], camo, camo && L.shade].join('|');
+      if (done[name] === key) continue;
       const first = done[name] === undefined,
         tone = hexOf(name, L[name]);
-      done[name] = L[name];
-      if (tone === null) {
+      done[name] = key;
+      if (tone === null && !camo) {
         if (!first) put(T.ship, null, name, name);
         continue;
       }
       const base = own(T.ship, name);
-      if (base) put(T.ship, textured(tinted(base, tone, 0)), name, name);
+      if (!base) continue;
+      const cv = tinted(base, tone, 0),
+        by = name === 'hull' ? HULL : ISLE;
+      if (camo)
+        over(
+          cv,
+          tinted(base, hexOf('shade', L.shade), 0),
+          CAMO.mask(camo, cv.width, cv.height, sides[name](cv.width / by.wide), by.size)
+        );
+      put(T.ship, textured(cv), name, name);
     }
     if (done.lines !== L.lines) {
       done.lines = L.lines;

@@ -4,11 +4,41 @@
    changes nothing in the game — what is clicked is handed to main.js. */
 const UI = (() => {
   const $ = id => document.getElementById(id);
-  /* write an element's HTML only when it has changed: the lists stay still under the pointer */
+  /* Write an element's HTML when it has changed, and only what has changed in it: whatever else is there stays the same
+     element. Written anew as a whole, a list lost what was under the pointer with every second of its times — at 8× the
+     light under the mouse flickered (the user), and a click that began on one button ended on another */
+  const sheet = document.createElement('template');
+  function mend(was, now) {
+    let a = was.firstChild,
+      b = now.firstChild;
+    while (b) {
+      const next = b.nextSibling;
+      if (!a) was.append(b);
+      else {
+        const after = a.nextSibling;
+        if (a.nodeName !== b.nodeName) a.replaceWith(b);
+        else if (a.nodeType !== 1) {
+          if (a.data !== b.data) a.data = b.data;
+        } else {
+          for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+          for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+          mend(a, b);
+        }
+        a = after;
+      }
+      b = next;
+    }
+    while (a) {
+      const after = a.nextSibling;
+      a.remove();
+      a = after;
+    }
+  }
   const set = (el, html) => {
     if (el._html === html) return;
     el._html = html;
-    el.innerHTML = html;
+    sheet.innerHTML = html;
+    mend(el, sheet.content);
   };
   const name = id => (id === 'HANGAR' ? 'Hangar' : DECK.nodes[id].name);
   const left = s => clockText(Math.max(0, Math.ceil(s)));
@@ -25,8 +55,8 @@ const UI = (() => {
     switch (a.state) {
       case 'airborne':
         return SIM.away(S, a)
-          ? { text: `Airborne, returns at ${clockText(S.events[a.rec - 1].back)}`, tone: 'ok' }
-          : { text: 'Airborne', tone: 'ok' };
+          ? { text: `Airborne, returns at ${clockText(SIM.homeAt(S, a))}`, tone: 'ok' }
+          : { text: 'Airborne, returns after this shift', tone: 'ok' };
       case 'diverted':
         return { text: 'Diverted ashore', tone: 'bad' };
       case 'lost':
@@ -108,8 +138,8 @@ const UI = (() => {
     switch (a.state) {
       case 'airborne':
         return SIM.away(S, a)
-          ? st('jet', `Back ${clockText(S.events[a.rec - 1].back)}`, 'ok')
-          : st('jet', 'Airborne', 'ok');
+          ? st('jet', `Back ${clockText(SIM.homeAt(S, a))}`, 'ok')
+          : st('jet', 'Airborne', 'ok', 'Airborne, returns after this shift');
       case 'diverted':
         return st('cancel', 'Diverted ashore', 'bad');
       case 'lost':
@@ -515,6 +545,39 @@ const UI = (() => {
   }
   /* what is wrong right now: a sign, who or what, the time there is, and what to do in a few words. A click on it
      shows where it is (`data-ac`, `data-place`) */
+  /* what has stopped the clock, in large letters: G.why = [{ head, text, ac: { id, no } | null }] */
+  const SIGN = {
+    'EMERGENCY FUEL': 'fuel',
+    'MAN OVERBOARD': 'man',
+    'FIRE ON DECK': 'fire',
+    'MISSILES INBOUND': 'raid',
+    'AIRCRAFT LOST': 'down',
+    'FAST BOATS': 'boats',
+    'COMBAT RESCUE': 'helo',
+    'RESCUE ESCORT': 'csar',
+    MEDEVAC: 'medevac',
+    INTERCEPT: 'intercept',
+    CAS: 'cas',
+    ALERT: 'cat',
+  };
+  function why(G) {
+    const el = $('why'),
+      list = G.why && !G.card && !G.S.over ? G.why : null;
+    el.hidden = !list;
+    if (!list) return;
+    set(
+      el,
+      list
+        .map(
+          q =>
+            `<div>${ICON(SIGN[q.head] || 'warn')}<p><b>${q.head}</b><span>${q.text}</span></p>` +
+            `${q.ac ? `<button data-why="show" data-ac="${q.ac.id}">Select ${q.ac.no}</button>` : ''}</div>`
+        )
+        .join('') +
+        '<footer><span>Game paused</span><button data-why="close">Close</button>' +
+        '<button data-why="go" class="go">Continue<kbd>Space</kbd></button></footer>'
+    );
+  }
   function trouble(G, V) {
     const S = G.S,
       K = SIM.K,
@@ -933,7 +996,8 @@ const UI = (() => {
       $('pause').classList.toggle('on', G.paused);
       for (const b of document.querySelectorAll('#speeds [data-speed]'))
         b.classList.toggle('on', !G.paused && Number(b.dataset.speed) === G.speed);
-      $('paused').hidden = !G.paused || !!G.card || S.over;
+      $('paused').hidden = !G.paused || !!G.why || !!G.card || S.over;
+      why(G);
       const w = S.warn[0];
       $('alarm').hidden = !w || !!G.card || S.over;
       if (w) set($('alarm'), `COLLISION IN ${Math.ceil(w.in)} s: ${S.ac[w.a].modex} and ${S.ac[w.b].modex}`);
@@ -954,6 +1018,7 @@ const UI = (() => {
       el.hidden = !kind;
       if (kind) set($('card-body'), CARDS[kind](S, G));
     },
+    set,
     /* a line that fades: why an order was not taken */
     flash(text) {
       const el = $('flash');

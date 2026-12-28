@@ -31,13 +31,15 @@ const run = (S, sec, each) => {
     SIM.tick(S);
   }
 };
-const feet = a => TYPES.foot(a.type, a.x, a.y, a.h, a.spread, 0);
+const rough = a => TYPES.foot(a.type, a.x, a.y, a.h, a.spread, 0);
+const feet = a => TYPES.slim(a.type, a.x, a.y, a.h, a.spread, 0);
 /* the pairs of aircraft on deck that touch (true shapes, no margin): [[a, b]] */
 const touching = S => {
   const on = S.ac.filter(SIM.onDeck),
     bad = [];
   for (let i = 0; i < on.length; i++)
-    for (let j = i + 1; j < on.length; j++) if (GEOM.touch(feet(on[i]), feet(on[j]))) bad.push([on[i], on[j]]);
+    for (let j = i + 1; j < on.length; j++)
+      if (GEOM.touch(rough(on[i]), rough(on[j])) && GEOM.touch(feet(on[i]), feet(on[j]))) bad.push([on[i], on[j]]);
   return bad;
 };
 const told = (S, pairs) => pairs.map(([a, b]) => `${a.modex} (${a.state}) × ${b.modex} (${b.state}) at ${S.t}`);
@@ -994,7 +996,7 @@ test('the generator of a day: every launch comes back after the next one and fli
   }
 });
 
-test('an aircraft comes back with its launch, least fuel first and the tanker last, and flies again', () => {
+test('an aircraft comes back with its launch, who flies again first and the tanker last, and flies again', () => {
   const S = plan(
     [
       { open: 0, close: 200, end: 300, back: 400 },
@@ -1004,7 +1006,9 @@ test('an aircraft comes back with its launch, least fuel first and the tanker la
       { at: 'H1', plan: [1, 2], sorties: { 1: { fuel: 4.8, gripe: null } } },
       { at: 'H2', plan: [1], sorties: { 1: { fuel: 3.9, gripe: { kind: 'minor', what: 'flat tire' } } } },
       { at: 'B5', plan: [1], tanker: [1], sorties: { 1: { fuel: 3.2 } } },
-    ]
+    ],
+    /* (a seed with which nobody misses the wires) */
+    { seed: SEED + 1 }
   );
   const [a, b, t] = S.ac;
   expect(S.score.max).toBe(100 * (4 + 3));
@@ -1027,21 +1031,21 @@ test('an aircraft comes back with its launch, least fuel first and the tanker la
   expect(a.state).toBe('airborne');
   run(S, 2);
   expect([b.state, a.state, t.state]).toEqual(['inbound', 'inbound', 'inbound']);
-  expect([b.eta, a.eta, t.eta], 'the least fuel first, the tanker last').toEqual([400, 460, 520]);
+  expect([a.eta, b.eta, t.eta], 'who flies again first, the tanker last').toEqual([400, 460, 520]);
   expect(b.fuel).toBeCloseTo(3.9, 1);
   expect(a.arm, 'what it carried is gone').toBe(0);
   expect(S.log.some(l => l.text.includes('Recovery 1: 3 aircraft returning'))).toBe(true);
   expect(SIM.tanker(S), 'the tanker is in the stack itself now').toBe(null);
   /* each is told where to go once it is down */
-  SIM.order(S, 1, 'S221');
   SIM.order(S, 0, 'H1');
-  SIM.order(S, 2, 'S210');
+  SIM.order(S, 1, 'S128');
+  SIM.order(S, 2, 'S98');
   /* (long enough for one that misses the wires to come round again) */
   run(S, 500);
   expect(S.ac.map(x => [x.state, x.at, x.event])).toEqual([
     ['parked', 'H1', 2],
-    ['parked', 'S221', 0],
-    ['parked', 'S210', 0],
+    ['parked', 'S128', 0],
+    ['parked', 'S98', 0],
   ]);
   expect(b.pilot, 'it does not fly again: nobody stays in it').toBe(false);
   expect(S.recs[1]).toMatchObject({ traps: 3, waveoffs: 0 });
@@ -2582,7 +2586,7 @@ test('colors: some are open, some are opened by deeds; names are what can be wri
   expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(false);
   expect(HOME.dye(H, 'fa18e', 'paint', 'pink')).toBe(false);
   expect(HOME.dye(H, '', 'tail', 'red')).toBe(false);
-  for (const part of ['paint', 'tail', 'stripe', 'hull', 'island', 'lines'])
+  for (const part of ['paint', 'camo', 'second', 'tail', 'stripe', 'hull', 'island', 'pattern', 'shade', 'lines'])
     for (const [id, c] of Object.entries(HOME.colors(part))) {
       expect(c.name.length).toBeGreaterThan(2);
       if (c.deed) expect(HOME.DEEDS[c.deed], id).toBeTruthy();
@@ -2892,4 +2896,143 @@ test('who is listed for a later launch is told apart, until the deck works for i
   }
   expect(S.plan.n).toBe(2);
   for (const a of second) expect(SIGNS.later(S, a)).toBe(0);
+});
+
+test('camouflage is opened by achievements too, and a ship from before there was any has none', () => {
+  const { HOME } = FAST,
+    H = HOME.create();
+  expect([H.look.pattern, H.look.sq.f35c.camo]).toEqual(['none', 'none']);
+  expect([HOME.dye(H, 'f35c', 'camo', 'soft'), HOME.dye(H, 'f35c', 'second', 'light')]).toEqual([true, true]);
+  expect([HOME.dye(H, 'f35c', 'camo', 'dazzle'), HOME.dye(H, '', 'pattern', 'dazzle')]).toEqual([false, false]);
+  H.deeds.win = true;
+  expect([HOME.dye(H, 'f35c', 'camo', 'dazzle'), HOME.dye(H, '', 'pattern', 'dazzle')]).toEqual([false, true]);
+  expect([H.look.sq.f35c.camo, H.look.sq.f35c.second, H.look.pattern]).toEqual(['soft', 'light', 'dazzle']);
+  const old = JSON.parse(JSON.stringify(H));
+  delete old.look.pattern;
+  delete old.look.shade;
+  for (const t in old.look.sq) {
+    delete old.look.sq[t].camo;
+    delete old.look.sq[t].second;
+  }
+  old.look.sq.f35c.paint = 'light';
+  HOME.mend(old);
+  expect([old.look.pattern, old.look.shade]).toEqual(['none', 'dark']);
+  expect(old.look.sq.f35c).toMatchObject({ paint: 'light', camo: 'none', second: 'dark' });
+});
+
+test('who takes off for an urgent flight after the others were called home comes back too', () => {
+  for (const type of ['mh60s', 'fa18e']) {
+    const jet = type === 'fa18e',
+      S = calls([{ at: jet ? 'K2' : 'S200', type }], {
+        calls: [{ kind: jet ? 'intercept' : 'medevac', t: 1, n: 1, for: 300, back: 120 }],
+      }),
+      a = S.ac[0];
+    /* it is kept on deck until its recovery has been called with nobody in it */
+    a.down = { kind: 'minor', left: 1e9, what: 'a test' };
+    if (jet) SIM.order(S, 0, 'C1');
+    const ev = () => S.events[S.events.length - 1];
+    run(S, 2);
+    run(S, ev().back - SIM.K.CALL - S.t + 5);
+    expect([type, a.state === 'airborne', ev().called]).toEqual([type, false, true]);
+    a.down = null;
+    a.fuel = SIM.K.FULL;
+    a.arm = 1;
+    for (let i = 0; i < 100 && a.state !== 'airborne'; i++) run(S, 1);
+    expect([type, a.state]).toEqual([type, 'airborne']);
+    expect(SIM.away(S, a)).toBe(true);
+    const back = SIM.homeAt(S, a);
+    expect(back).toBeGreaterThan(S.t + 100);
+    run(S, back - S.t - 20);
+    expect(['hover', 'inbound', 'final']).toContain(a.state);
+    run(S, 120);
+    expect([type, ['airborne', 'inbound', 'hover', 'final'].includes(a.state)]).toEqual([type, false]);
+    expect(S.score.traps).toBe(1);
+  }
+});
+test('a spare that an urgent flight took is the spare again afterwards, whether it flew or missed it', () => {
+  for (const flies of [true, false]) {
+    const S = calls([{ at: 'S200', type: 'mh60s', spare: true }], {
+        calls: [{ kind: 'medevac', t: 1, n: 1, for: 120 }],
+      }),
+      a = S.ac[0];
+    if (!flies) a.down = { kind: 'minor', left: 1e9, what: 'a test' };
+    run(S, 5);
+    expect([a.spare, a.event > 0]).toEqual([false, true]);
+    run(S, 115);
+    expect(a.state).toBe(flies ? 'airborne' : 'parked');
+    run(S, 800);
+    expect([flies, a.state, a.event, a.spare]).toEqual([flies, 'parked', 0, true]);
+  }
+});
+test('a launch waits for the aircraft that land late for it, and only for them', () => {
+  const make = () =>
+    plan(
+      [
+        { open: 0, close: 200, end: 300, back: 400 },
+        { open: 500, close: 800, end: 950 },
+      ],
+      [
+        { at: 'H1', plan: [1, 2], sorties: { 1: { fuel: 5, gripe: null } } },
+        { at: 'H2', plan: [1], sorties: { 1: { fuel: 5, gripe: null } } },
+      ]
+    );
+  /* on time: nothing is moved */
+  const S = make(),
+    go = S => {
+      SIM.order(S, 0, 'C1');
+      run(S, 40);
+      SIM.order(S, 1, 'C1');
+      run(S, 90);
+      expect(S.ac.map(a => a.state)).toEqual(['airborne', 'airborne']);
+      run(S, 260 - S.t);
+    };
+  go(S);
+  expect([S.ac[0].eta, S.events[1].close, S.events[1].end]).toEqual([400, 800, 950]);
+  /* the one that flies again is held for four minutes: the launch is moved, and the shift with it */
+  const T = make();
+  go(T);
+  const limit = T.limit;
+  T.ac[0].eta += 240;
+  run(T, 2);
+  expect(T.events[1].close).toBe(990);
+  expect([T.events[1].end - 950, T.limit - limit]).toEqual([190, 190]);
+  expect(radio(T, 'launch 2 now closes at 16:30')).toBe(true);
+  /* … no further than four minutes, whatever happens */
+  T.ac[0].eta += 1500;
+  run(T, 2);
+  expect(T.events[1].close).toBe(800 + SIM.K.SLIP);
+  /* the other one has no launch to be late for */
+  const U = make();
+  go(U);
+  U.ac[1].eta += 600;
+  run(U, 2);
+  expect(U.events[1].close).toBe(800);
+});
+test("an E-2D's wings go out beside the pointed nose of a jet on the elevator, and it launches past it", () => {
+  const ready = at => {
+    const S = calls(
+      [
+        { at: 'C1', type: 'e2d', event: 1 },
+        { at, event: 0 },
+      ],
+      { events: [{ open: 5, close: 900, end: 1000, back: null }] }
+    );
+    S.ac[0].state = 'ready';
+    S.ac[0].spread = 0;
+    return S;
+  };
+  const S = ready('E1');
+  run(S, 4);
+  expect([S.ac[0].spread, S.ac[0].why]).toEqual([1, 'waiting for the launch window']);
+  run(S, 20);
+  expect(S.ac[0].state).toBe('airborne');
+  expect(S.score.crunches).toBe(0);
+  /* the slim shape lies within the boxes, and is a point ahead */
+  for (const t of ['fa18e', 'f35c']) {
+    const far = f => Math.max(...f.flatMap(p => p.filter((v, i) => i % 2 === 0))),
+      tip = f => Math.max(...f.flatMap(p => p.filter((v, i) => i % 2 === 1 && p[i - 1] > far(f) - 0.5)));
+    expect(far(TYPES.slim(t, 0, 0, 0, 0, 0))).toBeCloseTo(far(TYPES.foot(t, 0, 0, 0, 0, 0)), 5);
+    expect(tip(TYPES.foot(t, 0, 0, 0, 0, 0))).toBeGreaterThan(1.8);
+    expect(tip(TYPES.slim(t, 0, 0, 0, 0, 0))).toBeLessThan(1);
+  }
 });

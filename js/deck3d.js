@@ -899,7 +899,7 @@ const DECK3D = (() => {
             ? poses.landing || LANDING
             : clean
               ? poses.flight
-              : cat || up >= 0
+              : (cat && (a.spread || TYPES[a.type].jet)) || up >= 0
                 ? poses.launch
                 : a.spread
                   ? poses.spread
@@ -1784,7 +1784,7 @@ const DECK3D = (() => {
     const c = canvas.getBoundingClientRect();
     shut = [];
     for (const el of document.querySelectorAll(
-      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #alarm, #hand, #dock button, .phone .panel'
+      '#bridge, #stack li, #trouble li, #crew-list, #log-list, #below, #strike, #hints, #paused, #why, #alarm, #hand, #dock button, .phone .panel'
     )) {
       const r = el.getBoundingClientRect();
       if (r.width) shut.push([r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top]);
@@ -1809,7 +1809,7 @@ const DECK3D = (() => {
         tags.set(q.id, el);
       }
       if (el.says !== q.html || el.kind !== q.cls) {
-        el.innerHTML = el.says = q.html;
+        UI.set(el, (el.says = q.html));
         el.className = 'tag ' + q.cls;
         el.kind = q.cls;
         el.w = el.offsetWidth;

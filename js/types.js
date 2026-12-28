@@ -221,6 +221,32 @@ const TYPES = {
     };
   },
 
+  /* the same nearer to its true shape: a jet's nose is a point, not a box as wide as its body (an E-2D's wings were blocked
+     by 10 cm of air beside one; the user). For what touches and what does not; ways keep to the boxes */
+  slim(key, x, y, h, spread, pad) {
+    const T = TYPES[key];
+    if (!T.jet) return TYPES.foot(key, x, y, h, spread, pad);
+    const p = pad === undefined ? TYPES.PAD : pad;
+    if (!Object.hasOwn(T, 'nose')) {
+      const [, L, W] = T.boxes[0],
+        from = 3,
+        step = (L - from) / 5,
+        half = at => {
+          for (let i = 1; i < T.plan.length; i++) {
+            const [a, u] = T.plan[i - 1],
+              [b, v] = T.plan[i];
+            if (at <= a && at >= b) return a === b ? Math.max(u, v) : u + ((v - u) * (a - at)) / (a - b);
+          }
+          return W;
+        };
+      T.nose = [[(from - L) / 2, (from + L) / 2, W]];
+      for (let i = 0; i < 5; i++)
+        T.nose.push([from + (i + 0.5) * step, step / 2, Math.min(W, Math.max(0.3, half(from + i * step)))]);
+    }
+    const out = TYPES.foot(key, x, y, h, spread, p).slice(1);
+    for (const b of T.nose) out.push(GEOM.box(b[0], 0, b[1] + p, b[2] + p, x, y, h));
+    return out;
+  },
   /* the outline to draw, in the aircraft's frame: [x0, y0, …], folded wings cut off at the fold */
   outline(key, spread) {
     const T = TYPES[key],
