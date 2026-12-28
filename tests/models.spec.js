@@ -993,7 +993,11 @@ test('the port: the ship’s own frame, a quay clear of her side, a berth for ev
     expect(Math.hypot(...E.out), k).toBeCloseTo(1, 6);
     expect(E.head[0] * E.out[0] + E.head[1] * E.out[1], k).toBeCloseTo(0, 6);
     /* nobody lies where another does, or where the ship is */
-    for (const o of lies) expect([0, 1].some(i => room.lo[i] >= o.hi[i] || room.hi[i] <= o.lo[i]), k).toBe(true);
+    for (const o of lies)
+      expect(
+        [0, 1].some(i => room.lo[i] >= o.hi[i] || room.hi[i] <= o.lo[i]),
+        k
+      ).toBe(true);
     lies.push(room);
   }
   /* each of her escorts has a berth long enough */

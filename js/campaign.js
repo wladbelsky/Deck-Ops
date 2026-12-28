@@ -167,6 +167,12 @@ const CAMPAIGN = (() => {
       sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard), C.op, s.special);
     man(C, sc);
     if (C.ferry.length) arrive(C, sc);
+    if (!C.at) {
+      /* (nothing has been launched before the first shift: the rest of the wing flies aboard from shore, as it does when a
+         carrier has left port — with no weapon to come back with) */
+      sc.ashore = true;
+      for (const d of sc.aircraft) if (d.group === 'recover') delete d.hung;
+    }
     return sc;
   }
   /* who of the wing stands in which place of the scenario: those that fly first get theirs first; a badly damaged one

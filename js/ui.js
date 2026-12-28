@@ -323,7 +323,10 @@ const UI = (() => {
               )
               .join('')
     );
-    set($('recover-head'), `Recovery${S.ship && n >= 0 ? ' ' + n : ''} <em>${aboard} / ${back.length}${tanker}</em>`);
+    set(
+      $('recover-head'),
+      `${S.ashore && n === 0 ? 'From shore' : 'Recovery' + (S.ship && n >= 0 ? ' ' + n : '')} <em>${aboard} / ${back.length}${tanker}</em>`
+    );
     set(
       $('recover-list'),
       back
@@ -757,7 +760,7 @@ const UI = (() => {
               ? 'Alert launch'
               : `Launch ${a.event}`
           : role === 'recover'
-            ? 'Returning' + (a.event ? `, then launch ${a.event}` : '')
+            ? (S.ashore && a.rec === 0 ? 'From shore' : 'Returning') + (a.event ? `, then launch ${a.event}` : '')
             : role === 'spare'
               ? 'Spare'
               : role === 'helo'
@@ -852,7 +855,7 @@ const UI = (() => {
         (S.events.length > 1 && !G.C && S.events.filter(ev => !ev.alert).length < 5
           ? '<table class="events">' +
             (S.recs[0] && S.ship
-              ? `<tr><td>0</td><td>previous launch</td><td>returned: ${S.recs[0].traps} landed` +
+              ? `<tr><td>0</td><td>${S.ashore ? 'from shore' : 'previous launch'}</td><td>${S.ashore ? '' : 'returned: '}${S.recs[0].traps} landed` +
                 (S.recs[0].waveoffs ? `, ${S.recs[0].waveoffs} waved off` : '') +
                 (S.recs[0].tanked ? `, ${S.recs[0].tanked} refueled` : '') +
                 (S.recs[0].diverts ? `, <b class="bad">${S.recs[0].diverts} diverted</b>` : '') +

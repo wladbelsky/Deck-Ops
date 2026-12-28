@@ -2837,3 +2837,39 @@ test('the escorts keep their places over the water while all turn, and one that 
   }
   expect(hit).not.toBeNull();
 });
+
+test('an aircraft on its way past the landing area does not foul it now and then, and one that will be gone does not at all', () => {
+  /* along the lane to the port bow catapult, which cuts the corner by less than a meter, a landing a minute off */
+  let S = deck(['S128', { eta: 62, fuel: 6 }], null, { open: true });
+  expect(SIM.order(S, 0, 'H2').ok).toBe(true);
+  for (let i = 0; i < 480; i++) {
+    SIM.tick(S);
+    expect(
+      SIM.foul(S).map(a => a.id),
+      'at ' + S.t.toFixed(1)
+    ).toEqual([]);
+  }
+  /* one that is still on its way over it then does, from the beginning and without a break */
+  S = deck(['S128', { eta: 62, fuel: 6 }], null, { open: true });
+  expect(SIM.order(S, 0, 'K1').ok).toBe(true);
+  for (let i = 0; i < 400; i++) {
+    SIM.tick(S);
+    expect(
+      SIM.foul(S).map(a => a.id),
+      'at ' + S.t.toFixed(1)
+    ).toEqual([0]);
+  }
+});
+
+test('the first shift of a deployment: nobody comes back from a launch there was not, the wing flies in from shore', () => {
+  const { HOME, OPERATION, CAMPAIGN, SIM: R } = FAST,
+    C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 3, 2, HOME.create()),
+    S = R.create(CAMPAIGN.shift(C));
+  expect(S.ashore).toBe(true);
+  expect(S.ac.some(a => a.rec === 0)).toBe(true);
+  expect(S.log.some(l => /flying in from shore/.test(l.text))).toBe(true);
+  expect(S.ac.some(a => a.rec === 0 && a.hang)).toBe(false);
+  C.at = 1;
+  expect(R.create(CAMPAIGN.shift(C)).ashore).toBe(false);
+  expect(R.create(FAST.SCENARIO.day(1, 2, 0)).ashore).toBe(false);
+});

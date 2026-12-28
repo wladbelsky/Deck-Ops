@@ -221,6 +221,8 @@ const SIM = (() => {
       raid: null,
       /* the way home: nothing is launched, the whole wing comes aboard (js/campaign.js) */
       transit: !!sc.transit,
+      /* a deployment's first shift: whoever comes in first flies out from shore */
+      ashore: !!sc.ashore,
       /* the crews' experience, and what is done without asking: { [job]: is it on } (js/handler.js, `help`) */
       skill: sc.skill ? { ...sc.skill } : null,
       help: sc.help ? { ...sc.help } : null,
@@ -389,7 +391,10 @@ const SIM = (() => {
       for (const n of list) if (events[n - 1] && events[n - 1].back !== null) all++;
     }
     S.score.max = 100 * all + (S.transit ? 600 : 0);
-    if (S.ac.some(a => a.rec === 0)) recOf(S, { rec: 0 });
+    if (S.ac.some(a => a.rec === 0)) {
+      recOf(S, { rec: 0 });
+      if (S.ashore) say(S, 'The rest of the air wing is flying in from shore');
+    }
     MISSION.create(S, sc);
     manUp(S);
     return S;
@@ -517,26 +522,36 @@ const SIM = (() => {
     a.tow = -1;
   }
 
-  /* Who fouls the landing area: whoever stands on it now, and whoever's way leads over it before that way ends —
-     an aircraft that has landed stands in the wires for a while, and a way planned before it came down knows
-     nothing of it. */
-  function fouling(S, me) {
+  /* Who fouls the landing area at the time `at` (now, or when the next landing is decided): whoever stands on it, and
+     whoever's way leads over it from then on or ends on it — a way planned before one came down knows nothing of
+     it. One that will have left it by then does not count, nor one that only cuts its corner by less than a meter
+     (the lane to the port bow catapult does). Its way is looked at every second of its own time: at the same
+     points whenever this is asked, or one was in the way at one moment and not at the next (the user's bug) */
+  const CORNER = -1;
+  function due(S) {
+    let n = null;
+    for (const a of S.ac) if ((a.state === 'inbound' || a.state === 'final') && (!n || a.eta < n.eta)) n = a;
+    return n;
+  }
+  function fouling(S, me, at) {
     const by = [],
-      p = {};
+      p = {},
+      on = o => DECK.onLA(TYPES.foot(o.type, p.x, p.y, p.h, 0, CORNER));
     for (const o of S.ac) {
       if (o === me || !onDeck(o)) continue;
-      if (DECK.onLA(TYPES.foot(o.type, o.x, o.y, o.h, o.spread, 0))) {
-        by.push(o);
+      if (!o.move) {
+        if (DECK.onLA(TYPES.foot(o.type, o.x, o.y, o.h, o.spread, 0))) by.push(o);
         continue;
       }
-      if (!o.move) continue;
-      for (let k = 2; S.t + k <= o.move.t0 + o.move.total + 2; k += 2) {
-        ROUTE.poseAt(o.move, S.t + k - o.move.t0, p);
-        if (DECK.onLA(TYPES.foot(o.type, p.x, p.y, p.h, 0, 0))) {
-          by.push(o);
-          break;
-        }
+      const from = Math.max(S.t, at || 0) - o.move.t0,
+        end = o.move.total;
+      let hit = false;
+      for (let t = Math.min(end, from); !hit; t = Math.min(end, Math.floor(t) + 1)) {
+        ROUTE.poseAt(o.move, t, p);
+        hit = on(o);
+        if (t >= end) break;
       }
+      if (hit) by.push(o);
     }
     return by;
   }
@@ -2222,13 +2237,12 @@ const SIM = (() => {
     heli,
     /* has a helicopter room to land or take off there */
     pad,
-    /* who fouls the landing area for a landing that would be decided now */
-    foul: S => fouling(S, null),
-    /* the next aircraft due at the ramp, or null */
-    next(S) {
-      let n = null;
-      for (const a of S.ac) if ((a.state === 'inbound' || a.state === 'final') && (!n || a.eta < n.eta)) n = a;
-      return n;
+    /* who will foul the landing area when the next landing is taken or waved off (now, if that is near) */
+    foul(S) {
+      const n = due(S);
+      return fouling(S, null, n ? n.eta - K.DECIDE : S.t);
     },
+    /* the next aircraft due at the ramp, or null */
+    next: due,
   };
 })();

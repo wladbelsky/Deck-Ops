@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=41` (`models.html` has its own: `v=21`).
+change the user will look at. Current: `v=42` (`models.html` has its own: `v=21`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -469,6 +469,8 @@ No local Node: everything runs in the Playwright Docker image.
   good shifts and the special task). At most −40 of each a shift; at 0 of either the deployment is lost (`C.cause`).
 - **Losses stay**; now and then a new aircraft comes (`AGAIN`): the next shift begins with its landing (`arrive`: all of
   it is that much later, the first launch stands clear of the landing area).
+- **The first shift** (`sc.ashore`; the user found it odd that others come back than were launched): whoever lands first flies
+  in from shore, as an air wing does when its carrier has left port. The same aircraft as before, only told so.
 - **The way home** (`transit`): no launches; the whole wing lands 75 s apart and is put away. Goals: `SIM.packed` (all
   aboard, a fighter ready on a bow catapult, two elevators free, nothing moving), 150 points each; it ends when all four
   are met. The handler packs too (`pack`): 72–98 % of the points.
