@@ -1622,3 +1622,106 @@ test('the signs in the bar say what they are when the mouse is over them, and le
   await page.evaluate(() => __t.render());
   await expect(page.locator('#map')).toBeVisible();
 });
+
+test('lamps sorted into tiles light a picture moved aside as they light any other', async ({ page }) => {
+  await page.goto('/index.html?noloop&view=board&seed=5');
+  const off = await page.evaluate(async () => {
+    const W = 640,
+      H = 320,
+      floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(400, 400),
+        new THREE.MeshStandardNodeMaterial({ color: 0x888888 })
+      );
+    floor.rotation.x = -Math.PI / 2;
+    /* → the picture: `tiles` — by clusters; `aside` — how far it is moved, a share of its width */
+    const shot = async (tiles, aside) => {
+      const r = new THREE.WebGPURenderer({ canvas: document.createElement('canvas'), forceWebGL: true });
+      if (tiles) r.lighting = LAMPS.lighting();
+      await r.init();
+      r.setSize(W, H, false);
+      const scene = new THREE.Scene(),
+        cam = new THREE.PerspectiveCamera(32, W / H, 2, 9000);
+      scene.add(floor);
+      for (const [x, z] of [
+        [-60, -30],
+        [-25, 20],
+        [10, -20],
+        [45, 25],
+        [70, -35],
+      ]) {
+        const l = new THREE.SpotLight(0xffffff, 4000, 60, 0.5, 1, 1.5);
+        l.position.set(x, 30, z);
+        l.target.position.set(x, 0, z + 1);
+        scene.add(l, l.target);
+      }
+      cam.position.set(0, 90, 190);
+      cam.lookAt(0, 0, 0);
+      if (aside) cam.setViewOffset(W, H, -aside * W, aside * 0.4 * H, W, H);
+      const to = new THREE.RenderTarget(W, H);
+      r.setRenderTarget(to);
+      /* (the tiles are sorted before the picture is drawn: the second one has them for certain) */
+      for (let i = 0; i < 2; i++) r.render(scene, cam);
+      const px = await r.readRenderTargetPixelsAsync(to, 0, 0, W, H);
+      r.dispose();
+      return px;
+    };
+    const out = [];
+    for (const aside of [0, 0.19, 0.29]) {
+      const a = await shot(false, aside),
+        b = await shot(true, aside);
+      let lit = 0,
+        wrong = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (a[i] > 8) lit++;
+        if (Math.abs(a[i] - b[i]) > 6) wrong++;
+      }
+      out.push({ aside, lit, wrong });
+    }
+    return out;
+  });
+  for (const q of off) {
+    expect(q.lit, JSON.stringify(q)).toBeGreaterThan(8000);
+    expect(q.wrong, JSON.stringify(q)).toBeLessThan(q.lit * 0.002);
+  }
+});
+
+test('the deck crews move their legs for as long as they walk', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/index.html?noloop&gl=webgl2&seed=5&shift=cycle');
+  await page.evaluate(() => {
+    PREFS.set('quality', 'low');
+    MENU.close();
+    __t.G.card = null;
+    return __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 60000 });
+  const seen = await page.evaluate(() => {
+    const S = __t.G.S,
+      out = { moved: 0, slid: 0, stood: 0, kicked: 0 },
+      /* (a leg looked at ten times a second may be met twice at one angle, on its way out and back: not three times) */
+      still = {};
+    /* until a team is on its way (the aircraft that stand on deck want nothing at first) */
+    const wants = S.ac.find(a => a.state === 'parked' && a.event && !a.down);
+    wants.fuel = 2;
+    for (let i = 0; i < 140; i++) {
+      const was = ['fuel0', 'fuel1'].map(k => DECK3D.walkers(k));
+      SIM.tick(S);
+      DECK3D.draw(S, { group: [], foul: [], sel: null, hover: null });
+      ['fuel0', 'fuel1'].forEach((k, t) =>
+        DECK3D.walkers(k).forEach((f, j) => {
+          const b = was[t][j];
+          if (!b) return;
+          const way = Math.hypot(f.x - b.x, f.z - b.z),
+            turned = Math.abs(f.leg - b.leg);
+          still[k + j] = way > 0.1 && turned < 0.5 ? (still[k + j] || 0) + 1 : 0;
+          if (way > 0.1 && way < 1) out[still[k + j] > 1 ? 'slid' : 'moved']++;
+          else if (way === 0) out[turned > 0.5 ? 'kicked' : 'stood']++;
+        })
+      );
+    }
+    return out;
+  });
+  expect(seen.moved, JSON.stringify(seen)).toBeGreaterThan(30);
+  expect(seen.slid, JSON.stringify(seen)).toBeLessThan(seen.moved * 0.05);
+  expect(seen.kicked, JSON.stringify(seen)).toBeLessThan(20);
+});

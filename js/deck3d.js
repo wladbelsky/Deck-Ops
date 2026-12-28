@@ -171,7 +171,7 @@ const DECK3D = (() => {
   ];
   /* how fast parts go to where they belong: degrees a second (a wing, a deflector, a figure's limbs), m/s (a
      shuttle coming back) */
-  const RATE = { part: 40, jbd: 22, limb: 260, shuttle: 25 };
+  const RATE = { part: 40, jbd: 22, limb: 260, gait: 720, shuttle: 25 };
   /* A team at its work, in the aircraft's own frame (m ahead of its middle, m to starboard — the rules send the
      fuel to its right side, the weapons to its left, the repair to its nose): where each of the three stands,
      and what each does there (a pose of the figure's file) */
@@ -1445,6 +1445,24 @@ const DECK3D = (() => {
     scene.add(m);
     return m;
   }
+  /* One who walks, `f` steps from where they set out (the user saw them slide with their legs still: two poses changed by
+     the clock, each reached long before the next was due). The legs go by the way that was gone, so they move for as long
+     as the figure does. → degrees by the part's name, as a pose is */
+  const STEP = 0.9;
+  function gait(f) {
+    const P = {};
+    for (const [leg, arm, q] of [
+      ['R', 'L', f * Math.PI],
+      ['L', 'R', (f + 1) * Math.PI],
+    ]) {
+      P['leg' + leg] = 3 + 27 * Math.sin(q);
+      /* (the knee bends as the foot leaves the deck and comes forward) */
+      P['shin' + leg] = -8 - 46 * Math.max(0, Math.cos(q + 0.5));
+      P['arm' + arm] = 3 + 23 * Math.sin(q);
+      P['fore' + arm] = 17 + 7 * Math.sin(q);
+    }
+    return P;
+  }
   function crews(S, dt) {
     for (const trade of ['fuel', 'arm', 'fix']) {
       /* (a crew that was lost is not there any more) */
@@ -1505,7 +1523,6 @@ const DECK3D = (() => {
           s = Math.sin(trio.h),
           ca = Math.cos(trio.ah),
           sa = Math.sin(trio.ah),
-          stride = Math.floor(now / 0.42) % 2,
           hid = overCut({ x, y: 0, z });
         trio.forEach((f, j) => {
           const o = TRIO[j],
@@ -1515,11 +1532,17 @@ const DECK3D = (() => {
             /* (at its work it looks at the aircraft: across to its middle line, or back along it from ahead) */
             lx = Math.min(k[0], 7),
             fh = w > 0.5 ? Math.atan2(trio.az + lx * sa - wz, trio.ax + lx * ca - wx) : trio.h,
-            /* (they do not walk in step) */
-            P = busy ? (stride ^ (j & 1) ? poses.walk : poses.walk2) : works ? poses[JOB[trade][j]] : poses.stand;
-          put(f, lerp(x + o[0] * c - o[1] * s, wx, w), 0, lerp(z + o[0] * s + o[1] * c, wz, w), fh);
+            px = lerp(x + o[0] * c - o[1] * s, wx, w),
+            pz = lerp(z + o[0] * s + o[1] * c, wz, w),
+            at0 = f.g.root.position,
+            /* (never so much of a step in a frame that the legs seem to go backward: at 8×) */
+            way = f.steps === undefined ? 0 : Math.min(0.35, Math.hypot(px - at0.x, pz - at0.z) / STEP);
+          /* (they do not walk in step) */
+          f.steps = f.steps === undefined ? j * 0.74 : (f.steps + way) % 2;
+          const P = busy ? gait(f.steps) : works ? poses[JOB[trade][j]] : poses.stand;
+          put(f, px, 0, pz, fh);
           if (hid) f.g.root.visible = false;
-          pose(f, P, RATE.limb, dt);
+          pose(f, P, busy ? RATE.gait : RATE.limb, dt);
         });
         if (trio.cart) {
           /* the cart is pulled behind them, and stands by the aircraft while they hang what was on it */
@@ -2458,6 +2481,9 @@ const DECK3D = (() => {
       const p = planes.get(id);
       return p && p.seen ? { x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h } : null;
     },
+    /* for the tests: a team's figures — where each stands and how its right leg is turned */
+    walkers: key =>
+      (teams.get(key) || []).map(f => ({ x: f.g.root.position.x, z: f.g.root.position.z, leg: f.cur.legR })),
     pick,
     screen,
     dragged: () => moved,

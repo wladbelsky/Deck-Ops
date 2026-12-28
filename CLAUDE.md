@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=46` (`models.html` has its own: `v=24`).
+change the user will look at. Current: `v=48` (`models.html` has its own: `v=24`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1095,6 +1095,8 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     starboard, nose first where they can, between an elevator and a bay; one going up sets off while its
     elevator is still coming down, one put away goes on to its bay after the elevator has left. Its label goes
     with it: none is written over one that is below the deck unless the hangar is open.
+  - **One who walks** (`gait`): the legs go by the way that was gone, not by the clock (they stood still between two
+    steps and the figure slid; the user, 2026-12-28).
   - **The teams at their work** (`WORK`, `JOB`): each of the three at a place of its own round the aircraft
     — on the side the rules send the trade to — and together again when it is done. The red shirts pull
     their cart (the armory's `skid`: two bombs that go as the arming does, one that comes back off a hung
@@ -1109,7 +1111,8 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   beacon, one on the approach has its lamp, tractors their headlamps, a team at its work a lamp, the
   catapult's officer green wands, a fire flickers, light comes out of the hangar where an elevator is down.
   - With WebGPU all of them are clustered (192 at most, 32 a cluster, 32 px tiles, 24 slices): they come and
-    go with nothing compiled again. With WebGL 2 the set is fixed for the night (the floodlights, 6 points and
+    go with nothing compiled again. **Three.js sorts them as if the picture were not moved
+    aside**, as the menu's is (dark squares on the deck, the user, 2026-12-28): mended in `tools/three-clustered.js`. With WebGL 2 the set is fixed for the night (the floodlights, 6 points and
     2 beams, unlit when nobody wants them — the strongest that are asked for win); the deck's edge only glows.
   - None but the moon casts a shadow: the floodlights shine through the aircraft. The sea takes nothing from
     them (her material asks only for the sun), so there are no lamps' reflections on the water.
