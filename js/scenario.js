@@ -199,6 +199,115 @@ const SCENARIO = {
     return sc;
   },
 
+  /* What the flights of a day are sent for (js/mission.js): the day as it was dealt, its launches made of missions —
+     harder ones, with air defences and fighters over the target, by the difficulty — and what will be called for in
+     the middle of it. From a stream of its own: the day itself stays the same. */
+  tasks(sc) {
+    const hard = sc.hard | 0,
+      o = { rs: (sc.seed | 0) * 7907 + hard * 13 + 5 },
+      r = n => Math.floor(chance(o) * n),
+      E = sc.events.length,
+      /* a launch's five that are not its tanker: [kind, how many, { sam, cap }] — support goes with the target
+         that follows it */
+      WAYS = [
+        [
+          [
+            ['patrol', 2],
+            ['strike', 3],
+          ],
+        ],
+        [
+          [
+            ['patrol', 2],
+            ['strike', 3],
+          ],
+          [
+            ['escort', 1],
+            ['strike', 3, { cap: true }],
+            ['patrol', 1],
+          ],
+        ],
+        [
+          [
+            ['sead', 1],
+            ['strike', 3, { sam: true }],
+            ['patrol', 1],
+          ],
+          [
+            ['escort', 1],
+            ['antiship', 3, { cap: true }],
+            ['patrol', 1],
+          ],
+          [
+            ['sead', 2],
+            ['strike', 3, { sam: true }],
+          ],
+        ],
+        [
+          [
+            ['sead', 1],
+            ['escort', 1],
+            ['strike', 3, { sam: true, cap: true }],
+          ],
+          [
+            ['sead', 2],
+            ['antiship', 3, { sam: true }],
+          ],
+          [
+            ['escort', 2],
+            ['antiship', 3, { cap: true }],
+          ],
+        ],
+      ][hard];
+    sc.missions = [];
+    let last = -1;
+    for (let n = 1; n <= E; n++) {
+      const all = sc.aircraft.map((d, i) => i).filter(i => (sc.aircraft[i].plan || []).includes(n)),
+        tk = all.find(i => (sc.aircraft[i].tanker || []).includes(n)),
+        rest = all.filter(i => i !== tk);
+      let w = r(WAYS.length);
+      if (w === last && WAYS.length > 1) w = (w + 1) % WAYS.length;
+      last = w;
+      if (tk !== undefined) sc.missions.push({ kind: 'tanker', ev: n, need: 1, ac: [tk] });
+      /* (a mission is known by its number in the list: support by that of the target it goes with) */
+      const base = sc.missions.length;
+      WAYS[w].forEach(([kind, need, more], i) => {
+        const target = WAYS[w].findIndex((x, j) => j > i && !['sead', 'escort'].includes(x[0]));
+        sc.missions.push({
+          kind,
+          ev: n,
+          need,
+          ac: rest.splice(0, need),
+          with: ['sead', 'escort'].includes(kind) && target >= 0 ? base + target + 1 : 0,
+          ...more,
+        });
+      });
+    }
+    /* the calls: an intercept above all, then help for those on the ground; from 2 on somebody stands on alert
+       about the time a threat comes */
+    sc.calls = [];
+    const count = hard ? hard + (E > 2 ? 1 : 0) : 0,
+      from = 420;
+    /* (who is called for has to come back too: the shift is that much longer) */
+    sc.limit += 150 * count;
+    const span = sc.limit - 900 - from;
+    let stood = 0;
+    for (let i = 0; i < count; i++) {
+      const t = from + Math.floor((span * (i + chance(o) * 0.7)) / count / 10) * 10,
+        kind = i % 2 ? 'cas' : 'intercept';
+      sc.calls.push({ kind, t, n: kind === 'intercept' ? 1 + r(2) : 2, for: kind === 'intercept' ? 250 : 420 });
+      const at = t - 200 - r(8) * 20;
+      if (kind === 'intercept' && hard > 1 && at > Math.max(200, stood)) {
+        sc.calls.push({ kind: 'alert5', t: at, for: 600 + r(4) * 60 });
+        stood = t;
+      }
+    }
+    sc.calls.sort((a, b) => a.t - b.t);
+    /* (the plain alert of the days without missions is one of these now) */
+    if (sc.troubles) sc.troubles = sc.troubles.filter(x => x.kind !== 'alert');
+    return sc;
+  },
+
   day(seed, n, hard) {
     const E = Math.max(2, Math.min(4, n | 0 || 2)),
       o = { rs: (seed | 0) * 7919 + 43 },

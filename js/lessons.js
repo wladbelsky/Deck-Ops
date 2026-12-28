@@ -282,6 +282,34 @@ const LESSONS = (() => {
       },
     },
     {
+      name: 'Missions',
+      says: [
+        'Every aircraft in a launch has a mission. Red missions are urgent.',
+        'To change who flies, select an aircraft and click the mission. <kbd>M</kbd> opens the map.',
+      ],
+      draw: () => {
+        /* a threat comes for the ship and is met; the strike goes the other way when that is done */
+        const sec = 9,
+          sign = (name, x, y, cls) =>
+            at(
+              x,
+              y,
+              `<circle class="aim ${cls}" r="8"/><path class="aim ${cls}" transform="scale(0.55)" d="${ICON.path(name)}"/>`
+            );
+        return svg(
+          `<path class="deck" d="M62 32H92L98 35V41L92 44H62Z"/>` +
+            '<path class="way bad" d="M62 38H8"/><path class="way" d="M98 38L138 16"/>' +
+            sign('strike', 146, 13, '') +
+            sign('intercept', 74, 14, 'bad') +
+            `<g>${shift(sec, ['4 38', '30 38', '30 38'], [0, 0.45, 1])}<g>${fade(sec, [1, 1, 0, 0], [0, 0.44, 0.47, 1])}<path class="threat" d="M9 0L-7 -6L-3 0L-7 6Z"/></g></g>` +
+            `<g>${shift(sec, ['70 38', '70 38', '42 38', '42 38'], [0, 0.18, 0.44, 1])}<g>${fade(sec, [1, 1, 0, 0], [0, 0.5, 0.6, 1])}${jet('launch', 180)}</g></g>` +
+            `<g>${fade(sec, [0, 0, 1, 0, 0], [0, 0.44, 0.47, 0.6, 1])}<circle class="ring bad" cx="32" cy="38" r="9"/></g>` +
+            `<g>${shift(sec, ['86 38', '86 38', '132 20', '132 20'], [0, 0.6, 0.95, 1])}<g>${fade(sec, [1, 1, 0], [0, 0.9, 1])}${jet('launch', -25)}</g></g>` +
+            cap(20, 64, 'M')
+        );
+      },
+    },
+    {
       name: 'Incidents',
       says: ['Active incidents are listed at the top left. What to do in each case:'],
       draw: () =>
@@ -303,6 +331,7 @@ const LESSONS = (() => {
           ['1 – 4', 'speed'],
           ['V', '3D / plan'],
           ['G', 'hangar'],
+          ['M', 'map'],
           ['H', 'stop / go'],
           ['X', 'cancel order'],
           ['P', 'serve first'],

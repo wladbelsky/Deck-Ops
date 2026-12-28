@@ -1,0 +1,601 @@
+'use strict';
+/* What the aircraft are sent for (stage 9). Pure. A launch is made of flights: `S.missions.list` = [{ id, kind, ev,
+   need, ac, by, prio, state, gone, … }]; a day without them (`S.missions` null) is played as before.
+   A mission is flown by the aircraft listed for its launch (`ac`), wants one load of weapons, and has a time by
+   which it must be off. Some time after its last aircraft has gone it is known how it went — by how many flew, how
+   late, what supported it, and chance (a stream of its own: the rest of the day stays the same). Urgent ones come
+   up in the middle of a shift, with a launch of their own. An interceptor on alert stands ready on a catapult.
+   An intercept that fails ends in an attack on the ship (`S.raid`): something of hers is out of order. */
+const MISSION = (() => {
+  /* load: what hangs under it; out: s from its last launch until it is known how it went; base: how likely it is to
+     succeed when all is right; points; `first`: the order they should go in */
+  const KINDS = {
+    intercept: { name: 'Intercept', load: 'fighter', out: 70, base: 0.85, points: 300, urgent: true, first: 0 },
+    csar: { name: 'Combat rescue', load: 'fighter', out: 200, base: 0.95, points: 200, urgent: true, first: 1 },
+    cas: { name: 'CAS', load: 'strike', out: 200, base: 0.9, points: 250, urgent: true, first: 2 },
+    sead: { name: 'SEAD', load: 'harm', out: 240, base: 0.9, points: 100, first: 3 },
+    escort: { name: 'Escort', load: 'fighter', out: 240, base: 1, points: 50, first: 4 },
+    antiship: { name: 'Anti-ship', load: 'ship', out: 260, base: 0.85, points: 250, first: 5 },
+    strike: { name: 'Strike', load: 'strike', out: 260, base: 0.9, points: 200, first: 6 },
+    patrol: { name: 'Patrol', load: 'fighter', out: 300, base: 0.97, points: 100, first: 7 },
+    tanker: { name: 'Tanker', load: 'tanker', out: 60, base: 1, points: 50, first: 8 },
+    alert5: { name: 'Alert 5', load: 'fighter', out: 0, base: 1, points: 100, first: 9 },
+  };
+  const T = {
+    /* an intercept: s from the call to the missiles, and how long before them it must be off to meet the threat */
+    threat: 360,
+    meet: 110,
+    /* CAS and a rescue: s to be off in; how long after its call a rescue helicopter is back with the pilot */
+    cas: 420,
+    rescue: 300,
+    pilot: 520,
+    /* support has to be off no later than so many s after what it supports */
+    with: 60,
+    /* an urgent flight comes back so long after its launch window */
+    back: 420,
+    /* the attack: s of warning, between two missiles, and the share of them the ship's guns stop */
+    warn: 14,
+    gap: 2.4,
+    guns: 0.5,
+    /* s what is hit stays out of order */
+    out: [180, 300],
+  };
+  const of = (S, a) => {
+    if (!S.missions || !a.event) return null;
+    return S.missions.list.find(m => m.ev === a.event && m.ac.includes(a.id)) || null;
+  };
+  const get = (S, id) => S.missions.list.find(m => m.id === id) || null;
+  const roll = S => chance(S.missions);
+  const name = m => KINDS[m.kind].name;
+
+  /* ---- a shift begins ---- */
+  function create(S, sc) {
+    if (!sc.missions) return null;
+    const M = {
+      rs: ((sc.seed | 0) * 50021 + 977) | 0,
+      list: [],
+      calls: (sc.calls || []).map(c => ({ ...c, done: false })),
+      hits: 0,
+      lost: [],
+      seq: 1,
+      hard: sc.hard | 0,
+      seed: sc.seed | 0,
+    };
+    S.missions = M;
+    for (const d of sc.missions) add(S, d);
+    for (const a of S.ac) {
+      const m = of(S, a);
+      if (m) a.load = KINDS[m.kind].load;
+    }
+    return M;
+  }
+  function add(S, d) {
+    const k = KINDS[d.kind],
+      m = {
+        id: S.missions.seq++,
+        kind: d.kind,
+        ev: d.ev,
+        need: d.need || (d.ac || []).length || 1,
+        ac: (d.ac || []).slice(),
+        by: d.by !== undefined ? d.by : S.events[d.ev - 1].close,
+        urgent: !!k.urgent,
+        /* what it supports; a target with air defences or fighters of its own */
+        with: d.with || 0,
+        sam: !!d.sam,
+        cap: !!d.cap,
+        /* who has gone, and when: [[id, t], …] */
+        gone: [],
+        state: 'planned',
+        result: '',
+        why: '',
+        at: 0,
+        held: 0,
+        until: d.until || 0,
+        hit: d.hit || 0,
+        points: 0,
+      };
+    S.missions.list.push(m);
+    S.score.max += k.points;
+    return m;
+  }
+
+  /* ---- who flies it ---- */
+  /* an aircraft gets the mission's load; one that carries another is armed anew */
+  function load(a, kind) {
+    const want = KINDS[kind].load;
+    if (a.load === want) return;
+    a.load = want;
+    a.arm = 0;
+  }
+  const can = (S, a) =>
+    !a.helo && !a.burn && !['airborne', 'diverted', 'lost', 'stroke'].includes(a.state) && !(a.event && SIM.flown(a));
+  /* the aircraft `id` is put on the mission `mid`. One that flew another changes places with whoever makes room;
+     else that one is listed for nothing */
+  function assign(S, id, mid) {
+    const a = S.ac[id],
+      m = S.missions && get(S, mid);
+    if (!a || !m) return { ok: false, why: 'no such mission' };
+    if (m.state !== 'planned' || m.gone.length >= m.need) return { ok: false, why: 'the mission is under way' };
+    if (!can(S, a)) return { ok: false, why: 'not available' };
+    if (m.ac.includes(id)) return { ok: false, why: 'already assigned' };
+    const was = of(S, a),
+      free = m.ac.filter(i => !m.gone.some(g => g[0] === i));
+    let out = null;
+    if (m.ac.length >= m.need) {
+      if (!free.length) return { ok: false, why: 'the mission is full' };
+      /* (whoever is least ready makes room) */
+      out = S.ac[free.sort((x, y) => ready(S.ac[x]) - ready(S.ac[y]))[0]];
+      m.ac.splice(m.ac.indexOf(out.id), 1);
+    }
+    if (was) was.ac.splice(was.ac.indexOf(id), 1);
+    m.ac.push(id);
+    const ev = a.event;
+    list(S, a, m);
+    if (out) {
+      if (was) {
+        was.ac.push(out.id);
+        list(S, out, was);
+      } else {
+        out.event = 0;
+        out.plan = null;
+        out.sorties = null;
+        out.spare = !!a.spare;
+      }
+    }
+    a.spare = false;
+    return { ok: true, out: out ? out.id : null, from: ev };
+  }
+  /* the load it is to carry: its mission's, or what it has */
+  const wants = (S, a) => {
+    const m = of(S, a);
+    return m ? KINDS[m.kind].load : a.load;
+  };
+  /* could the aircraft `id` be put on it now (`assign` without doing it) */
+  function could(S, id, mid) {
+    const a = S.ac[id],
+      m = get(S, mid);
+    return (
+      !!m &&
+      m.state === 'planned' &&
+      !m.ac.includes(id) &&
+      can(S, a) &&
+      (m.ac.length < m.need || m.ac.some(i => !m.gone.some(g => g[0] === i)))
+    );
+  }
+  const ready = a => (a.down ? -2 : 0) + a.arm + a.fuel / 12 + (a.state === 'ready' || a.state === 'hookup' ? 5 : 0);
+  function list(S, a, m) {
+    a.event = m.ev;
+    /* (what it was to fly after that it still flies) */
+    a.plan = [m.ev].concat((a.plan || []).filter(n => n > m.ev));
+    load(a, m.kind);
+    if (S.events[m.ev - 1].tanker !== null && m.kind === 'tanker') S.events[m.ev - 1].tanker = a.id;
+    if (S.events[m.ev - 1].hold) S.manned[m.ev] = 1;
+  }
+  /* a spare stands in for another: in its mission too */
+  function swap(S, a, b) {
+    if (!S.missions) return;
+    for (const m of S.missions.list) {
+      const i = m.ac.indexOf(b.id);
+      if (i < 0 || m.gone.some(g => g[0] === b.id)) continue;
+      m.ac[i] = a.id;
+      if (m.ev === a.event) load(a, m.kind);
+    }
+  }
+  /* a listing for a later launch begins: another load, perhaps */
+  function turn(S, a) {
+    const m = of(S, a);
+    if (m && a.arm === 0) a.load = KINDS[m.kind].load;
+    else if (m) load(a, m.kind);
+  }
+
+  /* ---- what happens to it ---- */
+  function launched(S, a) {
+    const m = of(S, a);
+    if (!m) return;
+    m.gone.push([a.id, S.t]);
+    if (m.gone.length >= m.ac.length) off(S, m);
+  }
+  /* nobody more will go */
+  function off(S, m) {
+    m.state = 'flying';
+    m.at = S.t + KINDS[m.kind].out;
+    /* (a threat is met before it is here, or not at all) */
+    if (m.kind === 'intercept') m.at = Math.max(S.t, Math.min(m.at, m.hit - T.warn - 4));
+  }
+  /* the launch it belongs to is over: whoever has not gone does not go */
+  function closed(S, ev) {
+    if (!S.missions) return;
+    for (const m of S.missions.list) {
+      if (m.ev !== ev.n || m.state !== 'planned' || m.kind === 'alert5') continue;
+      /* (a threat nobody met is `step`'s: it comes on) */
+      if (m.kind === 'intercept' && !m.gone.length) continue;
+      if (m.gone.length) off(S, m);
+      else done(S, m, 'failed', 'not launched');
+    }
+  }
+  /* did its support go in time: before it, or a little after */
+  const early = (S, m, kind, first) =>
+    S.missions.list.some(o => o.with === m.id && o.kind === kind && o.gone.length && o.gone[0][1] <= first + T.with);
+  /* how likely it is to go well, and what stands most against it */
+  function odds(S, m) {
+    const k = KINDS[m.kind],
+      late = m.gone.filter(g => g[1] > m.by).length,
+      first = m.gone.length ? m.gone[0][1] : 0;
+    let p = k.base,
+      risk = 0.01;
+    const bad = [],
+      less = (d, why) => {
+        p -= d;
+        bad.push([d, why]);
+      };
+    if (m.gone.length < m.need)
+      less(0.55 * (1 - m.gone.length / m.need), `${m.gone.length} of ${m.need} aircraft launched`);
+    if (late) less((0.35 * late) / m.need, 'launched late');
+    if (m.sam && !early(S, m, 'sead', first)) {
+      less(0.35, 'no SEAD');
+      risk += 0.4;
+    }
+    if (m.cap && !early(S, m, 'escort', first)) {
+      less(0.2, 'no escort');
+      risk += 0.25;
+    }
+    bad.sort((a, b) => b[0] - a[0]);
+    return { p: clamp(p, 0, 1), risk, why: bad.length ? bad[0][1] : '' };
+  }
+  function done(S, m, result, why) {
+    const k = KINDS[m.kind];
+    m.state = 'done';
+    m.result = result;
+    m.why = why || '';
+    m.points = result === 'success' ? k.points : result === 'partial' ? k.points / 2 : k.urgent ? -k.points / 2 : 0;
+    S.score.mission += m.points;
+    if (m.kind === 'escort' || m.kind === 'tanker') {
+      if (result === 'failed') SIM.say(S, `${name(m)} failed: ${why}`, 'warn');
+      return;
+    }
+    const said = { success: 'successful', partial: 'partly successful', failed: 'failed' }[result];
+    SIM.say(
+      S,
+      `${name(m)} ${said}${result !== 'success' && why ? ': ' + why : ''}`,
+      { success: 'ok', partial: 'warn', failed: 'bad' }[result]
+    );
+  }
+  function resolve(S, m) {
+    const o = odds(S, m),
+      u = roll(S);
+    const result = u < o.p ? 'success' : u < o.p + (1 - o.p) * 0.45 ? 'partial' : 'failed';
+    done(S, m, result, o.why || (m.kind === 'intercept' ? 'the threat got through' : 'target missed'));
+    /* somebody may not come back from it */
+    if (
+      S.missions.hard &&
+      ['strike', 'cas', 'antiship', 'sead', 'intercept'].includes(m.kind) &&
+      roll(S) < o.risk + (result === 'failed' ? 0.12 : 0)
+    )
+      down(S, S.ac[m.gone[Math.floor(roll(S) * m.gone.length)][0]]);
+    if (m.kind === 'intercept' && result === 'failed') raid(S, m.hit, 2 + Math.floor(roll(S) * 3), m);
+    else if (m.kind === 'intercept' && result === 'partial') raid(S, m.hit, 1, m);
+  }
+  /* shot down: it is lost, and its pilot is to be fetched */
+  function down(S, a) {
+    if (!a || a.state !== 'airborne') return;
+    a.state = 'lost';
+    a.event = 0;
+    a.plan = null;
+    S.missions.lost.push(a.id);
+    S.score.down++;
+    S.alarm++;
+    SIM.say(S, `AIRCRAFT LOST: ${a.modex} was shot down, the pilot ejected`, 'bad');
+    /* (not at the very end: nobody would come back in time) */
+    if (S.t + T.pilot + 200 < S.limit) call(S, { kind: 'csar', n: 1, for: T.rescue });
+  }
+
+  /* ---- urgent missions: a launch of their own ---- */
+  /* the aircraft that could go soonest: on alert, else fit and on deck, else whoever is nearest to it */
+  function pick(S, kind, n) {
+    const want = KINDS[kind].load,
+      cost = a =>
+        (a.load === want ? 0 : 90) +
+        (SIM.onDeck(a) ? 0 : 70) +
+        (1 - a.arm) * 80 +
+        Math.max(0, SIM.K.FULL - a.fuel) * 9 +
+        (a.down ? 400 : 0) +
+        (a.spare ? 40 : 0);
+    return S.ac
+      .filter(
+        a =>
+          can(S, a) && !a.event && a.state !== 'inbound' && a.state !== 'final' && !(a.down && a.down.kind === 'major')
+      )
+      .sort((a, b) => cost(a) - cost(b) || a.id - b.id)
+      .slice(0, n);
+  }
+  function event(S, o) {
+    const ev = {
+      n: S.events.length + 1,
+      open: S.t,
+      close: S.t + o.for,
+      end: S.t + o.for + SIM.K.ALERT,
+      back: S.t + o.for + T.back < S.limit - 400 ? S.t + o.for + T.back : null,
+      tanker: null,
+      give: 0,
+      called: false,
+      alert: true,
+      score: { onTime: 0, late: 0, missed: 0 },
+      ...o.more,
+    };
+    S.events.push(ev);
+    return ev;
+  }
+  function call(S, c) {
+    const M = S.missions,
+      n = c.n || 2;
+    if (c.kind === 'alert5') {
+      const [a] = pick(S, 'alert5', 1);
+      if (!a) return;
+      const ev = event(S, { for: 0, more: { open: Infinity, close: Infinity, end: Infinity, back: null, hold: true } }),
+        m = add(S, { kind: 'alert5', ev: ev.n, need: 1, ac: [a.id], by: S.t + 300, until: S.t + c.for });
+      list(S, a, m);
+      SIM.say(S, `Alert 5: keep ${a.modex} ready on a catapult until ${clockText(m.until)}`, 'warn');
+      return;
+    }
+    const k = KINDS[c.kind],
+      ev = event(S, { for: c.for }),
+      m = add(S, {
+        kind: c.kind,
+        ev: ev.n,
+        need: n,
+        by: ev.close,
+        hit: c.kind === 'intercept' ? S.t + c.for + T.meet : 0,
+      });
+    /* whoever stands on alert goes first */
+    if (c.kind === 'intercept')
+      for (const o of M.list) {
+        if (o.kind !== 'alert5' || o.state !== 'planned') continue;
+        for (const i of o.ac.slice()) {
+          if (m.ac.length >= n) break;
+          o.ac.splice(o.ac.indexOf(i), 1);
+          m.ac.push(i);
+          list(S, S.ac[i], m);
+        }
+        finish(S, o);
+      }
+    for (const a of pick(S, c.kind, n - m.ac.length)) {
+      m.ac.push(a.id);
+      list(S, a, m);
+      a.spare = false;
+    }
+    S.manned[ev.n] = 1;
+    S.score.max += 100 * m.ac.length * (ev.back !== null ? 2 : 1);
+    S.alarm++;
+    const who = m.ac.map(i => S.ac[i].modex).join(' and ') || 'aircraft';
+    SIM.say(
+      S,
+      {
+        intercept: `INTERCEPT: threat inbound, launch ${who} within ${clockText(c.for)}`,
+        cas: `CAS: allies need support, launch ${who} within ${clockText(c.for)}`,
+        csar: `COMBAT RESCUE: launch ${who} within ${clockText(c.for)} to cover the helicopter`,
+      }[c.kind] || `${k.name}: launch ${who} within ${clockText(c.for)}`,
+      'bad'
+    );
+  }
+  /* an alert is over: how much of it somebody stood ready */
+  function finish(S, m) {
+    const span = Math.max(1, Math.min(S.t, m.until) - m.by),
+      part = clamp(m.held / span, 0, 1),
+      ev = S.events[m.ev - 1];
+    for (const i of m.ac) {
+      const a = S.ac[i];
+      if (a.event === m.ev) a.event = 0;
+    }
+    ev.close = ev.end = S.t;
+    ev.over = true;
+    done(
+      S,
+      m,
+      S.t < m.by || part > 0.8 ? 'success' : part > 0.3 ? 'partial' : 'failed',
+      'no aircraft ready on a catapult'
+    );
+  }
+  /* is somebody ready for it on a catapult */
+  const stands = (S, m) => m.ac.some(i => S.ac[i].state === 'ready' && !S.ac[i].down && SIM.fit(S.ac[i]));
+
+  /* ---- the attack on the ship ---- */
+  /* missiles at the time `t`: each is stopped by her guns or hits. `S.raid`: { t, n, shots: [{ t, hit, what, name }],
+     side, i } — the views draw it from this */
+  /* ---- where they go, for the map: a bearing (rad, clockwise from north) and how far (0 … 1, the map's edge) ---- */
+  const share = (S, n) => chance({ rs: ((S.missions.seed + n * 7331) * 2654435 + 101) | 0 });
+  const coast = S => share(S, 0) * TAU;
+  function spot(S, m) {
+    if (m.with) {
+      const o = get(S, m.with);
+      if (o) return spot(S, o);
+    }
+    const c = coast(S),
+      far = share(S, m.id),
+      /* (each next one well away from the last) */
+      wide = 2 * ((m.id * 0.618 + share(S, 99)) % 1) - 1;
+    if (m.kind === 'intercept') return threat(S, m, m.at || undefined);
+    if (m.kind === 'tanker') return { b: c + 2.4, r: 0.3 };
+    if (m.kind === 'patrol') return { b: c + Math.PI + 1.1 * wide, r: 0.42 + 0.12 * far };
+    if (m.kind === 'antiship') return { b: c + Math.PI + 1.2 * wide, r: 0.66 + 0.2 * (m.id % 2) };
+    return { b: c + 0.75 * wide, r: 0.74 + 0.14 * far };
+  }
+  /* an enemy on its way to the ship: from the map's edge when it is called to the ship when it would hit */
+  function threat(S, m, t) {
+    const from = S.events[m.ev - 1].open,
+      k = clamp((m.hit - (t === undefined ? S.t : t)) / Math.max(1, m.hit - from), 0, 1);
+    return { b: coast(S) + Math.PI * (0.5 + share(S, m.id)), r: 0.95 * k };
+  }
+  /* how a missile comes: m/s, from how far off it is seen (m), and how far from the ship her own missiles and her
+     guns stop one */
+  const FLY = { v: 270, from: 2500, sam: 1250, gun: 420 };
+  /* where the i-th missile of an attack is at the time t, in the deck's frame (y up, z to starboard):
+     { x, y, z, h, d: m to go } or null — not to be seen yet, or gone */
+  function missile(R, i, t) {
+    const s = R.shots[i],
+      d = (s.at - t) * FLY.v;
+    if (d > FLY.from || t >= s.t) return null;
+    const far = Math.max(0, d),
+      /* low over the sea, up a little before it comes in */
+      y = -14 + 8 * clamp(1 - far / 900, 0, 1) + 16 * Math.sin(Math.PI * clamp(far / 900, 0, 1));
+    return {
+      x: R.x + s.dx + Math.sin(s.b) * far,
+      y,
+      z: R.side * (31 + Math.cos(s.b) * far),
+      h: Math.atan2(-R.side * Math.cos(s.b), -Math.sin(s.b)),
+      d: far,
+    };
+  }
+  function raid(S, t, n, m) {
+    const M = S.missions,
+      t0 = Math.max(S.t + T.warn, t),
+      shots = [];
+    for (let i = 0; i < n; i++) {
+      const at = t0 + i * T.gap,
+        hit = roll(S) > T.guns,
+        sam = i % 2 === 0;
+      /* `t`: when it hits, or is stopped; dx, b: along the ship, and off the beam (rad) */
+      shots.push({
+        at,
+        t: hit ? at : at - (sam ? FLY.sam : FLY.gun) / FLY.v,
+        hit,
+        sam,
+        dx: (roll(S) - 0.5) * 70,
+        b: (roll(S) - 0.5) * 0.7,
+        what: '',
+        name: '',
+        id: '',
+      });
+    }
+    if (S.raid) {
+      S.raid.shots.push(...shots);
+      S.raid.shots.sort((a, b) => a.t - b.t);
+      return;
+    }
+    shots.sort((a, b) => a.t - b.t);
+    /* (from the side of the ship the threat came from) */
+    let side = roll(S) < 0.5 ? -1 : 1;
+    if (m && S.ship) side = Math.sin(threat(S, m).b - S.ship.h * DEG) < 0 ? -1 : 1;
+    S.raid = { t: t0, side, x: 90 + 160 * roll(S), shots, told: false, i: 0 };
+    M.raids = (M.raids || 0) + 1;
+  }
+  /* what a hit puts out of order: whatever still works, by chance */
+  function strike(S, shot) {
+    const M = S.missions,
+      long = T.out[0] + (T.out[1] - T.out[0]) * roll(S),
+      pool = [];
+    for (const id in DECK.cats) if (!(S.catDown[id] > S.t)) pool.push(['cat', id]);
+    for (const id in S.lift) if (!S.lift[id].down) pool.push(['lift', id]);
+    if (S.tugs > 1) pool.push(['tug', '']);
+    for (const k of ['fuel', 'arm']) if (S.crew[k].length > 1) pool.push(['crew', k]);
+    const parked = S.ac.filter(a => a.state === 'parked' && a.at && !a.burn && !a.helo && SIM.onDeck(a));
+    if (!S.fire && parked.length) pool.push(['fire', ''], ['fire', '']);
+    if (!pool.length) return;
+    const [what, id] = pool[Math.floor(roll(S) * pool.length)];
+    M.hits++;
+    S.score.hits++;
+    shot.what = what;
+    shot.id = what === 'cat' || what === 'lift' ? id : '';
+    if (what === 'cat') {
+      S.catDown[id] = S.t + long;
+      shot.name = DECK.nodes[id].name;
+    } else if (what === 'lift') {
+      S.lift[id].down = S.t + long;
+      shot.name = DECK.nodes[id].name;
+    } else if (what === 'tug') {
+      /* (the last of them: one that is towing goes on) */
+      S.tugs--;
+      shot.name = 'a tractor';
+    } else if (what === 'crew') {
+      SIM.dismiss(S, id);
+      shot.name = id === 'fuel' ? 'a fuel crew' : 'a weapons crew';
+    } else {
+      const a = parked[Math.floor(roll(S) * parked.length)];
+      SIM.ignite(S, a);
+      shot.name = a.modex + ' on fire';
+      shot.ac = a.id;
+    }
+    SIM.say(
+      S,
+      `SHIP HIT: ${shot.name}${what === 'cat' || what === 'lift' ? ' is out of order' : what === 'fire' ? '' : ' is lost'}`,
+      'bad'
+    );
+    S.alarm++;
+  }
+
+  /* ---- twice a second ---- */
+  function step(S) {
+    const M = S.missions;
+    if (!M) return;
+    for (const c of M.calls)
+      if (!c.done && S.t >= c.t) {
+        c.done = true;
+        call(S, c);
+      }
+    for (const m of M.list) {
+      if (m.kind === 'alert5' && m.state === 'planned') {
+        if (S.t >= m.by && stands(S, m)) m.held += SIM.K.RETRY;
+        if (S.t >= m.until) finish(S, m);
+        continue;
+      }
+      if (m.state === 'flying' && S.t >= m.at) resolve(S, m);
+      /* the threat is past the point where it could be met, and nobody has gone */
+      else if (m.kind === 'intercept' && m.state === 'planned' && S.t >= m.hit - T.warn - 4) {
+        if (m.gone.length) resolve(S, m);
+        else {
+          done(S, m, 'failed', 'not launched');
+          raid(S, m.hit, 3 + Math.floor(roll(S) * 2), m);
+          /* (whoever was listed for it has nothing to meet any more) */
+          const ev = S.events[m.ev - 1];
+          ev.close = Math.min(ev.close, S.t);
+          ev.end = S.t;
+        }
+      }
+    }
+    const R = S.raid;
+    if (R) {
+      if (!R.told && S.t >= R.t - T.warn) {
+        R.told = true;
+        S.alarm++;
+        SIM.say(S, 'MISSILES INBOUND: the ship is under attack', 'bad');
+      }
+      while (R.i < R.shots.length && S.t >= R.shots[R.i].t) {
+        const s = R.shots[R.i++];
+        if (s.hit) strike(S, s);
+        else SIM.say(S, 'Missile shot down', 'ok');
+      }
+      if (R.i >= R.shots.length && S.t > R.shots[R.shots.length - 1].t + 8) S.raid = null;
+    }
+  }
+  /* is there still something to be told or to come */
+  const pending = S =>
+    !!S.raid ||
+    (!!S.missions && S.missions.calls.some(c => !c.done && c.t < S.limit - 600)) ||
+    (!!S.missions && S.missions.list.some(m => m.state === 'flying' || (m.kind === 'alert5' && m.state === 'planned')));
+
+  return {
+    KINDS,
+    T,
+    create,
+    add,
+    of,
+    get,
+    name,
+    assign,
+    could,
+    swap,
+    turn,
+    wants,
+    launched,
+    closed,
+    odds,
+    call,
+    raid,
+    missile,
+    coast,
+    spot,
+    threat,
+    step,
+    pending,
+    stands,
+  };
+})();

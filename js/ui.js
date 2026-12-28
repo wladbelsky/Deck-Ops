@@ -29,6 +29,8 @@ const UI = (() => {
           : { text: 'Airborne', tone: 'ok' };
       case 'diverted':
         return { text: 'Diverted ashore', tone: 'bad' };
+      case 'lost':
+        return { text: 'Shot down', tone: 'bad' };
       case 'inbound':
         return {
           text:
@@ -102,6 +104,8 @@ const UI = (() => {
           : st('jet', 'Airborne', 'ok');
       case 'diverted':
         return st('cancel', 'Diverted ashore', 'bad');
+      case 'lost':
+        return st('cancel', 'Shot down', 'bad');
       case 'inbound':
         return st(
           a.emerg ? 'fuel' : 'clock',
@@ -162,6 +166,55 @@ const UI = (() => {
     );
   };
 
+  /* ---- a flight: its mission, how many it wants, and its aircraft under it. With an aircraft chosen that could fly
+     it, a click on the mission puts it there ---- */
+  function flight(S, m, sel) {
+    const k = MISSION.KINDS[m.kind],
+      a = sel === null ? null : S.ac[sel],
+      open = m.state === 'planned' && !!a && MISSION.could(S, a.id, m.id),
+      tone = { success: 'ok', partial: 'warn', failed: 'bad' }[m.result] || '',
+      target = m.with ? MISSION.get(S, m.with) : null,
+      tip =
+        `${k.name}` +
+        (target ? `, supports the ${MISSION.name(target).toLowerCase()}: launch it first` : '') +
+        (m.sam ? '. Air defences: needs SEAD' : '') +
+        (m.cap ? '. Enemy fighters: needs an escort' : '') +
+        (m.result ? `. ${cap(m.result)}${m.why ? ': ' + m.why : ''}` : `. ${m.gone.length} of ${m.need} launched`),
+      mark =
+        m.state === 'done'
+          ? ICON(m.result === 'success' ? 'check' : m.result === 'partial' ? 'warn' : 'cancel', tone)
+          : m.state === 'flying'
+            ? ICON('jet')
+            : (m.sam ? ICON('sead', 'need') : '') + (m.cap ? ICON('escort', 'need') : ''),
+      ask = m.state === 'planned' ? mark : '';
+    return (
+      `<li class="flight ${k.urgent ? 'urgent' : ''} ${m.state} ${open ? 'open' : ''}" style="--n:${m.need > 1 ? 1.15 : 1}">` +
+      `<div class="for ${tone}" data-mission="${m.id}" title="${tip}">${ICON(m.kind)}<b>${k.name}</b>${open ? ask + ICON('plus') : mark}</div>` +
+      m.ac
+        .map(i => {
+          const o = S.ac[i],
+            gone = m.gone.some(g => g[0] === i),
+            st = brief(S, o);
+          return (
+            `<div class="one ${gone ? 'gone' : st.tone}${sel === i ? ' sel' : ''}" data-id="${i}" title="${cap(status(S, o).text)}">` +
+            `<b>${o.modex}</b>${gone ? ICON('jet') : (st.icon ? ICON(st.icon) : '<svg class="ic"></svg>') + gauges(o)}</div>`
+          );
+        })
+        .join('') +
+      Array.from({ length: Math.max(0, m.need - m.ac.length) }, () => '<div class="one none">–</div>').join('') +
+      '</li>'
+    );
+  }
+  /* (listed for the launch and in no flight of it: there should be none) */
+  const loose = (S, launch, flights, sel) =>
+    launch
+      .filter(a => !flights.some(m => m.ac.includes(a.id)))
+      .map(
+        a =>
+          `<li class="flight"><div class="one${sel === a.id ? ' sel' : ''}" data-id="${a.id}"><b>${a.modex}</b>${gauges(a)}</div></li>`
+      )
+      .join('');
+
   /* is it the tanker of the launch it is listed for (or is flying) */
   const isTanker = (S, a) => a.event > 0 && S.events[a.event - 1].tanker === a.id;
   /* the recovery the list shows: the one that is landing, else the next one due, else the last there was */
@@ -190,12 +243,16 @@ const UI = (() => {
       away = ev.score.onTime + ev.score.late,
       total = away + ev.score.missed + launch.filter(a => !flown(a)).length,
       aboard = back.filter(a => !['airborne', 'inbound', 'final', 'rollout', 'diverted'].includes(a.state)).length,
-      open = S.t < ev.open ? `opens in ${left(ev.open - S.t)}` : null,
+      open = ev.hold ? 'on alert' : S.t < ev.open ? `opens in ${left(ev.open - S.t)}` : null,
       close = S.t <= ev.close ? `closes in ${left(ev.close - S.t)}` : 'closed',
       tabs =
         S.events.length > 1
           ? S.events
-              .map(e => `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}">${e.alert ? 'A' : e.n}</button>`)
+              .filter(e => !e.over && !(e.alert && S.missions && S.t > e.end))
+              .map(e => {
+                const m = e.alert && S.missions && S.missions.list.find(x => x.ev === e.n);
+                return `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''}>${m ? ICON(m.kind) : e.alert ? 'A' : e.n}</button>`;
+              })
               .join('')
           : '',
       tk = SIM.tanker(S),
@@ -204,15 +261,24 @@ const UI = (() => {
         : `<span class="${tk ? '' : 'off'}" title="${tk ? `Tanker ${S.ac[tk.tanker].modex}: ${tk.give.toFixed(1)} of fuel to give` : 'No tanker in the air'}">${ICON('tanker')}</span>`;
     set(
       $('launch-head'),
-      `${ev.alert ? 'Alert' : 'Launch'} ${tabs}<em>${away} / ${total}<span class="${S.t < ev.open ? '' : S.t <= ev.close ? 'ok' : 'bad'}">${open || close}</span></em>`
+      `${ev.alert && !S.missions ? 'Alert' : 'Launch'} ${tabs}<em>${away} / ${total}<span class="${S.t < ev.open ? '' : S.t <= ev.close ? 'ok' : 'bad'}">${open || close}</span></em>`
     );
+    const flights = S.missions ? S.missions.list.filter(m => m.ev === ev.n) : [];
+    $('launch-list').classList.toggle('flights', flights.length > 0);
     set(
       $('launch-list'),
-      launch
-        .map(a =>
-          row(S, a, sel, (isTanker(S, a) ? ICON('tanker') : '') + (flown(a) || a.state === 'stroke' ? '' : gauges(a)))
-        )
-        .join('')
+      flights.length
+        ? flights.map(m => flight(S, m, sel)).join('') + loose(S, launch, flights, sel)
+        : launch
+            .map(a =>
+              row(
+                S,
+                a,
+                sel,
+                (isTanker(S, a) ? ICON('tanker') : '') + (flown(a) || a.state === 'stroke' ? '' : gauges(a))
+              )
+            )
+            .join('')
     );
     set($('recover-head'), `Recovery${S.ship && n >= 0 ? ' ' + n : ''} <em>${aboard} / ${back.length}${tanker}</em>`);
     set(
@@ -337,26 +403,32 @@ const UI = (() => {
 
   function timeline(S) {
     let end = 0;
-    for (const ev of S.events) end = Math.max(end, ev.close + 60);
+    for (const ev of S.events) if (!ev.hold) end = Math.max(end, ev.close + 60);
     for (const ev of S.events) if (ev.back !== null) end = Math.max(end, ev.back + 7 * 60);
     for (const a of S.ac) if (a.state === 'inbound' || a.state === 'final') end = Math.max(end, a.eta + 45);
     end = Math.max(end, S.t + 30);
     const at = t => ((100 * t) / end).toFixed(2) + '%';
     let html = '';
     for (const ev of S.events) {
+      if (ev.hold) continue;
       /* a launch that is over says how it went */
       const c = ev.score,
         done = S.t > ev.close && !S.ac.some(a => a.event === ev.n && !SIM.flown(a)),
+        /* (an urgent one is a sign, and lies under the names of the others) */
+        m = ev.alert && S.missions && S.missions.list.find(m => m.ev === ev.n),
         text = done
           ? `${c.onTime + c.late} launched` +
             (c.late ? `, ${c.late} late` : '') +
             (c.missed ? `, ${c.missed} missed` : '')
           : `${clockText(ev.open)}–${clockText(ev.close)}`;
       html +=
-        `<div class="win${done ? ' done' : ''}" style="left:${at(ev.open)};width:${at(ev.close - ev.open)}">` +
-        `${ev.alert ? 'alert' : 'launch'} ${ev.alert ? '' : S.events.length > 1 ? ev.n + ' · ' : ''}${ev.alert && !done ? '' : text}</div>`;
+        `<div class="win${done ? ' done' : ''}${m ? ' call' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''} style="left:${at(ev.open)};width:${at(ev.close - ev.open)}">` +
+        (m
+          ? ICON(m.kind)
+          : `${ev.alert ? 'alert' : 'launch'} ${ev.alert ? '' : S.events.length > 1 ? ev.n + ' · ' : ''}${ev.alert && !done ? '' : text}`) +
+        '</div>';
       if (ev.back !== null && !ev.called)
-        html += `<div class="rec" style="left:${at(ev.back)};width:${at(6 * 60)}">recovery ${ev.n}</div>`;
+        html += `<div class="rec" style="left:${at(ev.back)};width:${at(m ? 60 * m.need : 6 * 60)}">${m ? '' : 'recovery ' + ev.n}</div>`;
     }
     for (const a of S.ac)
       if (a.state === 'inbound' || a.state === 'final')
@@ -420,6 +492,8 @@ const UI = (() => {
         low ? `${low.modex} is lowest on fuel` : 'No aircraft waiting'
       );
     }
+    if (S.raid && S.raid.told)
+      add('bad', 'raid', 'Missiles inbound', S.t < S.raid.t ? left(S.raid.t - S.t) : '', 'The ship is under attack');
     if (S.mob) add('bad', 'man', 'Man overboard', left(S.mob - S.t), 'No launches or landings');
     if (S.fire) {
       const f = S.ac[S.fire.ac],
@@ -434,13 +508,13 @@ const UI = (() => {
       );
     }
     for (const ev of S.events) {
-      if (!ev.alert || S.t > ev.end) continue;
+      if (!ev.alert || ev.hold || S.t > ev.end) continue;
       const who = S.ac.filter(a => a.event === ev.n && !SIM.flown(a));
       if (who.length)
         add(
           'bad',
           'cat',
-          `Alert launch · ${who.map(a => a.modex).join(', ')}`,
+          `${S.missions ? MISSION.name(MISSION.of(S, who[0]) || { kind: 'intercept' }) : 'Alert launch'} · ${who.map(a => a.modex).join(', ')}`,
           S.t <= ev.close ? left(ev.close - S.t) : 'Late',
           'Launch now',
           who[0].id
@@ -607,23 +681,27 @@ const UI = (() => {
       role = SIM.role(a),
       what =
         role === 'launch'
-          ? S.events[a.event - 1].alert
-            ? 'Alert launch'
-            : `Launch ${a.event}`
+          ? MISSION.of(S, a)
+            ? MISSION.name(MISSION.of(S, a)) + (S.events[a.event - 1].alert ? '' : `, launch ${a.event}`)
+            : S.events[a.event - 1].alert
+              ? 'Alert launch'
+              : `Launch ${a.event}`
           : role === 'recover'
             ? 'Returning' + (a.event ? `, then launch ${a.event}` : '')
             : role === 'spare'
               ? 'Spare'
               : role === 'helo'
                 ? 'Supplies'
-                : 'Not flying today',
+                : S.missions
+                  ? 'No mission'
+                  : 'Not flying today',
       air = a.state === 'inbound' || a.state === 'final',
       mine = !a.helo && !['airborne', 'stroke', 'diverted'].includes(a.state),
       meter = (icon, cls, f, text) =>
         `<li>${ICON(icon, 'c-' + cls)}<u class="g ${cls}"><s style="width:${Math.round(100 * clamp(f, 0, 1))}%"></s></u><time>${text}</time></li>`;
     set(
       el,
-      `<div class="who ${role}"><b>${a.modex}</b><span>${TYPES[a.type].name}</span><em>${what}${isTanker(S, a) ? ', tanker' : ''}</em></div>` +
+      `<div class="who ${role}"><b>${a.modex}</b><span>${TYPES[a.type].name}</span><em>${what}${isTanker(S, a) && !S.missions ? ', tanker' : ''}</em></div>` +
         `<div class="at ${st.tone}">${st.icon ? ICON(st.icon) : ''}<span>${st.long}</span>` +
         (a.down && ['Needs repair', 'Hangar repair', 'In hangar'].includes(st.text) ? `<em>${a.down.what}</em>` : '') +
         a.queue.map(q => `${ICON('go', 'then')}<span>${name(q)}</span>`).join('') +
@@ -700,6 +778,11 @@ const UI = (() => {
         line(c.diverts, 'diverted ashore', -250) +
         line(c.crunches, 'collisions', -200) +
         line(c.lost, 'supply deliveries lost', -100) +
+        line(c.hits, 'hits on the ship', -300) +
+        line(c.down, 'aircraft shot down', -200) +
+        (S.missions && c.mission
+          ? `<tr><td></td><td>missions</td><td>${c.mission > 0 ? '+' : ''}${c.mission}</td></tr>`
+          : '') +
         (c.scorched ? `<tr><td>${c.scorched}</td><td>damaged by fire</td><td></td></tr>` : '') +
         (c.bolters ? `<tr><td>${c.bolters}</td><td>bolters (random)</td><td></td></tr>` : '') +
         (c.tanked ? `<tr><td>${c.tanked}</td><td>refuelled by the tanker</td><td></td></tr>` : '') +
@@ -714,6 +797,8 @@ const UI = (() => {
                 '</td></tr>'
               : '') +
             S.events
+              /* (the urgent ones are among the missions below) */
+              .filter(ev => !(ev.alert && S.missions))
               .map(ev => {
                 const e = ev.score,
                   r = S.recs[ev.n];
@@ -735,6 +820,18 @@ const UI = (() => {
                   '</td></tr>'
                 );
               })
+              .join('') +
+            '</table>'
+          : '') +
+        (S.missions
+          ? '<table class="events tasks">' +
+            S.missions.list
+              .filter(m => m.kind !== 'tanker')
+              .map(
+                m =>
+                  `<tr class="${{ success: 'ok', partial: 'warn', failed: 'bad' }[m.result] || ''}"><td>${ICON(m.kind)}</td><td>${MISSION.name(m)}</td>` +
+                  `<td>${{ success: 'successful', partial: 'partly successful', failed: 'failed' }[m.result] || 'not finished'}${m.why && m.result !== 'success' ? ': ' + m.why : ''}</td></tr>`
+              )
               .join('') +
             '</table>'
           : '') +

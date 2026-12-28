@@ -1,0 +1,140 @@
+'use strict';
+/* The tactical map (key M): the sea round the ship with north up, the coast, where each mission goes, its flight on
+   the way out and back, and a threat that comes in. Only looks at the state; where things are is `MISSION.spot`. */
+const MAP = (() => {
+  const R = 100;
+  let el = null,
+    was = '';
+  const xy = (b, r) => [R * r * Math.sin(b), -R * r * Math.cos(b)];
+  const f1 = v => v.toFixed(1);
+  const sign = (name, x, y, s, cls) =>
+    `<path class="sign ${cls}" transform="translate(${f1(x)} ${f1(y)}) scale(${s})" d="${ICON.path(name)}"/>`;
+
+  /* the coast: a ragged line across the bearing `b`, and all that lies behind it */
+  function coast(S) {
+    const b = MISSION.coast(S),
+      o = { rs: ((S.missions.seed | 0) * 7919 + 13) | 0 },
+      c = Math.cos(b),
+      s = Math.sin(b),
+      pts = [];
+    for (let i = -14; i <= 14; i++) {
+      const u = i * 14,
+        v = 52 + 9 * chance(o) + 7 * Math.sin(i * 0.9 + b * 3) + 0.0016 * u * u;
+      pts.push([u, v]);
+    }
+    pts.push([200, 260], [-200, 260]);
+    return 'M' + pts.map(([u, v]) => `${f1(v * s + u * c)} ${f1(-v * c + u * s)}`).join('L') + 'Z';
+  }
+  let land = '',
+    owner = null;
+
+  /* where a flight is now: { x, y, h (deg, 0 is up), back } or null when none of it is out */
+  function flightAt(S, m) {
+    if (!m.gone.length || !m.gone.some(([i]) => S.ac[i].state === 'airborne')) return null;
+    const p = MISSION.spot(S, m),
+      [tx, ty] = xy(p.b, p.r),
+      t0 = m.gone[0][1],
+      at = m.state === 'planned' ? S.t + 200 : m.at,
+      home = S.events[m.ev - 1].back,
+      end = home === null ? at + 420 : Math.max(home, at + 60);
+    const out = S.t < at,
+      k = out ? clamp((S.t - t0) / Math.max(1, at - t0), 0, 1) : 1 - clamp((S.t - at) / (end - at), 0, 1);
+    if (!out && k <= 0.02) return null;
+    return { x: tx * k, y: ty * k, h: (Math.atan2(out ? tx : -tx, out ? -ty : ty) * 180) / Math.PI, back: !out };
+  }
+
+  function draw(S, sel) {
+    if (owner !== S) {
+      owner = S;
+      land = coast(S);
+    }
+    const M = S.missions.list,
+      out = [];
+    out.push(`<path class="land" d="${land}"/>`);
+    for (const r of [0.33, 0.66, 1]) out.push(`<circle class="ring" r="${R * r}"/>`);
+    out.push('<path class="ring" d="M-150 0H150M0 -110V110"/><text class="north" y="-98">N</text>');
+    const mine = sel === null ? null : MISSION.of(S, S.ac[sel]),
+      flights = [];
+    for (const m of M) {
+      if (m.kind === 'alert5') continue;
+      const k = MISSION.KINDS[m.kind],
+        ev = S.events[m.ev - 1],
+        p = MISSION.spot(S, m),
+        [x, y] = xy(p.b, p.r),
+        now = m.ev === S.plan.n || k.urgent || m === mine,
+        fly = flightAt(S, m);
+      if (fly) flights.push([m, fly, x, y]);
+      /* support goes where the flight it supports goes: that one carries the sign */
+      /* (and one tanker is enough: the present launch's) */
+      if (m.kind === 'tanker' && m.ev !== S.plan.n) continue;
+      if (m.with || (m.state === 'done' && !fly && S.t > (m.gone.length ? m.at : ev.close) + 90)) continue;
+      const tone =
+        m.state === 'done' ? { success: 'ok', partial: 'warn', failed: 'bad' }[m.result] : k.urgent ? 'bad' : '';
+      const says =
+        m.state === 'done'
+          ? { success: 'successful', partial: 'partly', failed: 'failed' }[m.result]
+          : m.kind === 'intercept'
+            ? ''
+            : m.state === 'flying'
+              ? clockText(m.at)
+              : S.t < ev.open
+                ? `opens ${clockText(ev.open)}`
+                : `by ${clockText(m.by)}`;
+      /* a threat comes nearer all the time: it is drawn where it is */
+      if (m.kind === 'intercept' && m.state !== 'done') {
+        const q = MISSION.threat(S, m),
+          [ax, ay] = xy(q.b, q.r);
+        out.push(
+          `<path class="line bad" d="M${f1(ax)} ${f1(ay)}L0 0"/>` +
+            `<path class="threat" transform="translate(${f1(ax)} ${f1(ay)}) rotate(${f1((q.b * 180) / Math.PI + 180)})" d="M0 -5L4 5L0 3L-4 5Z"/>` +
+            `<text class="bad" x="${f1(ax)}" y="${f1(ay - 8)}">Threat ${clockText(Math.max(0, m.hit - S.t))}</text>`
+        );
+        continue;
+      }
+      const need = (m.sam ? 'sead ' : '') + (m.cap ? 'escort' : '');
+      out.push(
+        `<g class="aim ${now ? '' : 'later'}" data-mission="${m.id}"><circle class="${tone}" cx="${f1(x)}" cy="${f1(y)}" r="7"/>` +
+          sign(m.kind, x, y, 0.45, tone) +
+          need
+            .trim()
+            .split(' ')
+            .filter(Boolean)
+            .map((n, i) => sign(n, x + 11 + i * 8, y, 0.3, m.state === 'done' ? '' : 'bad'))
+            .join('') +
+          `<text x="${f1(x)}" y="${f1(y + 13)}" class="${tone}">${k.name}</text>` +
+          `<text x="${f1(x)}" y="${f1(y + 19)}" class="dim">${says}</text></g>`
+      );
+    }
+    for (const [m, q, x, y] of flights) {
+      /* those that fly together go side by side */
+      const n = flights.filter(o => o[0].ev === m.ev && o[2] === x && o[3] === y),
+        i = n.findIndex(o => o[0] === m) - (n.length - 1) / 2,
+        a = (q.h * Math.PI) / 180,
+        px = q.x + 7 * i * Math.cos(a),
+        py = q.y + 7 * i * Math.sin(a);
+      out.push(
+        `<path class="line ${q.back ? 'home' : ''}" d="M0 0L${f1(x)} ${f1(y)}"/>` +
+          `<path class="jet ${q.back ? 'home' : ''} ${m === mine ? 'mine' : ''}" transform="translate(${f1(px)} ${f1(py)}) rotate(${f1(q.h)})" d="M0 -5L1.2 -1L5 2.4H1.2L0 4.6L-1.2 2.4H-5L-1.2 -1Z"><title>${MISSION.name(m)}: ${m.gone.map(g => S.ac[g[0]].modex).join(', ')}</title></path>`
+      );
+    }
+    if (S.raid) {
+      const b = ((S.ship ? S.ship.h : 0) + S.raid.side * 90) * DEG,
+        [ax, ay] = xy(b, 0.14);
+      out.push(`<path class="line bad hot" d="M${f1(ax)} ${f1(ay)}L0 0"/><circle class="bad hot" r="9"/>`);
+    }
+    out.push(`<path class="ship" transform="rotate(${f1(S.ship ? S.ship.h : 0)})" d="M0 -7L2 -3V6H-2V-3Z"/>`);
+    return `<svg viewBox="-150 -106 300 212">${out.join('')}</svg>`;
+  }
+
+  return {
+    /* `on`: is it open. Drawn again only when it looks different */
+    show(S, on, sel) {
+      el = el || document.getElementById('map');
+      on = on && !!S.missions;
+      if (el.hidden === on) el.hidden = !on;
+      if (!on) return;
+      const html = draw(S, sel);
+      if (html !== was) el.firstElementChild.innerHTML = was = html;
+    },
+  };
+})();

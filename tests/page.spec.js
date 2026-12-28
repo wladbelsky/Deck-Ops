@@ -7,7 +7,10 @@ const open = async (page, query) => {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   /* (under ?noloop the page opens with the menu's new shift. Stage 2's shift, where the wind is always right: what these tests are about is the deck) */
-  await page.goto('/index.html?' + (query || 'noloop&seed=1&shift=cycle'));
+  /* (… and most are about it without missions: those have tests of their own) */
+  await page.goto(
+    '/index.html?' + (query || 'noloop&seed=1&shift=cycle') + (/missions/.test(query || '') ? '' : '&missions=0')
+  );
   await expect(page.locator('#card-go')).toBeVisible();
   return errors;
 };
@@ -742,7 +745,7 @@ test('how to play: every leaf has a picture that moves, and few words', async ({
     expect(words).toBeLessThan(32);
     if (i < n - 1) await page.click('[data-leaf="1"]');
   }
-  await expect(page.locator('.keys kbd')).toHaveCount(12);
+  await expect(page.locator('.keys kbd')).toHaveCount(13);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu .item').first()).toContainText('New shift');
 });
@@ -830,7 +833,8 @@ test('no word is cut through whole days with everything going wrong, whoever is 
     const out = new Set(),
       G = __t.G;
     for (const seed of [1, 2, 3, 4]) {
-      G.S = SIM.create(SCENARIO.day(seed, 2, 3));
+      /* (every other of them with missions) */
+      G.S = SIM.create(seed % 2 ? SCENARIO.day(seed, 2, 3) : SCENARIO.tasks(SCENARIO.day(seed, 2, 3)));
       G.rev++;
       const S = G.S;
       for (let i = 0; i < 15000 && !S.over; i++) {
@@ -907,4 +911,153 @@ test('in 3D no label lies on another or under a panel, from wherever one looks, 
     expect(seen.n).toBeGreaterThan(4);
     expect(seen.sel, 'the chosen one is named wherever it is in sight').toBe(true);
   }
+});
+
+/* ---- missions (stage 9.1) ---- */
+const until = (page, t) =>
+  page.evaluate(t => {
+    const S = __t.G.S;
+    for (let i = 0; S.t < t && !S.over; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    __t.G.rev++;
+    __t.render();
+  }, t);
+
+test('missions: a launch is listed by them, and a click puts the selected aircraft on one', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = await open(page, 'noloop&seed=2&hard=2&missions=1');
+  await page.click('#card-go');
+  await page.evaluate(() => __t.render());
+  const flights = page.locator('#launch-list .flight');
+  expect(await flights.count()).toBeGreaterThan(1);
+  await expect(flights.first()).toContainText('Tanker');
+  /* everybody listed for the launch stands under one mission */
+  const listed = await page.evaluate(() => {
+    const S = __t.G.S;
+    return [
+      S.ac.filter(a => a.event === S.plan.n).map(a => a.id),
+      [...document.querySelectorAll('#launch-list [data-id]')].map(e => Number(e.dataset.id)).sort((a, b) => a - b),
+    ];
+  });
+  expect(listed[1]).toEqual(listed[0]);
+  /* one that has no mission takes the place of another */
+  const [id, mid] = await page.evaluate(() => {
+    const S = __t.G.S,
+      a = S.ac.find(a => !a.event && !a.down && SIM.onDeck(a) && a.at),
+      m = S.missions.list.find(m => m.ev === S.plan.n && m.kind !== 'tanker');
+    __t.G.sel = a.id;
+    __t.G.group = [a.id];
+    __t.G.rev++;
+    __t.render();
+    return [a.id, m.id];
+  });
+  await page.click(`#launch-list [data-mission="${mid}"]`);
+  await page.evaluate(() => __t.render());
+  expect(await page.evaluate(m => MISSION.get(__t.G.S, m).ac, mid)).toContain(id);
+  await expect(page.locator('#flash')).toContainText('assigned');
+  await expect(page.locator(`#launch-list .one.sel`)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('the tactical map: missions, flights on their way and a threat; its marks do not lie on each other', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = await open(page, 'noloop&seed=1&hard=3&events=3&missions=1');
+  await page.click('#card-go');
+  await expect(page.locator('#map')).toBeHidden();
+  await page.keyboard.press('m');
+  await until(page, 200);
+  await expect(page.locator('#map')).toBeVisible();
+  expect(await page.locator('#map .jet').count()).toBeGreaterThan(0);
+  const seen = { threat: 0, over: [] };
+  for (const t of [400, 650, 760, 900, 1200, 1600]) {
+    await until(page, t);
+    const r = await page.evaluate(() => {
+      const marks = [...document.querySelectorAll('#map .aim circle:first-child')].map(e => [
+          e.getAttribute('cx') / 1,
+          e.getAttribute('cy') / 1,
+        ]),
+        over = [];
+      marks.forEach((a, i) =>
+        marks.slice(i + 1).forEach(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 14 && over.push([a, b]))
+      );
+      const out = marks.filter(m => Math.abs(m[0]) > 140 || Math.abs(m[1]) > 92);
+      return {
+        threat: document.querySelectorAll('#map .threat').length,
+        over: over.concat(out),
+        html: document.getElementById('map').innerHTML,
+      };
+    });
+    seen.threat += r.threat;
+    seen.over.push(...r.over);
+    expect(r.html).not.toMatch(/NaN|undefined/);
+  }
+  expect(seen.threat).toBeGreaterThan(0);
+  expect(seen.over).toEqual([]);
+  /* a mission clicked: its launch is listed */
+  const ev = await page.evaluate(() => {
+    const b = document.querySelector('#map .aim');
+    b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return [MISSION.get(__t.G.S, Number(b.dataset.mission)).ev, __t.G.tab];
+  });
+  expect(ev[1]).toBe(ev[0]);
+  await page.click('#map button');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#map')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('missions on the end card: each says how it went', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=2&hard=2&missions=1');
+  await page.click('#card-go');
+  await until(page, 99999);
+  await expect(page.locator('#card')).toContainText('Shift over');
+  const rows = page.locator('#card .tasks tr');
+  expect(await rows.count()).toBeGreaterThan(1);
+  for (const t of await rows.allInnerTexts()) expect(t).toMatch(/successful|failed/);
+  expect(errors).toEqual([]);
+});
+
+test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and a lost crew is gone', async ({
+  page,
+}) => {
+  test.setTimeout(2 * 60 * 1000);
+  await page.setViewportSize({ width: 800, height: 500 });
+  const errors = await open(page, 'noloop&seed=2&hard=3&gl=webgl2&missions=1');
+  await page.click('#card-go');
+  await until(page, 300);
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    PREFS.set('quality', 'low');
+    S.missions.calls.length = 0;
+    MISSION.raid(S, S.t + 16, 2);
+    S.raid.side = -1;
+    S.raid.shots.forEach(s => Object.assign(s, { hit: true, sam: false, t: s.at }));
+    window.R0 = S.raid;
+  });
+  await page.evaluate(() => __t.view(true));
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
+  const at = (s, n) =>
+    page.evaluate(
+      ([s, n]) => {
+        const S = __t.G.S;
+        while (S.t < R0.t + s - 0.01) {
+          SIM.tick(S);
+          if (S.t > R0.t + s - n * 0.1) __t.render();
+        }
+        __t.render();
+        return RAID.count();
+      },
+      [s, n]
+    );
+  const near = await at(-1.5, 8);
+  expect(near.rounds).toBeGreaterThan(20);
+  expect(near.bodies).toBeGreaterThan(0);
+  const hit = await at(1, 12);
+  expect(hit.embers).toBeGreaterThan(0);
+  expect(await page.evaluate(() => __t.G.S.score.hits)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
 });

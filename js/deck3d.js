@@ -945,6 +945,16 @@ const DECK3D = (() => {
     fog.mesh.geometry.setDrawRange(0, n * 6);
     fog.mesh.visible = n > 0;
   }
+  /* what an attack is drawn with (js/raid.js); a hit shakes the eye for a moment */
+  let hitAt = -9;
+  const fight = {
+    puff,
+    rnd: () => rnd(),
+    point: (x, y, z, hex, power, reach) => flashes.push([x, y, z, hex, power, reach]),
+    shake: () => (hitAt = performance.now() / 1000),
+    eye: null,
+  };
+  const flashes = [];
   /* a fire: flames over the aircraft that burns, and its smoke blown aft */
   function blaze(S) {
     const F = S.fire,
@@ -1278,6 +1288,13 @@ const DECK3D = (() => {
   }
   function crews(S, dt) {
     for (const trade of ['fuel', 'arm', 'fix']) {
+      /* (a crew that was lost is not there any more) */
+      for (let i = (S.crew[trade] || []).length; teams.has(trade + i); i++) {
+        const lost = teams.get(trade + i);
+        for (const f of lost) f.g.root.visible = false;
+        if (lost.cart) lost.cart.g.root.visible = false;
+        if (lost.hose) lost.hose.visible = false;
+      }
       (S.crew[trade] || []).forEach((team, i) => {
         /* (where it is at the time shown: a team walks by the clock, not by the rules' steps) */
         const key = trade + i,
@@ -1931,6 +1948,8 @@ const DECK3D = (() => {
     }
     for (const id in shooters) shooters[id].until = -1;
     puffs.length = 0;
+    RAID.clear();
+    hitAt = -9;
     cable = null;
     helm.t1 = undefined;
     under.night = null;
@@ -1960,6 +1979,12 @@ const DECK3D = (() => {
       C.tgt.z + C.d * Math.cos(C.el) * Math.sin(C.az)
     );
     camera.lookAt(C.tgt);
+    const shook = performance.now() / 1000 - hitAt;
+    if (shook < 1.2 && !still) {
+      const k = 0.012 * (1 - shook / 1.2) ** 2;
+      camera.rotateX(k * Math.sin(shook * 61));
+      camera.rotateY(k * Math.sin(shook * 47));
+    }
     /* the near plane goes out with the eye: left close, faces a few centimetres apart flicker through each
        other from a kilometre off. Never further than the water under the eye is */
     const near = clamp(Math.min((C.d - 150) * 0.05, (camera.position.y - level) * 0.5), 1, 80);
@@ -2078,6 +2103,8 @@ const DECK3D = (() => {
         LAMPS.make(scene, clustered);
         wetting();
         RAIN.share(FINE[level3].drops);
+        RAID.make(scene, T.ordnance.nodes.harm);
+        fight.eye = camera.position;
         mood(false, 0);
         mouse();
         ready = true;
@@ -2098,7 +2125,9 @@ const DECK3D = (() => {
   /* ---- a night shift: what carries a lamp of its own asks for it (js/lamps.js) ---- */
   function lanterns(S) {
     LAMPS.begin(camera.position);
+    const lit3 = flashes.splice(0);
     if (!LAMPS.lit) return;
+    for (const q of lit3) LAMPS.point(...q);
     const H = LAMPS.HEX;
     for (const a of S.ac) {
       const p = planes.get(a.id);
@@ -2211,6 +2240,7 @@ const DECK3D = (() => {
     crews(S, dt);
     below(S, dt);
     blaze(S);
+    RAID.draw(S, now, gdt, fight);
     if (dt) SEA.step(dt);
     if (!look()) return false;
     shift((V && V.aside) || 0);

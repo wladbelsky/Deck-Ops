@@ -19,7 +19,7 @@ test('CLAUDE.md lists the scripts in the order index.html loads them', () => {
   expect(read('CLAUDE.md')).toContain('`' + order.join(' → ') + '`');
 });
 test('the rules know nothing of the page', () => {
-  for (const f of ['core', 'geom', 'types', 'deck', 'route', 'sim', 'scenario', 'handler', 'tow']) {
+  for (const f of ['core', 'geom', 'types', 'deck', 'route', 'sim', 'mission', 'scenario', 'handler', 'tow']) {
     const code = read(`js/${f}.js`).replace(/\/\*[\s\S]*?\*\//g, '');
     expect(code, f).not.toMatch(
       /\b(document|(?<!launch )window|performance|requestAnimationFrame|Math\.random|Date)\b/

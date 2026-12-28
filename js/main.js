@@ -65,7 +65,9 @@ const GAME = (() => {
     alarms = 0;
 
   function deal(seed) {
-    const sc = SCENARIO[KIND](seed, G.events, G.hard);
+    let sc = SCENARIO[KIND](seed, G.events, G.hard);
+    /* (?missions=0: the plain launches of the first stages) */
+    if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
     if (!sc.wind || (G.sky === 'dealt' && G.rain === 'dealt')) return sc;
     sc.wx = { night: false, sea: 0, squalls: [], ...sc.wx };
     if (G.sky !== 'dealt') sc.wx.night = G.sky === 'night';
@@ -125,6 +127,9 @@ const GAME = (() => {
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
     if (S.alarm > alarms) {
       alarms = S.alarm;
+      /* (an urgent flight is what the list shows now) */
+      const ev = S.events[S.events.length - 1];
+      if (ev.alert && !ev.hold && S.t - ev.open < 1) G.tab = ev.n;
       const said = S.log.filter(l => l.tone === 'bad').pop();
       G.paused = true;
       UI.flash(said ? said.text.split(':')[0] : 'Incident');
@@ -140,7 +145,11 @@ const GAME = (() => {
     if (G.three && DECK3D.ready) DECK3D.draw(S, v);
     else BOARD.draw(S, v);
     below(S, v);
+    MAP.show(S, G.map && !G.card, G.sel);
     UI.update(G, v);
+  }
+  function map() {
+    G.map = !G.map && !!G.S.missions;
   }
   /* The hangar in 3D, where it is under the deck: one button says how many stand below and cuts the deck away
      to look at them (key G; one is chosen there by a click, then a place on deck or an elevator is clicked), the
@@ -479,6 +488,7 @@ const GAME = (() => {
         G.rev++;
       } else if (e.code === 'KeyE') doHints();
       else if (e.code === 'KeyV') view3d(!G.three);
+      else if (e.code === 'KeyM') map();
       else if (e.code === 'KeyG') {
         if (G.three) G.below = !G.below;
       } else if (e.code === 'KeyW') steer();
@@ -496,6 +506,13 @@ const GAME = (() => {
     });
     document.getElementById('open-menu').addEventListener('click', () => !G.card && openMenu('pause'));
     document.getElementById('view').addEventListener('click', () => view3d(!G.three));
+    document.getElementById('open-map').addEventListener('click', map);
+    /* a mission on the map: its launch is what the list shows */
+    document.getElementById('map').addEventListener('click', e => {
+      if (e.target.closest('button')) return map();
+      const b = e.target.closest('[data-mission]');
+      if (b) G.tab = MISSION.get(G.S, Number(b.dataset.mission)).ev;
+    });
     document.getElementById('hints').addEventListener('click', e => {
       if (e.target.closest('button')) doHints();
     });
@@ -527,9 +544,20 @@ const GAME = (() => {
       const b = e.target.closest('[data-ev]');
       if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n ? 0 : Number(b.dataset.ev);
     });
+    /* a mission, with an aircraft chosen: it is put on that mission */
+    document.getElementById('launch-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-mission]');
+      if (!b || G.sel === null) return;
+      const a = G.S.ac[G.sel],
+        m = MISSION.get(G.S, Number(b.dataset.mission)),
+        r = MISSION.assign(G.S, a.id, m.id);
+      G.rev++;
+      G.played = true;
+      UI.flash(r.ok ? `${a.modex} assigned: ${MISSION.name(m)}` : `${a.modex}: ${r.why}`);
+    });
     for (const id of ['launch-list', 'recover-list', 'crew-list'])
       document.getElementById(id).addEventListener('click', e => {
-        const li = e.target.closest('li[data-id]');
+        const li = e.target.closest('[data-id]');
         if (li) choose(Number(li.dataset.id), e.shiftKey);
       });
     document.getElementById('card').addEventListener('click', e => {

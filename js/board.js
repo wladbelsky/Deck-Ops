@@ -615,6 +615,49 @@ const BOARD = (() => {
       if (left > 0)
         label(clockText(Math.ceil(left)), x, y - (SIM.K.NEAR + 2.5) * k, size * 1.2, COL.bad, 'center', true);
     }
+    /* the attack on the ship: each missile and its way, the guns' fire, and a sign where one has hit */
+    const R = S.raid;
+    if (R)
+      R.shots.forEach((s, i) => {
+        const m = MISSION.missile(R, i, S.t);
+        if (m) {
+          g.strokeStyle = COL.bad;
+          g.lineWidth = 1.5;
+          g.setLineDash([4, 5]);
+          path([m.x, m.z, R.x + s.dx, R.side * 31], true);
+          g.stroke();
+          g.setLineDash([]);
+          for (const [x, , z] of m.d < 1500 ? RAID.ships[0].guns : []) {
+            if (z * R.side < 0) continue;
+            g.strokeStyle = blink ? '#ffd08a' : 'rgba(255,208,138,0.35)';
+            path([x, z, m.x, m.z], true);
+            g.stroke();
+          }
+          const c = Math.cos(m.h),
+            n = Math.sin(m.h);
+          path([
+            m.x + 6 * c,
+            m.z + 6 * n,
+            m.x - 4 * c - 2.6 * n,
+            m.z - 4 * n + 2.6 * c,
+            m.x - 4 * c + 2.6 * n,
+            m.z - 4 * n - 2.6 * c,
+          ]);
+          g.fillStyle = COL.bad;
+          g.fill();
+        } else if (S.t >= s.t && S.t < s.t + (s.hit ? 12 : 1.5)) {
+          const e = MISSION.missile(R, i, s.t - 0.01),
+            n = s.id && DECK.nodes[s.id];
+          if (s.hit) plate(sx(n ? n.x : e.x), sy(n ? n.y : e.z), Math.max(11, 4 * k), 'raid', COL.bad);
+          else {
+            g.beginPath();
+            g.arc(sx(e.x), sy(e.z), (S.t - s.t) * 16 * k, 0, TAU);
+            g.strokeStyle = '#ffd08a';
+            g.lineWidth = 2;
+            g.stroke();
+          }
+        }
+      });
     /* where the helicopter is coming down, and when */
     const Hc = S.helo;
     if (Hc && Hc.told && Hc.state === 'due') {

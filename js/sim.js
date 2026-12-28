@@ -114,7 +114,7 @@ const SIM = (() => {
   /* kinds of place where an aircraft is fuelled, armed and mended: not on a catapult, an elevator or in the wires */
   const SERVED = { spot: 1, pack: 1, bow: 1, hold: 1 };
   const AIR = { inbound: 1, final: 1, rollout: 1, trapped: 1 };
-  const GONE = { airborne: 1, diverted: 1, stroke: 1 };
+  const GONE = { airborne: 1, diverted: 1, stroke: 1, lost: 1 };
   const onDeck = ROUTE.onDeck;
   /* has it flown the launch it is listed for (once it is back aboard it is listed for its next one, or for none) */
   const flown = a => a.event > 0 && a.flew === a.event;
@@ -208,6 +208,9 @@ const SIM = (() => {
       /* the stack is in the holding pattern */
       marshal: false,
       helo: null,
+      /* what the flights are sent for, and the attack on the ship there is now: js/mission.js; null: a day without */
+      missions: null,
+      raid: null,
       alarm: 0,
       /* the event the deck works for now */
       plan: events[0],
@@ -238,6 +241,10 @@ const SIM = (() => {
         /* supplies that went back ashore; aircraft scorched by a fire */
         lost: 0,
         scorched: 0,
+        /* what the missions brought; hits on the ship; aircraft shot down (js/mission.js) */
+        mission: 0,
+        hits: 0,
+        down: 0,
         points: 0,
         max: 0,
       },
@@ -297,6 +304,8 @@ const SIM = (() => {
         arm: d.arm !== undefined ? d.arm : d.group === 'recover' ? 0 : 1,
         /* null, or { kind: 'minor' | 'major', left: s of work, what } */
         down: null,
+        /* what it is armed with, or is to be */
+        load: d.load || 'fighter',
         gripe: d.gripe || null,
         /* what else it comes back with: a tyre that bursts in the wires, a weapon that did not release; `hung`: 1 →
            0 as that weapon is made safe; `dead`: it does not run and is towed; `emerg`: it came in on emergency
@@ -343,6 +352,7 @@ const SIM = (() => {
     }
     S.score.max = 100 * all;
     if (S.ac.some(a => a.rec === 0)) recOf(S, { rec: 0 });
+    MISSION.create(S, sc);
     manUp(S);
     return S;
   }
@@ -1195,6 +1205,7 @@ const SIM = (() => {
     let best = null;
     for (const b of S.ac) {
       if (!b.event || flown(b) || kindAt(b) === 'cat' || !need(b)) continue;
+      if (S.missions && MISSION.wants(S, b) !== a.load) continue;
       if (!best || b.event < best.event || (b.event === best.event && need(b) > need(best))) best = b;
     }
     if (!best) return;
@@ -1205,6 +1216,7 @@ const SIM = (() => {
     best.event = 0;
     best.plan = best.sorties = null;
     best.spare = true;
+    MISSION.swap(S, a, best);
     for (const ev of S.events) if (ev.tanker === best.id && ev.n >= a.event) ev.tanker = a.id;
     say(S, `Spare ${a.modex} replaces ${best.modex}`, 'ok');
   }
@@ -1254,7 +1266,7 @@ const SIM = (() => {
         if (a.why) break;
         const ev = S.events[a.event - 1];
         if (S.t < ev.open) {
-          a.why = 'waiting for the launch window';
+          a.why = ev.hold ? 'on alert' : 'waiting for the launch window';
           break;
         }
         if (S.mob > S.t) {
@@ -1301,6 +1313,7 @@ const SIM = (() => {
           a.emerg = false;
           a.state = 'airborne';
           a.at = null;
+          MISSION.launched(S, a);
         }
         break;
       }
@@ -1352,6 +1365,7 @@ const SIM = (() => {
           say(S, `${a.modex} landed`, 'ok');
           /* back from the launch it was listed for: now it is listed for its next one, if it has one */
           if (flown(a)) a.event = listed(a, a.flew);
+          MISSION.turn(S, a);
           if (a.gripe) {
             a.down = { kind: a.gripe.kind, left: K.FIX[a.gripe.kind], what: a.gripe.what };
             a.gripe = null;
@@ -1398,15 +1412,19 @@ const SIM = (() => {
       250 * c.diverts -
       200 * c.crunches -
       100 * c.missed -
-      100 * c.lost;
+      100 * c.lost +
+      c.mission -
+      300 * c.hits -
+      200 * c.down;
     return c;
   }
 
   /* the event the deck works for: the first whose window is not over and that still has aircraft to send */
   function current(S) {
-    for (const ev of S.events) if (S.t <= ev.close && S.ac.some(a => a.event === ev.n && !flown(a))) return ev;
-    for (const ev of S.events) if (S.t <= ev.close) return ev;
-    return S.events[S.events.length - 1];
+    for (const ev of S.events)
+      if (!ev.hold && S.t <= ev.close && S.ac.some(a => a.event === ev.n && !flown(a))) return ev;
+    for (const ev of S.events) if (!ev.hold && S.t <= ev.close) return ev;
+    return S.plan && !S.plan.hold ? S.plan : S.events[0];
   }
 
   /* the deck turns to another launch: who of it still stands below with nothing in it */
@@ -1419,7 +1437,7 @@ const SIM = (() => {
   function finished(S) {
     if (S.t >= S.limit) return true;
     if (S.open) return false;
-    if (S.fire || S.mob) return false;
+    if (S.fire || S.mob || MISSION.pending(S)) return false;
     for (const ev of S.events) if (S.t <= ev.close && S.ac.some(a => a.event === ev.n && !flown(a))) return false;
     for (const id in S.lift) if (S.lift[id].phase !== 'idle') return false;
     for (const a of S.ac) {
@@ -1461,11 +1479,19 @@ const SIM = (() => {
       if (S.t > ev.end)
         for (const a of S.ac) {
           if (a.event !== ev.n || flown(a) || a.state === 'stroke') continue;
+          if (ev.hold) {
+            a.event = listed(a, ev.n);
+            continue;
+          }
           S.score.scrub++;
           ev.score.missed++;
           a.event = listed(a, ev.n);
           say(S, `${a.modex} missed ${ev.alert ? 'the alert launch' : 'launch ' + ev.n}`, 'bad');
         }
+      if (S.t > ev.end && !ev.shut) {
+        ev.shut = true;
+        MISSION.closed(S, ev);
+      }
       if (ev.back === null || ev.called || S.t < ev.back - K.CALL) continue;
       const stack = S.ac.filter(a => away(S, a) && a.rec === ev.n);
       ev.called = true;
@@ -1610,6 +1636,20 @@ const SIM = (() => {
     S.fire = null;
     say(S, `Fire is out, ${a.modex} needs repair in the hangar`, 'ok');
   }
+  /* an aircraft burns where it stands: the crash crew drops what it does */
+  function ignite(S, a) {
+    cancel(S, a.id);
+    a.burn = true;
+    a.down = { kind: 'major', left: K.FIX.major, what: 'fire damage' };
+    S.fire = { ac: a.id, t0: S.t, left: K.FIRE, spread: false };
+    for (const m of S.crew.fix) send(S, 'fix', m, null);
+  }
+  /* one crew of a kind is gone: one that is idle, if there is one */
+  function dismiss(S, kind) {
+    const T = S.crew[kind],
+      i = T.findIndex(t => t.ac === null);
+    T.splice(i < 0 ? T.length - 1 : i, 1);
+  }
   function troubles(S) {
     for (const T of S.troubles) {
       if (T.done || T.kind === 'dud' || T.kind === 'helo' || S.t < T.t) continue;
@@ -1654,11 +1694,7 @@ const SIM = (() => {
         if (!team || S.fire) continue;
         T.done = true;
         const a = S.ac[team.ac];
-        cancel(S, a.id);
-        a.burn = true;
-        a.down = { kind: 'major', left: K.FIX.major, what: 'fire damage' };
-        S.fire = { ac: a.id, t0: S.t, left: K.FIRE, spread: false };
-        for (const m of S.crew.fix) send(S, 'fix', m, null);
+        ignite(S, a);
         S.alarm++;
         say(S, `FIRE ON DECK: ${a.modex} at ${DECK.nodes[a.at].name}. Move nearby aircraft away`, 'bad');
       } else if (T.kind === 'alert') {
@@ -1772,6 +1808,7 @@ const SIM = (() => {
     crews(S);
     if (Math.round(S.t * 10) % Math.round(K.RETRY * 10) === 0) {
       troubles(S);
+      MISSION.step(S);
       airPlan(S);
       manUp(S);
       queued(S);
@@ -1930,6 +1967,9 @@ const SIM = (() => {
     tanker,
     weather,
     nearFire,
+    say,
+    ignite,
+    dismiss,
     /* who fouls the landing area for a landing that would be decided now */
     foul: S => fouling(S, null),
     /* the next aircraft due at the ramp, or null */

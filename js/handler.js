@@ -90,7 +90,15 @@ const HANDLER = (() => {
             (a.event === S.plan.n && S.t > S.plan.open + 60 && !SIM.fit(a) && a.state !== 'ready'))
       );
     const flies = a => a.event || a.spare;
-    const alert = a => !!a.event && !!S.events[a.event - 1].alert;
+    const alert = a => !!a.event && !!S.events[a.event - 1].alert,
+      /* on alert: it stands on a bow catapult and waits to be called */
+      held = a => !!a.event && !!S.events[a.event - 1].hold,
+      /* support goes before what it supports */
+      rank = a => {
+        const m = MISSION.of(S, a);
+        return m ? MISSION.KINDS[m.kind].first : 9;
+      },
+      byRank = S.missions ? S.ac.slice().sort((a, b) => rank(a) - rank(b) || a.id - b.id) : S.ac;
     /* it is to go now: listed for the launch the deck works for, for an alert, or for a launch whose window has
        opened and that it can still make late (it would not start, and has been mended) */
     const due = a => a.event && !flown(a) && (a.event === S.plan.n || alert(a) || S.t > S.events[a.event - 1].open);
@@ -207,14 +215,14 @@ const HANDLER = (() => {
         if (onTrack(mine === 'C1' ? 'C2' : 'C1'))
           firstSafe(a, mine === 'C1' ? ['B8', 'B7', 'B6', 'B5'] : ['B4', 'B3', 'B2', 'B1']);
       }
-    for (const a of S.ac) {
+    for (const a of byRank) {
       if (!idle(a) || !a.at || a.helo || a.burn || a.hung > 0) continue;
       const P = DECK.nodes[a.at];
       if (alert(a) && SIM.fit(a) && a.pilot) {
         /* an alert launch goes before all else: in the middle of a recovery by the starboard bow catapult, which
            is reached along the street, clear of the landing area */
-        const cats = ['C1', 'C2'].concat(calm ? ['C3', 'C4'] : []);
-        cats.some(c => !dead(c) && !(DECK.cats[c].hold && onTrack(c, a)) && go(a, c));
+        const cats = held(a) ? ['C2', 'C1'] : ['C1', 'C2'].concat(calm ? ['C3', 'C4'] : []);
+        cats.some(c => !dead(c) && !(held(a) && promised.has(c)) && !(DECK.cats[c].hold && onTrack(c, a)) && go(a, c));
         continue;
       }
       if (cycle && a.down && a.down.kind === 'major' && a.at !== 'T' && P.kind !== 'lift' && P.kind !== 'cat') {
@@ -245,7 +253,7 @@ const HANDLER = (() => {
             return to === c || to === DECK.cats[c].hold;
           }).length;
         /* (one that stands on a catapult and is not going — a spare nobody needs — is no queue to join) */
-        const stuck = c => (S.ac.some(o => o.at === c && o.state === 'ready' && o.why && !due(o)) ? 9 : 0),
+        const stuck = c => (S.ac.some(o => o.at === c && o.state === 'ready' && o.why && (!due(o) || held(o))) ? 9 : 0),
           cost = c => queue(c) + (dead(c) ? 9 : 0) + stuck(c);
         let cat = cost('C1') <= cost('C2') ? 'C1' : 'C2';
         if (P.kind === 'bow') cat = Number(P.id[1]) <= 4 ? 'C1' : 'C2';

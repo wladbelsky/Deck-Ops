@@ -5,7 +5,7 @@ const load = require('./support/pure'),
   bot = require('./support/bot');
 
 const G = load(),
-  { SIM, DECK, ROUTE, TYPES, GEOM, SCENARIO, TOW } = G;
+  { SIM, DECK, ROUTE, TYPES, GEOM, SCENARIO, TOW, MISSION } = G;
 const SEED = Number(process.env.SEED || 1);
 
 /* a state with these aircraft: 'K1' a parked one that is not flying (but with somebody in it: it taxis), 'K1!' one of
@@ -1763,4 +1763,215 @@ test('every sign over an aircraft has its drawing, and a place is shown as servi
   expect([...odd]).toEqual([]);
   expect(asked).toBeGreaterThan(100);
   for (const icon of ['fix', 'up', 'cat', 'tug', 'check', 'arm']) expect([...seen]).toContain(icon);
+});
+
+/* ------------------------------------------------------------------ missions */
+/* a deck with its launch made of missions; the launch is open from the start */
+const flight = (ac, missions, more) => {
+  const S = SIM.create({
+    seed: 3,
+    hard: 2,
+    open: true,
+    events: [{ open: 0, close: 300, end: 450, back: null }],
+    aircraft: ac.map((d, i) =>
+      typeof d === 'string' ? { modex: 200 + i, at: d, event: 1, pilot: true } : { modex: 200 + i, pilot: true, ...d }
+    ),
+    missions,
+    limit: 3000,
+    ...more,
+  });
+  return S;
+};
+const go = (S, id, at) => {
+  const m = MISSION.of(S, S.ac[id]);
+  S.ac[id].state = 'airborne';
+  S.ac[id].at = null;
+  S.ac[id].flew = S.ac[id].event;
+  if (at !== undefined) S.t = at;
+  MISSION.launched(S, S.ac[id]);
+  return m;
+};
+
+test('a mission: its load is on from the start, another one is armed anew, and it is told how it went', () => {
+  const S = flight(['S98', 'S128', { at: 'S168', event: 0 }], [{ kind: 'strike', ev: 1, need: 2, ac: [0, 1] }]);
+  expect(S.ac.map(a => [a.load, a.arm])).toEqual([
+    ['strike', 1],
+    ['strike', 1],
+    ['fighter', 1],
+  ]);
+  /* a third takes the place of the one that is least ready: it is armed anew, the other flies nothing */
+  S.ac[1].fuel = 4;
+  expect(MISSION.assign(S, 2, 1)).toMatchObject({ ok: true, out: 1 });
+  expect([S.ac[2].event, S.ac[2].load, S.ac[2].arm]).toEqual([1, 'strike', 0]);
+  expect([S.ac[1].event, S.missions.list[0].ac]).toEqual([0, [0, 2]]);
+  expect(MISSION.assign(S, 2, 1)).toEqual({ ok: false, why: 'already assigned' });
+  go(S, 0, 20);
+  expect(S.missions.list[0].state).toBe('planned');
+  go(S, 2, 40);
+  expect(S.missions.list[0].state).toBe('flying');
+  run(S, 270);
+  expect(S.missions.list[0].state).toBe('done');
+  expect(S.log.some(l => /^Strike (successful|partly|failed)/.test(l.text))).toBe(true);
+});
+test('two that change places between missions of one launch both keep a mission', () => {
+  const S = flight(
+    ['S98', 'S128'],
+    [
+      { kind: 'patrol', ev: 1, need: 1, ac: [0] },
+      { kind: 'strike', ev: 1, need: 1, ac: [1] },
+    ]
+  );
+  expect(MISSION.assign(S, 0, 2)).toMatchObject({ ok: true, out: 1 });
+  expect(S.missions.list.map(m => m.ac)).toEqual([[1], [0]]);
+  expect(S.ac.map(a => [a.event, a.load, a.arm])).toEqual([
+    [1, 'strike', 0],
+    [1, 'fighter', 0],
+  ]);
+});
+test('what stands against a mission: too few, too late, no support — and support counts only when it goes in time', () => {
+  const S = flight(
+      ['S98', 'S128', 'S168', 'S200'],
+      [
+        { kind: 'strike', ev: 1, need: 2, ac: [0, 1], sam: true, cap: true },
+        { kind: 'sead', ev: 1, need: 1, ac: [2], with: 1 },
+        { kind: 'escort', ev: 1, need: 1, ac: [3], with: 1 },
+      ]
+    ),
+    m = S.missions.list[0];
+  go(S, 0, 100);
+  go(S, 1, 120);
+  const alone = MISSION.odds(S, m);
+  expect(alone.why).toBe('no SEAD');
+  expect(alone.risk).toBeGreaterThan(0.5);
+  go(S, 2, 150);
+  expect(MISSION.odds(S, m).why).toBe('no escort');
+  /* (over a minute after the first of them: too late to be of use) */
+  go(S, 3, 170);
+  expect(MISSION.odds(S, m).why).toBe('no escort');
+  S.missions.list[2].gone[0][1] = 90;
+  const whole = MISSION.odds(S, m);
+  expect([whole.why, whole.p > alone.p + 0.5, whole.risk < 0.05]).toEqual(['', true, true]);
+  m.gone.pop();
+  expect(MISSION.odds(S, m).why).toBe('1 of 2 aircraft launched');
+});
+test('Alert 5: who stands ready on a catapult is the one that goes when the threat comes', () => {
+  const S = flight(
+    [
+      { at: 'S221', event: 0 },
+      { at: 'S98', event: 0 },
+    ],
+    [],
+    {
+      calls: [
+        { kind: 'alert5', t: 1, for: 900 },
+        { kind: 'intercept', t: 400, n: 1, for: 250 },
+      ],
+    }
+  );
+  run(S, 5);
+  const on = S.missions.list[0];
+  expect([on.kind, on.ac]).toEqual(['alert5', [0]]);
+  SIM.order(S, 0, 'C1');
+  run(S, 90);
+  expect([S.ac[0].state, S.ac[0].why]).toEqual(['ready', 'on alert']);
+  run(S, 310);
+  /* (the alert ends with the call, and somebody stood ready all the while) */
+  expect(on.result).toBe('success');
+  const m = S.missions.list[1];
+  expect([m.kind, m.ac, m.gone.length]).toEqual(['intercept', [0], 1]);
+  expect(m.gone[0][1]).toBeLessThan(410);
+});
+test('a threat that nobody meets attacks the ship: hits put something of hers out of order', () => {
+  let hits = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const S = flight(
+        [
+          { at: 'S221', event: 0 },
+          { at: 'S98', event: 0 },
+          { at: 'F56', event: 0 },
+        ],
+        [],
+        {
+          seed,
+          calls: [{ kind: 'intercept', t: 1, n: 1, for: 250 }],
+        }
+      ),
+      whole = () =>
+        [
+          Object.keys(S.catDown).length,
+          Object.values(S.lift).filter(L => L.down).length,
+          3 - S.tugs,
+          2 - S.crew.fuel.length,
+          2 - S.crew.arm.length,
+          +!!S.ac.find(a => a.burn),
+        ].reduce((a, b) => a + b, 0);
+    run(S, 349);
+    expect(S.missions.list[0]).toMatchObject({ kind: 'intercept', result: 'failed', why: 'not launched' });
+    expect(S.raid.shots.length).toBeGreaterThan(2);
+    expect(radio(S, 'MISSILES INBOUND')).toBe(true);
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      run(S, 0.5);
+      most = Math.max(most, whole());
+    }
+    expect(S.score.hits).toBe(S.log.filter(l => l.text.startsWith('SHIP HIT')).length);
+    if (S.score.hits) expect(most).toBeGreaterThan(0);
+    hits += S.score.hits;
+    expect(S.raid).toBeNull();
+  }
+  expect(hits).toBeGreaterThan(3);
+});
+test('days with missions are played through: every mission ends, nothing is bent, the harder the worse', () => {
+  /* (in Node's own context: several times faster) */
+  const F = load({ fast: true }),
+    share = [];
+  for (const hard of [0, 3]) {
+    let got = 0,
+      max = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const S = F.SIM.create(F.SCENARIO.tasks(F.SCENARIO.day(seed, 2, hard)));
+      for (let i = 0; !S.over; i++) {
+        if (i % 5 === 0) F.HANDLER.play(S);
+        F.SIM.tick(S);
+      }
+      expect(S.over).toBe(true);
+      expect([S.score.crunches, S.missions.list.filter(m => m.state !== 'done')]).toEqual([0, []]);
+      /* everybody listed for a mission is listed for its launch */
+      for (const m of S.missions.list) for (const i of m.ac) expect(S.ac[i].id).toBe(i);
+      if (!hard) expect(S.score.down).toBe(0);
+      got += S.score.points;
+      max += S.score.max;
+    }
+    share.push(got / max);
+  }
+  expect(share[0]).toBeGreaterThan(0.85);
+  expect(share[1]).toBeGreaterThan(0.45);
+  expect(share[1]).toBeLessThan(share[0]);
+});
+
+test('a day with missions is the same twice, and one kept and read back in the middle plays on the same', () => {
+  const F = load({ fast: true }),
+    play = (S, end) => {
+      for (let i = 0; S.t < end - 0.01 && !S.over; i++) {
+        if (i % 5 === 0) F.HANDLER.play(S);
+        F.SIM.tick(S);
+      }
+      return S;
+    },
+    begin = () => F.SIM.create(F.SCENARIO.tasks(F.SCENARIO.day(4, 2, 3))),
+    last = S =>
+      JSON.stringify([S.score, S.missions.list, S.log.map(l => l.text), S.ac.map(a => [a.state, a.at, a.fuel])]);
+  /* (at a moment when somebody stands on alert: that window has no end) */
+  const S = begin();
+  for (let i = 0; !S.events.some(e => e.hold && !e.over); i++) {
+    if (i % 5 === 0) F.HANDLER.play(S);
+    F.SIM.tick(S);
+  }
+  const t = Math.ceil(S.t / 5) * 5 + 5,
+    a = play(begin(), t),
+    b = F.SAVE.unpack(F.SAVE.pack(a));
+  expect(b.events.find(e => e.hold).close).toBe(Infinity);
+  const whole = last(play(a, 99999));
+  expect(last(play(b, 99999))).toBe(whole);
+  expect(last(play(begin(), 99999))).toBe(whole);
 });

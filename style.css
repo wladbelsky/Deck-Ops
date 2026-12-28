@@ -2176,3 +2176,297 @@ body.menu #menu-dark.on {
     letter-spacing: 0.04em;
   }
 }
+
+/* ---- missions: a launch as flights, side by side ---- */
+.rows.flights {
+  display: flex;
+  gap: 8px;
+}
+.rows li.flight {
+  display: flex;
+  flex: var(--n, 1) 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  border-top: 2px solid #3b4954;
+  border-radius: 0;
+  background: none;
+  cursor: default;
+}
+.rows li.flight.urgent {
+  border-top-color: var(--bad);
+}
+.flight .for {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 4px;
+  color: #c9d3db;
+  white-space: nowrap;
+}
+.flight .for b {
+  min-width: 0;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+#launch-list .flight .for b {
+  color: inherit;
+}
+.flight .for .ic:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.flight .for .need {
+  width: 13px;
+  color: var(--bad);
+}
+.flight .for.ok {
+  color: var(--ok);
+}
+.flight .for.warn {
+  color: var(--warn);
+}
+.flight .for.bad {
+  color: var(--bad);
+}
+.flight.open .for {
+  background: rgba(95, 211, 138, 0.14);
+  color: var(--ok);
+  cursor: pointer;
+}
+.flight.open .for:hover {
+  background: rgba(95, 211, 138, 0.3);
+}
+.flight .one {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.flight .one:hover {
+  background: #1b2731;
+}
+.flight .one.sel {
+  background: #2a3a48;
+  outline: 1px solid #fff;
+}
+.flight .one > .ic {
+  color: var(--dim);
+}
+.flight .one > .ic.ok {
+  color: var(--ok);
+}
+.flight .one > .ic.off {
+  color: var(--bad);
+}
+.flight .one.warn > .ic:first-of-type {
+  color: var(--warn);
+}
+.flight .one.bad > .ic:first-of-type {
+  color: var(--bad);
+}
+.flight .one .two {
+  display: flex;
+  margin-left: auto;
+}
+.flight .one.gone {
+  opacity: 0.55;
+}
+.flight .one.none {
+  color: var(--dim);
+  cursor: default;
+}
+.panel h2 button .ic {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+#card .tasks .ic {
+  vertical-align: -3px;
+}
+#card tr.ok td:last-child {
+  color: var(--ok);
+}
+#card tr.warn td:last-child {
+  color: var(--warn);
+}
+#card tr.bad td:last-child {
+  color: var(--bad);
+}
+
+/* ---- the tactical map ---- */
+#map {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: min(560px, calc(100% - 590px));
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0a151d;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+#map[hidden] {
+  display: none;
+}
+#map > button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+#map svg {
+  display: block;
+  width: 100%;
+  max-height: 58vh;
+}
+#map path,
+#map circle {
+  fill: none;
+  stroke: #9fb2c0;
+  stroke-width: 0.8;
+}
+#map .land {
+  fill: #1c2a26;
+  stroke: #4b6355;
+}
+#map .ring {
+  stroke: #1d2f3b;
+  stroke-width: 0.6;
+}
+#map .sign {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#map text {
+  fill: #dbe4ea;
+  font-size: 6px;
+  text-anchor: middle;
+}
+#map text.dim,
+#map .north {
+  fill: var(--dim);
+  font-size: 5.4px;
+}
+#map .aim {
+  cursor: pointer;
+}
+#map .aim circle:first-child {
+  fill: rgba(10, 21, 29, 0.85);
+}
+#map .aim.later {
+  opacity: 0.45;
+}
+#map .line {
+  stroke-dasharray: 2 2.5;
+  stroke-width: 0.6;
+  stroke: var(--launch);
+}
+#map .line.home {
+  stroke: var(--recover);
+}
+#map .jet {
+  fill: var(--launch);
+  stroke: none;
+}
+#map .jet.home {
+  fill: var(--recover);
+}
+#map .jet.mine {
+  stroke: #fff;
+}
+#map .ship {
+  fill: #fff;
+  stroke: none;
+}
+#map .threat {
+  fill: var(--bad);
+  stroke: none;
+}
+#map .ok {
+  stroke: var(--ok);
+}
+#map .warn {
+  stroke: var(--warn);
+}
+#map .bad {
+  stroke: var(--bad);
+}
+#map text.ok {
+  fill: var(--ok);
+  stroke: none;
+}
+#map text.warn {
+  fill: var(--warn);
+  stroke: none;
+}
+#map text.bad {
+  fill: var(--bad);
+  stroke: none;
+}
+body.menu #map {
+  display: none;
+}
+#timeline .win.call {
+  z-index: 0;
+  padding: 0 2px;
+  background: var(--bad);
+}
+#timeline .win.call.done {
+  background: #6b322e;
+}
+#timeline .win.call .ic {
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+#timeline .win:not(.call) {
+  z-index: 1;
+}
+.lesson .aim {
+  fill: none;
+  stroke: #dbe4ea;
+  stroke-width: 1;
+}
+.lesson path.aim {
+  stroke-width: 1.8;
+}
+.lesson .aim.bad,
+.lesson .way.bad {
+  stroke: var(--bad);
+}
+.lesson .threat {
+  fill: var(--bad);
+}
+/* the end card's missions: two columns, a sign for how each went */
+#card .tasks tbody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 18px;
+}
+#card .tasks tr {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+}
+#card .tasks td:last-child {
+  grid-column: 2;
+  padding-top: 0;
+  border: 0;
+  font-size: 12px;
+}
+#card .tasks td:not(:last-child) {
+  padding-bottom: 0;
+  border: 0;
+}
+#card .tasks td:first-child {
+  padding-left: 0;
+  padding-right: 0;
+}

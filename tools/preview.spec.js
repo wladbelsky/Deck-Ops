@@ -572,3 +572,81 @@ test('the panels of a shift with everything wrong at once, on three screens and 
   await page.waitForTimeout(3200);
   await page.screenshot({ path: out('144-signs-3d') });
 });
+
+/* missions (stage 9.1): the launch by missions, the map, the end card; then an attack on the ship */
+const missions = async (page, query, t) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/index.html?noloop&' + query);
+  await page.click('#card-go');
+  await page.evaluate(t => {
+    const S = __t.G.S;
+    for (let i = 0; S.t < t && !S.over; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    __t.G.rev++;
+  }, t);
+};
+test('missions: the launch list, the map, the end card', async ({ page }) => {
+  await missions(page, 'seed=2&hard=3', 40);
+  await page.evaluate(() => {
+    const S = __t.G.S,
+      a = S.ac.find(a => !a.event && !a.down && SIM.onDeck(a) && a.at);
+    __t.G.sel = a.id;
+    __t.G.group = [a.id];
+    __t.render();
+  });
+  await page.screenshot({ path: out('150-missions') });
+  await missions(page, 'seed=4&hard=3&events=3', 640);
+  await page.keyboard.press('m');
+  await page.evaluate(() => __t.render());
+  await page.screenshot({ path: out('151-map') });
+  await missions(page, 'seed=4&hard=3', 99999);
+  await page.evaluate(() => __t.render());
+  await page.screenshot({ path: out('152-missions-end') });
+});
+for (const [name, night, cam, s] of [
+  ['153-raid-guns', 0, [55, 12, 260, 150, -20], -2.6],
+  ['154-raid-missile', 0, [130, 8, 330, 230, -60], -8.2],
+  ['155-raid-hit', 0, [160, 14, 200, 190, -30], 5.4],
+  ['156-raid-night', 1, [150, 16, 330, 170, -40], -1.2],
+])
+  test(`an attack on the ship: ${name}`, async ({ page }) => {
+    test.setTimeout(3 * 60 * 1000);
+    await missions(page, 'seed=2&hard=3&gl=webgl2', 300);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(night => {
+      const S = __t.G.S;
+      S.wx.night = !!night;
+      S.wx.squalls = [];
+      S.missions.calls.length = 0;
+      MISSION.raid(S, S.t + 16, 4);
+      /* two stopped, two that hit, whatever chance said */
+      const R = (window.R0 = S.raid);
+      R.side = -1;
+      R.shots.forEach((s, i) => {
+        s.sam = i % 2 === 0;
+        s.hit = i > 1;
+        s.t = s.hit ? s.at : s.at - (s.sam ? 1250 : 420) / 270;
+      });
+      R.shots.sort((a, b) => a.t - b.t);
+    }, night);
+    await page.evaluate(() => __t.view(true));
+    await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+    await page.evaluate(
+      ([c, s]) => {
+        const S = __t.G.S,
+          e = R0.t + s;
+        __t.G.paused = false;
+        document.querySelectorAll('#side, #trouble, #radio').forEach(x => (x.style.visibility = 'hidden'));
+        DECK3D.cam(...c);
+        while (S.t < e - 0.01) {
+          SIM.tick(S);
+          if (S.t > e - 1.8) __t.render();
+        }
+        __t.render();
+      },
+      [cam, s]
+    );
+    await page.screenshot({ path: out(name), timeout: 60000 });
+  });
