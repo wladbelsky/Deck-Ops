@@ -72,7 +72,7 @@ const DECK3D = (() => {
   /* the ship's way through the sea, m/s (20 knots) */
   const WAY = 20 * 0.5144;
   /* the sky, the sun and the light the sea and the sky throw back, by day and on a night shift (a night's own
-     lights are stage 7.7: until then it is a deck under the moon) */
+     lights are js/lamps.js: this is the moon) */
   const SKY = {
     day: { top: 0x3f6fa6, mid: 0xb9cfe0, low: 0x56626c, sun: 0xfff3df, power: 3.2, hemi: 1.53, env: 1 },
     night: { top: 0x04070d, mid: 0x0f1722, low: 0x04060a, sun: 0x93a8cc, power: 0.9, hemi: 0.5, env: 0.3 },
@@ -238,7 +238,8 @@ const DECK3D = (() => {
     /* how light the smoke is: less on a night shift */
     lit = 1,
     burning = 0,
-    frameSec = 0;
+    frameSec = 0,
+    clustered = false;
 
   /* ---- the place: the sky, the sun, the sea ---- */
   function paint(sky) {
@@ -295,6 +296,8 @@ const DECK3D = (() => {
     if (sc.hangar !== undefined) deep = -sc.hangar;
     SEA.ship({ outline: W.outline, stern: W.stern, stem: W.stem, speed: WAY });
     sea = SEA.mesh({ sky: SKY.day, sun: sunDir, light: sun.color });
+    /* (she asks the lights only for the sun's shadow: the lamps on deck are nothing to her) */
+    sea.material.lightsNode = THREE.TSL.lights([sun]);
     sea.position.set(166, level, 0);
     scene.add(sea);
   }
@@ -309,7 +312,8 @@ const DECK3D = (() => {
     SEA.sky(sky.top, sky.mid);
     SEA.light(sunDir, sky.sun, night ? 0.12 : 1);
     lit = night ? 0.3 : 1;
-    SEA.dusk(night ? 0.2 : 1);
+    SEA.dusk(night ? 0.12 : 1);
+    LAMPS.night(night);
   }
 
   /* ---- a model that stands in the scene ---- */
@@ -1877,6 +1881,9 @@ const DECK3D = (() => {
     starting = renderer
       .init()
       .then(() => {
+        /* (three.js's clustered lights are for WebGPU alone: js/lamps.js) */
+        clustered = !!renderer.backend.isWebGPUBackend;
+        if (clustered) renderer.lighting = LAMPS.lighting();
         tell('the renderer');
         return Promise.all(files.map(read));
       })
@@ -1889,6 +1896,7 @@ const DECK3D = (() => {
         gear();
         inkMake();
         fogMake();
+        LAMPS.make(scene, clustered);
         mood(false);
         mouse();
         ready = true;
@@ -1904,6 +1912,94 @@ const DECK3D = (() => {
         );
       });
     return starting;
+  }
+
+  /* ---- a night shift: what carries a lamp of its own asks for it (js/lamps.js) ---- */
+  function lanterns(S) {
+    LAMPS.begin(camera.position);
+    if (!LAMPS.lit) return;
+    const H = LAMPS.HEX;
+    for (const a of S.ac) {
+      const p = planes.get(a.id);
+      if (!p || !p.seen || p.cut || !p.g.root.visible) continue;
+      const at = p.at,
+        /* (their red beacons do not flash in step) */
+        blink = (now + a.id * 0.37) % 1.1 < 0.16,
+        c = Math.cos(at.h),
+        s = Math.sin(at.h),
+        up = Math.sin(p.pitch || 0),
+        /* a point of the aircraft: m ahead, up, to starboard → where it is */
+        X = (f, r) => at.x + f * c - r * s,
+        Z = (f, r) => at.z + f * s + r * c,
+        Y = (f, h) => at.y + h + f * up,
+        coming = p.air || a.state === 'rollout';
+      if (p.helo) {
+        LAMPS.dot(X(1.3, -1.25), Y(1.3, 1.2), Z(1.3, -1.25), 0.4, 0xff2a1a);
+        LAMPS.dot(X(1.3, 1.25), Y(1.3, 1.2), Z(1.3, 1.25), 0.4, H.green);
+        if (blink) LAMPS.dot(X(-9.8, 0), Y(-9.8, 4.3), Z(-9.8, 0), 0.9, 0xff2a1a, 2.4);
+        LAMPS.beam(X(3.3, 0), Y(3.3, 0.4), Z(3.3, 0), X(9, 0), Y(9, -9), Z(9, 0), 0xf4f0e4, 500, 45, 0.5);
+        continue;
+      }
+      const flames = p.flame && p.flame[0].visible;
+      if (flames) LAMPS.point(X(-11, 0), Y(-11, 2.2), Z(-11, 0), 0xff8a3c, 650 + 120 * Math.sin(now * 47), 60);
+      /* its own lamps burn once somebody sits in it: red to port, green to starboard, white astern */
+      if (!a.pilot && !coming) continue;
+      if (a.spread || coming || flames) {
+        LAMPS.dot(X(-1.8, -6.6), Y(-1.8, 2.1), Z(-1.8, -6.6), 0.4, 0xff2a1a);
+        LAMPS.dot(X(-1.8, 6.6), Y(-1.8, 2.1), Z(-1.8, 6.6), 0.4, H.green);
+      }
+      LAMPS.dot(X(-7.6, 0), Y(-7.6, 3.4), Z(-7.6, 0), 0.3, 0xfff4dc, 1.1);
+      if (blink) LAMPS.dot(X(-4.5, 0), Y(-4.5, 4.4), Z(-4.5, 0), 0.8, 0xff2a1a, 2.4);
+      if (coming) {
+        /* on the approach its lamp is what is seen of it from afar */
+        LAMPS.dot(X(4.3, 0), Y(4.3, 1), Z(4.3, 0), 2.6, 0xfff4dc, 4);
+        LAMPS.beam(X(4.4, 0), Y(4.4, 1), Z(4.4, 0), X(30, 0), Y(30, -2), Z(30, 0), 0xfff4dc, 900, 70, 0.3);
+      }
+    }
+    for (const t of tugs) {
+      const g = t.g.root;
+      if (!g.visible || !(t.on || t.way)) continue;
+      const c = Math.cos(t.at.h),
+        s = Math.sin(t.at.h),
+        x = g.position.x,
+        y = g.position.y,
+        z = g.position.z;
+      for (const k of [-0.55, 0.55]) {
+        LAMPS.dot(x + 1.65 * c - k * s, y + 0.64, z + 1.65 * s + k * c, 0.35, 0xfff1d6);
+        LAMPS.dot(x - 1.65 * c - k * s, y + 0.64, z - 1.65 * s + k * c, 0.2, 0xff2a1a);
+      }
+      LAMPS.beam(x + 1.8 * c, y + 0.9, z + 1.8 * s, x + 9 * c, y, z + 9 * s, 0xfff1d6, 170, 28, 0.55);
+    }
+    /* a team at its work has a lamp with it */
+    for (const trio of teams.values()) {
+      const g = trio[0].g.root;
+      if (!g.visible || trio.w < 0.5) continue;
+      const x = lerp(g.position.x, trio.ax, -0.25),
+        z = lerp(g.position.z, trio.az, -0.25);
+      LAMPS.dot(x, 2.1, z, 0.35, 0xeaf2ff, 1.3);
+      LAMPS.point(x, 2.2, z, 0xeaf2ff, 9 * trio.w, 11);
+    }
+    /* the catapult's officer: a green wand in each hand */
+    for (const id in shooters) {
+      const m = shooters[id];
+      if (!m.g.root.visible) continue;
+      m.g.root.updateMatrixWorld(true);
+      for (const k of ['foreL', 'foreR']) {
+        if (!m.g.nodes[k]) continue;
+        m.g.nodes[k].localToWorld(spot.set(0, -0.42, 0));
+        LAMPS.dot(spot.x, spot.y, spot.z, 0.28, H.green, 1.8);
+      }
+    }
+    /* light out of the hangar where an elevator is down */
+    for (const id in S.lift) {
+      const f = down(S.lift[id], now),
+        L = DECK.lifts[id];
+      if (f < 0.1) continue;
+      LAMPS.point((L.x0 + L.x1) / 2, -4, (L.y0 + L.y1) / 2, 0xffe2b0, 90 * f, 24);
+    }
+    const p = S.fire && planes.get(S.fire.ac);
+    if (p && p.seen)
+      LAMPS.point(p.at.x, 4, p.at.z, 0xff7a24, 420 + 110 * Math.sin(now * 23) + 80 * Math.sin(now * 41), 60);
   }
 
   function draw(S, V) {
@@ -1938,6 +2034,8 @@ const DECK3D = (() => {
     camera.updateMatrixWorld();
     marks(S, V);
     fogDraw(gdt);
+    lanterns(S);
+    LAMPS.end();
     renderer.render(scene, camera);
     return true;
   }

@@ -447,6 +447,8 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
   });
   expect([at.on.x, at.on.z, at.on.y]).toEqual([at.up[0], at.up[1], 0]);
   expect(at.under.y).toBeLessThan(-8);
+  /* by day no lamp is lit */
+  expect(await page.evaluate(() => [LAMPS.lit, LAMPS.count])).toEqual([false, { lights: 0, moving: 0, dots: 0 }]);
   /* the same clicks as on the board: an aircraft, then a place — found on the page where the scene has them */
   const k2 = await page.evaluate(() => {
     DECK3D.cam(-90, 60, 120, 87, 5);
@@ -533,4 +535,41 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
   await page.keyboard.press('v');
   await expect(page.locator('#board')).toBeVisible();
   await expect(page.locator('#deck3d')).toBeHidden();
+});
+
+test('a night shift has its lamps: those of the ship, and those of what moves; the set of lights never changes', async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60 * 1000);
+  await open(page, 'noloop&night&seed=1&gl=webgl2');
+  await page.click('#card-go');
+  const seen = await page.evaluate(async () => {
+    await __t.view(true);
+    const S = __t.G.S,
+      /* the lights the materials are compiled for: with WebGL 2 one more or one less is seconds of waiting */
+      set = () => {
+        let n = 0;
+        DECK3D.scene.traverseVisible(o => (n += o.isLight ? 1 : 0));
+        return n;
+      };
+    __t.render();
+    const still = { ...LAMPS.count, set: set() };
+    let a = null;
+    for (let i = 0; i < 9000 && !a; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      a = S.ac.find(a => a.state === 'stroke');
+    }
+    __t.step(0.5);
+    __t.render();
+    return { lit: LAMPS.lit, still, stroke: { ...LAMPS.count, set: set() } };
+  });
+  expect(seen.lit).toBe(true);
+  /* the floodlights, and the glow of every lamp along the deck's edge and on the landing area */
+  expect(seen.still.lights).toBeGreaterThanOrEqual(10);
+  expect(seen.still.dots).toBeGreaterThan(100);
+  /* an aircraft at full power lights the deck, and wears its own lamps */
+  expect(seen.stroke.moving).toBeGreaterThan(0);
+  expect(seen.stroke.dots).toBeGreaterThan(seen.still.dots + 5);
+  expect(seen.stroke.set).toBe(seen.still.set);
 });

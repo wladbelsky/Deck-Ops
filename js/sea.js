@@ -313,9 +313,11 @@ const SEA = {
     this.U.sun.value.copy(dir).normalize();
     if (colour !== undefined) this.U.light.value.set(colour).multiplyScalar(power === undefined ? 1 : power);
   },
-  /* how much light there is on the water, 1 by day: its own colours and its foam are as dark as the night is */
+  /* how much light there is on the water, 1 by day: its own colours and its foam are as dark as the night is
+     (the churned water astern more so: it glowed) */
   dusk(k) {
-    for (const n of ['deep', 'through', 'milk', 'foam']) this.U[n].value.set(this.COL[n]).multiplyScalar(k);
+    for (const n of ['deep', 'through', 'milk', 'foam'])
+      this.U[n].value.set(this.COL[n]).multiplyScalar(n === 'milk' ? k ** 1.5 : k);
   },
 
   /* a field of soft noise that tiles: N × N numbers 0…1, `octaves` lattices from `base` cells a side, seeded */

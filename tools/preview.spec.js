@@ -389,3 +389,41 @@ test('the deck in 3D: what moves — a launch, a landing, the teams at their wor
   await roll(1);
   await shot('107-deck3d-tractor', -100, 55, 60, '(a => [a.x, a.y])(S.ac.find(a => a.tug))');
 });
+
+test('the deck in 3D at night: the floodlights, a launch, a landing', async ({ page }) => {
+  test.setTimeout(5 * 60 * 1000);
+  const shot = async (name, az, el, d, x, z) => {
+    await page.evaluate(
+      ([az, el, d, x, z]) => {
+        DECK3D.cam(az, el, d, x, z);
+        __t.render();
+      },
+      [az, el, d, x, z]
+    );
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: out(name) });
+  };
+  const play = until =>
+    page.evaluate(until => {
+      const S = __t.G.S,
+        done = new Function('S', 'return ' + until),
+        end = S.t + 1500;
+      for (let i = 0; S.t < end && !S.over && !done(S); i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+      }
+      __t.G.paused = false;
+    }, until);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/index.html?noloop&night&gl=webgl2&seed=' + (process.env.SEED || 1));
+  await page.click('#card-go');
+  await page.evaluate(() => __t.view(true));
+  await page.waitForFunction(() => DECK3D.ready, null, { timeout: 120000 });
+  await page.waitForTimeout(3200);
+  await shot('108-night-ship', -125, 32, 420, 166, 0);
+  await play("S.ac.some(a => a.state === 'stroke' && a.at === 'C1' && S.t - a.t0 > 0.8)");
+  await shot('109-night-launch', -150, 14, 85, 262, 9);
+  await play("S.ac.some(a => a.state === 'final' && a.eta - S.t < 4)");
+  await shot('110-night-landing', 8, 10, 190, 60, -20);
+  await shot('111-night-pack', -60, 22, 110, 90, 0);
+});
