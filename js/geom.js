@@ -1,7 +1,7 @@
 'use strict';
 /* Flat geometry. Pure. A polygon is a flat list of numbers [x0, y0, x1, y1, …], convex wherever `overlap` is asked. */
 const GEOM = {
-  /* a rectangle of a body (centre cx, cy and half sizes hx, hy in the body's frame, x forward) with the body at
+  /* a rectangle of a body (center cx, cy and half sizes hx, hy in the body's frame, x forward) with the body at
      x, y turned by h → its four corners */
   box(cx, cy, hx, hy, x, y, h) {
     const c = Math.cos(h),

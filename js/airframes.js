@@ -2,13 +2,13 @@
 /* ===== The aircraft as models =====
    `MODELS.fa18e()` → what MESH.close gives: parts with their triangles, and `poses` — how far each kind of part is
    turned (degrees) when the aircraft is parked, ready to launch, or flying.
-   Model space: x forward, y up, z to starboard, metres; the middle of its length at x = 0 (as TYPES has it), the
-   wheels on y = 0. Stations are written as `s`, metres aft of the nose. Pure. */
+   Model space: x forward, y up, z to starboard, meters; the middle of its length at x = 0 (as TYPES has it), the
+   wheels on y = 0. Stations are written as `s`, meters aft of the nose. Pure. */
 const MODELS = (() => {
   const { add, sub, mul, unit, mix } = MESH.v,
     C = MESH.curve;
 
-  /* colours, sRGB */
+  /* colors, sRGB */
   const UPPER = MESH.hex(0x69747d),
     LOWER = MESH.hex(0x8c979e),
     RADOME = MESH.hex(0x7a8085),
@@ -17,7 +17,7 @@ const MODELS = (() => {
     WHITE = 0xd9dad6,
     DARK = 0x1d1f21,
     STEEL = 0x8b8e90,
-    BURNT = 0x4a443e,
+    BURNED = 0x4a443e,
     STRIP = 0xb9c08a;
   const sm = (a, b, x) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -29,7 +29,7 @@ const MODELS = (() => {
       X = s => L / 2 - s;
     MESH.open();
 
-    /* ---- the paint: two greys, the radome, the cockpit's tub, the walkways, soot round the nozzles ---- */
+    /* ---- the paint: two grays, the radome, the cockpit's tub, the walkways, soot round the nozzles ---- */
     const paint = (p, n) => {
       const s = L / 2 - p[0],
         az = Math.abs(p[2]);
@@ -220,7 +220,7 @@ const MODELS = (() => {
       MESH.loft([nac(9.62, 0.8), nac(9.6, 0.8)], { capB: false });
       /* the nozzle: a ring of petals narrowing aft, dark within */
       const c = [X(16.88), 1.9, 0.62];
-      MESH.use('metal', BURNT);
+      MESH.use('metal', BURNED);
       MESH.spin(
         c,
         [-1, 0, 0],
@@ -418,7 +418,7 @@ const MODELS = (() => {
 
     /* ================= the wings ================= */
     const UP = [0, 1, 0],
-      /* stations by z: the leading edge runs back 0.51 m a metre out, the trailing edge forward 0.16 */
+      /* stations by z: the leading edge runs back 0.51 m a meter out, the trailing edge forward 0.16 */
       wst = (z, dog = 0) => {
         const le = 8.3 + (z - 1.55) * 0.51 - dog,
           te = 13.45 - (z - 1.55) * 0.16;

@@ -1,7 +1,7 @@
 """Models built in Blender by scripts: what every model's build shares.
 
-Everything is written in MODEL space, the same as the game's: x forward, y up, z to starboard, metres, standing
-on y = 0; for an aircraft `s` is a station, metres aft of the nose (`X(s)` with the model's own length `L`).
+Everything is written in MODEL space, the same as the game's: x forward, y up, z to starboard, meters, standing
+on y = 0; for an aircraft `s` is a station, meters aft of the nose (`X(s)` with the model's own length `L`).
 Blender is Z-up, so a model point (x, y, z) stands in Blender at (x, -z, y): the nose toward +X, port toward +Y.
 The glTF exporter turns that back into (x, y, z) with +Y up, so the file is in model space again.
 
@@ -114,7 +114,7 @@ MATS = {}
 
 
 def mat(name, color=None, rough=0.5, metal=0.0, alpha=1.0, emit=None, vcol=False, transmission=0.0):
-    """A material by name, made once; asked for by its name alone it is given as it is. Colours are sRGB hex
+    """A material by name, made once; asked for by its name alone it is given as it is. Colors are sRGB hex
     or linear triples."""
     if name in MATS and MATS[name].name in bpy.data.materials:
         return MATS[name]
@@ -450,7 +450,7 @@ def clear(names=None):
 
 
 def paint(ob, fn):
-    """Colours per corner from fn(p, n) → linear (r, g, b), p and n in model space."""
+    """Colors per corner from fn(p, n) → linear (r, g, b), p and n in model space."""
     me = ob.data
     pv = ob.get("pivot", [0, 0, 0])
     if "Col" in me.color_attributes:
@@ -620,7 +620,7 @@ def shot(path, az=35, el=18, dist=30, target=(0, 2.2, 0), lens=70, ortho=None, s
 
 # ---------------------------------------------------------------- things many models have
 def picture_material(name, img, rough=0.5, metal=0.0):
-    """A material whose colour is a picture."""
+    """A material whose color is a picture."""
     m = mat(name, 0xFFFFFF, rough, metal)
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -649,11 +649,11 @@ def hub_material():
     k -= 0.1 * sm(0.75, 0.3, r)
     col = srgb(0xD9DAD6)[None, None, :] * k[..., None]
 
-    def spot(cx, cy, rad, colour, edge=0.35):
+    def spot(cx, cy, rad, color, edge=0.35):
         d = np.hypot(dx - cx, dy - cy)
         body = sm(rad, rad - 0.012, d)
         ring = sm(rad + 0.02, rad, d) * (1 - sm(rad - 0.012, rad - 0.03, d))
-        col[:] = col + (srgb(colour)[None, None, :] - col) * body[..., None]
+        col[:] = col + (srgb(color)[None, None, :] - col) * body[..., None]
         col[:] = col * (1 - edge * ring)[..., None]
 
     spot(0, 0, 0.27, 0xA9ACAD, 0.5)
@@ -667,7 +667,7 @@ def hub_material():
 
 
 def wheel(m, c, r, w, n=28):
-    """A wheel whose axle lies along z, c its middle. The tyre is a shape, of no more sides than read as round;
+    """A wheel whose axle lies along z, c its middle. The tire is a shape, of no more sides than read as round;
     the hub is a plain drum whose two faces show `hub_material`'s picture, so the bolts, the cap and the valve
     cost no triangles."""
     m.use(mat("rubber", 0x17181A, 0.9))
@@ -721,7 +721,7 @@ def sup(Y, Z, p):
 
 
 def field(Y, Z, pr, fs=0.035):
-    """> 0 inside the section; the union is smooth over about `fs` metres."""
+    """> 0 inside the section; the union is smooth over about `fs` meters."""
     ds = []
     for p in pr:
         if p[2] < 0.01:
@@ -761,7 +761,7 @@ def outline_of(pr, oy, nr=420):
 
 
 def resample(pts, k, wc=0.3):
-    """k + 1 points along a line, closer where it bends (`wc` metres of length a radian)."""
+    """k + 1 points along a line, closer where it bends (`wc` meters of length a radian)."""
     seg = np.diff(pts, axis=0)
     ln = np.hypot(seg[:, 0], seg[:, 1])
     keep = np.concatenate([[True], ln > 1e-7])
@@ -769,7 +769,7 @@ def resample(pts, k, wc=0.3):
     seg = np.diff(pts, axis=0)
     ln = np.hypot(seg[:, 0], seg[:, 1])
     da = np.abs(np.diff(np.unwrap(np.arctan2(seg[:, 1], seg[:, 0]))))
-    # the turning, smoothed over a few centimetres, so that a corner's weight does not flicker station to station
+    # the turning, smoothed over a few centimeters, so that a corner's weight does not flicker station to station
     w = ln.copy()
     w[:-1] += wc * da / 2
     w[1:] += wc * da / 2
@@ -862,7 +862,7 @@ UP = (0, 1, 0)
 # ---------------------------------------------------------------- what a model says about itself
 # its own files set these anew; the functions below read them when they run
 STAGES = []
-# degrees by the kind of part (its name without the side) or by a part's whole name — metres for a part that
+# degrees by the kind of part (its name without the side) or by a part's whole name — meters for a part that
 # slides (`ob["slide"]`); "rest" is how the file is kept
 POSES = {"rest": {}}
 # pose → the parts not shown in it
@@ -895,7 +895,7 @@ def pose(name):
             a = ob["axis"]
             v = P.get(ob.name, P.get(kind_of(ob.name), 0))
             if ob.get("slide"):
-                # a part that slides: the pose's number is metres along its axis
+                # a part that slides: the pose's number is meters along its axis
                 pv, up = ob["pivot"], ob.parent["pivot"] if ob.parent else (0, 0, 0)
                 ob.location = to_b(vadd(vsub(pv, up), vmul(a, v)))
             else:
@@ -917,7 +917,7 @@ def join(name="body"):
             bpy.ops.object.join()
     place(body)
     # joined to a mesh that had no uv of its own, the others' layer comes over as nobody's to render with: a
-    # wheel's picture was then one plain colour
+    # wheel's picture was then one plain color
     for layer in list(body.data.uv_layers)[:1]:
         layer.active_render = True
         body.data.uv_layers.active = layer
@@ -990,8 +990,8 @@ def save():
 
 
 def shade(samples=64, keep=0.8, tint=False):
-    """Ambient shadows baked into every corner's colour. With `tint` the colours a part already has are kept and
-    darkened; without it they are replaced (the skin's picture gives the colour then)."""
+    """Ambient shadows baked into every corner's color. With `tint` the colors a part already has are kept and
+    darkened; without it they are replaced (the skin's picture gives the color then)."""
     sc = bpy.context.scene
     obs = [ob for ob in coll(COLL).objects if ob.type == "MESH"]
     was_pose = POSED
@@ -1018,7 +1018,7 @@ def shade(samples=64, keep=0.8, tint=False):
         me.color_attributes.active_color = ca
         me.color_attributes.render_color_index = me.color_attributes.find("Col")
     for ob in obs:
-        # a plate of letters lies a few millimetres off the skin and the bake found it in the skin's shadow
+        # a plate of letters lies a few millimeters off the skin and the bake found it in the skin's shadow
         # (nearly black letters); so does whatever a model says to leave as it is (`UNSHADED`: a deck of long
         # thin faces, on which a shadow kept in the corners is only blotches)
         if "words" in ob or ob.name in UNSHADED:
@@ -1054,7 +1054,7 @@ def shade(samples=64, keep=0.8, tint=False):
 
 
 # ---------------------------------------------------------------- a skin's picture: three views in one atlas
-# The top (rows ROW_TOP…), the bottom (ROW_BOT…) and the side (ROW_SIDE…) at KX px a metre, all with the station
+# The top (rows ROW_TOP…), the bottom (ROW_BOT…) and the side (ROW_SIDE…) at KX px a meter, all with the station
 # along u — so a frame's line runs through them all. Both sides of the model share the same texels, and a face
 # takes the view its normal looks into. A model may set the numbers anew.
 TEX = 2048
@@ -1175,7 +1175,7 @@ def srgb(h):
     return np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255], np.float32) / 255
 
 
-def image(name, arr, colour=True, alpha=None):
+def image(name, arr, color=True, alpha=None):
     """A picture of the file, packed in it. Made anew every time; no `update()` after the pixels: it would
     generate the blank picture again."""
     h, w = arr.shape[:2]
@@ -1183,7 +1183,7 @@ def image(name, arr, colour=True, alpha=None):
     if img:
         bpy.data.images.remove(img)
     img = bpy.data.images.new(name, w, h, alpha=alpha is not None)
-    img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    img.colorspace_settings.name = "sRGB" if color else "Non-Color"
     px = np.ones((h, w, 4), np.float32)
     px[..., :3] = np.clip(arr, 0, 1)
     if alpha is not None:
@@ -1220,12 +1220,12 @@ def gltf_output():
 
 
 def skin_material(m, i_col, i_orm, i_nrm, i_wear=None):
-    """A skin in layers. The livery `i_col` is the paint alone: its colours and marks, flat — the picture
-    another skin replaces. The wear `i_wear` (grey, 1 / WEAR of what it multiplies by) is the tone's wander,
-    the grime, the soot and the panel lines' dark; the corners' colours are the baked shadows. Roughness and
+    """A skin in layers. The livery `i_col` is the paint alone: its colors and marks, flat — the picture
+    another skin replaces. The wear `i_wear` (gray, 1 / WEAR of what it multiplies by) is the tone's wander,
+    the grime, the soot and the panel lines' dark; the corners' colors are the baked shadows. Roughness and
     metal come from `i_orm`, the lines' relief from `i_nrm`.
 
-    The file says so in the standard's own words: the livery is the base colour's picture, the wear the
+    The file says so in the standard's own words: the livery is the base color's picture, the wear the
     occlusion's, and the material's `wear` is the number the game multiplies it by (js/glb.js)."""
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -1286,7 +1286,7 @@ def skin_material(m, i_col, i_orm, i_nrm, i_wear=None):
 
 
 def skin_plain(on):
-    """For the file, a layered skin's base colour is its livery alone (`on`); to look at in Blender, the livery
+    """For the file, a layered skin's base color is its livery alone (`on`); to look at in Blender, the livery
     times the wear. The exporter follows one multiplication back to a picture, not two."""
     for m in bpy.data.materials:
         nt = m.node_tree if "wear" in m else None
@@ -1317,7 +1317,7 @@ def png(path, arr):
 
 # ---------------------------------------------------------------- a skin's picture, begun and ended alike
 def skin_begin(seed, base, draw):
-    """The start of a skin's pictures: the livery in the one colour `base`, and the wear — the tone's wander, the
+    """The start of a skin's pictures: the livery in the one color `base`, and the wear — the tone's wander, the
     panel lines `draw(ln)` lays and the grime along them. Gives [col, rough, ln, rng, fine, wear]: the model
     paints its own marks on `col` and adds its own soot to `wear`."""
     rng = np.random.default_rng(seed)
@@ -1336,24 +1336,24 @@ def skin_begin(seed, base, draw):
     return [col, rough, ln, rng, noise(rng, 7, 7), tone * (1 - 0.16 * grime)]
 
 
-def skin_mark(sk, tr, pts, colour, a=1.0, r=None):
+def skin_mark(sk, tr, pts, color, a=1.0, r=None):
     """A filled outline painted on the picture `sk` (what `skin_begin` gave) in the view `tr`."""
     col, rough = sk[0], sk[1]
     ys, xs, m = fill(tr, pts)
     m = m * a
-    col[ys, xs] += (srgb(colour) - col[ys, xs]) * m[..., None]
+    col[ys, xs] += (srgb(color) - col[ys, xs]) * m[..., None]
     if r is not None:
         rough[ys, xs] += (r - rough[ys, xs]) * m
 
 
-def skin_emblem(sk, tr, s, a, r, colour):
+def skin_emblem(sk, tr, s, a, r, color):
     """Our own mark: a ring with a diamond in it."""
     col = sk[0]
     ys, xs, m = fill(tr, [(s + r * math.cos(q), a + r * math.sin(q)) for q in ang(40)])
     ys2, xs2, m2 = fill(tr, [(s + 0.8 * r * math.cos(q), a + 0.8 * r * math.sin(q)) for q in ang(40)])
     m[ys2.start - ys.start : ys2.stop - ys.start, xs2.start - xs.start : xs2.stop - xs.start] -= m2
-    col[ys, xs] += (srgb(colour) - col[ys, xs]) * np.clip(m, 0, 1)[..., None] * 0.9
-    skin_mark(sk, tr, [(s - 0.55 * r, a), (s, a + 0.55 * r), (s + 0.55 * r, a), (s, a - 0.55 * r)], colour, 0.9)
+    col[ys, xs] += (srgb(color) - col[ys, xs]) * np.clip(m, 0, 1)[..., None] * 0.9
+    skin_mark(sk, tr, [(s - 0.55 * r, a), (s, a + 0.55 * r), (s + 0.55 * r, a), (s, a - 0.55 * r)], color, 0.9)
 
 
 def skin_end(sk, also=None):
@@ -1508,7 +1508,7 @@ G_COLS, G_ROWS = 8, 5
 G_IN = 0.04
 
 
-def glyph_image(name, colour=0x2F343A, size=1024):
+def glyph_image(name, color=0x2F343A, size=1024):
     """The signs in a grid of cells, row by row from the top left; opaque where a sign is."""
     mask = np.zeros((size, size), np.float32)
     cw, ch = size / G_COLS, size / G_ROWS
@@ -1517,7 +1517,7 @@ def glyph_image(name, colour=0x2F343A, size=1024):
         x, y = (i % G_COLS) * cw + (cw - gw) / 2, (i // G_COLS) * ch + (ch - gh) / 2
         write(mask, sign, x, y, gh, gw, 0, gw * 0.24)
     px = np.empty((size, size, 3), np.float32)
-    px[:] = srgb(colour)
+    px[:] = srgb(color)
     return image(name, px, True, mask)
 
 

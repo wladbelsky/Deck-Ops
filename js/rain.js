@@ -152,7 +152,7 @@ const RAIN = (() => {
     scene.fogNode = S.fog(u.fog, d.mul(d).negate().exp().oneMinus());
   }
 
-  /* W: what `at` says; veil: the colour of what is too far to be seen; light: of the drops; time: s, only for the
+  /* W: what `at` says; veil: the color of what is too far to be seen; light: of the drops; time: s, only for the
      drops and the rings */
   function show(W, veil, light, time) {
     U.wet.value = W.wet;

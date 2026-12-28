@@ -24,7 +24,7 @@ const CAMPAIGN = (() => {
     /* never more than that in one shift: a deployment is not lost by one */
     WORST = -40,
     /* so much of her condition the ship's own people mend between two shifts; a shift that has cost her as much as
-       that may cost a crew a step of what it has learnt, too */
+       that may cost a crew a step of what it has learned, too */
     NIGHT = 2,
     GRAVE = 12,
     /* the chance that a lost aircraft is replaced between two shifts, and how many of the badly damaged are mended */
@@ -102,7 +102,7 @@ const CAMPAIGN = (() => {
         seed: 1 + r(99999),
         result: null,
       });
-    /* the special task: towards the end; on a long deployment another one half way */
+    /* the special task: toward the end; on a long deployment another one half way */
     shifts[count - 1 - r(Math.max(1, Math.ceil(count / 3)))].special = true;
     if (count > 8) shifts[Math.floor(count * 0.4)].special = true;
     /* (one with its task in it is no shorter than two launches, and no longer than three) */
@@ -368,7 +368,7 @@ const CAMPAIGN = (() => {
       harm = -sum('hull');
     C.trust = clamp(C.trust + sum('trust'), 0, 100);
     C.hull = clamp(C.hull - harm, 0, 100);
-    /* what the crews have learnt: from the work itself, from work done well, from the special task */
+    /* what the crews have learned: from the work itself, from work done well, from the special task */
     const xp = 1 + (share >= 0.5 ? 1 : 0) + (share >= 0.75 ? 1 : 0) + (C.shifts[C.at].task > 0.72 ? 1 : 0);
     C.xp += xp;
     /* (what was switched on deck stays so) */

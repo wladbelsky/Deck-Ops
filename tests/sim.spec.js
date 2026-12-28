@@ -396,7 +396,7 @@ test('a launch needs fuel and weapons: the crews give them where an aircraft is 
   SIM.order(S, 0, 'C1');
   run(S, 60);
   expect(S.ac[0].state).toBe('ready');
-  expect(S.ac[0].why).toBe('not fuelled');
+  expect(S.ac[0].why).toBe('not fueled');
   expect(S.crew.fuel.map(t => t.ac).sort()).toEqual([1, 2]);
   expect(S.ac[1].fuel).toBeGreaterThan(4);
   expect(S.ac[1].arm).toBeGreaterThan(0.2);
@@ -439,11 +439,11 @@ test('the crews take the aircraft of the nearer launch first, and before all the
 
 test('a small fault is mended on deck, a big one only below; a spare flies in place of one that is down', () => {
   const open = { open: true };
-  let S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'minor', what: 'flat tyre' } }], null, open);
+  let S = deck(['S98', { eta: 30, fuel: 5, gripe: { kind: 'minor', what: 'flat tire' } }], null, open);
   SIM.order(S, 1, 'S200');
   run(S, 60);
-  expect(S.ac[1].down).toMatchObject({ kind: 'minor', what: 'flat tyre' });
-  expect(S.log.some(l => l.text.includes('needs repair on deck: flat tyre'))).toBe(true);
+  expect(S.ac[1].down).toMatchObject({ kind: 'minor', what: 'flat tire' });
+  expect(S.log.some(l => l.text.includes('needs repair on deck: flat tire'))).toBe(true);
   run(S, 160);
   expect(S.ac[1].at).toBe('S200');
   expect(S.ac[1].down, 'the deck crew has mended it').toBeNull();
@@ -672,7 +672,7 @@ test('a place is kept for the order that waits for it', () => {
   expect(SIM.order(T, 1, 'B3').ok).toBe(true);
 });
 
-test('orders for after: park, be fuelled and armed, then to the catapult by itself', () => {
+test('orders for after: park, be fueled and armed, then to the catapult by itself', () => {
   const S = deck([{ at: 'K1', event: 1, fuel: 2, arm: 0 }], null, { open: true });
   const a = S.ac[0];
   SIM.order(S, 0, 'S200');
@@ -1002,7 +1002,7 @@ test('an aircraft comes back with its launch, least fuel first and the tanker la
     ],
     [
       { at: 'H1', plan: [1, 2], sorties: { 1: { fuel: 4.8, gripe: null } } },
-      { at: 'H2', plan: [1], sorties: { 1: { fuel: 3.9, gripe: { kind: 'minor', what: 'flat tyre' } } } },
+      { at: 'H2', plan: [1], sorties: { 1: { fuel: 3.9, gripe: { kind: 'minor', what: 'flat tire' } } } },
       { at: 'B5', plan: [1], tanker: [1], sorties: { 1: { fuel: 3.2 } } },
     ]
   );
@@ -1045,7 +1045,7 @@ test('an aircraft comes back with its launch, least fuel first and the tanker la
   ]);
   expect(b.pilot, 'it does not fly again: nobody stays in it').toBe(false);
   expect(S.recs[1]).toMatchObject({ traps: 3, waveoffs: 0 });
-  /* the one that flies again is fuelled and armed where it stands, and goes with launch 2 */
+  /* the one that flies again is fueled and armed where it stands, and goes with launch 2 */
   expect(SIM.flown(a)).toBe(false);
   run(S, 200);
   expect(SIM.fit(a)).toBe(true);
@@ -1105,7 +1105,7 @@ test('the tanker saves one that is out of fuel for another pass; without it, it 
   expect(S.ac[2].fuel).toBeCloseTo(2.6 - SIM.K.PASS + SIM.K.SIP - 50 * SIM.K.BURN, 1);
   expect(S.ac[2].eta, 'it lands last').toBeGreaterThanOrEqual(120 + SIM.K.GAP);
   expect(S.events[0].give).toBeCloseTo(SIM.K.GIVE - SIM.K.SIP, 5);
-  expect(S.log.some(l => l.text.includes('is refuelling from tanker'))).toBe(true);
+  expect(S.log.some(l => l.text.includes('is refueling from tanker'))).toBe(true);
   /* sent there by hand: the tanker gives until it has no more */
   expect(SIM.tank(S, 3)).toEqual({ ok: true });
   expect(SIM.tank(S, 3), 'two sips and a bit is all it has').toMatchObject({ ok: false });
@@ -1296,16 +1296,16 @@ test('one that will not start is towed off its catapult, mended at the edge, and
   expect(S.score.onTime).toBe(2);
 });
 
-test('a burst tyre keeps the aircraft in the wires, and then it is towed', () => {
+test('a burst tire keeps the aircraft in the wires, and then it is towed', () => {
   const S = deck([
-    { eta: 30, fuel: 5, tyre: true },
+    { eta: 30, fuel: 5, tire: true },
     { eta: 90, fuel: 5 },
   ]);
   run(S, 60);
   const a = S.ac[0];
-  expect([a.state, a.dead, a.down.what]).toEqual(['trapped', true, 'burst tyre']);
-  expect(a.until).toBeCloseTo(33 + SIM.K.TYRE, 0);
-  expect(radio(S, 'burst a tyre on landing')).toBe(true);
+  expect([a.state, a.dead, a.down.what]).toEqual(['trapped', true, 'burst tire']);
+  expect(a.until).toBeCloseTo(33 + SIM.K.TIRE, 0);
+  expect(radio(S, 'burst a tire on landing')).toBe(true);
   /* the next one finds the deck foul */
   run(S, 25);
   expect(S.score.waveoffs).toBe(1);
@@ -1402,7 +1402,7 @@ test('man overboard: nothing launches, and the stack waits for the search', () =
   expect([S.score.traps, S.score.waveoffs]).toEqual([2, 0]);
 });
 
-test('a fire: the aircraft burns where it is fuelled, its neighbour is scorched unless it is taken away', () => {
+test('a fire: the aircraft burns where it is fueled, its neighbor is scorched unless it is taken away', () => {
   const fire = () =>
     plan(
       [{ open: 0, close: 900 }],
@@ -1428,7 +1428,7 @@ test('a fire: the aircraft burns where it is fuelled, its neighbour is scorched 
     'the fuel team is off it'
   ).toBe(true);
   expect(S.crew.fix[0].ac, 'the crash crew is on its way').toBe(0);
-  /* left where it stands, the neighbour is scorched */
+  /* left where it stands, the neighbor is scorched */
   run(S, t0 + SIM.K.SPREAD - S.t + 1);
   expect([S.ac[1].down.what, S.ac[2].down, S.score.scorched]).toEqual(['fire damage', null, 1]);
   run(S, 40);
@@ -1552,7 +1552,7 @@ test('what goes wrong is dealt by the difficulty, and the day itself stays the s
     const tally = [1, 2, 3].map(h => {
       const sc = SCENARIO.day(seed, 3, h),
         base = SCENARIO.day(seed, 3, 0),
-        marks = sc.aircraft.filter(d => d.tyre || d.hung || Object.values(d.sorties || {}).some(o => o.tyre || o.hung));
+        marks = sc.aircraft.filter(d => d.tire || d.hung || Object.values(d.sorties || {}).some(o => o.tire || o.hung));
       expect(same(sc)).toBe(same(base));
       expect(sc.hard).toBe(h);
       for (const T of sc.troubles) expect(h > 1 ? all : light).toContain(T.kind);
@@ -2229,7 +2229,7 @@ test('what a shift leaves behind: losses and damage stay, a new aircraft lands f
     [lost, ...hurt] = fly.slice(0, 5);
   lost.state = 'lost';
   for (const a of hurt) a.down = { kind: 'major', left: 180, what: 'fire damage' };
-  fly[6].down = { kind: 'minor', left: 60, what: 'flat tyre' };
+  fly[6].down = { kind: 'minor', left: 60, what: 'flat tire' };
   Object.assign(S.score, { hits: 3, down: 1, points: 300, max: 1000 });
   const bad = CAMPAIGN.close(C, S);
   /* two scales: what hits the ship is not what fails before the command */
@@ -2320,7 +2320,7 @@ test('the way home: the whole wing comes aboard and is put away', () => {
 });
 
 /* ------------------------------------------------------------------ the crews (stage 9.4) */
-test('practised crews: they walk, pump, arm, mend, drive and connect faster, and more landings take the wire', () => {
+test('practiced crews: they walk, pump, arm, mend, drive and connect faster, and more landings take the wire', () => {
   const day = skill => SIM.create({ ...SCENARIO.day(3, 2, 1), skill, tugs: skill && skill.tug > 1 ? 4 : 3 }),
     old = day(null),
     best = day({ fuel: 3, arm: 3, fix: 3, tug: 3, cat: 3, land: 3 });
@@ -2330,7 +2330,7 @@ test('practised crews: they walk, pump, arm, mend, drive and connect faster, and
   }
   expect(SIM.weather(best).bolter).toBeLessThan(SIM.weather(old).bolter);
   expect([SIM.tugsFree(old), SIM.tugsFree(best)]).toEqual([3, 4]);
-  /* one aircraft fuelled and armed from nothing */
+  /* one aircraft fueled and armed from nothing */
   const time = skill => {
     const S = SIM.create({
       seed: 1,
@@ -2412,7 +2412,7 @@ test('experience: earned by shifts, spent on steps and initiatives, two of these
 });
 
 /* ------------------------------------------------------------------ the player's own ship (stage 9.5) */
-test('the ship between deployments: the lost stay lost, the learnt stays learnt, and there are always jets to fly', () => {
+test('the ship between deployments: the lost stay lost, the learned stays learned, and there are always jets to fly', () => {
   const { OPERATION, CAMPAIGN, HOME, SIM: R } = FAST,
     H = HOME.create(),
     op = OPERATION.make('nofly', { rs: 3 });
@@ -2523,7 +2523,7 @@ test('the F-35C flies every jet mission equally well, and nothing of a helicopte
   for (const k of ['rescue', 'medevac', 'boats', 'evac', 'airlift', 'aew']) expect(MISSION.suits(k, 'f35c')).toBe(0);
   expect(p('intercept')).toBeGreaterThan(1000 * MISSION.KINDS.intercept.base);
 });
-test('what is bought works: defence and escorts stop more, a bigger hangar holds more, elevators are faster', () => {
+test('what is bought works: defense and escorts stop more, a bigger hangar holds more, elevators are faster', () => {
   const raids = more => {
     let hits = 0,
       stopped = 0,
@@ -2572,7 +2572,7 @@ test('what is bought works: defence and escorts stop more, a bigger hangar holds
     };
   expect(down(S)).toBeLessThan(down(old));
 });
-test('colours: some are open, some are opened by deeds; names are what can be written on the models', () => {
+test('colors: some are open, some are opened by deeds; names are what can be written on the models', () => {
   const { HOME, OPERATION, CAMPAIGN } = FAST,
     H = HOME.create();
   expect(HOME.dye(H, '', 'hull', 'dark')).toBe(true);
@@ -2597,7 +2597,7 @@ test('colours: some are open, some are opened by deeds; names are what can be wr
   };
   expect(win(0, 0, 0).length).toBe(3);
   expect(Object.keys(H.deeds).sort()).toEqual(['clean', 'whole', 'win']);
-  expect(win(3, 2, 1).sort()).toEqual(['Win on Hard: new colours', 'Win on Hardest: new colours']);
+  expect(win(3, 2, 1).sort()).toEqual(['Win on Hard: new colors', 'Win on Hardest: new colors']);
   expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(true);
   /* names */
   expect(HOME.rename(H, '', '  sea   wolf <b>99</b> and more')).toBe(true);
@@ -2611,7 +2611,7 @@ test('colours: some are open, some are opened by deeds; names are what can be wr
   delete old.look;
   delete old.deeds;
   old.name = 'Meridian';
-  expect(HOME.mend(old)).toMatchObject({ name: 'MERIDIAN', look: { hull: 'grey' }, deeds: {} });
+  expect(HOME.mend(old)).toMatchObject({ name: 'MERIDIAN', look: { hull: 'gray' }, deeds: {} });
 });
 test("emblems are opened by the squadron itself, and the letters on the fins are the ship's", () => {
   const { HOME, OPERATION, CAMPAIGN, SIM: R } = FAST,
@@ -2627,7 +2627,9 @@ test("emblems are opened by the squadron itself, and the letters on the fins are
   expect(HOME.dye(H, 'fa18e', 'emblem', 'wolf')).toBe(false);
   /* (an emblem there is no more: the squadron's first one) */
   H.look.sq.fa18e.emblem = 'chevrons';
+  H.look.hull = H.look.sq.e2d.paint = 'no such color';
   expect(HOME.mend(H).look.sq.fa18e.emblem).toBe('falcon');
+  expect([H.look.hull, H.look.sq.e2d.paint]).toEqual(['gray', 'gray']);
   /* who has flown a mission that went well has it, once each */
   const C = CAMPAIGN.begin(OPERATION.make('nofly', { rs: 1 }), 1, 0, H),
     S = R.create(CAMPAIGN.shift(C)),

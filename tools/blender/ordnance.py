@@ -2,7 +2,7 @@
 
 Every store is a part of its own that lies along x through its own origin, nose to +x: `bomb1`, `bomb2` (on the
 `skid`, whose tow handle `handle` turns up), `aam` (the longer missile) and `aam2` (on the `rack`), and on the
-`stand` beside them `tank`, `buddy` (the tanker's refuelling pod), `jammer` (the pod a jamming aircraft carries)
+`stand` beside them `tank`, `buddy` (the tanker's refueling pod), `jammer` (the pod a jamming aircraft carries)
 and `harm` (the missile it fires at radars). A store says where it is held: `hang` = (along, up) of the point,
 in its own frame, that comes to an aircraft's hard point (`hard()` in lib.py, `GLB.hang` in the game). The game
 takes what it needs: a cart with or without its load, or a store by itself to hang under a wing."""
@@ -111,7 +111,7 @@ def tank(m):
 
 
 def buddy(m):
-    """The refuelling pod a tanker carries on its centre line: a tank with a windmill on its nose and the
+    """The refueling pod a tanker carries on its center line: a tank with a windmill on its nose and the
     hose's drogue in its tail."""
     m.use(mat("store", 0x8C979E, 0.5))
     m.spin((2.35, 0, 0), (-1, 0, 0), [(0, 0.06), (0.1, 0.14), (0.4, 0.25), (0.9, 0.33), (3.3, 0.33), (4.0, 0.27), (4.45, 0.17), (4.5, 0.13), (4.3, 0.12)], 24, capB=False)

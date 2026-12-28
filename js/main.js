@@ -444,7 +444,7 @@ const GAME = (() => {
     Object.assign(G, { events, hard, sky, rain });
     shift(seed);
     G.S = S;
-    /* (what was learnt or switched since it was left) */
+    /* (what was learned or switched since it was left) */
     if (G.C) {
       S.skill = { ...G.C.skill };
       S.help = { ...G.C.help };

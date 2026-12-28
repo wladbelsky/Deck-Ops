@@ -75,7 +75,7 @@ def pane(m, skin, s0, s1, t0, t1, ns=2, nt=3, lift=0.018):
 
 
 def wst(z):
-    """The wing's section z metres out: 3.9 m of chord in the middle, 1.35 at the tip, the leading edge nearly
+    """The wing's section z meters out: 3.9 m of chord in the middle, 1.35 at the tip, the leading edge nearly
     straight."""
     return dict(le=(X(6.0 + 0.0733 * z), 3.44 + 0.02 * z, z), chord=3.9 - 0.2077 * z, t=0.15 - 0.0025 * z, up=UP)
 
@@ -102,7 +102,7 @@ def wing_fold():
 
 
 def tst(z):
-    """The tailplane's section z metres out: it rises toward its tips."""
+    """The tailplane's section z meters out: it rises toward its tips."""
     d = DIHEDRAL * DEG
     return dict(le=(X(15.35 + 0.1125 * z), 3.05 + z * math.tan(d), z), chord=1.95 - 0.125 * z, t=0.09, up=(0, math.cos(d), -math.sin(d)))
 
@@ -226,7 +226,7 @@ def build_dome():
     clear(["dome", "body.pylon"])
     s, y, r = DOME
     m = Mesh()
-    # a plain colour of its own: the dish is not in the skin's picture, so no skin has to paint it
+    # a plain color of its own: the dish is not in the skin's picture, so no skin has to paint it
     m.use(mat("dome", 0x8D969C, 0.5))
     m.spin((X(s), y - 0.38, 0), (0, 1, 0), [(0, 0.5), (0.05, 1.9), (0.2, 3.2), (0.38, r), (0.56, 3.2), (0.71, 1.9), (0.76, 0.5)], 36)
     m.obj("dome", (X(s), y, 0), (0, 1, 0))

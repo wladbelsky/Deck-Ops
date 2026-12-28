@@ -44,7 +44,7 @@ const OPERATION = (() => {
           '{place} has lost its only deep-water port.',
           '{enemy} took {town} in a single night.',
           'Allied marines are waiting off {place}.',
-          'The harbour at {town} feeds half of {place}, and it is closed.',
+          'The harbor at {town} feeds half of {place}, and it is closed.',
         ],
         [
           'They land in a few days.',
@@ -153,7 +153,7 @@ const OPERATION = (() => {
         [
           'Aircraft have been bombing villages in {place}.',
           'Nothing may fly over {place} from tonight on.',
-          'The sky over {place} has been closed by agreement of its neighbours.',
+          'The sky over {place} has been closed by agreement of its neighbors.',
         ],
         [
           '{enemy} have not signed it.',
@@ -181,13 +181,13 @@ const OPERATION = (() => {
       },
     },
     blind: {
-      aim: 'Break the air defences',
+      aim: 'Break the air defenses',
       names: ['Broken Lantern', 'Night Garden', 'Deaf Ear', 'Cut Wire', 'Blackout'],
       hard: [2, 3],
       say: [
         [
           'A wall of radars and missiles stands along {place}.',
-          '{enemy} have the best air defences on this sea.',
+          '{enemy} have the best air defenses on this sea.',
           'Three transports were shot down over {place} this month.',
         ],
         [
@@ -214,7 +214,7 @@ const OPERATION = (() => {
     },
     fleet: {
       aim: 'Stop a fleet',
-      names: ['Iron Tide', 'Deep Anchor', 'Grey Line', 'Cold Harbour', 'Breakwater'],
+      names: ['Iron Tide', 'Deep Anchor', 'Gray Line', 'Cold Harbor', 'Breakwater'],
       hard: [2, 3],
       say: [
         [
@@ -287,11 +287,11 @@ const OPERATION = (() => {
     },
     relief: {
       aim: 'Bring help',
-      names: ['Warm Hands', 'Clean Water', 'Good Neighbour', 'Dry Blanket', 'Bright Morning'],
+      names: ['Warm Hands', 'Clean Water', 'Good Neighbor', 'Dry Blanket', 'Bright Morning'],
       hard: [0, 1],
       say: [
         [
-          'An earthquake has levelled {town}.',
+          'An earthquake has leveled {town}.',
           'A storm has gone over {place}, and no road is left.',
           'The dam above {town} broke during the night.',
         ],
@@ -362,7 +362,7 @@ const OPERATION = (() => {
       say: [
         [
           'An allied division is falling back to the sea at {town}.',
-          'Six thousand soldiers are walking towards {place}.',
+          'Six thousand soldiers are walking toward {place}.',
           'The front in {place} has broken.',
         ],
         [
@@ -410,12 +410,12 @@ const OPERATION = (() => {
     ],
     sead: ['a radar site', 'a missile battery', 'an early warning radar', 'launchers in the hills', 'a command van'],
     antiship: ['a missile corvette', 'a minelayer', 'two patrol ships', 'a supply ship', 'a landing ship', 'a frigate'],
-    recon: ['the harbour', 'the coast road', 'an airfield', 'the hills', 'the front line', 'a railway yard'],
+    recon: ['the harbor', 'the coast road', 'an airfield', 'the hills', 'the front line', 'a railway yard'],
     cas: ['a surrounded platoon', 'a convoy under fire', 'a hill post', 'marines at a bridge', 'a pinned-down patrol'],
     patrol: ['the northern sector', 'the southern sector', 'the shipping lane', 'the coast'],
-    medevac: ['a sailor with a broken back', 'a burnt engineer', 'two wounded marines', 'an injured pilot'],
+    medevac: ['a sailor with a broken back', 'a burned engineer', 'two wounded marines', 'an injured pilot'],
     boats: ['four boats', 'six boats', 'three boats'],
-    evac: ['a school', 'the hospital roof', 'the stadium', 'the harbour wall'],
+    evac: ['a school', 'the hospital roof', 'the stadium', 'the harbor wall'],
     airlift: ['water', 'a field hospital', 'generators', 'blankets', 'doctors'],
     cover: ['the beach'],
     wave: ['the radar line'],

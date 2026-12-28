@@ -603,7 +603,7 @@ const BOARD = (() => {
         }
         if (T.part !== null) bar(cx, py + small * 1.15, w, T.part, c);
       }
-      /* the teams that work on it, in the colours of their shirts */
+      /* the teams that work on it, in the colors of their shirts */
       const ts = teams[a.id];
       if (ts)
         ts.forEach((kind, i) => {
@@ -627,7 +627,7 @@ const BOARD = (() => {
       g.strokeStyle = COL.ink;
       g.stroke();
     }
-    /* the deck's teams: three figures in the colour of their shirts, where they stand, walk or work */
+    /* the deck's teams: three figures in the color of their shirts, where they stand, walk or work */
     for (const kind in S.crew)
       for (const t of S.crew[kind]) {
         const at = SIM.teamAt(S, t, p);
@@ -818,7 +818,7 @@ const BOARD = (() => {
       ['stay', 'not flying'],
       ...(S.helo ? [['helo', 'helicopter']] : [])
     );
-    /* (the crews' colours are those of the strip under it) */
+    /* (the crews' colors are those of the strip under it) */
     let y = H - 58 * z - rows.length * size * 1.45;
     for (const [key, text] of rows) {
       g.fillStyle = COL[key];
@@ -875,7 +875,7 @@ const BOARD = (() => {
     },
     /* a point of the deck on the canvas, in CSS pixels from its corner */
     screen: (x, y) => [sx(x), sy(y)],
-    /* where an aircraft is drawn, in the board's metres (the hangar's bays too): { x, y } or null */
+    /* where an aircraft is drawn, in the board's meters (the hangar's bays too): { x, y } or null */
     where(S, a) {
       return pose(S, a, {});
     },

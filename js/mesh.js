@@ -3,9 +3,9 @@
    A model is a list of parts (what moves by itself: a wing's outer panel, a flap, a wheel leg), every part a few
    buckets of triangles by material. Everything is made of closed skins (`loft`: rings of points joined one to the
    next), which are turned outside out by their volume, so a mirrored half needs no care. Normals are worked out at
-   the end: smooth over an edge flatter than the crease angle, sharp over a steeper one. Colours are sRGB, per
+   the end: smooth over an edge flatter than the crease angle, sharp over a steeper one. Colors are sRGB, per
    vertex: given with the skin, or asked of the part's paint with the point and its normal.
-   Model space: x forward, y up, z to starboard, metres. Pure. */
+   Model space: x forward, y up, z to starboard, meters. Pure. */
 const MESH = (() => {
   let parts, part, mat, xf, col;
   const CREASE = Math.cos(38 * DEG);
@@ -31,7 +31,7 @@ const MESH = (() => {
     xf = null;
     col = null;
   }
-  /* a new part: what follows is its; `pivot` and `axis` are where and about what it turns, `paint` its colours */
+  /* a new part: what follows is its; `pivot` and `axis` are where and about what it turns, `paint` its colors */
   function begin(name, o = {}) {
     part = {
       name,
@@ -46,7 +46,7 @@ const MESH = (() => {
     col = null;
     return part;
   }
-  /* the material, and the colour (a number, or null: ask the paint) of what follows */
+  /* the material, and the color (a number, or null: ask the paint) of what follows */
   function use(m, c = null) {
     mat = m;
     col = c;
@@ -243,7 +243,7 @@ const MESH = (() => {
     return ring;
   }
 
-  /* ---- the end: normals, colours, the arrays ---- */
+  /* ---- the end: normals, colors, the arrays ---- */
   function close(paint) {
     const out = [];
     let lo = [1e9, 1e9, 1e9],

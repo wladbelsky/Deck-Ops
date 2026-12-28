@@ -2,11 +2,11 @@
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
    ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|mh60s|tractor|crew|ordnance|ship &pose=parked|spread|launch|flight|…
-   &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's colour) &load=strike (what hangs under it)
+   &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's color) &load=strike (what hangs under it)
    &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
    &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
    A model is written as formulas (MODELS) or kept as a file made in Blender (FILES, read by GLB). A file says of
-   itself what the showroom offers: its poses (degrees by the kind of part or by its whole name; metres for a part
+   itself what the showroom offers: its poses (degrees by the kind of part or by its whole name; meters for a part
    that slides), what a pose hides, what can be taken off, which materials can be painted anew, the words it
    shows, and the sets of stores for its hard points — the stores themselves are parts of the weapons' file.
    `window.__show` for the tests: { S, model, set(pose), show(name), tint(group, name), arm(set), write(word, text),
@@ -52,9 +52,9 @@
     ship: { name: 'Ship', url: 'assets/models/ship.glb?v=5' },
   };
   /* the weapons' file once more, as the store whose parts are hung under an aircraft: read when first needed */
-  let armoury = null,
+  let armory = null,
     arming = null;
-  const stores = () => arming || (arming = GLB.load(FILES.ordnance.url).then(g => (armoury = g)));
+  const stores = () => arming || (arming = GLB.load(FILES.ordnance.url).then(g => (armory = g)));
   /* what a model written as formulas does not say of itself */
   const TAKEN_OFF = ['pilot', 'tank', 'canopy'];
   const title = k => (FILES[k] ? FILES[k].name : TYPES[k].name);
@@ -62,7 +62,7 @@
   const sunDir = new THREE.Vector3();
   let first = true;
 
-  /* sRGB → linear, as the renderer wants its vertex colours */
+  /* sRGB → linear, as the renderer wants its vertex colors */
   const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const MATS = {};
   function material(kind) {
@@ -147,7 +147,7 @@
     }
     menu();
   }
-  /* a material painted anew: a shirt's colour */
+  /* a material painted anew: a shirt's color */
   function tint(group, name) {
     const T = model.tints && model.tints[group];
     if (!T || T[name] === undefined || !model.file) return;
@@ -160,7 +160,7 @@
   function arm(name) {
     if (!model.loadouts || !model.loadouts[name]) return;
     S.load = name;
-    GLB.arm(model.file, armoury, model.loadouts[name]);
+    GLB.arm(model.file, armory, model.loadouts[name]);
   }
   function write(word, text) {
     return !!model.file && GLB.write(model.file, word, text);

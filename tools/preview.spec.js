@@ -101,7 +101,7 @@ test('what goes wrong, in pictures', async ({ page }) => {
     seed => {
       const sc = SCENARIO.day(seed, 2, 0),
         back = sc.aircraft.filter(d => d.eta).sort((a, b) => a.eta - b.eta);
-      back[0].tyre = true;
+      back[0].tire = true;
       back[2].hung = true;
       sc.troubles = [
         { kind: 'cat', t: 20, cat: 'C2', for: 200 },
@@ -133,11 +133,11 @@ test('what goes wrong, in pictures', async ({ page }) => {
       }, sec)
       .then(() => page.screenshot({ path: out(name) }));
   await play(110, '31-catapult-down-no-start');
-  await play(296, '32-burst-tyre');
+  await play(296, '32-burst-tire');
   await play(34, '33-alert');
   await play(120, '34-hung-weapon-rain');
   for (let i = 0; i < 12; i++) {
-    /* (the fire starts when somebody is being fuelled: look for it) */
+    /* (the fire starts when somebody is being fueled: look for it) */
     await play(10, '35-fire');
     if (await page.evaluate(() => !!__t.G.S.fire)) break;
   }

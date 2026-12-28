@@ -53,7 +53,7 @@ const UI = (() => {
         return { text: 'Landed', tone: 'ok' };
       case 'trapped':
         return a.dead
-          ? { text: `Burst tyre. A tractor can move it in ${left(a.until - S.t)}`, tone: 'bad' }
+          ? { text: `Burst tire. A tractor can move it in ${left(a.until - S.t)}`, tone: 'bad' }
           : { text: 'Landed, folding wings', tone: 'ok' };
       case 'moving':
         if (SIM.fetching(S, a) > 1)
@@ -134,7 +134,7 @@ const UI = (() => {
       case 'rollout':
         return st('check', 'Landed', 'ok');
       case 'trapped':
-        return a.dead ? st('tyre', `Burst tyre ${left(a.until - S.t)}`, 'bad') : st('check', 'Landed', 'ok');
+        return a.dead ? st('tire', `Burst tire ${left(a.until - S.t)}`, 'bad') : st('check', 'Landed', 'ok');
       case 'moving':
         return SIM.fetching(S, a) > 1
           ? st('tug', left(SIM.fetching(S, a)), '', `Tractor in ${left(SIM.fetching(S, a))}`)
@@ -195,7 +195,7 @@ const UI = (() => {
       tip =
         `${k.name}${m.what ? ': ' + m.what : ''}. ${m.special ? 'Special task. ' : ''}${k.only ? 'Only' : 'Best with'} ${TYPES[MISSION.best(m.kind)].name}` +
         (target ? `, supports the ${MISSION.name(target).toLowerCase()}: launch it first` : '') +
-        (m.sam ? '. Air defences: needs SEAD' : '') +
+        (m.sam ? '. Air defenses: needs SEAD' : '') +
         (m.cap ? '. Enemy fighters: needs an escort' : '') +
         (m.result ? `. ${cap(m.result)}${m.why ? ': ' + m.why : ''}` : `. ${m.gone.length} of ${m.need} launched`),
       mark =
@@ -575,11 +575,11 @@ const UI = (() => {
       if (a.emerg && (a.state === 'inbound' || a.state === 'final'))
         add('bad', 'fuel', `Emergency fuel · ${a.modex}`, left(a.eta - S.t), 'One landing attempt', a.id);
       else if (a.state === 'trapped' && a.dead)
-        add('bad', 'tyre', `Burst tyre · ${a.modex}`, left(a.until - S.t), 'Tow it off when ready', a.id);
+        add('bad', 'tire', `Burst tire · ${a.modex}`, left(a.until - S.t), 'Tow it off when ready', a.id);
       else if (a.dead && kind === 'cat')
         add('bad', 'engine', `Engine fault · ${a.modex}`, '', 'Tow it off the catapult', a.id);
       else if (a.dead && kind === 'trap')
-        add('bad', 'tyre', `Burst tyre · ${a.modex}`, '', 'Tow it off the landing area', a.id);
+        add('bad', 'tire', `Burst tire · ${a.modex}`, '', 'Tow it off the landing area', a.id);
       if (a.hung > 0 && a.state !== 'trapped')
         add(
           'warn',
@@ -704,7 +704,7 @@ const UI = (() => {
     if (a.state === 'ready' && a.why) return [cap(a.why), 'warn'];
     if (still && (need || a.down) && !SIM.served(a)) return ['Move it: crews work at filled spots', 'warn'];
     if (a.down) return ['Waiting for the repair crew', 'warn'];
-    if (need) return ['Being fuelled and armed', ''];
+    if (need) return ['Being fueled and armed', ''];
     if (flies && !a.pilot && a.event) {
       const t = S.events[a.event - 1].open - SIM.K.MANUP - S.t;
       return t > 0 ? [`Pilot boards in ${left(t)}`, ''] : ['Pilot is boarding', ''];
@@ -851,7 +851,7 @@ const UI = (() => {
           : '') +
         (c.scorched ? `<tr><td>${c.scorched}</td><td>damaged by fire</td><td></td></tr>` : '') +
         (c.bolters ? `<tr><td>${c.bolters}</td><td>bolters (random)</td><td></td></tr>` : '') +
-        (c.tanked ? `<tr><td>${c.tanked}</td><td>refuelled by the tanker</td><td></td></tr>` : '') +
+        (c.tanked ? `<tr><td>${c.tanked}</td><td>refueled by the tanker</td><td></td></tr>` : '') +
         '</table>' +
         /* (in a deployment, and on a long day, the missions say enough) */
         (S.events.length > 1 && !G.C && S.events.filter(ev => !ev.alert).length < 5
@@ -859,7 +859,7 @@ const UI = (() => {
             (S.recs[0] && S.ship
               ? `<tr><td>0</td><td>previous launch</td><td>returned: ${S.recs[0].traps} landed` +
                 (S.recs[0].waveoffs ? `, ${S.recs[0].waveoffs} waved off` : '') +
-                (S.recs[0].tanked ? `, ${S.recs[0].tanked} refuelled` : '') +
+                (S.recs[0].tanked ? `, ${S.recs[0].tanked} refueled` : '') +
                 (S.recs[0].diverts ? `, <b class="bad">${S.recs[0].diverts} diverted</b>` : '') +
                 '</td></tr>'
               : '') +
@@ -877,7 +877,7 @@ const UI = (() => {
                   (r
                     ? `returned: ${r.traps} landed` +
                       (r.waveoffs ? `, ${r.waveoffs} waved off` : '') +
-                      (r.tanked ? `, ${r.tanked} refuelled` : '') +
+                      (r.tanked ? `, ${r.tanked} refueled` : '') +
                       (r.diverts ? `, <b class="bad">${r.diverts} diverted</b>` : '')
                     : ev.back === null
                       ? ev.alert

@@ -116,7 +116,7 @@ const VOYAGE = (() => {
         (fix
           ? `<button class="buy wide" data-port="repair" data-id=""${H.funds < 2 ? ' disabled' : ''}>Repair ${F(Math.min(fix, H.funds))}</button>`
           : '') +
-        `<button class="learn" data-do="looks">Colours</button>` +
+        `<button class="learn" data-do="looks">Colors</button>` +
         `<button class="learn next ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
         `<div class="crews"><div><h3>Air wing<small>${H.wing.length} of ${HOME.room(H) + H.wing.length}</small></h3>` +
         Object.entries(CAMPAIGN.PRICE)
@@ -198,7 +198,7 @@ const VOYAGE = (() => {
           `<div class="dye"><label for="w-${key}">${label}</label><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false"></div>`,
         done = Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length;
       return (
-        '<h2>Colours</h2>' +
+        '<h2>Colors</h2>' +
         `<div class="tabs"><button data-part="ship" class="${ship ? 'on' : ''}">Ship</button>` +
         Object.keys(HOME.SQUADRONS)
           .map(t => `<button data-part="${t}" class="${t === what ? 'on' : ''}">${TYPES[t].name}</button>`)
@@ -217,7 +217,7 @@ const VOYAGE = (() => {
             (L.tail === 'none' ? '' : row('Stripes', 'stripe')) +
             badges()) +
         (ship
-          ? `<h3>Deeds<small>${done} of ${Object.keys(HOME.DEEDS).length}, they open colours</small></h3><ul class="deeds">` +
+          ? `<h3>Deeds<small>${done} of ${Object.keys(HOME.DEEDS).length}, they open colors</small></h3><ul class="deeds">` +
             Object.entries(HOME.DEEDS)
               .map(
                 ([k, d]) => `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}</li>`
@@ -277,7 +277,7 @@ const VOYAGE = (() => {
         (t !== undefined && t !== null ? `<p class="left">You left this shift at ${clockText(t)}</p>` : '')
       );
     },
-    /* the crews: what they have learnt, and what they do without being told */
+    /* the crews: what they have learned, and what they do without being told */
     crews(C) {
       const buy = what => {
         const n = CAMPAIGN.price(C, what);

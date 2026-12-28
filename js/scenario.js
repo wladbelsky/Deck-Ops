@@ -3,7 +3,7 @@
    back with a fault and where the wires are missed.
    - `first`: stage 1's shift — a deck set for a launch, with a recovery a few minutes behind it.
    - `cycle`: a whole cycle — a launch, the recovery of the event before, and a second launch made of aircraft that
-     have just landed (to be fuelled and armed) and of aircraft that stand in the hangar (to be brought up).
+     have just landed (to be fueled and armed) and of aircraft that stand in the hangar (to be brought up).
    - `day`: the air plan of a day — two to four launches, each coming back after the next one; a tanker; the wind
      and the ship's course. */
 const SCENARIO = {
@@ -15,7 +15,7 @@ const SCENARIO = {
   /* the second launch's window */
   OPEN2: 13.5 * 60,
   CLOSE2: 19 * 60,
-  MINOR: ['flat tyre', 'radio failure', 'hydraulic leak', 'stuck flap'],
+  MINOR: ['flat tire', 'radio failure', 'hydraulic leak', 'stuck flap'],
   MAJOR: ['engine damage', 'hydraulic failure', 'radar failure'],
 
   first(seed) {
@@ -52,7 +52,7 @@ const SCENARIO = {
       backNo = numbers(300),
       belowNo = numbers(400),
       aircraft = [];
-    /* event 1: as in the first shift, fuelled and armed */
+    /* event 1: as in the first shift, fueled and armed */
     for (const at of ['K2', 'K3', 'K4', 'P119', 'P129', 'F77'])
       aircraft.push({ modex: pickFrom(launchNo), group: 'launch', at });
     /* not flying: the head of the pack and one on the port side stand on the landing area */
@@ -110,7 +110,7 @@ const SCENARIO = {
      launches later. The last launch does not come back in this shift. One aircraft of every launch is the tanker
      for the recovery that follows that launch. The wind and the ship's course are the day's own. */
   /* What goes wrong on a day (stage 5), dealt by its difficulty `hard` (1…3) from a stream of its own — so that
-     the day itself is the same at every difficulty. → sc.troubles, sc.wx; tyres and weapons that did not release
+     the day itself is the same at every difficulty. → sc.troubles, sc.wx; tires and weapons that did not release
      are marked on the aircraft that bring them back. `lists[i]`: the aircraft of launch i + 1; `before`: those
      in the air when the day begins. */
   deal(sc, lists, before, hard) {
@@ -124,7 +124,7 @@ const SCENARIO = {
       /* recovery i: who comes back in it, and when it begins */
       backs = [before].concat(lists.slice(0, E - 1)),
       backAt = i => (i ? ev[i - 1].back : SCENARIO.FIRST),
-      kinds = (small ? ['cat', 'dud', 'tyre', 'hung'] : ['cat', 'lift', 'dud', 'tyre', 'hung']).concat(
+      kinds = (small ? ['cat', 'dud', 'tire', 'hung'] : ['cat', 'lift', 'dud', 'tire', 'hung']).concat(
         hard > 1 ? (small ? ['mob'] : ['fuel', 'helo', 'mob']) : [],
         hard > 2 ? ['fire', 'alert'] : []
       ),
@@ -163,7 +163,7 @@ const SCENARIO = {
           for: 180 + r(5) * 30,
         });
       else if (kind === 'dud') troubles.push({ kind, t: 0, event: 1 + r(E), nth: 1 + r(4) });
-      else if (kind === 'tyre') mark('tyre', comer());
+      else if (kind === 'tire') mark('tire', comer());
       else if (kind === 'hung') mark('hung', comer());
       else if (kind === 'fuel') {
         /* one of launch i, while launch i + 1 is going: not its tanker */
@@ -173,7 +173,7 @@ const SCENARIO = {
       } else if (kind === 'helo')
         troubles.push({ kind, t: ev[1 + r(E - 1)].open - 60, place: ['B2', 'B6', 'B3', 'B7'][r(4)], for: 150 });
       else if (kind === 'mob') troubles.push({ kind, t: ev[r(E)].open + 20 + r(7) * 10, for: 120 });
-      /* (while those who have come back are fuelled for their next launch) */
+      /* (while those who have come back are fueled for their next launch) */
       else if (kind === 'fire') troubles.push({ kind, t: backAt(r(Math.max(1, E - 1))) + 200 + r(10) * 10 });
       else if (kind === 'alert')
         troubles.push({
@@ -202,7 +202,7 @@ const SCENARIO = {
   },
 
   /* What the flights of a day are sent for (js/mission.js): the day as it was dealt, its launches made of missions —
-     harder ones, with air defences and fighters over the target, by the difficulty — and what will be called for in
+     harder ones, with air defenses and fighters over the target, by the difficulty — and what will be called for in
      the middle of it. From a stream of its own: the day itself stays the same. */
   tasks(sc, op, special) {
     /* `op`: the deployment's operation (js/operation.js): it says what comes more often; `special`: its own task is
@@ -242,7 +242,7 @@ const SCENARIO = {
         );
     sc.missions = [];
     /* The air wing: whoever stands by from the start is an F/A-18F squadron's (its numbers begin with 1); the rest
-       get their type with their first mission — the two-seaters the strikes, the EA-18G the air defences — and keep
+       get their type with their first mission — the two-seaters the strikes, the EA-18G the air defenses — and keep
        it. An aircraft that has its type goes where it does best. */
     const wing = sc.aircraft,
       used = new Set(wing.map(d => d.modex)),
@@ -402,7 +402,7 @@ const SCENARIO = {
         lists[ev - 1].push(d);
         return d;
       };
-    /* launch 1: on deck, fuelled and armed */
+    /* launch 1: on deck, fueled and armed */
     for (const at of ['K2', 'K3', 'K4', 'P119', 'P129', 'F77'])
       aircraft.push(add({ modex: pickFrom(launchNo), group: 'launch', at }, 1));
     /* not flying yet: the head of the pack and one on the port side stand on the landing area */

@@ -4,9 +4,9 @@ faces with a see-through picture.
 
 Run after ship.py and ship_island.py in the same namespace.
 
-Her sides are one picture (`hull_px`: starboard above, port under it, both seen from abeam at 12 px a metre;
+Her sides are one picture (`hull_px`: starboard above, port under it, both seen from abeam at 12 px a meter;
 what looks fore or aft at the foot) and the island another (`island_px`: its four walls side by side at 20 px a
-metre, the roofs beside them). Each is a skin in layers, as an aircraft's paint is: the colour (grey, repainted
+meter, the roofs beside them). Each is a skin in layers, as an aircraft's paint is: the color (gray, repainted
 patches, rust), the wear it is multiplied by (seams, grime, streaks), the relief (the seams and the plates'
 dishing). The part `rails` has one material whose picture is three bands, each a tile that repeats along u:
 a rail on its stanchions, a net in its frame, a ladder lying on its side."""
@@ -57,7 +57,7 @@ def skin_uv(ob, fn, size, only):
 
 
 def plating(w, h, k, seed, x0, top, base, lines=(), strake=3.0, butt=12.0, frame=1.2, n=260, salt=None, deep=11.0):
-    """Painted steel, w by h pixels at k px a metre from (x0, top) down: its colour, its wear (1 is clean) and
+    """Painted steel, w by h pixels at k px a meter from (x0, top) down: its color, its wear (1 is clean) and
     its height (for the relief). `lines`: the heights streaks run down from; `salt`: the waterline."""
     rng = np.random.default_rng(seed)
     X = (x0 + (np.arange(w, dtype=np.float32) + 0.5) / k)[None, :]
@@ -103,7 +103,7 @@ def plating(w, h, k, seed, x0, top, base, lines=(), strake=3.0, butt=12.0, frame
 
 
 def skin_images(name, parts, size):
-    """A skin's pictures from pieces of plating: parts = [(column, row, (colour, wear, height))…]."""
+    """A skin's pictures from pieces of plating: parts = [(column, row, (color, wear, height))…]."""
     w, h = size
     col = np.empty((h, w, 3), np.float32)
     col[:] = srgb(0x878F95)
@@ -132,10 +132,10 @@ def skin_images(name, parts, size):
 
 
 def hull_skin():
-    grey = 0x878F95
+    gray = 0x878F95
     lines = (0.0, EDGE, -1.6, -7.5, -12.4)
-    sides = [plating(HULL_TEX[0], 384, 12.0, sd, -4.0, 2.0, grey, lines, n=620, salt=SEA + 0.6) for sd in (21, 31)]
-    ends = plating(1600, 256, 8.0, 41, -48.0, 2.0, grey, (0.0, EDGE, -8.6), n=120, salt=SEA + 0.6, butt=6.0)
+    sides = [plating(HULL_TEX[0], 384, 12.0, sd, -4.0, 2.0, gray, lines, n=620, salt=SEA + 0.6) for sd in (21, 31)]
+    ends = plating(1600, 256, 8.0, 41, -48.0, 2.0, gray, (0.0, EDGE, -8.6), n=120, salt=SEA + 0.6, butt=6.0)
     pics = skin_images("hull", [(0, 0, sides[0]), (0, 384, sides[1]), (0, 768, ends)], HULL_TEX)
     skin_material(mat("hull"), *pics)
     for ob in coll(COLL).objects:
@@ -144,11 +144,11 @@ def hull_skin():
 
 
 def island_skin():
-    grey = 0x8A9298
+    gray = 0x8A9298
     k = ISLE_K
     lines = (21.3, 17.5, 13.65, 10.0, 15.2, 11.6)
     walls = [(0, 520, 51), (520, 520, 52), (1040, 320, 53), (1360, 320, 54)]
-    parts = [(c0, 0, plating(w, 440, k, sd, 0.0, ISLE_AT[2], grey, lines, 2.5, 6.0, 1.0, 40, None, 5.0)) for c0, w, sd in walls]
+    parts = [(c0, 0, plating(w, 440, k, sd, 0.0, ISLE_AT[2], gray, lines, 2.5, 6.0, 1.0, 40, None, 5.0)) for c0, w, sd in walls]
     # the roofs: plain, weathered
     roof = plating(340, 240, 11.0, 55, 0.0, 0.0, 0x6F767B, (), 4.0, 6.0, 2.0, 0)
     pics = skin_images("island", parts + [(1690, 10, roof)], ISLE_TEX)

@@ -5,17 +5,17 @@
    It gives an order only when the order begins at once and its way meets nothing that is under way (SIM.check), so
    it never needs to hold anybody and never leaves an order waiting.
     - whoever is not flying and stands on the landing area goes to a place at the edge, off it;
-    - an aircraft listed for the launch the deck works for, once it is fuelled and armed, goes to a catapult: out of
+    - an aircraft listed for the launch the deck works for, once it is fueled and armed, goes to a catapult: out of
       the pack to a waist one while no landing is near, else to a bow one;
     - the spare goes to a catapult only while a listed aircraft is down for the hangar, and off it again otherwise;
     - aircraft listed for a later launch are brought up from the hangar to a place where the crews work;
     - a returning aircraft, once it has stopped: below if it is not flying again or needs the hangar, else to a
-      place by the bow to be fuelled and armed (in the first shift, where nothing flies twice: as far up the bow as
+      place by the bow to be fueled and armed (in the first shift, where nothing flies twice: as far up the bow as
       it gets).
    What goes wrong (stage 5): one that will not start is towed off its catapult to the edge; a catapult that is down
    and an elevator out of order are left alone; one with a weapon that did not release goes to the edge and stays
    there; the helicopter's place is kept clear; whoever stands by a fire is taken away; an alert launch goes first;
-   the stack waits for one that stands in the wires with a burst tyre. */
+   the stack waits for one that stands in the wires with a burst tire. */
 const HANDLER = (() => {
   const BOW = ['B4', 'B8', 'B3', 'B7', 'B2', 'B6', 'B1', 'B5'],
     SIDE = ['S221', 'S210', 'F66', 'S200', 'S168', 'S128', 'S98', 'F87', 'F77', 'F56', 'F45'],
@@ -225,7 +225,7 @@ const HANDLER = (() => {
         o = hold && S.ac.find(x => x.at === hold && x.state === 'parked' && !x.order);
       if (o) ['C1', 'C2', 'C3', 'C4'].some(c => c !== a.at && open(c) && go(o, c)) || firstOf(o, SIDE);
     };
-    /* the stack waits for one that stands in the wires with a burst tyre */
+    /* the stack waits for one that stands in the wires with a burst tire */
     const flat = S.ac.find(a => a.state === 'trapped' && a.dead);
     if (flat && next && next.state === 'inbound' && next.eta - SIM.K.DECIDE < flat.until + 30) wait();
     for (const a of S.ac) {
@@ -309,7 +309,7 @@ const HANDLER = (() => {
         continue;
       }
       if (cycle && a.down && a.down.kind === 'major' && a.at !== 'T' && P.kind !== 'lift' && P.kind !== 'cat') {
-        /* it needs the hangar, wherever it stands (burnt, bent): below, once no landing is near */
+        /* it needs the hangar, wherever it stands (burned, bent): below, once no landing is near */
         job = 'strike';
         if (quiet) go(a, 'HANGAR') || firstOf(a, ['E1', 'E2', 'E3']);
       } else if (a.at === 'T') {

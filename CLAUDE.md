@@ -63,7 +63,7 @@ graph, a dispatcher), `../Motherbase` (figures, `SIM`, saves), `../pit-wall` (th
 - **Aircraft**: real types (stage 1 has the F/A-18E only).
 - **Platform**: a browser game for now. **Language**: English only.
 - **Graphics: realistic, not Carrier Strike Group's stylised look** — see "The 3D deck" below. Stage 1's board is a
-  grey-box and is not the game's look.
+  gray-box and is not the game's look.
 - **Depth** (after playing stage 1): rearming, repair, hangars, elevators "and so on" — stage 2 was re-cut to that.
 - **Collisions must be possible**: "then it is not just queue every order and walk away, one has to watch
   everything". So nobody keeps aircraft under way apart; the player holds them. Do not bring automatic separation
@@ -100,7 +100,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/scenario.js` | `SCENARIO.tasks(sc)` turns a dealt day into missions (the page does it for `day`; `?missions=0` does not); `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
-| `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the colour of the words |
+| `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/map.js` | `MAP.show(S, on, sel)`: the tactical map (key M), SVG, north up |
@@ -113,17 +113,17 @@ Script order (checked by `tests/repo.spec.js`):
 
 | File | What |
 |---|---|
-| `js/mesh.js` | `MESH`: the mesher — models written as formulas. Closed skins (`loft`, `spin`, `tube`, `ball`, `plate`, `box`, `wing`, `section`, `curve`) turned outside out by their volume, `both` for the two sides, parts with a pivot and an axis, normals by a crease angle, colours per vertex (given, or asked of the paint). **Pure** |
+| `js/mesh.js` | `MESH`: the mesher — models written as formulas. Closed skins (`loft`, `spin`, `tube`, `ball`, `plate`, `box`, `wing`, `section`, `curve`) turned outside out by their volume, `both` for the two sides, parts with a pivot and an axis, normals by a crease angle, colors per vertex (given, or asked of the paint). **Pure** |
 | `js/airframes.js` | `MODELS.fa18e()` → `{ parts: [{ name, parent, pivot, axis, groups: [{ mat, pos, nrm, col }] }], lo, hi, tris, poses }`. Model space: x forward, y up, z to starboard, the middle of its length at x = 0, the wheels on y = 0. `poses` (`parked`, `spread`, `launch`, `flight`): degrees by the kind of part (`wing` the folding panel, `flap`, `ail`, `slat`, `slat2`, `stab`, `rud`, `canopy`, `bar`, `hook`). **Pure** |
-| `js/glb.js` | `GLB.load(url)` → `{ root, nodes, extras, materials, scene, tris, lo, hi }`: our own small reader of a `.glb` (the bundle has no glTF loader and the second PC has no Node to rebuild it — the user may still prefer three.js's own). It reads what Blender's exporter writes for us and no more: one buffer, meshes, named nodes, metallic-roughness materials with their pictures, `extras`. `GLB.write(g, word, text)` writes a word a model shows anew (`number`, `squadron`, `ship`; `GLB.number(g, n)` is the side number), `GLB.hang(g, point, armoury, store)` hangs a store out of the weapons' file on a hard point and `GLB.arm(g, armoury, set)` a whole set, `GLB.tint(g, name, hex)` sets the colour of a material by its name (a shirt), `GLB.skin(g, url)` puts another livery on the material `paint` (a promise; nothing given — the file's own again), `GLB.copy(g, { own, mats })` is another of the same model for a scene that shows many — it shares the geometry and the materials but for the parts named in `own` (`names`: `GLB.write` moves their uv) and the materials named in `mats` (a shirt, a skin), and has nodes and `extras` of its own; a material worn by a picture may have no livery under it and uv of its own for the wear (`TEXCOORD_1` → `uv1`, `occlusionTexture.texCoord`): the deck's paint |
-| `js/sea.js` | `SEA`: the sea, for the showroom now and the game later — fishy's sea (`../fishy/js/water.js`, `wake.js`) taken as the basis (the user, 2026-12-27). `SEA.ship({ outline, stern, stem, speed })` first (the ship that steams through it: her waterline as [x, half breadth] points), then `SEA.mesh({ sky: { top, mid }, sun, light })` → a flat mesh, level at its own y = 0; `SEA.step(dt)` runs its clock and moves the sea past the ship; `SEA.turn(head, pivot, anew)` turns the scene in the sea's frame — the ship on another heading — about a point of her middle line; `SEA.height(x, z)` the same sea asked from JS (its three longest waves); `SEA.sky`, `SEA.light`, `SEA.dusk(k)` (how much light is on the water: its own colours and its foam, 0.2 at night), `SEA.amp` (the sea's state). One seeded table of a dozen waves for JS and TSL (`WAVES`), each fading as a pixel outgrows it; the water's colour modelled by the waves' slope against a lowered sun, the sky mirrored by Fresnel, the sun's path, haze to the horizon; foam where crests pile up (`FOAM`), torn by a lace, older foam trailing — and **from afar** (the user found it a static of dashes there) only the waves a pixel can show say where it breaks, a whitecap is the whole heart of its patch and old foam a veil (`LOOK.heart`, `unseen`, `veil`). **The ship's water is analytic in her frame** (`WAKE`), and astern it is written about her track, which bends when she turns (`trail`: where her stern has been; `track` → `off`, 24 offsets 50 m apart, and `live`, how far astern it runs before it comes back alongside): the wash along her waterline, the bow wave's ridge, the churned band astern that thins into lace and a slick, her foam graded by its thickness over water milky with air (`wk.air`, `COL.milk`, `LOOK.film`, `milk` — it was one flat white), the Kelvin waves from stem and stern. Her shadow lies on it (a lighting model that gives out the shadow alone; the colour is made in `outputNode` — a uniform met only inside the lighting model is written once in r187, and the sea stood still). Noise is three seeded 256² tiles (`chance`), no files |
-| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colours, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship=`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
+| `js/glb.js` | `GLB.load(url)` → `{ root, nodes, extras, materials, scene, tris, lo, hi }`: our own small reader of a `.glb` (the bundle has no glTF loader and the second PC has no Node to rebuild it — the user may still prefer three.js's own). It reads what Blender's exporter writes for us and no more: one buffer, meshes, named nodes, metallic-roughness materials with their pictures, `extras`. `GLB.write(g, word, text)` writes a word a model shows anew (`number`, `squadron`, `ship`; `GLB.number(g, n)` is the side number), `GLB.hang(g, point, armory, store)` hangs a store out of the weapons' file on a hard point and `GLB.arm(g, armory, set)` a whole set, `GLB.tint(g, name, hex)` sets the color of a material by its name (a shirt), `GLB.skin(g, url)` puts another livery on the material `paint` (a promise; nothing given — the file's own again), `GLB.copy(g, { own, mats })` is another of the same model for a scene that shows many — it shares the geometry and the materials but for the parts named in `own` (`names`: `GLB.write` moves their uv) and the materials named in `mats` (a shirt, a skin), and has nodes and `extras` of its own; a material worn by a picture may have no livery under it and uv of its own for the wear (`TEXCOORD_1` → `uv1`, `occlusionTexture.texCoord`): the deck's paint |
+| `js/sea.js` | `SEA`: the sea, for the showroom now and the game later — fishy's sea (`../fishy/js/water.js`, `wake.js`) taken as the basis (the user, 2026-12-27). `SEA.ship({ outline, stern, stem, speed })` first (the ship that steams through it: her waterline as [x, half breadth] points), then `SEA.mesh({ sky: { top, mid }, sun, light })` → a flat mesh, level at its own y = 0; `SEA.step(dt)` runs its clock and moves the sea past the ship; `SEA.turn(head, pivot, anew)` turns the scene in the sea's frame — the ship on another heading — about a point of her middle line; `SEA.height(x, z)` the same sea asked from JS (its three longest waves); `SEA.sky`, `SEA.light`, `SEA.dusk(k)` (how much light is on the water: its own colors and its foam, 0.2 at night), `SEA.amp` (the sea's state). One seeded table of a dozen waves for JS and TSL (`WAVES`), each fading as a pixel outgrows it; the water's color modeled by the waves' slope against a lowered sun, the sky mirrored by Fresnel, the sun's path, haze to the horizon; foam where crests pile up (`FOAM`), torn by a lace, older foam trailing — and **from afar** (the user found it a static of dashes there) only the waves a pixel can show say where it breaks, a whitecap is the whole heart of its patch and old foam a veil (`LOOK.heart`, `unseen`, `veil`). **The ship's water is analytic in her frame** (`WAKE`), and astern it is written about her track, which bends when she turns (`trail`: where her stern has been; `track` → `off`, 24 offsets 50 m apart, and `live`, how far astern it runs before it comes back alongside): the wash along her waterline, the bow wave's ridge, the churned band astern that thins into lace and a slick, her foam graded by its thickness over water milky with air (`wk.air`, `COL.milk`, `LOOK.film`, `milk` — it was one flat white), the Kelvin waves from stem and stern. Her shadow lies on it (a lighting model that gives out the shadow alone; the color is made in `outputNode` — a uniform met only inside the lighting model is written once in r187, and the sea stood still). Noise is three seeded 256² tiles (`chance`), no files |
+| `js/show.js` | the showroom: the model as a tree of groups, materials by kind (`paint`, `gloss`, `metal`, `rubber`, `dark`, `light`, `glass`), a piece of deck, the sky, the sun; `MODELS` (formulas) and `FILES` (made in Blender: `fa18e_b`, `fa18f`, `ea18g`, `f35c`, `e2d`, `mh60s`, `tractor`, `crew`, `ordnance`) side by side — a file says of itself what the menu offers (poses, what can be taken off, colors, sets of stores, words to type anew); the skins it offers are listed in `FILES` (`skins: { cag: 'assets/skins/…' }`); `?m= &pose= &az= &el= &d= &y= &hour= &gl=webgl2 &off=pilot &tint=red &load=strike &skin=cag &no=315 &squadron= &ship=`, `window.__show` (`show(name)`, `tint(group, name)`, `arm(set)`, `skin(name)`, `write(word, text)`, `S.shown`); the ship (`FILES.ship`) stands in the sea (`ocean()`: `SEA` with her waterline out of her file at 20 kt, stepped by the page's loop — not under `&noloop`) where the others stand on a piece of deck — her file's `sea` says how far below the deck — with the camera's limits, the sky and the sun's shadows sized to her (`fit`, `S.lim`); `__show.cam(az, el, d, y, x, z)` looks at any point |
 | `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
 | `js/raid.js` | `RAID`: the attack on the ship in 3D. `RAID.ships` = [{ guns: [[x, y, z]], boxes: [[x, y, z]] }] in the deck's frame: whoever is in it fires (the carrier now; **an escort adds its own**, 7.8); `make(scene, missile)`, `draw(S, now, dt, T)`, `clear()`, `count()` for the tests |
 | `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
-| `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in metres, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
+| `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in meters, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
 | `js/menu.js` | `LOADING` (the loading screen), `REEL` (the shift that plays behind the main menu), `MENU` (its pages, the pause menu): read "The menu" below |
 
 The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` — a test checks it) and run in Node:
@@ -131,7 +131,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=30` (`models.html` has its own: `v=13`).
+change the user will look at. Current: `v=31` (`models.html` has its own: `v=14`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -141,7 +141,7 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   the bow, a positive turn is toward starboard. 1 unit = 1 m. The board shows the bow to the right, starboard down,
   the hangar as a strip of bays under the deck.
 - **The deck is a graph** drawn by hand (`js/deck.js`): lane nodes and **places** (kinds `spot` at the edge, `pack` on
-  the landing area's centre line, `hold` behind a catapult, `cat`, `bow` on a catapult's track, `lift` on an
+  the landing area's center line, `hold` behind a catapult, `cat`, `bow` on a catapult's track, `lift` on an
   elevator — `E1`…`E4`, `trap` where a landing ends).
 - **Four catapults** (`DECK.cats[id] = { id, n, hold, x, y, h, len, ex, ey, waist }`): `C1`, `C2` on the bow, each
   with a hold behind it and bow places on its track; `C3`, `C4` on the waist, along the landing area's line, with
@@ -153,7 +153,7 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   has to: backing straight out of where it stands until it has turned or gone ahead, and backing into a place with
   no room to turn (the edge, an elevator).
   Never along the lanes in the middle of a move — the search once took the slow tow as a way to wait for a gap, and
-  aircraft crossed the deck backwards.
+  aircraft crossed the deck backward.
 - **Nobody keeps aircraft under way apart** (the user's decision). A way is checked only when it is begun: against
   aircraft that stand (footprint + 0.5 m, every 2 m), and for its first `ROUTE.NEAR` = 12 s against where aircraft
   under way are *at that moment*. After that two ways may cross.
@@ -215,7 +215,7 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   elevator or in the wires — and only on those listed for a launch or spare: nearest launch first; `SIM.prefer`
   (key P) puts one before the others. **A team walks** (`K.WALK` = 3 m/s) from where it stands — at first by the
   island, later where its last aircraft was — to its work; each aircraft that waits gets the nearest free team
-  (`SIM.teamAt(S, team)` is where it is; the board draws three figures in the shirt's colour). Then 5 s to set
+  (`SIM.teamAt(S, team)` is where it is; the board draws three figures in the shirt's color). Then 5 s to set
   up, fuel 0.12 a second up to 12, weapons in 80 s. So where an aircraft is parked matters: one put far from the
   teams is served later.
   **Nobody fuels or arms in the hangar** (it only mends): the deck's room is what the turnaround costs. The user
@@ -230,7 +230,7 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   else one that still lacks fuel or weapons — and that one is the spare from then on. With every listed aircraft
   fit the spare stands on the catapult as "not on the air plan".
 - **Launch**: on the catapult 20 s to hook up, then it goes by itself if it is listed for a launch whose window has
-  opened, is fuelled, armed, manned and not down, and the track ahead is clear (aircraft parked on the bow foul
+  opened, is fueled, armed, manned and not down, and the track ahead is clear (aircraft parked on the bow foul
   it); 10 s
   before the catapult takes the next. `a.why` says what holds it.
 - **Recovery**: 10 s before the ramp the landing area must be clear — of whoever stands on it and of whoever's way
@@ -287,8 +287,8 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   - `dud { event, nth }` — **will not start**: the nth aircraft made ready for that launch is `dead` and down
     (minor, 60 s, 'it will not start'). It blocks its catapult until a tractor has towed it to a parking place,
     where the deck's repair team mends it.
-  - **A burst tyre** (a mark on a returning aircraft, `tyre`): it stops in the wires `dead`, cannot be moved for
-    `K.TYRE` = 40 s, then only by a tractor; down, minor. The landing area is foul meanwhile: the stack's wait (D)
+  - **A burst tire** (a mark on a returning aircraft, `tire`): it stops in the wires `dead`, cannot be moved for
+    `K.TIRE` = 40 s, then only by a tractor; down, minor. The landing area is foul meanwhile: the stack's wait (D)
     is what saves the next landing.
   - **A weapon that did not release** (`hung`, a mark too; 1 → 0): not below, and nobody works on it until a
     weapons team has made it safe (`K.SAFE` = 45 s) — which it does only at an edge place (`spot`), not in the pack
@@ -297,10 +297,10 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     (`emerg`, fuel 2.5).
   - `mob { for }` — **man overboard** (`S.mob` = until): no launch (`why: 'man overboard: no flying'`), and the
     whole stack is pushed past the search, at the cost of the fuel it burns.
-  - `fire {}` — **a fire** starts at an aircraft that is being fuelled (`S.fire { ac, t0, left, spread }`, `burn`):
+  - `fire {}` — **a fire** starts at an aircraft that is being fueled (`S.fire { ac, t0, left, spread }`, `burn`):
     it is down (major). The deck's repair team is the crash crew: 30 s of work puts it out; with nobody coming it
     burns out in 150 s. At `t0 + K.SPREAD` (40 s) whatever stands within `K.NEAR` = 16 m and is not already down
-    is scorched (down, minor) — so the neighbours are moved away. No team fuels, arms or mends inside the ring
+    is scorched (down, minor) — so the neighbors are moved away. No team fuels, arms or mends inside the ring
     (`SIM.nearFire`).
   - `alert { ac, n, for }` — **an alert launch** in the middle of the plan: an event of its own (`alert: true`,
     `back: null`, tab "A"), pilots at once, +100 each (`score.max` grows), missed 90 s after its window.
@@ -314,7 +314,7 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   - `S.alarm` counts those that cannot wait (emergency fuel, man overboard, fire, alert): the page stops the clock
     for each, as for a collision.
   - **Dealing** (`SCENARIO.deal`): from a stream of its own, so the day is the same at every difficulty. `hard` 1:
-    catapult, elevator, no start, tyre, hung weapon; 2: + emergency fuel, helicopter, man overboard; 3: + fire,
+    catapult, elevator, no start, tire, hung weapon; 2: + emergency fuel, helicopter, man overboard; 3: + fire,
     alert. Each kind at most once a day, `hard + launches − 1` of them (one more at 2 and 3); squalls, night and the sea
     by chance that grows with `hard`. The start card picks it ("nothing / a little / a lot / everything"; the page
     opens with "a little"), `?hard=0…3`; `?night` makes any day a night shift, to look at.
@@ -340,7 +340,7 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
 - **The shift of stage 2** (`SCENARIO.cycle`, `?shift=cycle`; the page tests about the deck use it): launch 1 (six on deck, three of them in the pack behind an
   aircraft that is not flying, window 1:00–5:00); six come back from 6:30, a minute apart — three of them are
   listed for launch 2, one of those with a major fault, another aircraft with a minor one; launch 2 (window
-  13:30–19:00) is those three and three that stand in the hangar unfuelled and unarmed, with a spare beside them.
+  13:30–19:00) is those three and three that stand in the hangar unfueled and unarmed, with a spare beside them.
   Limit 23 minutes; played clean it is over at about 16. `?shift=first` is stage 1's short shift (one launch, one
   recovery, nothing to service). A seed changes side numbers, fuel, faults and bolters.
 
@@ -405,7 +405,7 @@ No local Node: everything runs in the Playwright Docker image.
   (`ac`), the time it has to be off by. An aircraft is armed for its mission (`a.load`); put on another with other
   weapons it is armed anew (`assign`; two of one launch change places; `could` asks without doing).
 - **How it goes** (`odds`): the kind's `base`, less for whoever is missing, late, or not supported. A target with
-  air defences (`sam`) wants SEAD and one with fighters (`cap`) an escort, launched no later than a minute after
+  air defenses (`sam`) wants SEAD and one with fighters (`cap`) an escort, launched no later than a minute after
   the flight they support. It is known `out` s after the last has gone. The chance has a stream of its own.
 - **Urgent ones** come up in the middle of a shift (`calls`), with a launch of their own: intercept, CAS, combat
   rescue (after an aircraft was shot down). **Alert 5**: one kept ready on a catapult until a time (`ev.hold`); when
@@ -488,14 +488,14 @@ No local Node: everything runs in the Playwright Docker image.
   `job`; `HANDLER.help(S)` twice a second from the page): `strike`, `park`, `bring`, `bridge`, `launch`. **Two at a time**
   (`MOST`): all five together play exactly as the handler does, and the user does not want the game to play itself.
   Switched in the menu or by the buttons beside the crews on deck. **An aircraft the player has sent somewhere is the
-  player's** (`a.mine`) until it has landed again or its order is cancelled (X).
+  player's** (`a.mine`) until it has landed again or its order is canceled (X).
 - Only in a deployment: a single shift has neither. The way home is not done by them.
 
 ## The player's ship (9.5, begun 2026-12-28)
 The plan the user agreed to (four parts, a stop after each): **9.5.1** the two scales, the ship kept between deployments;
-**9.5.2** the port: one resource (Funds), repairs, buying aircraft, upgrades (defence, damage control, hangar +2 bays a
-step, elevators, radar, catapults that break down less), escorts, the F-35C; **9.5.3** looks: skins and colours by
-squadron, names, the ship's name, number, the colours of her markings, island **and hull** — opened by deeds, never
+**9.5.2** the port: one resource (Funds), repairs, buying aircraft, upgrades (defense, damage control, hangar +2 bays a
+step, elevators, radar, catapults that break down less), escorts, the F-35C; **9.5.3** looks: skins and colors by
+squadron, names, the ship's name, number, the colors of her markings, island **and hull** — opened by deeds, never
 sold; **9.5.4** permadeath (chosen when a ship is made, for good: at 0 condition she sinks; funds, aircraft, upgrades,
 training are gone, skins, deeds and her name in the list of lost ships stay) and deeds.
 - **Decided by the user**: the wing is not full at the start; without permadeath a ship at 0 loses the deployment and is
@@ -519,21 +519,21 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   - **Measured** (the handler, training and buying): a deployment brings about 180 (easy), 320–550 (normal), 600–670
     (hard), up to 1850 (hardest); everything together costs some 5000–6000. All of easy, normal and the four of hard were
     won, the hardest 2 of 3.
-- **9.5.3, colours, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `SQUADRONS`,
+- **9.5.3, colors, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `SQUADRONS`,
   `DEEDS`): for each type its squadron's name, the paint, the fins and their stripes; for the ship name, number, hull,
-  island, deck lines. Six deeds open the locked colours; nothing is sold. A single shift is flown with them too.
-  - `js/paint.js`: a livery is a picture of flat colours, painted anew on a canvas (`mix`: greys keep how light they are,
+  island, deck lines. Six deeds open the locked colors; nothing is sold. A single shift is flown with them too.
+  - `js/paint.js`: a livery is a picture of flat colors, painted anew on a canvas (`mix`: grays keep how light they are,
     rust and red warnings stay) and put under the model's own wear with `GLB.skin`; the ship's hull and island the same
     way; the deck's yellow is a uniform (`userData.tint`). `DECK3D.dress(H)`; only what has changed is painted.
   - Behind the page a **studio** (`REEL.studio`): one aircraft on the empty deck, or the ship, turning slowly.
   - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `FIN` in `js/paint.js` has in
-    metres where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
+    meters where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
     `tools/blender`), so all six types can be painted. **The two letters are the ship's** (`HOME.code`: out of the ship's
     name, or the player's own), as a real air wing's are; they lie on plates of their own on either side (`plate`: laid on
     the fin by rays; a type's picture is shared by both sides and would show them mirrored). **The emblem is the
     squadron's** (`EMBLEMS`), opened by the missions it has flown well (`H.merits`, `need`).
   - **The crests** (`js/crests.js`; the user found the first emblems, single icons, "very simple" and asked for a round
-    patch with the squadron's name, in the manner of Ace Combat): sixteen pictures of our own (four open from the start), flat shapes in five colours made out
+    patch with the squadron's name, in the manner of Ace Combat): sixteen pictures of our own (four open from the start), flat shapes in five colors made out
     of the squadron's fins and stripes (`CREST.of`), the name along the rim; 512² on a plate of its own. A picture
     generated on the second PC (Stable Diffusion, the user's idea) could take the place of one in the middle; the ring
     and the name stay the game's.
@@ -582,6 +582,8 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
 
 ## The words (8.4, 2026-12-28)
+**American spelling in the whole project** (the user, 2026-12-28): the game, code, comments and documents; a test in
+`tests/repo.spec.js` looks for the British one.
 Plain, usual game English, as the user asked. **Whole sentences are short; no dashes; nothing bookish.** The same
 thing has the same name everywhere:
 | Say | Not |
@@ -606,7 +608,7 @@ the colon). A refusal (`why`) begins in lower case: the page puts the number bef
   plate and by `js/deck3d.js` as a label. A new state is added there, and its drawing to `js/icons.js` (a test asks
   for every one through four days).
 - **Where an aircraft is served** (`SIGNS.serves(S, a, place)`): with one chosen that wants fuel, weapons or a repair,
-  the places where it gets them are filled, the others only outlined — the colour still says whether it can go.
+  the places where it gets them are filled, the others only outlined — the color still says whether it can go.
   A hung weapon fills the deck's edge, a major fault the elevators.
 - **Labels in 3D do not lie on each other** (`tag` asks, `settle` places): by rank — what is chosen, pointed at or
   about to collide, a fire, what is wrong, what waits, the rest —; one that finds its place taken goes up over it,
@@ -627,10 +629,10 @@ written, in the browser's console through a small stand-in for `require`, `test`
 to last, the next build makes everything anew.
 - `tools/blender/lib.py` — what every model shares: the mesher (`Mesh`: `loft`, `spin`, `tube`, `path`, `ball`,
   `box`, `plate`, `take`, `turn`, `move`, `obj`; a face may carry uv of its own; `sides(r)` gives a thin bar
-  fewer sides), materials, booleans and bevels, `wheel` (the tyre is a shape, the hub's bolts a 256² picture —
+  fewer sides), materials, booleans and bevels, `wheel` (the tire is a shape, the hub's bolts a 256² picture —
   `hub_material`), `hard` (a hard point), poses, `join`, a fuselage as sections that are unions of shapes
   (`outline_of`, `hull`), wings (`wsect`, `panel`, `onchord`, `hinge`), `shade` (ambient shadows baked by Cycles
-  into the corners' colours, `COLOR_0`; not on a part that carries words, nor on one a model names in `UNSHADED`), the atlas and the skin in layers (`skin_begin`, `skin_mark`,
+  into the corners' colors, `COLOR_0`; not on a part that carries words, nor on one a model names in `UNSHADED`), the atlas and the skin in layers (`skin_begin`, `skin_mark`,
   `skin_emblem`, `skin_end`, `skin_material`; see "The skin" below), the letters (`write`), the plates that
   carry them (`plate_on`, `decal_obj`) and the words the game writes anew (`glyph_image`, `letters`,
   `words_obj`), `shot` (a picture to look at), `save`.
@@ -646,22 +648,22 @@ to last, the next build makes everything anew.
   to +Y, Z up — and the exporter's +Y-up turns the file back into model space.
 - **What a file tells the game**: every part is a node by its name, its origin is its pivot, and nothing is turned
   or scaled in the file. A node's `extras`: `axis` (model space) and, for a part that slides, `slide` — a pose's
-  number is then metres along the axis; a hard point has `hard` and `roll`, a store `hang`, the part `names` its
+  number is then meters along the axis; a hard point has `hard` and `roll`, a store `hang`, the part `names` its
   `words`. The scene's `extras`: `poses` (degrees by the kind of part — its name without the last L or R — or by
   its whole name, which wins), `hidden`, `show`, `tints` (hex strings by material and by name), `hard` (the hard
   points' names), `loadouts`.
 
 | Model | Files | Triangles | Parts | What it has |
 |---|---|---|---|---|
-| F/A-18E | `fa18e_finish`, `_body`, `_wings`, `_cockpit`, `_gear`, `_stores`, `_paint`, `_marks`; 2.1 MB | 25 900 | 23 + 11 hard points | one skin for the fuselage (every section a smooth union of the core, the deck, the nacelles and the extensions), booleans for the intakes, the cockpit's tub and the wheel wells (with their insides), a windscreen that begins as a shallow wedge at station `CAN_S0` (about 26° in the side view — the user found a steeper start abrupt), true wing sections, bevelled edges on what moves, nozzles of petals, three pylons under each wing and one on the centre line, a 2048² atlas in layers, `names`; skin `cag` |
+| F/A-18E | `fa18e_finish`, `_body`, `_wings`, `_cockpit`, `_gear`, `_stores`, `_paint`, `_marks`; 2.1 MB | 25 900 | 23 + 11 hard points | one skin for the fuselage (every section a smooth union of the core, the deck, the nacelles and the extensions), booleans for the intakes, the cockpit's tub and the wheel wells (with their insides), a windscreen that begins as a shallow wedge at station `CAN_S0` (about 26° in the side view — the user found a steeper start abrupt), true wing sections, bevelled edges on what moves, nozzles of petals, three pylons under each wing and one on the center line, a 2048² atlas in layers, `names`; skin `cag` |
 | F/A-18F | `fa18f` + the E's; 2.2 MB | 27 132 | 24 + 11 | the E with a second seat: a longer canopy, low over the rear seat and run into the spine by a long fairing (the user found the first one bulbous and cut off short), a second panel and seat set lower, `wso` whoever sits there |
 | EA-18G | `ea18g` + the E's; 2.2 MB | 27 564 | 24 + 9 | the F with the receivers' pods on its wingtips in place of the rails (no `tip` hard points), more aerials, a dome on the spine, no gun |
-| F-35C | `f35c`; 1.0 MB | 9 806 | 21 + 6 | 15.7 × 13.1 × 4.4 m (9.5 m folded): a nose and a body with the intakes' trunks at its sides (`hull`) and a rounded spine on its back that carries the canopy's line aft to the nozzle (`S_top`, `S_hw`; `F_top` is the shoulders beside it, `back(s)` the centre line's height — the user found a flat back wrong), a dark tinted canopy with nobody seen under it, whose glass ends on the spine in a shallow point (`CAN_TRI`: from above a chevron about five times as wide as long — the user found a longer one too sharp, twice — the skin beside it in the canopy's own surface), outer panels that fold up (`wingL/R` with `ail`, `slat2` and the hard point `out`), `flap`, `slat`, `stab` that turn whole, canted fins with `rud`, `noseGear`, `gear`, `hook`, `pylons` that come off (`SHOW`) with `in` and `mid`; sets `clean`, `missiles`, `strike`; dark grey with lighter edges, low-contrast marks |
+| F-35C | `f35c`; 1.0 MB | 9 806 | 21 + 6 | 15.7 × 13.1 × 4.4 m (9.5 m folded): a nose and a body with the intakes' trunks at its sides (`hull`) and a rounded spine on its back that carries the canopy's line aft to the nozzle (`S_top`, `S_hw`; `F_top` is the shoulders beside it, `back(s)` the center line's height — the user found a flat back wrong), a dark tinted canopy with nobody seen under it, whose glass ends on the spine in a shallow point (`CAN_TRI`: from above a chevron about five times as wide as long — the user found a longer one too sharp, twice — the skin beside it in the canopy's own surface), outer panels that fold up (`wingL/R` with `ail`, `slat2` and the hard point `out`), `flap`, `slat`, `stab` that turn whole, canted fins with `rud`, `noseGear`, `gear`, `hook`, `pylons` that come off (`SHOW`) with `in` and `mid`; sets `clean`, `missiles`, `strike`; dark gray with lighter edges, low-contrast marks |
 | E-2D | `e2d`; 1.1 MB | 10 768 | 15 | 17.6 × 24.6 × 5.6 m (the propellers' 10.7 m folded): `dome` — the dish, turns about its mast; `propL/R`, eight blades each; `wingL/R` fold aft along the fuselage onto their leading edges by one turn about a tilted axis (`wing_fold`, as the helicopter's blades), with `flap` and `ail` on them; four fins; `noseGear`, `gear`, `hook`, `names`; its own atlas layout and `uv_of` |
 | MH-60S | `figure`, `mh60s`; 1.3 MB | 14 344 | 13 | the game's frame (`TYPES.mh60`: the mast at x = 0); `rotor` and `tailRotor` to spin about their shafts, `blade1`…`blade4` on the rotor, each on its own hinge (pose `folded` lays them aft along the tail), `stab`, `doorL`/`doorR` that slide (the cabin's door is behind the main leg, the gunner's window ahead of it), `glass`, `crew` (two pilots), an atlas of its own in layers, `names` |
-| Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colours and baked shadows, no atlas |
-| Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colours (`TINTS`) |
-| Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armoury: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
+| Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colors and baked shadows, no atlas |
+| Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colors (`TINTS`) |
+| Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armory: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
 | Hangar | `ordnance`, `hangar`; 2.8 MB | 34 782 | 5 | what stands about in the hangar, in the ship's own frame: `marks`, `walls`, `stores`, `works`, `truck`; clear of the bays, the lane and the elevators' doors |
 | Ship | `ship`, `ship_island`, `ship_paint`; 2.9 MB | 18 503 | 23 | 333 × 81.5 m, the deck 19.5 m above the sea; in the deck's own frame (see "The ship"): `hull`, `deck`, `island` with `radar` and `radar2`, `liftE1`…`liftE4` that slide, `jbdC1`…`jbdC4` on hinges, `shuttleC1`…`shuttleC4` that slide, `wire1`…`wire4`, `rails` (rails, ladders and nets: flat faces with a see-through picture), `names` (`number` 2 places, `ship` 10) |
 
@@ -686,13 +688,13 @@ to last, the next build makes everything anew.
   - **The flight deck is one flat layer** (`surface`): the outline and every marking go into one constrained
     triangulation (`mathutils.geometry.delaunay_2d_cdt`) and each triangle takes the material of the last
     marking it lies in — so a line is geometry with a sharp edge at any distance and nothing lies on top of
-    anything. `markings()`: the edge's white line, the landing area (its edges, the centre line, the foul
+    anything. `markings()`: the edge's white line, the landing area (its edges, the center line, the foul
     lines in red and white, the ramp's stripes), red and yellow round each elevator, a catapult's track with
     its slot and the pit its deflector lies in, the wires' sheaves. An elevator's platform is made the same
     way, so the lines run on over it.
-  - **Its materials**: `deck` is a 2.4 m tile of non-skid (colour, roughness and metal, relief; an eye to
+  - **Its materials**: `deck` is a 2.4 m tile of non-skid (color, roughness and metal, relief; an eye to
     chain an aircraft to in its middle) on the first uv; the paints (`white`, `yellow`, `red`, `track`, …;
-    `PAINTS`) are plain colours. All are worn by **one grey picture over the whole deck** (4096 × 1024 on the
+    `PAINTS`) are plain colors. All are worn by **one gray picture over the whole deck** (4096 × 1024 on the
     second uv; `wear_image`: rubber where they land, the ways the aircraft taxi — drawn from the graph's
     edges — the catapults' burns, stains where they park), said in the file as an aircraft's wear is:
     the occlusion's picture (with `texCoord` 1) and the material's `wear`.
@@ -710,12 +712,12 @@ to last, the next build makes everything anew.
     anchors, openings. `names`: her number on the island's two sides and on the deck at the bow, her name
     across the stern — flat plates (`word`), written anew as an aircraft's are.
   - **Her paint** (`ship_paint.py`; the user: plating, streaks and rust): the materials `hull` and `island`
-    are skins in layers, as an aircraft's `paint` is — the colour (grey, patches painted over at another
+    are skins in layers, as an aircraft's `paint` is — the color (gray, patches painted over at another
     time, rust), the wear it is multiplied by (the plates' seams, grime, the streaks rain leaves under every
     edge, salt above the waterline) and the relief (the seams, the plates dished in between the frames).
     `plating()` makes a piece of it; the pictures are laid on by where a face is and how it looks
-    (`hull_px`: starboard and port seen from abeam at 12 px a metre, 4096 × 1024; `island_px`: its four walls
-    side by side at 20 px a metre, 2048 × 512). The black band and the red under it stay plain colours.
+    (`hull_px`: starboard and port seen from abeam at 12 px a meter, 4096 × 1024; `island_px`: its four walls
+    side by side at 20 px a meter, 2048 × 512). The black band and the red under it stay plain colors.
   - **Rails, ladders, nets** (the user: "they can be see-through textures"): the part `rails`, one material
     whose picture (`rails_image`, a PNG with its alpha) is three bands that repeat along u — a rail on its
     stanchions, a net in its frame, a ladder on its side. `fence`, `ring_fence`, `round_fence`, `ladder` lay
@@ -741,27 +743,27 @@ to last, the next build makes everything anew.
   E-2D and the F-35C were chosen as the two that look least like a Hornet on deck; the transport is not built.
   Neither has an entry in `TYPES` or a place in the rules yet — they are models only.
 - **Lighter models** (the user, after the wheels: "do the same on the aircraft and the helicopter"): thin bars
-  have as few sides as their width needs (`sides`), wheels are a tyre and a plain drum, the nozzles and the
+  have as few sides as their width needs (`sides`), wheels are a tire and a plain drum, the nozzles and the
   wells' insides are simpler, seated figures are built coarser (`Coarse`, `fig_baked(keep=)`), the body has
   rings every 0.3 m. The F/A-18E went from 32 256 to about 25 900 triangles, the helicopter from 17 780 to 14 344, the
   tractor from 9 420 to 5 940, the weapons from 9 724 to 7 372; what reads from the deck is unchanged.
 - **The skin** (the user: "while it is not too late, keep the livery apart from the other textures, so that
   skins are easy to add"): the material `paint` is four layers, and only the first is a skin.
-  - **The livery** — the base colour's picture: flat colours and marks, nothing else. `save` also writes it as
+  - **The livery** — the base color's picture: flat colors and marks, nothing else. `save` also writes it as
     `assets/skins/<model>.png`, the template to paint another on; a script may paint more (`skin_end(sk,
     {"cag": picture})` → `assets/skins/<model>_cag.png`: navy fins and spine with gold bands, on the three
     F/A-18s).
-  - **The wear** — a grey picture the livery is multiplied by: the paint's wander of tone, grime, soot, the
+  - **The wear** — a gray picture the livery is multiplied by: the paint's wander of tone, grime, soot, the
     panel lines' dark. It is stored divided by `WEAR` = 1.25 so that it can lighten too, in the red channel of
     the picture whose green and blue are roughness and metal — the exporter writes that as the material's
     `occlusionTexture`, and the material's `extras.wear` is the number to multiply back by.
-  - Roughness and metal; the normal map (the lines' relief). The shadows baked into the corners' colours lie
+  - Roughness and metal; the normal map (the lines' relief). The shadows baked into the corners' colors lie
     over all of it.
-  - Whatever is not paint has a material of its own and is in no skin: glass, the canopy, tyres and hubs, rotor
+  - Whatever is not paint has a material of its own and is in no skin: glass, the canopy, tires and hubs, rotor
     and propeller blades, the dish, lamps, the words (`names`).
   - `GLB.load` multiplies the two with TSL (`THREE.TSL.texture` — the bundle has no `THREE.texture`); the
     livery's node is kept in `material.userData.livery`, and `GLB.skin(g, url)` gives it another picture. In
-    Blender the same product is a node; for the export `save` wires the base colour to the livery alone
+    Blender the same product is a node; for the export `save` wires the base color to the livery alone
     (`skin_plain`) and back, because the exporter follows only a plain picture.
   - A skin is therefore one PNG of the atlas' size, painted over the template. The words stay the game's to
     write, on any skin.
@@ -772,14 +774,14 @@ to last, the next build makes everything anew.
   every sign of every word, and its picture is a grid of all the signs (space, 0–9, A–Z, "-", "."; 8 × 5 cells).
   A plate's uv say which plate it is — the whole part of u is its place in the word, the whole part of v the
   word's number (the picture repeats, so it does not see them) — and the rest is the cell of the sign it shows.
-  `GLB.write(g, word, text)` moves the uv by whole cells; a word is centred in its places and cut to their
+  `GLB.write(g, word, text)` moves the uv by whole cells; a word is centered in its places and cut to their
   number. The F/A-18s have `number` (3 places), `squadron` (9), `ship` (10); the helicopter `number` (2) and
   `squadron` (8); the tractor `number` (2). The atlas itself still holds nothing that reads (both sides share
   its texels).
 - **Hard points and stores** (the user: weapons made to be changed in the game): nothing hangs on an aircraft in
   its file. It has hard points — nodes with no shape: `tipL/R` (children of the folding wing; `roll` ±90, the
   rail holds from the side), `outL/R`, `midL/R`, `inL/R` at the pylons' feet, `cheekL/R` on the nacelles'
-  corners (`roll` ±45, found on the skin by a ray), `centre`. A store's `hang` = (along, up) is the point of it
+  corners (`roll` ±45, found on the skin by a ray), `center`. A store's `hang` = (along, up) is the point of it
   that comes to the hard point. `GLB.hang` hangs a copy that shares the store's geometry. `LOADOUTS`: the E and
   the F have `fighter`, `strike`, `tanker`, `clean`; the G `jamming`, `escort`, `clean` — by the kind of hard
   point or by its whole name. The pylons' hard points are well forward (stations 10.1–10.4) so that a tank's
@@ -793,7 +795,7 @@ to last, the next build makes everything anew.
   puts a whole figure in a pose into another model's mesh (the pilots, the driver). Kits: `crew`, `pilot`. The
   face narrows to the chin and has a nose with a bridge (the user found the first one's flat nose comic).
 - **The showroom reads all of it from the file**: the poses, a part that slides, what a pose hides, the SHOW
-  buttons, the colours, the sets of stores (it reads the weapons' file once more as the armoury), the words (a
+  buttons, the colors, the sets of stores (it reads the weapons' file once more as the armory), the words (a
   box to type each); the camera stands off by the model's size.
 - **Found on the way**: in the formula model the leading-edge flaps turn **up** for a positive angle (their axis
   runs the same way as the trailing flaps'); the Blender model's axes run the other way, so the same `slat: 16`
@@ -822,7 +824,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   the game's clock while that runs, at any speed, and by the page's own while the game is paused.
 - **Where one is** (`where`: as the rules have it; `shown`: as it is drawn): on deck where the rules have it;
   riding an elevator at the platform's height (`down()`: the share of `K.LIFT` gone); in the hangar in its
-  bay (`HANGAR`: bays along the centre line, athwart); on the stroke along the catapult; coming in for its
+  bay (`HANGAR`: bays along the center line, athwart); on the stroke along the catapult; coming in for its
   last `APPROACH.from` = 45 s down a 3.5° slope to the touch-down point, nose up. Away, in the stack,
   diverted: not drawn.
 - **How one looks**: wings folded or spread by `a.spread`; on a catapult the pose `launch`; coming in and
@@ -830,7 +832,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   armed (or came back with a hung weapon) — the launch's tanker `tanker`, two of three others `strike`, the
   third `fighter`, by its id — and none (`clean`) before; its side number written (`GLB.number`). Parts turn
   to their pose at `RATE.part` °/s. The helicopter's rotor spins when it is not parked.
-- **The deck's people**: three figures a team in the shirt's colour (`SHIRT`: fuel purple, weapons red, repair
+- **The deck's people**: three figures a team in the shirt's color (`SHIRT`: fuel purple, weapons red, repair
   green), where `SIM.teamAt` has them — walking, at work round their aircraft, or standing by the island.
 - **Tractors** (`tractors`, `js/tow.js`; the user, twice: the bar "does not bend, as a lorry's does"; it "still
   drives crookedly"): the rules move the aircraft and say which tractor has it and when it has to be there; the
@@ -838,7 +840,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   where its bar points, so the bar lies along the nose wheel's path, and a tractor goes where it looks, so its
   heading lies along the path of its hook — each smoothed over some seconds before and after, so that it swings
   out before a turn. **By itself** (`TOW.drive`): arcs of 4.2 m and straights round the aircraft that stand, the
-  island and an elevator that is down, the last metres astern to the nose wheel; where no such way is found in
+  island and an elevator that is down, the last meters astern to the nose wheel; where no such way is found in
   a short search, straight through. It is there when the rules say so: a way much longer than the straight one
   is driven fast (some 16 m/s, rarely). Those nobody needs stand in a row along the island's inboard wall
   (`SIM.K.TUG.home`).
@@ -868,7 +870,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   The furniture is a file of its own (`assets/models/hangar.glb`, `tools/blender/hangar.py`: lines, frames and
   pipes, racks of tanks, engines on stands, benches, crates, a fork lift; 35 000 triangles), read after all
   else and shown only while the hangar is open.
-- **What the board paints for the player**, flat on the deck (`ink`: one mesh of coloured triangles written
+- **What the board paints for the player**, flat on the deck (`ink`: one mesh of colored triangles written
   anew every frame — `tint`, `line` with dashes, `circle`, `outline`, `fill`): a ring under what is chosen,
   pointed at, or about to collide; the places the chosen aircraft can be sent to (green: now; amber: it
   would wait; red: no) and the one under the pointer; a place promised to one in the air; the way of
@@ -876,7 +878,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   pointer and who is in it; the handler's hints; a red line between two that will collide; the fire's ring;
   where the helicopter comes down.
 - **Words over the scene** (`#tags`: a layer of the page over the canvas, `tag`): every aircraft's number in
-  its role's colour and — near by (under 260 m), or when it is chosen, pointed at or in trouble — what it is
+  its role's color and — near by (under 260 m), or when it is chosen, pointed at or in trouble — what it is
   doing or lacks, as a sign (`SIGNS.of`, the same as the board's: "Signs on the deck" above); places' names; whom
   a way would meet and when; the time to a collision.
 - **The camera** (`C`: az, el, d, the point looked at): drag turns, the right button or Shift+drag moves the
@@ -892,7 +894,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     catapult's officer** in yellow stands ahead of whoever is hooked up, an arm up, and points down the
     track as it goes (`SHOOTER`).
   - **A landing**: the approach at the speed the rules' run-out begins with (`APPROACH.speed` 53 m/s: it was
-    68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tyre smoke,
+    68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tire smoke,
     the run-out by the clock. **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
     id) is hidden where it lay and drawn as two runs from its ends to the hook, and runs back when the
     aircraft folds. **One that was waved off or missed the wires goes round** (`p.away`: it was seen coming
@@ -906,11 +908,11 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     with it: none is written over one that is below the deck unless the hangar is open.
   - **The teams at their work** (`WORK`, `JOB`): each of the three at a place of its own round the aircraft
     — on the side the rules send the trade to — and together again when it is done. The red shirts pull
-    their cart (the armoury's `skid`: two bombs that go as the arming does, one that comes back off a hung
+    their cart (the armory's `skid`: two bombs that go as the arming does, one that comes back off a hung
     weapon); the purple have **a hose from the nearest point of the deck's edge** (`hoseTo`) while they
     pump — the rule "fuel and weapons on deck only" seen.
   - **Smoke** (`puff`, `fogDraw`: soft squares that face the eye, one mesh written every frame): the
-    catapults' steam, the tyres, and **a fire's flames and smoke** over the aircraft that burns.
+    catapults' steam, the tires, and **a fire's flames and smoke** over the aircraft that burns.
 - **A night shift's lamps** (7.7, `js/lamps.js`; `lanterns` in `js/deck3d.js` says what asks for one): eleven
   floodlights on the island (their strengths worked out together so that the deck is evenly lit), blue lamps
   along the deck's edge, the landing area's lines, the drop line at the stern; and what moves — full power's
@@ -924,7 +926,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     them (her material asks only for the sun), so there are no lamps' reflections on the water.
   - The bundle is this project's own now: `tools/three-entry.js`, `tools/build_three.ps1` (Docker).
 - **Rain** (7.7, `js/rain.js`; `weather`, `wetting`, `mood` in `js/deck3d.js`): the rules' squalls seen. The sky
-  closes 45 s before one and opens after it (a grey sky, the sun dimmed, what is mirrored written anew in eight
+  closes 45 s before one and opens after it (a gray sky, the sun dimmed, what is mirrored written anew in eight
   steps); 3600 streaks fall through a box about the eye, blown aft by the wind over the deck; a veil hides what
   is far (900 m); everything outside goes darker and shinier, **water stands in the deck's low places** — a mirror
   of the sky and, at night, of every lamp — ringed by the drops near the eye. The deck is soaked in 50 s and dries
@@ -974,10 +976,10 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
 
 ## The 3D deck (stage 7) — what the user asked for
 - **Realistic, not stylised**: true proportions at 1 unit = 1 m; physically based materials (worn non-skid, painted
-  lines, tyre and oil marks, wet steel after rain); colour management and tone mapping as Pit Wall has them; the
-  aircraft modelled as the real types. **Concept first**: one aircraft and a piece of the deck, shown to the user,
+  lines, tire and oil marks, wet steel after rain); color management and tone mapping as Pit Wall has them; the
+  aircraft modeled as the real types. **Concept first**: one aircraft and a piece of the deck, shown to the user,
   before the rest is built.
-- **Many lights at night** (floodlights from the island, deck-edge and centre-line lights, the wands, aircraft lights,
+- **Many lights at night** (floodlights from the island, deck-edge and center-line lights, the wands, aircraft lights,
   afterburners). Two ways are known from the siblings. **The user (2026-12-27): clustered lighting "seems to
   work well and does not eat too many resources" — so the first way is the one to build in 7.7**; the UHD 770 is
   then a check of it, not a choice between the two (and WebGL 2 still needs its fixed pools):
@@ -996,11 +998,11 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage give the user something to play or look at and a short report, and STOP. Move on only
-when the user says so.** Stages 1–6 are grey-box on purpose: the game is proved before it is dressed.
+when the user says so.** Stages 1–6 are gray-box on purpose: the game is proved before it is dressed.
 
 0. ~~**Skeleton**~~ — done 2026-12-26: the folder, git, the stack, the tests in Docker, a launch config, the pure
    `SIM` and the seeded stream.
-1. ~~**Grey-box of the loop — the gate**~~ — done 2026-12-26: the board, aircraft as outlines, places and ways, two
+1. ~~**Gray-box of the loop — the gate**~~ — done 2026-12-26: the board, aircraft as outlines, places and ways, two
    catapults and the landing area, one launch and one recovery, active pause. The user played it: wants more depth
    (rearming, repair, hangars, elevators) and collisions.
 2. ~~**Depth and collisions**~~ — done 2026-12-26, re-cut to what the user asked for: four elevators and the
@@ -1008,7 +1010,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
    automatic separation — warnings, hold / go, collisions. The user played it: "plays nicely, needs more work".
 3. **The whole deck and its people** — built 2026-12-26: four catapults with their deflectors, the waist ones in
    the landing area, tractors as a resource, orders for after and for several aircraft, a place kept for the
-   order that waits, the teams as figures by shirt colour that walk to their work, pilots who man up before
+   order that waits, the teams as figures by shirt color that walk to their work, pilots who man up before
    their window. The user played it (2026-12-27) and asked that a plain order replace the current
    one. What the user meant by stage 2 "needs more work"
    (2026-12-26): the look, the interface and how plainly the game explains itself — "we will fix it as we go, it
@@ -1020,7 +1022,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
    deck and the ship's course with its sea room, every event's own score. Pushed 2026-12-27; the user asked for the next stage without a word on this one.
    Not done: the wind does not change during a day, and the landing order cannot be set by hand.
 5. **What goes wrong** — built 2026-12-27: the ten of `CONCEPT.md` §5 (a catapult down, an elevator out, will
-   not start, a burst tyre, a hung weapon, emergency fuel, man overboard, a fire, an alert launch, supplies by
+   not start, a burst tire, a hung weapon, emergency fuel, man overboard, a fire, an alert launch, supplies by
    helicopter), dealt in by a difficulty number 0…3 chosen on the start card; rain, night and the sea as rules
    (more bolters, slower work). Pushed 2026-12-27 (`acfabd5`), again with no word from the user on it. Not done: the wind still does not change during
    a day; jet blast behind a catapult (dropped: it could not be shown on this board — it belongs to the 3D deck).
@@ -1038,7 +1040,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
      same model made in Blender**, to compare — and chose Blender.
    - 7.2 ~~Its surface~~: panel lines, markings of our own squadrons, wear; the pilot and the cockpit — done in
      the Blender model 2026-12-27, with the side number and the names ("The models made in Blender" above).
-   - 7.3 **The other models**: the MH-60S, a tractor, the deck's people by shirt colour, weapons and carts —
+   - 7.3 **The other models**: the MH-60S, a tractor, the deck's people by shirt color, weapons and carts —
      built 2026-12-27 in Blender, in the showroom. The user looked and asked for changes, made the same day
      (faces, the helicopter's door and folding blades, the F/A-18F and the EA-18G, words and stores the game can
      change, wheels' bolts as a picture), and then for more (the two-seaters' canopy, the E-2D and the F-35C,
@@ -1121,7 +1123,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
       something at random out of order; the escorts fire too once they are there (7.8). The effect is written so
       that any ship can fire: from a list of points, the carrier's first.
     - **A deployment can be lost**, not by one shift: the ship has a reserve that failed important missions eat.
-    - **Who flies what is as real tactics have it** (so the EA-18G jams and suppresses air defences with a strike;
+    - **Who flies what is as real tactics have it** (so the EA-18G jams and suppresses air defenses with a strike;
       it does not intercept), in the new kinds of mission too.
     - **The length is by difficulty and chance**: the easiest 4 shifts of 1–2 launches; the hardest 8–16 shifts of
       2–6, even 8 launches, with harder missions.
@@ -1139,13 +1141,13 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
       guarded, …). The user took all ten
       (2026-12-28), **with several names for each kind, and one of three to choose**: Windbreaker (a landing: four aircraft
       overhead at its hour), Safe Harbor (an evacuation by helicopters), Long Rope (a convoy through a strait), Glass
-      Ceiling (a no-fly zone, relieved in the air), Broken Lantern (air defences: one great night strike), Iron Tide (a
+      Ceiling (a no-fly zone, relieved in the air), Broken Lantern (air defenses: one great night strike), Iron Tide (a
       fleet: find the flagship), Quiet Bridge (a truce: hardly a strike, always an alert), Warm Hands (after an
       earthquake: medevac and supplies), Lost Shepherd (a crew to bring home), Last Light (cover a retreat: CAS after
       CAS). Places of our own: Tarsk Islands, Orlen Strait, Cape Merrow, Sable Coast, Republic of Kelvary; the enemy
       is "the coastal forces", "the northern fleet".
     **After 9.4, before the words are read over (9.6): 9.5, what stays between deployments** (the user, 2026-12-28).
-    Surely wanted: **the aircraft and the ship can be customised** (skins: the livery is a layer of its own already;
+    Surely wanted: **the aircraft and the ship can be customized** (skins: the livery is a layer of its own already;
     numbers, squadrons' and the ship's names are written by the game). Perhaps a little management of resources and
     upgrades. Perhaps a **permadeath mode**: with too much damage the ship sinks and all progress is lost — at least the
     resources; skins may stay. **A plan with proposals goes to the user before anything of it is built.**
@@ -1168,7 +1170,7 @@ when the user says so.** Stages 1–6 are grey-box on purpose: the game is prove
     short animation of the board with the thing pointed at — and tried by the player, one at a time.
 11. **Sound** — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):
     - **Real recordings only**: they have liked generated sounds in none of the projects. Generated ones may be there
-      only as a background, and few. The sea's sound can be taken from `../fishy`. Every recording's source and licence
+      only as a background, and few. The sea's sound can be taken from `../fishy`. Every recording's source and license
       is written down (the repository is public, PolyForm Noncommercial: a recording has to allow that).
     - **Music and voices are made by us, as for the wallpapers, on the PC with the RTX 5080** (the second one).
     - **Voices**: new ones, alike in manner to those of `../Earth Fleet Task Force` (the user finds them great) but not

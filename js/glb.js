@@ -1,17 +1,17 @@
 'use strict';
 /* ===== GLB: a model kept as a file (glTF binary), read into three.js objects =====
    It reads what our own files hold and no more (they are written by Blender's exporter, tools/blender): one buffer,
-   meshes with positions, normals, uv, colours and indices, a tree of named nodes, metallic-roughness materials with
+   meshes with positions, normals, uv, colors and indices, a tree of named nodes, metallic-roughness materials with
    their pictures, and `extras` — where a part keeps the axis it turns about, and the scene its poses.
    GLB.load(url) → Promise<{ root, nodes: { name: Object3D }, extras: { name: {…} }, materials: { name: [ … ] },
      scene: {…}, tris, lo, hi }>
    GLB.write(g, word, text) — a word the model shows, written anew (its part `names`: `number`, `squadron`, `ship`);
      GLB.number(g, n) is the side number
-   GLB.hang(g, point, armoury, store) — a store out of another file hung on a hard point; GLB.arm(g, armoury, set)
+   GLB.hang(g, point, armory, store) — a store out of another file hung on a hard point; GLB.arm(g, armory, set)
      a whole set of them
    GLB.skin(g, livery) — another livery (a texture, or an address: then a promise) under the model's own wear, panel
      lines and shadows; nothing gives the file's own back
-   GLB.tint(g, name, hex) — the colour of the material of that name (a shirt): for every mesh of this model
+   GLB.tint(g, name, hex) — the color of the material of that name (a shirt): for every mesh of this model
    GLB.copy(g, { own, mats }) — one more of the same model, sharing its geometry and materials but for the parts
      and the materials named */
 const GLB = (() => {
@@ -51,7 +51,7 @@ const GLB = (() => {
     return { array, size: n, normalized: !!a.normalized };
   }
 
-  /* a picture out of the buffer; colours are sRGB, everything else is numbers */
+  /* a picture out of the buffer; colors are sRGB, everything else is numbers */
   function texture(g, i, srgb) {
     const key = i + (srgb ? 's' : 'n');
     if (g.tex[key]) return g.tex[key];
@@ -72,9 +72,9 @@ const GLB = (() => {
     return (g.tex[key] = tex);
   }
 
-  /* a material, once with the mesh's own colours and once without */
-  function material(g, i, colours) {
-    const key = i + (colours ? 'c' : '');
+  /* a material, once with the mesh's own colors and once without */
+  function material(g, i, colors) {
+    const key = i + (colors ? 'c' : '');
     if (g.mat[key]) return g.mat[key];
     const m = g.json.materials[i] || {};
     const p = m.pbrMetallicRoughness || {};
@@ -86,7 +86,7 @@ const GLB = (() => {
       color: new THREE.Color().setRGB(base[0], base[1], base[2]),
       roughness: p.roughnessFactor === undefined ? 1 : p.roughnessFactor,
       metalness: p.metallicFactor === undefined ? 1 : p.metallicFactor,
-      vertexColors: colours,
+      vertexColors: colors,
       side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     };
     if (clear) Object.assign(o, { transparent: true, opacity: base[3], depthWrite: false });
@@ -100,7 +100,7 @@ const GLB = (() => {
       const k = m.normalTexture.scale === undefined ? 1 : m.normalTexture.scale;
       o.normalScale = new THREE.Vector2(k, k);
     }
-    /* a skin in layers (tools/blender/lib.py, `skin_material`): the base colour's picture is the livery, the
+    /* a skin in layers (tools/blender/lib.py, `skin_material`): the base color's picture is the livery, the
        paint alone, and the occlusion's picture is the wear it is multiplied by — `wear` times as strong. A deck's
        paint is worn the same way with no picture of its own, and its wear has uv of its own (one picture over
        the whole deck: tools/blender/ship.py) */
@@ -118,7 +118,7 @@ const GLB = (() => {
       const T = THREE.TSL;
       const livery = o.map ? T.texture(o.map) : null;
       const wear = T.texture(texture(g, m.occlusionTexture.index, false), T.uv(m.occlusionTexture.texCoord || 0));
-      /* (a plain colour may be another one: js/paint.js) */
+      /* (a plain color may be another one: js/paint.js) */
       const plain = livery ? null : T.uniform(o.color.clone());
       const paint = livery ? livery.rgb : plain;
       made.colorNode = T.vec4(paint.mul(wear.r.mul(m.extras.wear)), 1);
@@ -251,15 +251,15 @@ const GLB = (() => {
   /* ---- what hangs under an aircraft ----
      An aircraft's file has hard points: nodes with no shape (`scene.hard` names them; a point's `roll`, degrees,
      turns what hangs there about its length — a rail that holds from the side). The stores are parts of another
-     file, the armoury (assets/models/ordnance.glb), and each says where it is held (`hang`: along and up from its
+     file, the armory (assets/models/ordnance.glb), and each says where it is held (`hang`: along and up from its
      origin). A copy that shares the store's geometry is hung; no store takes off what hangs there */
-  function hang(g, point, armoury, store) {
+  function hang(g, point, armory, store) {
     const at = g.nodes[point];
     if (!at) return null;
     for (const c of at.children.filter(c => c.userData.store)) at.remove(c);
-    const from = store && armoury && armoury.nodes[store];
+    const from = store && armory && armory.nodes[store];
     if (!from) return null;
-    const H = armoury.extras[store].hang || [0, 0];
+    const H = armory.extras[store].hang || [0, 0];
     const held = new THREE.Group();
     held.name = point + ':' + store;
     held.userData.store = store;
@@ -276,10 +276,10 @@ const GLB = (() => {
     return held;
   }
   /* a whole set: { a hard point, or its kind (the name without its side): the store } */
-  function arm(g, armoury, set) {
+  function arm(g, armory, set) {
     for (const p of g.scene.hard || []) {
       const s = set[p] !== undefined ? set[p] : set[p.replace(/[LR]$/, '')];
-      hang(g, p, armoury, s || null);
+      hang(g, p, armory, s || null);
     }
   }
 
@@ -323,7 +323,7 @@ const GLB = (() => {
   /* ---- one more of the same ----
      A copy with a tree of its own that shares the file's geometry and materials: twenty aircraft of one type
      are one file read once. `own` names the parts whose geometry is copied too (`names`: an aircraft of its
-     own number), `mats` the materials copied (a shirt of its own colour). Whatever hangs on the model that is
+     own number), `mats` the materials copied (a shirt of its own color). Whatever hangs on the model that is
      copied hangs on the copy; the one copied is left as it is */
   function copy(g, opt) {
     const own = (opt && opt.own) || [];

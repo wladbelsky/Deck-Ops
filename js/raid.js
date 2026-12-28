@@ -261,7 +261,7 @@ const RAID = (() => {
                 y = lerp(from[1], to.y, v) + 150 * Math.sin(Math.PI * Math.min(1, u * 1.02)) * (1 - 0.3 * u),
                 z = lerp(from[2], to.z, v);
               stand(body(used++), x, y, z, Math.atan2(to.z - from[2], to.x - from[0]), 1.2 * Math.cos(Math.PI * u));
-              /* its smoke, a puff every few metres since the last frame */
+              /* its smoke, a puff every few meters since the last frame */
               const o = seen['s' + i] || from,
                 n = dt ? Math.min(12, Math.ceil(Math.hypot(x - o[0], y - o[1], z - o[2]) / 5)) : 0;
               for (let k = 0; k < n; k++) {

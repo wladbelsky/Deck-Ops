@@ -1,6 +1,6 @@
 # Deck Ops — design concept
 
-Status (2026-12-26): the user has answered the main questions (§10) and the first stage — a grey-box of the loop — is
+Status (2026-12-26): the user has answered the main questions (§10) and the first stage — a gray-box of the loop — is
 built; what is true of the code is in `CLAUDE.md`. **A game, not a wallpaper**: it is played with attention, has sound, sessions, a score and ways to
 fail. Written from Carrier Strike Group (the ship, the air wing, the radio), Code 3 (units and a dispatcher on a graph),
 Motherbase and Pit Wall (a pure `SIM`, saves, the frame's machinery).
@@ -8,7 +8,7 @@ Motherbase and Pit Wall (a pure `SIM`, saves, the frame's machinery).
 ## 1. Pitch
 
 You run the flight deck of an aircraft carrier. The air plan says what must fly and when; the deck is too small for
-all of it. Every aircraft is a piece on your board: bring it up on an elevator, have it fuelled and armed, get it to a
+all of it. Every aircraft is a piece on your board: bring it up on an elevator, have it fueled and armed, get it to a
 catapult through the others, launch it — and have the landing area clear when the last flight comes back low on fuel.
 
 A management puzzle about **space and time**: a sliding puzzle whose pieces weigh thirty tons, on a clock.
@@ -19,7 +19,7 @@ A management puzzle about **space and time**: a sliding puzzle whose pieces weig
 2. **Few rules, all visible.** (a) two aircraft never share a place; (b) an aircraft needs a free way; (c) a launch
    needs fuel, weapons, a pilot, a catapult; (d) a landing needs a clear landing area; (e) every job takes time and a
    crew. Everything else follows from these.
-3. **The colours of the shirts are the interface.** Crews are teams in their real jersey colours — yellow directors,
+3. **The colors of the shirts are the interface.** Crews are teams in their real jersey colors — yellow directors,
    blue handlers and tractors, purple fuel, red ordnance, green catapults and wires, brown plane captains, white
    safety. One sees at once who is busy where.
 4. **Failure is told as a story, not a screen**: a wave-off, a bolter, a tanker sent up, a diversion ashore — the
@@ -27,7 +27,7 @@ A management puzzle about **space and time**: a sliding puzzle whose pieces weig
 5. **Original work in its genre**: our own ship, squadrons, names and callsigns; nothing from any existing game.
 6. **It looks real** (the user, 2026-12-26): the 3D deck is to look like a photograph of a flight deck, not like the
    stylised Carrier Strike Group — true proportions at 1 unit = 1 m, physically based materials (worn non-skid, painted
-   lines, tyre marks, wet steel), real light: sun and sky by day, and by night the deck's own floodlights, wands and
+   lines, tire marks, wet steel), real light: sun and sky by day, and by night the deck's own floodlights, wands and
    the aircraft's lights. Aircraft are the real types of an air wing.
 
 ## 3. The deck
@@ -63,7 +63,7 @@ later, its recovery. One event = one puzzle of five to eight minutes at ×1; a s
 ## 5. What goes wrong (dealt in by the day's difficulty)
 
 An aircraft that will not start on the catapult (pull it off: the catapult is blocked meanwhile); a catapult or an
-elevator out of order; a burst tyre in the landing area; weapons that did not release (the aircraft parks apart);
+elevator out of order; a burst tire in the landing area; weapons that did not release (the aircraft parks apart);
 emergency fuel; rain, a pitching deck and night (more bolters, slower work); a fire on deck; a man overboard (the
 helicopter, and no flying meanwhile); an alert launch in the middle of a recovery; supplies arriving by helicopter on
 the spots one needs.
@@ -73,7 +73,7 @@ the spots one needs.
 - **Lessons**: five short ones — move, elevator, launch, recovery, a whole cycle.
 - **Deployment** (the campaign): 12–20 shifts of 10–20 minutes, each harder — a fuller deck, night, weather, surge
   days. Between shifts: the debrief, the score (sorties on time, safety, moves saved), experience for the crews spent
-  on abilities — and on **delegation** (auto-fuelling, an assistant who respots), so that a bigger deck does not mean
+  on abilities — and on **delegation** (auto-fueling, an assistant who respots), so that a bigger deck does not mean
   more clicking.
 - **Surge**: endless cycles until the deck collapses; the score is sorties flown.
 - **The daily plan**: one seeded air plan a day, the same for everybody.
@@ -102,7 +102,7 @@ the spots one needs.
 
 ## 9. What is hard (and is tried first)
 
-- **Is it fun?** The first stage is a grey-box of the board alone — outlines, no art — played by the user for ten
+- **Is it fun?** The first stage is a gray-box of the board alone — outlines, no art — played by the user for ten
   minutes. If it is a chore, the design changes before anything else is built. The art is the smaller risk: most of
   it exists.
 - **Ways on a crowded deck**: aircraft do not turn on the spot. Answer: a graph of places with ways drawn by hand and

@@ -5,7 +5,7 @@
    Tail first only where it has to: backing out of where it stands until it has turned or gone ahead, and backing
    into a place with no room to turn. Never along the lanes in the middle of a move.
 
-   A way is good **when it is begun**: the room the aircraft takes, tried every STEP metres, meets no aircraft that
+   A way is good **when it is begun**: the room the aircraft takes, tried every STEP meters, meets no aircraft that
    stands, and — for the first NEAR seconds of the way — none that is under way, where that one is now. After that
    nobody keeps the way clear: two ways may cross, an aircraft may park in another's way, and then they collide unless
    one is held (js/sim.js). `meet` says beforehand whether a way would run into what is known now.

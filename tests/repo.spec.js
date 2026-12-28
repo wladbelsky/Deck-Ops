@@ -90,3 +90,23 @@ test('every script is formatted as tools/format.ps1 leaves it', async () => {
   }
   expect(bad, 'run tools/format.ps1').toEqual([]);
 });
+
+test('American spelling everywhere: the game, its code and its documents', () => {
+  /* (written so that this file does not find itself) */
+  const british =
+    /colou[r]|gre[y]|centr[e]|(?:kilo|centi|milli|\b)metr[e]|armou[r]|harbou[r]|neighbou[r]|behaviou[r]|favou[r]|honou[r]|defenc[e]|licenc[e]|\btyr[e]|fuell[ei]|modell[ei]|levell[ei]|cancell[ei]|travell[ei]|labell[ei]|signall[ei]|learn[t]\b|burn[t]\b|toward[s]\b|(?:organ|real|recogn|custom|util|optim)is[ei]/i;
+  const found = [];
+  const look = dir => {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const name = path.posix.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!/^(\.|node_modules|lib|assets|review|test-results|playwright-report)/.test(e.name)) look(name);
+      } else if (/\.(js|css|html|md|py|ps1)$/.test(e.name))
+        fs.readFileSync(path.join(root, name), 'utf8')
+          .split('\n')
+          .forEach((line, i) => british.test(line) && found.push(`${name}:${i + 1} ${line.match(british)[0]}`));
+    }
+  };
+  look('.');
+  expect(found).toEqual([]);
+});

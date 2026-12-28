@@ -5,7 +5,7 @@ runs: "E"; "F", a second seat under a longer canopy; "G", the F with pods on its
 missiles' rails, more aerials and no gun.
 
 Nothing hangs under the aircraft in its file. It has hard points (`hard()` in lib.py: `tip`, `out`, `mid`, `in`,
-`cheek` on each side and `centre`), and the stores are parts of ordnance.py's file; `LOADOUTS` names a few sets,
+`cheek` on each side and `center`), and the stores are parts of ordnance.py's file; `LOADOUTS` names a few sets,
 by the kind of hard point or by its whole name."""
 
 VARIANT = globals().get("VARIANT", "E")
@@ -26,15 +26,15 @@ GHOSTS = ("canopy", "names")
 SHOW = ("pilot", "wso", "canopy") if TWO else ("pilot", "canopy")
 if VARIANT == "G":
     LOADOUTS = {
-        "jamming": {"out": "harm", "mid": "jammer", "in": "tank", "cheek": "aam", "centre": "jammer"},
-        "escort": {"out": "harm", "mid": "jammer", "cheek": "aam", "centre": "tank"},
+        "jamming": {"out": "harm", "mid": "jammer", "in": "tank", "cheek": "aam", "center": "jammer"},
+        "escort": {"out": "harm", "mid": "jammer", "cheek": "aam", "center": "tank"},
         "clean": {},
     }
 else:
     LOADOUTS = {
-        "fighter": {"tip": "aam2", "out": "aam", "mid": "aam", "cheek": "aam", "centre": "tank"},
-        "strike": {"tip": "aam2", "out": "aam", "mid": "bomb1", "in": "bomb1", "cheek": "aam", "centre": "tank"},
-        "tanker": {"tip": "aam2", "mid": "tank", "in": "tank", "centre": "buddy"},
+        "fighter": {"tip": "aam2", "out": "aam", "mid": "aam", "cheek": "aam", "center": "tank"},
+        "strike": {"tip": "aam2", "out": "aam", "mid": "bomb1", "in": "bomb1", "cheek": "aam", "center": "tank"},
+        "tanker": {"tip": "aam2", "mid": "tank", "in": "tank", "center": "buddy"},
         "clean": {},
     }
 

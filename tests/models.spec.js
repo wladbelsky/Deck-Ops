@@ -220,7 +220,7 @@ test('the F/A-18E made in Blender: the same size, the same parts by name, an axi
   expect(N.tipR.parent).toBe('wingR');
   expect(N.tipR.extras.roll).toBe(-90);
   expect(N.tipL.extras.roll).toBe(90);
-  expect(N.centre.at[2]).toBe(0);
+  expect(N.center.at[2]).toBe(0);
   expect(Object.keys(F.scene.loadouts)).toEqual(['fighter', 'strike', 'tanker', 'clean']);
   /* the words: the game writes its own into them, and writes the old ones back */
   const W = words(F);
@@ -356,7 +356,7 @@ test('a skin in layers: the livery is a picture of its own, and another can take
     const F = file(name + '.glb'),
       paint = F.J.materials.filter(m => m.name === 'paint');
     expect(paint.length, name).toBe(1);
-    /* the base colour's picture is the paint alone; the wear it is multiplied by is the occlusion's picture,
+    /* the base color's picture is the paint alone; the wear it is multiplied by is the occlusion's picture,
        and the material says how strong it is */
     const base = paint[0].pbrMetallicRoughness.baseColorTexture,
       wear = paint[0].occlusionTexture;
@@ -421,7 +421,7 @@ function whole(F, name, ord) {
     for (const n of S.hidden[k]) expect(N[n], name + ' ' + n).toBeTruthy();
   }
   for (const n of S.show || []) expect(N[n], name + ' ' + n).toBeTruthy();
-  /* a colour to choose is six hex digits, for a material the file has */
+  /* a color to choose is six hex digits, for a material the file has */
   for (const m in S.tints || {}) {
     expect(
       F.J.materials.some(q => q.name === m),
@@ -543,7 +543,7 @@ test('what stands about in the hangar: inside it, clear of the bays, the lane an
   expect(F.hi[2]).toBeLessThan(15.1);
 });
 
-test('the tractor, the deck crew, the weapons: their sizes, their parts, their colours', () => {
+test('the tractor, the deck crew, the weapons: their sizes, their parts, their colors', () => {
   const tractor = file('tractor.glb'),
     crew = file('crew.glb'),
     ord = file('ordnance.glb');
@@ -574,7 +574,7 @@ test('the tractor, the deck crew, the weapons: their sizes, their parts, their c
   expect(tractor.scene.show).toEqual(['bar', 'driver']);
   expect(words(tractor).shown('number')).toBe('07');
 
-  /* one of the deck's people: a person's height, limbs that bend, a shirt of every colour the deck has */
+  /* one of the deck's people: a person's height, limbs that bend, a shirt of every color the deck has */
   N = crew.nodes;
   expect(crew.hi[1]).toBeGreaterThan(1.7);
   expect(crew.hi[1]).toBeLessThan(1.9);
@@ -634,7 +634,7 @@ function shades(F, name) {
 }
 
 test('the words a model shows are not in the baked shadows', () => {
-  /* a plate lies a few millimetres off the skin, and the bake once found every one of them in the dark: the
+  /* a plate lies a few millimeters off the skin, and the bake once found every one of them in the dark: the
      F-35C's light number read as nearly black */
   for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s', 'tractor', 'ship']) {
     const c = shades(file(name + '.glb'), 'names');
@@ -693,7 +693,7 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
   near(F.lo[0], 0, 2, 'her length');
   near(F.hi[0], DECK.BOW, 2, 'her length');
 
-  /* the deck is one layer worn by one picture: uv of its own for the wear, and paint that is a colour times it */
+  /* the deck is one layer worn by one picture: uv of its own for the wear, and paint that is a color times it */
   for (const p of N.deck.prims) expect(p.attributes.TEXCOORD_1, 'deck').toBeDefined();
   const M = name => F.J.materials.find(q => q.name === name);
   expect(M('deck').occlusionTexture.texCoord).toBe(1);

@@ -276,7 +276,7 @@ SOOT = hexc(0x3C3D3D)
 
 
 def body_paint(p, n):
-    """Two greys by where a face looks, the radome, the walkways on the extensions, soot round the nozzles."""
+    """Two grays by where a face looks, the radome, the walkways on the extensions, soot round the nozzles."""
     s = L / 2 - p[0]
     az = abs(p[2])
     t = float(sm(-0.45, -0.05, n[1] + (p[1] - 1.7) * 0.25))

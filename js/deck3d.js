@@ -53,9 +53,9 @@ const DECK3D = (() => {
   /* the models' files (the showroom, js/show.js, names the same ones) */
   const FILES = {
     ship: 'assets/models/ship.glb?v=5',
-    fa18e: 'assets/models/fa18e.glb?v=7',
-    fa18f: 'assets/models/fa18f.glb?v=4',
-    ea18g: 'assets/models/ea18g.glb?v=4',
+    fa18e: 'assets/models/fa18e.glb?v=8',
+    fa18f: 'assets/models/fa18f.glb?v=5',
+    ea18g: 'assets/models/ea18g.glb?v=5',
     f35c: 'assets/models/f35c.glb?v=4',
     e2d: 'assets/models/e2d.glb?v=2',
     mh60: 'assets/models/mh60s.glb?v=4',
@@ -71,8 +71,8 @@ const DECK3D = (() => {
     fighter: 'fighter',
     strike: 'strike',
     tanker: 'tanker',
-    harm: { tip: 'aam2', out: 'harm', mid: 'harm', cheek: 'aam', centre: 'tank' },
-    ship: { tip: 'aam2', out: 'aam', mid: 'harm', in: 'harm', cheek: 'aam', centre: 'tank' },
+    harm: { tip: 'aam2', out: 'harm', mid: 'harm', cheek: 'aam', center: 'tank' },
+    ship: { tip: 'aam2', out: 'aam', mid: 'harm', in: 'harm', cheek: 'aam', center: 'tank' },
     ea18g: { harm: 'jamming', fighter: 'escort' },
     f35c: { fighter: 'missiles', harm: 'missiles', strike: 'strike', ship: 'strike', tanker: 'clean' },
   };
@@ -101,7 +101,7 @@ const DECK3D = (() => {
     dayRain: { top: 0x69747d, mid: 0x98a3aa, low: 0x4f5a61, sun: 0xe6ecef, power: 0.6, hemi: 1.7, env: 0.95 },
     nightRain: { top: 0x030508, mid: 0x0a0e14, low: 0x030406, sun: 0x93a8cc, power: 0.3, hemi: 0.42, env: 0.22 },
   };
-  /* the colour of the drops, by day and at night */
+  /* the color of the drops, by day and at night */
   const DROP = { day: 0xd3dce1, night: 0x8f8c84 };
   /* what no rain wets, by the material's name: it is under glass, or gives light itself */
   const DRY = /hangar|lamp|glass|screen|cockpit|seat|visor|strip|well|duct|skin|lips/,
@@ -117,7 +117,7 @@ const DECK3D = (() => {
      deck) */
   const FLY = { for: 15, climb: 10, round: 5, ease: 1.6, acc: 6, nose: 0.2, turn: 2.2, bank: 0.3, deck: 2.6, gear: 3 };
   /* the helicopter with the supplies: `in` s on its way to a hover `hover` m over its place, where it is `over`
-     s before the rules have it down; it comes down `sink` m/s, gathers way `acc` m/s² and rises `rise` m a metre
+     s before the rules have it down; it comes down `sink` m/s, gathers way `acc` m/s² and rises `rise` m a meter
      flown; the courses it comes on and leaves on (rad), and for how long it is seen leaving */
   const HELO = { in: 26, over: 4, hover: 12, sink: 2.5, acc: 2.5, rise: 0.06, from: 0.45, to: -0.5, for: 24 };
   /* the engines' nozzles on the F/A-18 (aft, up, to a side): where the flames of full power stand */
@@ -146,7 +146,7 @@ const DECK3D = (() => {
   /* the sun as it stands when the ship heads into the wind; the point of her middle line she turns about */
   const SUN = [15, 54.6, -40],
     PIVOT = 100;
-  /* the board's colours, for what is painted on the deck and written over it */
+  /* the board's colors, for what is painted on the deck and written over it */
   const COL = {
     ok: 0x5fd38a,
     wait: 0xe9b13c,
@@ -160,7 +160,7 @@ const DECK3D = (() => {
   };
   /* what is painted on the deck: how many corners it may have, and how far above the deck it lies */
   const INK = { max: 90000, y: 0.07 };
-  /* the shirts (the board's colours are lighter: these are cloth in the sun) */
+  /* the shirts (the board's colors are lighter: these are cloth in the sun) */
   const SHIRT = { fuel: 0x7c52b4, arm: 0xc63a30, fix: 0x3c8c4c };
   /* where the three of a team stand about its place: m ahead and to the right */
   const TRIO = [
@@ -199,11 +199,11 @@ const DECK3D = (() => {
   /* the catapult's officer in yellow: m ahead of where the aircraft is hooked up and to the side of the track,
      and how long he stays after it has gone (s) */
   const SHOOTER = { ahead: 14, side: 8, stay: 2.5, shirt: 0xe5b92a };
-  /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its colour, how thick
+  /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its color, how thick
      it is, for how long it lasts (s; set anew for each), and whether it gives light itself */
   const PUFF = { max: 1500 },
     STEAM = { life: 3, hex: 0xf2f5f7, a: 0.32, rough: 0.5 },
-    TYRES = { life: 2, hex: 0x9ea6ae, a: 0.32 },
+    TIRES = { life: 2, hex: 0x9ea6ae, a: 0.32 },
     FIRE = { life: 1, hex: 0x19191b, a: 1, heat: 0.8, rough: 1 },
     SMOKE = { life: 5, hex: 0x45413e, a: 0.42, rough: 1 };
   const C = { az: -2.3, el: 0.4, d: 330, tgt: null };
@@ -563,7 +563,7 @@ const DECK3D = (() => {
     if (a.state === 'settle') p.over = a.at;
     return sunk(a, p);
   }
-  /* on deck, or coming down the last metres to it */
+  /* on deck, or coming down the last meters to it */
   function sunk(a, p) {
     const at = p.at;
     at.pitch = at.roll = 0;
@@ -629,7 +629,7 @@ const DECK3D = (() => {
       ];
     if (far) pts.push([E.x + back * 8, HANGAR.lane, 0], [x - back * 9, HANGAR.lane, 0]);
     pts.push([x, HANGAR.z, slant(S)]);
-    /* every half metre, then the mean of those near it: no corners */
+    /* every half meter, then the mean of those near it: no corners */
     let P = [];
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1],
@@ -933,13 +933,13 @@ const DECK3D = (() => {
         }
       }
       if (a.state === 'rollout' && p.down !== a.t0) {
-        /* the tyres' smoke where it came down */
+        /* the tires' smoke where it came down */
         p.down = a.t0;
         for (let i = 0; i < 10; i++) {
           const x = at.x - 2 + rnd() * 3,
             z = at.z + (rnd() - 0.5) * 5;
-          TYRES.life = 1.5 + rnd();
-          puff(x, 0.4, z, -5 - 4 * rnd(), 0.5 + rnd(), rnd() - 0.5, 0.7, 1.8, TYRES);
+          TIRES.life = 1.5 + rnd();
+          puff(x, 0.4, z, -5 - 4 * rnd(), 0.5 + rnd(), rnd() - 0.5, 0.7, 1.8, TIRES);
         }
       }
       if (N.pilot) N.pilot.visible = !!a.pilot;
@@ -1474,7 +1474,7 @@ const DECK3D = (() => {
           });
           Object.assign(trio, { h: 0, w: 0, ax: 0, az: 0, ah: 0, job: null, load: 2, hose: null, tied: null });
           if (trade === 'arm') {
-            /* the red shirts bring the weapons on a cart (the armoury's file: its skid with two bombs) */
+            /* the red shirts bring the weapons on a cart (the armory's file: its skid with two bombs) */
             trio.cart = thing(T.ordnance, {});
             for (const k of ['rack', 'stand']) if (trio.cart.g.nodes[k]) trio.cart.g.nodes[k].visible = false;
           }
@@ -1644,7 +1644,7 @@ const DECK3D = (() => {
     scene.add(mesh);
     ink = { mesh, pos, col, n: 0, y: INK.y, a: 1 };
   }
-  /* the colour and how solid it is, for what is painted next; y: how far it lies above the flight deck */
+  /* the color and how solid it is, for what is painted next; y: how far it lies above the flight deck */
   function tint(hex, alpha, y) {
     hue.set(hex);
     ink.a = alpha;
@@ -2143,8 +2143,8 @@ const DECK3D = (() => {
       camera.rotateX(k * Math.sin(shook * 61));
       camera.rotateY(k * Math.sin(shook * 47));
     }
-    /* the near plane goes out with the eye: left close, faces a few centimetres apart flicker through each
-       other from a kilometre off. Never further than the water under the eye is */
+    /* the near plane goes out with the eye: left close, faces a few centimeters apart flicker through each
+       other from a kilometer off. Never further than the water under the eye is */
     const near = clamp(Math.min((C.d - 150) * 0.05, (camera.position.y - level) * 0.5), 1, 80);
     if (Math.abs(near - camera.near) > 0.01) {
       camera.near = near;
@@ -2175,7 +2175,7 @@ const DECK3D = (() => {
         C.el += dy * 0.005;
         return;
       }
-      /* the deck goes with the pointer: a pixel is so many metres where the eye looks */
+      /* the deck goes with the pointer: a pixel is so many meters where the eye looks */
       const k = (2 * C.d * Math.tan((camera.fov * DEG) / 2)) / canvas.clientHeight,
         ca = Math.cos(C.az),
         sa = Math.sin(C.az),

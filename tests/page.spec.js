@@ -37,22 +37,22 @@ test('the page boots: the card, the board, the lists', async ({ page }) => {
   await page.click('#launch-head button[data-ev="2"]');
   await page.evaluate(() => __t.render());
   await expect(page.locator('#launch-list li')).toHaveCount(6);
-  /* what stands below unfuelled says where it has to go, and so do the teams that have nothing to do */
+  /* what stands below unfueled says where it has to go, and so do the teams that have nothing to do */
   await expect(page.locator('#launch-list')).toContainText('In hangar');
   await expect(page.locator('#crew-list li.idle[title*="in the hangar"]')).toHaveCount(4);
   await expect(page.locator('#crew-list li')).toHaveCount(8);
   await expect(page.locator('#crew-list')).toContainText('3/3');
   await expect(page.locator('#crew-list .lifts b')).toHaveText(['1', '2', '3', '4']);
   await expect(page.locator('#score')).toContainText('of 1800');
-  /* the deck is drawn: the canvas is not one colour */
-  const colours = await page.evaluate(() => {
+  /* the deck is drawn: the canvas is not one color */
+  const colors = await page.evaluate(() => {
     const c = document.getElementById('board'),
       d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data,
       seen = new Set();
     for (let i = 0; i < d.length; i += 4 * 997) seen.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]);
     return seen.size;
   });
-  expect(colours).toBeGreaterThan(8);
+  expect(colors).toBeGreaterThan(8);
   expect(errors).toEqual([]);
 });
 
@@ -1265,7 +1265,7 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   expect(errors).toEqual([]);
 });
 
-test('colours: the ship and the squadrons are painted and named, and wear it in 3D', async ({ page }) => {
+test('colors: the ship and the squadrons are painted and named, and wear it in 3D', async ({ page }) => {
   test.setTimeout(2 * 60 * 1000);
   await page.setViewportSize({ width: 1280, height: 720 });
   const errors = await open(page, 'noloop&seed=5&gl=webgl2&missions=1');
@@ -1274,7 +1274,7 @@ test('colours: the ship and the squadrons are painted and named, and wear it in 
     return __t.view(true);
   });
   await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
-  /* what is on the models: a texture's colour near its middle, and a word */
+  /* what is on the models: a texture's color near its middle, and a word */
   await page.evaluate(() => {
     MENU.open('main');
     MENU.open('looks');
@@ -1327,7 +1327,7 @@ test('colours: the ship and the squadrons are painted and named, and wear it in 
     }
     const P = plate && plate.geometry.attributes.position.array;
     out.plate = P && [Math.min(...P.filter((v, i) => i % 3 === 2)), Math.max(...P.filter((v, i) => i % 3 === 2))];
-    /* how many colours the crest on the fins has: it is a picture, not a sign */
+    /* how many colors the crest on the fins has: it is a picture, not a sign */
     const D = crest && crest.material.map.image.getContext('2d').getImageData(0, 0, 512, 512).data,
       hues = new Set();
     for (let i = 0; D && i < D.length; i += 4 * 31)

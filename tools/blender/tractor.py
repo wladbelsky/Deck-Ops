@@ -1,6 +1,6 @@
 """The deck's tractor: low enough to pass under a wing, with a tow bar behind it.
 
-3.2 m long, 1.66 m wide, a metre high; it faces +x and stands on y = 0 with its middle at the origin.
+3.2 m long, 1.66 m wide, a meter high; it faces +x and stands on y = 0 with its middle at the origin.
 Parts: the four wheels (`wheelFL`, `wheelFR`, `wheelRL`, `wheelRR`) turn about their axles, `bar` is the tow bar
 (it swings about the hook at the back; the game can leave it out), `driver` whoever sits in it — in a blue
 shirt, which the game may paint anew as it does the crews'; `names` its number, which the game can write anew."""

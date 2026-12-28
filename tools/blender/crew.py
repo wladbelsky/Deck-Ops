@@ -1,6 +1,6 @@
-"""One of the deck's people: a jersey, a float coat and a helmet in the colour of the job, goggles, boots.
+"""One of the deck's people: a jersey, a float coat and a helmet in the color of the job, goggles, boots.
 
-The file holds one person in yellow; the game paints the material `shirt` in a team's colour (`TINTS`, kept in
+The file holds one person in yellow; the game paints the material `shirt` in a team's color (`TINTS`, kept in
 the file) and turns the limbs: `arm` with `fore` on it and `leg` with `shin` on it, on each side."""
 
 COLL = "crew"

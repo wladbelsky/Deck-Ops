@@ -35,7 +35,7 @@ const SIGNS = (() => {
         part: clamp(1 - ((a.until - S.t) * SIM.weather(S).work) / (a.state === 'spool' ? K.SPOOL : K.SETTLE), 0, 1),
       });
     if (SIM.fetching(S, a) > 1) return sign('tug', '', left(SIM.fetching(S, a)));
-    if (a.state === 'trapped' && a.dead) return sign('tyre', 'bad', left(a.until - S.t));
+    if (a.state === 'trapped' && a.dead) return sign('tire', 'bad', left(a.until - S.t));
     if (cat && a.dead) return sign('engine', 'bad');
     if (a.hung > 0) return sign('arm', 'bad', '', a.hung < 1 ? { part: 1 - a.hung } : null);
     if (cat && a.state === 'hookup')

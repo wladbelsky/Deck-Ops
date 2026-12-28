@@ -4,7 +4,7 @@
    rest is the browser's own store (`localStorage`), and does without it where there is none.
    RULES goes up whenever a state of the older rules would not play on: such a shift is dropped. */
 const SAVE = (() => {
-  const RULES = 4,
+  const RULES = 5,
     KEY = 'deckops.shift',
     /* a deployment and the shift of it that was left: kept beside the single shift */
     TOUR = 'deckops.deployment',
@@ -86,6 +86,8 @@ const SAVE = (() => {
       return false;
     }
   };
+  /* a shift kept under rules 4 differs in the spelling alone (t-y-r-e, before the project went over to American) */
+  const respell = text => text.replace(/\bty(?=re\b)/g, 'ti');
   return {
     RULES,
     pack,
@@ -99,8 +101,8 @@ const SAVE = (() => {
     /* → { about, load() } or null */
     kept(tour) {
       const k = read(tour ? KEY + '.tour' : KEY);
-      if (!k || k.rules !== RULES || !k.state || !k.about) return null;
-      return { about: k.about, load: () => unpack(k.state) };
+      if (!k || !(k.rules === RULES || k.rules === RULES - 1) || !k.state || !k.about) return null;
+      return { about: k.about, load: () => unpack(k.rules === RULES ? k.state : respell(k.state)) };
     },
     drop(tour) {
       write(tour ? KEY + '.tour' : KEY, null);

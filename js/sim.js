@@ -26,7 +26,7 @@ const SIM = (() => {
     DECIDE: 10,
     ROLL: 3,
     FOLD: 6,
-    /* fuel (thousands of pounds) a pass costs, the least to try one more with, burnt a second in the pattern */
+    /* fuel (thousands of pounds) a pass costs, the least to try one more with, burned a second in the pattern */
     PASS: 0.8,
     BINGO: 2.0,
     BURN: 0.1 / 60,
@@ -88,10 +88,10 @@ const SIM = (() => {
     REGAIN: 8,
     ROOM: 300,
     /* what goes wrong (stage 5). s the red shirts need to make safe a weapon that did not release; s before an
-       aircraft with a burst tyre can be towed out of the wires; from the call to the ramp for one with emergency
+       aircraft with a burst tire can be towed out of the wires; from the call to the ramp for one with emergency
        fuel, and the fuel it has */
     SAFE: 45,
-    TYRE: 40,
+    TIRE: 40,
     EMERG: 150,
     LOW: 2.5,
     /* a fire: s of work to put it out; s after which whatever stands within NEAR m of it is scorched; s it burns
@@ -117,7 +117,7 @@ const SIM = (() => {
     /* the teams: purple shirts (fuel), red (weapons), green (repairs on deck), and the hangar's own */
     CREW: { fuel: 2, arm: 2, fix: 1, hangar: 1 },
   };
-  /* kinds of place where an aircraft is fuelled, armed and mended: not on a catapult, an elevator or in the wires */
+  /* kinds of place where an aircraft is fueled, armed and mended: not on a catapult, an elevator or in the wires */
   const SERVED = { spot: 1, pack: 1, bow: 1, hold: 1 };
   const AIR = { inbound: 1, hover: 1, final: 1, rollout: 1, trapped: 1 };
   const GONE = { airborne: 1, diverted: 1, stroke: 1, lost: 1 };
@@ -331,10 +331,10 @@ const SIM = (() => {
         /* what it is armed with, or is to be */
         load: d.load || 'fighter',
         gripe: d.gripe || null,
-        /* what else it comes back with: a tyre that bursts in the wires, a weapon that did not release; `hung`: 1 →
+        /* what else it comes back with: a tire that bursts in the wires, a weapon that did not release; `hung`: 1 →
            0 as that weapon is made safe; `dead`: it does not run and is towed; `emerg`: it came in on emergency
            fuel; `burn`: it is on fire; `helo`: the helicopter, not ours to move */
-        tyre: !!d.tyre,
+        tire: !!d.tire,
         hang: !!d.hung,
         hung: 0,
         dead: false,
@@ -373,7 +373,7 @@ const SIM = (() => {
         state: 'airborne',
         at: null,
       });
-      Object.assign(h, { pilot: true, bay: -1, fuel: K.TANK, arm: 1, gripe: null, tyre: false, hang: false, eta: 0 });
+      Object.assign(h, { pilot: true, bay: -1, fuel: K.TANK, arm: 1, gripe: null, tire: false, hang: false, eta: 0 });
       h.queue = [];
       S.ac.push(h);
       S.helo = { ac: h.id, place: sup.place, at: sup.t, until: 0, state: 'due', told: false, late: false };
@@ -1070,7 +1070,7 @@ const SIM = (() => {
   }
 
   /* --- the crews --- */
-  /* How practised the crews are (a deployment's: js/campaign.js, `S.skill`: { fuel, arm, fix, tug, cat, land }, 0 … 3):
+  /* How practiced the crews are (a deployment's: js/campaign.js, `S.skill`: { fuel, arm, fix, tug, cat, land }, 0 … 3):
      how many times as fast as on the first day */
   const LEARN = { fuel: 0.12, arm: 0.12, fix: 0.15, tug: 0.2, cat: 0.15, land: 0.15 };
   const speed = (S, kind) => 1 + ((S.skill && S.skill[kind]) || 0) * (LEARN[kind] || 0);
@@ -1238,7 +1238,7 @@ const SIM = (() => {
     a.state = 'inbound';
     S.score.tanked++;
     recOf(S, a).tanked++;
-    say(S, `${a.modex} is refuelling from tanker ${S.ac[ev.tanker].modex}, lands at ${clockText(a.eta)}`, 'warn');
+    say(S, `${a.modex} is refueling from tanker ${S.ac[ev.tanker].modex}, lands at ${clockText(a.eta)}`, 'warn');
     return true;
   }
   function around(S, a) {
@@ -1439,7 +1439,7 @@ const SIM = (() => {
       case 'ready': {
         if (a.order) break;
         if (a.down) a.why = 'needs repair';
-        else if (a.fuel < K.FULL - 1e-6) a.why = 'not fuelled';
+        else if (a.fuel < K.FULL - 1e-6) a.why = 'not fueled';
         else if (a.arm < 1 - 1e-6) a.why = 'no weapons';
         else {
           if (!a.event && a.spare) standIn(S, a);
@@ -1576,13 +1576,13 @@ const SIM = (() => {
             const how = a.down.kind === 'major' ? 'in the hangar' : 'on deck';
             say(S, `${a.modex} needs repair ${how}: ${a.down.what}`, 'warn');
           }
-          if (a.tyre) {
+          if (a.tire) {
             /* it stands in the wires until a tractor can take it, and does not run */
-            a.tyre = false;
+            a.tire = false;
             a.dead = true;
-            a.until = S.t + K.TYRE / speed(S, 'land');
-            if (!a.down) a.down = { kind: 'minor', left: K.FIX.minor, what: 'burst tyre' };
-            say(S, `${a.modex} burst a tyre on landing. A tractor can move it in ${clockText(K.TYRE)}`, 'bad');
+            a.until = S.t + K.TIRE / speed(S, 'land');
+            if (!a.down) a.down = { kind: 'minor', left: K.FIX.minor, what: 'burst tire' };
+            say(S, `${a.modex} burst a tire on landing. A tractor can move it in ${clockText(K.TIRE)}`, 'bad');
           }
           if (a.hang) {
             a.hang = false;
@@ -1694,7 +1694,7 @@ const SIM = (() => {
     a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
     a.arm = TYPES[a.type].bare && a.load !== 'guns' ? 1 : 0;
     a.gripe = so.gripe || null;
-    a.tyre = !!so.tyre;
+    a.tire = !!so.tire;
     a.hang = !!so.hung;
     a.passes = a.bolted = 0;
     a.first = false;

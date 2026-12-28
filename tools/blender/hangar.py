@@ -7,7 +7,7 @@ to port in bays 17 m apart from x = 84 on (`SIM.K.BAY`, `HANGAR` in js/deck3d.js
 starboard: so things stand only in a strip along the port wall, hang on the starboard one, and fill the aft end.
 
 Parts: `marks` (lines on the deck), `walls` (frames, pipes, lamps, hoses, lockers), `stores` (tanks on racks,
-crates, bottles, tyres), `works` (engines on their stands, benches, tool chests, steps, jacks), `truck` (a fork
+crates, bottles, tires), `works` (engines on their stands, benches, tool chests, steps, jacks), `truck` (a fork
 lift). Runs after ordnance.py, whose drop tank it uses."""
 
 COLL = "hangar"
@@ -89,9 +89,9 @@ def extinguisher(m):
     m.box((0, 0.68, 0), 0.07, 0.03, 0.03)
 
 
-def locker(m, n=3, colour=0x6F7C86):
+def locker(m, n=3, color=0x6F7C86):
     """n tall lockers side by side, their doors to +z."""
-    m.use(mat("h_locker", colour, 0.6))
+    m.use(mat("h_locker", color, 0.6))
     m.box((0, 0.95, 0), 0.31 * n, 0.95, 0.25)
     m.use(mat("trim"))
     for i in range(n + 1):
@@ -188,7 +188,7 @@ def bottles(m):
         m.spin((-0.4 + 0.27 * i, 0.19, 0), (0, 1, 0), [(0, 0.12), (1.2, 0.12), (1.34, 0.05), (1.42, 0.03)], 12)
 
 
-def tyres(m):
+def tires(m):
     """A rack of spare wheels."""
     m.use(mat("h_yellow"))
     for x in (-1.1, 1.1):
@@ -231,7 +231,7 @@ def build_stores():
         stand(m, lambda q, a=(w, h, d): crate(q, *a), x, z, t, y)
     for x, z, w, h, d, t in ((53.9, -0.6, 2.2, 0.8, 0.9, 90), (55.3, -0.6, 2.2, 0.8, 0.9, 90), (54.6, -0.6, 2.0, 0.6, 0.8, 90)):
         stand(m, lambda q, a=(w, h, d): case(q, *a), x, z, t, FLOOR + (0.82 if x == 54.6 else 0))
-    stand(m, tyres, 54.0, -13.9)
+    stand(m, tires, 54.0, -13.9)
     # the port wall, in the gaps between the noses
     for i, b in enumerate(BAYS):
         x = b + 14.4 if i < 9 else b + 11
@@ -240,7 +240,7 @@ def build_stores():
             stand(m, lambda q: crate(q, 1.5, 1.1, 1.1), x - 7.5, -14.1, 3)
             stand(m, lambda q: crate(q, 1.1, 0.8, 0.9, 0x86754F), x - 9.0, -14.2, -8)
         elif k == 1:
-            stand(m, tyres, x - 7.4, -14.2)
+            stand(m, tires, x - 7.4, -14.2)
         elif k == 2:
             stand(m, bottles, x - 7.6, -14.0, 10)
             stand(m, lambda q: case(q, 1.8, 0.7, 0.8), x - 9.6, -14.2)

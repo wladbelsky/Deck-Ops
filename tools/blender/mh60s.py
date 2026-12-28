@@ -6,7 +6,7 @@ tail rotor's circle.
 
 Parts: `rotor` and `tailRotor` turn about their shafts (the game spins them); `blade1`…`blade4` are the rotor's
 blades, each on its own hinge — folded, they lie aft along the tail; `stab` is the tailplane, `doorL` and
-`doorR` slide aft (a pose gives metres), `glass` is the cockpit's glazing, `crew` the two pilots, `names` the
+`doorR` slide aft (a pose gives meters), `glass` is the cockpit's glazing, `crew` the two pilots, `names` the
 squadron's name and the side number (words the game can write anew)."""
 
 COLL = "mh60s"
@@ -56,7 +56,7 @@ POSES = {
 }
 GHOSTS = ("glass", "names")
 SHOW = ("crew",)
-# the atlas: 130 px a metre, the side view 4.45 m high
+# the atlas: 130 px a meter, the side view 4.45 m high
 KX = KY = 130.0
 ROW_TOP, ROW_BOT, ROW_SIDE = 0, 310, 620
 Y_TOP = 4.45
@@ -188,7 +188,7 @@ def side_slab(m, s0, s1, y0, y1, d0, d1, sgn=1, ns=6, ny=6):
 
 def blade(m, root, along, lead, up, r0, r1, chord, thick=0.095, droop=0.0, tip=0.0, n=7):
     """A rotor's blade from r0 to r1 out along `along`, its leading edge toward `lead`; it hangs `droop` at the
-    tip, and the last `tip` metres are swept back and painted."""
+    tip, and the last `tip` meters are swept back and painted."""
     def sect(r, c, back=0.0):
         f = (r - r0) / (r1 - r0)
         o = vadd(vadd(root, vmul(along, r)), vmul(up, -droop * f * f))
@@ -427,7 +427,7 @@ def build_inside():
     for z in (-0.52, -0.2, 0.2, 0.52):
         m.plate([(X(1.185), 1.3, z - 0.12), (X(1.185), 1.3, z + 0.12), (X(1.21), 1.56, z + 0.12), (X(1.21), 1.56, z - 0.12)], (-0.01, 0, 0))
     for sgn, _ in SIDES:
-        # an armoured seat each, the stick, the lever at its side
+        # an armored seat each, the stick, the lever at its side
         m.use(mat("seat", 0x4B4F47, 0.85))
         z = 0.5 * sgn
         m.box((X(2.18), 1.12, z), 0.24, 0.06, 0.24)
@@ -524,7 +524,7 @@ def build_bits():
             m.box((X(DOOR[0] + 0.16), 1.3, H_hw(4.2) + 0.06), 0.07, 0.02, 0.012)
 
         ob = sided("door" + side, sgn, door, (X((DOOR[0] + DOOR[1]) / 2), 1.5, 1.2), (-1, 0, 0))
-        # a door slides: the same way on both sides, and a pose gives it metres
+        # a door slides: the same way on both sides, and a pose gives it meters
         ob["axis"] = [-1.0, 0.0, 0.0]
         ob["slide"] = True
 
@@ -614,15 +614,15 @@ def build_paint():
     sk = [col, rough, ln, rng, None, tone]
     rough += 0.2 * soot + 0.1 * grime + 0.12 * (noise(rng, 50, 50) - 0.5)
 
-    def mark(tr, pts, colour, a=1.0, r=None):
-        skin_mark(sk, tr, pts, colour, a, r)
+    def mark(tr, pts, color, a=1.0, r=None):
+        skin_mark(sk, tr, pts, color, a, r)
 
     # the anti-glare panel on the nose, the walkways beside the gearbox
     mark(t_top, [(0.3, 0), (0.3, 0.5), (0.95, 0.72), (0.95, 0)], 0x2B3035, 0.95, 0.85)
     mark(t_top, [(2.5, 0.28), (6.2, 0.28), (6.2, 0.62), (2.5, 0.62)], 0x454C53, 0.85, 0.95)
     # our own marks: the ring and the diamond on the cabin's side, a band and a chevron on the pylon
-    def emblem(tr, s, a, r, colour):
-        skin_emblem(sk, tr, s, a, r, colour)
+    def emblem(tr, s, a, r, color):
+        skin_emblem(sk, tr, s, a, r, color)
 
     emblem(t_side, 6.75, 1.72, 0.3, 0x4C555D)
     mark(t_side, [(13.72, 3.55), (14.98, 3.55), (15.02, 3.78), (13.85, 3.78)], 0x2F343A, 0.95)

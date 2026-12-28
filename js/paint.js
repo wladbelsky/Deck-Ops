@@ -1,11 +1,11 @@
 'use strict';
-/* The player's colours on the models (stage 9.5.3; js/home.js says which there are). A model's livery is a picture of flat
-   colours: here it is painted anew on a canvas and put back under the model's own wear (`GLB.skin`).
+/* The player's colors on the models (stage 9.5.3; js/home.js says which there are). A model's livery is a picture of flat
+   colors: here it is painted anew on a canvas and put back under the model's own wear (`GLB.skin`).
    `PAINT.wear(T, planes, H)`: T — the files read by js/deck3d.js, planes — the aircraft there are, H — the ship. What has
    not changed is not painted again. → a promise */
 const PAINT = (() => {
-  /* Where things are on a type's picture and on its body, in metres: s aft of the nose, y up from the deck (the scripts in
-     tools/blender say the same). half: the nose is so far ahead of the model's middle; k: pixels a metre along and up;
+  /* Where things are on a type's picture and on its body, in meters: s aft of the nose, y up from the deck (the scripts in
+     tools/blender say the same). half: the nose is so far ahead of the model's middle; k: pixels a meter along and up;
      row, top: the row where the side view begins and the height there; fin: the fins and all that is behind them at
      that height; band: the stripe across them; old: the marks the file has, to be painted over; code: the middle of the
      two letters, how high they are; emblem: the crest's middle and how wide it is */
@@ -69,8 +69,8 @@ const PAINT = (() => {
     },
   };
   const FILE = { mh60s: 'mh60' };
-  /* how light the grey is that a colour takes the place of: what is lighter or darker than that stays so */
-  const GREY = { paint: 0.45, hull: 0, island: 0 };
+  /* how light the gray is that a color takes the place of: what is lighter or darker than that stays so */
+  const GRAY = { paint: 0.45, hull: 0, island: 0 };
   const done = {},
     pixels = {},
     made = {};
@@ -85,8 +85,8 @@ const PAINT = (() => {
   }
   const parts = hex => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 
-  /* → a canvas: `base` with its greys in the colour `tone` (null: left as they are) */
-  function tinted(base, tone, grey) {
+  /* → a canvas: `base` with its grays in the color `tone` (null: left as they are) */
+  function tinted(base, tone, gray) {
     const cv = document.createElement('canvas'),
       x = cv.getContext('2d', { willReadFrequently: true });
     cv.width = base.width;
@@ -99,7 +99,7 @@ const PAINT = (() => {
       D = out.data,
       B = base.data,
       c = parts(tone);
-    let mean = grey;
+    let mean = gray;
     if (!mean) {
       let n = 0;
       for (let i = 0; i < B.length; i += 4096) {
@@ -132,10 +132,10 @@ const PAINT = (() => {
   }
   const css = hex => '#' + hex.toString(16).padStart(6, '0');
   /* an aircraft's livery: its paint, its fins, the stripe → { cv, ink }: `ink` — what is written on the
-     fins with, light on dark and dark on light unless it is the stripe's colour */
+     fins with, light on dark and dark on light unless it is the stripe's color */
   function livery(type, base, q) {
     const F = FIN[type],
-      cv = tinted(base, hexOf('paint', q.paint), GREY.paint),
+      cv = tinted(base, hexOf('paint', q.paint), GRAY.paint),
       x = cv.getContext('2d', { willReadFrequently: true }),
       at = (s, y) => [s * F.k[0], F.row + (F.top - y) * F.k[1]],
       area = list => {
@@ -239,7 +239,7 @@ const PAINT = (() => {
     geo.computeVertexNormals();
     return geo;
   }
-  /* the letters, white: the material gives them their colour */
+  /* the letters, white: the material gives them their color */
   const slate = { cv: null, tex: null, text: '' };
   function letters(text) {
     if (!slate.cv) {
@@ -391,7 +391,7 @@ const PAINT = (() => {
     words(T.ship, H);
     for (const p of planes.values()) name(p, H);
   }
-  /* the yellow of the deck's marks: a colour in the material itself (js/glb.js multiplies it by the deck's wear) */
+  /* the yellow of the deck's marks: a color in the material itself (js/glb.js multiplies it by the deck's wear) */
   function lines(g, hex) {
     for (const m of g.materials.yellow || []) if (m.userData.tint) m.userData.tint(hex);
   }

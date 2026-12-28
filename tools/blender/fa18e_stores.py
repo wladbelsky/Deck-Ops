@@ -1,10 +1,10 @@
 """The nozzles, the pylons with their hard points, and the small things on its skin."""
 
-# the pylons under a wing: (the hard point's kind, metres out, the stations it runs between, how deep it is, the
+# the pylons under a wing: (the hard point's kind, meters out, the stations it runs between, how deep it is, the
 # station its store hangs at) — well forward, so that a tank's tail stays clear of the flap when that is down
 PYLONS = (("in", 2.45, 9.3, 11.9, 0.42, 10.1), ("mid", 3.5, 9.6, 12.0, 0.42, 10.15), ("out", 4.1, 9.9, 12.0, 0.3, 10.4))
 # under the fuselage: where the tank's middle hangs, and the station of the missile on a nacelle's corner
-CENTRE, CHEEK = (11.08, 0.96), 13.3
+CENTER, CHEEK = (11.08, 0.96), 13.3
 
 
 def pylon_y(z):
@@ -27,7 +27,7 @@ def petals(m, c, prof, n=12, gap=0.16, dip=0.012):
 
 
 def build_stores():
-    clear(["body.nozzle", "body.pylon", "body.bits", "in", "mid", "out", "cheek", "centre"])
+    clear(["body.nozzle", "body.pylon", "body.bits", "in", "mid", "out", "cheek", "center"])
     P = mat("paint", 0x69747D, 0.55, vcol=True)
     ST = mat("steel", 0xB9BCBD, 0.3, metal=1.0)
     bpy.context.evaluated_depsgraph_get().update()
@@ -103,7 +103,7 @@ def build_stores():
         m.box(PZ((X(14.4), 2.16, 1.5), sgn), 0.4, 0.035, 0.012)
     m.obj("body.bits")
 
-    # ---- the pylon on the centre line
+    # ---- the pylon on the center line
     m = Mesh()
     m.use(P)
     rings = []
@@ -111,4 +111,4 @@ def build_stores():
         rings.append([(X(s), 1.06, -w), (X(s), 1.06, w), (X(s + 0.03), y, w), (X(s + 0.03), y, -w)])
     m.loft(rings)
     m.obj("body.pylon0")
-    hard("centre", (X(CENTRE[0]), CENTRE[1], 0))
+    hard("center", (X(CENTER[0]), CENTER[1], 0))

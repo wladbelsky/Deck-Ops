@@ -1,9 +1,9 @@
 'use strict';
 /* The squadrons' crests (stage 9.5.3): a round patch with the squadron's name along its rim and a picture in the middle,
-   drawn from flat shapes in a few colours, so that it takes on the squadron's own. `CREST.draw(ctx, id, name, colours,
-   size, stars)`; `CREST.of(q)` — the colours out of a squadron's look; `CREST.url(q, id, size)` — a picture for the menu. The pictures are ours. */
+   drawn from flat shapes in a few colors, so that it takes on the squadron's own. `CREST.draw(ctx, id, name, colors,
+   size, stars)`; `CREST.of(q)` — the colors out of a squadron's look; `CREST.url(q, id, size)` — a picture for the menu. The pictures are ours. */
 const CREST = (() => {
-  /* A picture: [[path, colour, how], …] about its middle, y down, 62 to the rim. Colours: k — the outline, m — the main
+  /* A picture: [[path, color, how], …] about its middle, y down, 62 to the rim. Colors: k — the outline, m — the main
      one, d — its shadow, l — light, a — the accent. how: 1 — drawn on both sides of the middle line; 0 — once */
   const ART = {
     wolf: [
@@ -283,7 +283,7 @@ const CREST = (() => {
     for (const s of [16, 8, 0]) out |= Math.round(lerp((a >> s) & 255, (b >> s) & 255, f)) << s;
     return out;
   };
-  /* the five colours out of a squadron's two: `main` its fins', `accent` its stripes' */
+  /* the five colors out of a squadron's two: `main` its fins', `accent` its stripes' */
   const shades = (main, accent) => ({
     k: mix(main, 0x0a0c0f, 0.82),
     m: mix(main, 0x8a949b, 0.34),
@@ -293,7 +293,7 @@ const CREST = (() => {
     field: mix(main, 0x0d1013, 0.45),
     ring: main,
   });
-  /* q: a squadron's look (js/home.js). With plain grey fins a crest is navy and gold */
+  /* q: a squadron's look (js/home.js). With plain gray fins a crest is navy and gold */
   function of(q) {
     const tail = HOME.colors('tail')[q.tail].hex,
       line = HOME.colors('stripe')[q.stripe].hex,
@@ -327,7 +327,7 @@ const CREST = (() => {
     x.save();
     x.translate(size / 2, size / 2);
     x.scale(k, k);
-    /* (its edge is the accent: on a fin of the crest's own colour it has to stand out) */
+    /* (its edge is the accent: on a fin of the crest's own color it has to stand out) */
     disc(R.rim, c.a);
     disc(R.ring, c.k);
     disc(R.ring - 2.5, c.ring);

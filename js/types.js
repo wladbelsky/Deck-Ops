@@ -1,5 +1,5 @@
 'use strict';
-/* The aircraft types: sizes in metres, how fast they move about the deck, and the room one takes — a few rectangles
+/* The aircraft types: sizes in meters, how fast they move about the deck, and the room one takes — a few rectangles
    in the aircraft's own frame (x forward, y to its right), with wings folded or spread. Pure. */
 const TYPES = {
   /* m kept free round every rectangle when ways are planned */

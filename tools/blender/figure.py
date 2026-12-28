@@ -13,7 +13,7 @@ FIG = {
 }
 # what each kit wears: the names of its materials
 KITS = {
-    # the deck: a jersey and a float coat of the shirt's colour, the same on the helmet
+    # the deck: a jersey and a float coat of the shirt's color, the same on the helmet
     "crew": {"top": "shirt", "vest": "shirt", "helmet": "shirt", "legs": "trousers", "visor": "goggles"},
     # those who fly: a suit, a survival vest, a white helmet with its visor down
     "pilot": {"top": "suit", "vest": "survival", "helmet": "helmet", "legs": "suit", "visor": "visor"},

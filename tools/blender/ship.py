@@ -10,7 +10,7 @@ all stand where it says.
 
 Parts (nodes of the file): `hull` (with the hangar cut into it, the catwalks, the weapons, the fittings),
 `deck` (the flight deck: one flat layer, its markings cut into it as faces of their own, so nothing lies on top
-of anything), `island` (ship_island.py), `liftE1`…`liftE4` (slide down to the hangar: a pose's number is metres),
+of anything), `island` (ship_island.py), `liftE1`…`liftE4` (slide down to the hangar: a pose's number is meters),
 `jbdC1`…`jbdC4` (the blast deflectors, each on its hinge), `shuttleC1`…`shuttleC4` (slide along their tracks),
 `wire1`…`wire4`, `radar` and `radar2` (turn), `names` (the number and the name, which the game can write anew).
 
@@ -197,7 +197,7 @@ def build_hull():
 
 # ---------------------------------------------------------------- the flight deck
 def la_pt(s, off):
-    """A point of the landing area: abeam x = s of its centre line, `off` m to starboard of the line."""
+    """A point of the landing area: abeam x = s of its center line, `off` m to starboard of the line."""
     A = DK["LA"]
     return (s - math.sin(A["h"]) * off, A["y0"] + A["slope"] * s + math.cos(A["h"]) * off)
 
@@ -367,7 +367,7 @@ def vn(u, v, tab):
 
 
 def wear_image():
-    """The deck's wear, grey, 1 / WEAR of what it multiplies by: row 0 is the port edge of WEAR_BOX."""
+    """The deck's wear, gray, 1 / WEAR of what it multiplies by: row 0 is the port edge of WEAR_BOX."""
     W, Hh = WEAR_PX
     x0, x1, z0, z1 = WEAR_BOX
     X = (x0 + (np.arange(W, dtype=np.float32) + 0.5) * (x1 - x0) / W)[None, :]
@@ -394,7 +394,7 @@ def wear_image():
         t = np.clip(((x - p[0]) * dx + (z - p[1]) * dz) / max(dx * dx + dz * dz, 1e-9), 0, 1)
         return (slice(j0, j1), slice(i0, i1)), np.hypot(x - p[0] - t * dx, z - p[1] - t * dz), x, z
 
-    # the ways the aircraft taxi: tyres darken them
+    # the ways the aircraft taxi: tires darken them
     at = {q[0]: (q[1], q[2]) for q in DK["nodes"]}
     for a, b in DK["edges"]:
         win, d, x, z = near(at[a], at[b], 6)
@@ -459,7 +459,7 @@ def tile_images(n=512):
     return image("deck_tile", col, True), image("deck_tile_orm", orm, False), image("deck_tile_nrm", nrm * 0.5 + 0.5, False)
 
 
-# what is painted or let into the deck: colour, roughness, metal
+# what is painted or let into the deck: color, roughness, metal
 PAINTS = {
     "white": (0xC9C8BF, 0.8, 0.0),
     "yellow": (0xC79A1C, 0.8, 0.0),
@@ -474,10 +474,10 @@ PAINTS = {
 
 
 def worn(name, wear):
-    """A plain colour worn by the deck's picture (the second uv). The file says it as a skin does: the wear
+    """A plain color worn by the deck's picture (the second uv). The file says it as a skin does: the wear
     is the occlusion's picture, the material's `wear` what it is multiplied by."""
-    colour, rough, metal = PAINTS[name]
-    m = mat(name, colour, rough, metal)
+    color, rough, metal = PAINTS[name]
+    m = mat(name, color, rough, metal)
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     for n in [n for n in nt.nodes if n.type not in ("BSDF_PRINCIPLED", "OUTPUT_MATERIAL")]:
@@ -502,7 +502,7 @@ def worn(name, wear):
     mix.blend_type = "MULTIPLY"
     mix.clamp_result = False
     mix.inputs[0].default_value = 1
-    mix.inputs[6].default_value = (*(c * WEAR for c in hexc(colour)), 1)
+    mix.inputs[6].default_value = (*(c * WEAR for c in hexc(color)), 1)
     mix.name = "worn_plain"
     mix.location = (-400, 350)
     nt.links.new(tw.outputs["Color"], mix.inputs[7])
@@ -512,7 +512,7 @@ def worn(name, wear):
 
 
 def worn_plain(on):
-    """For the file a worn colour is the colour alone (`on`); to look at in Blender, the colour times the wear."""
+    """For the file a worn color is the color alone (`on`); to look at in Blender, the color times the wear."""
     for m in bpy.data.materials:
         nt = m.node_tree
         if not nt or "worn_plain" not in nt.nodes:
@@ -572,7 +572,7 @@ def build_lifts():
         # the platform under its deck: deep where it meets the ship, thin at its outer edge, on two girders
         m.use(mat("hull"))
         zi, zo = (y1, y0) if port else (y0, y1)
-        # (with no top of its own: a face a centimetre under the deck's flickered through it from afar)
+        # (with no top of its own: a face a centimeter under the deck's flickered through it from afar)
         ends = [
             [(x, -0.01, zo), (x, -0.5, zo), (x, -1.5, lerp(zi, zo, 0.45)), (x, -1.9, zi), (x, -0.01, zi)]
             for x in (x0, x1)

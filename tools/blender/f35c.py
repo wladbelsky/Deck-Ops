@@ -70,12 +70,12 @@ def f_prims(s, trunks=True):
 
 
 def back(s):
-    """The height of the body's back on the centre line."""
+    """The height of the body's back on the center line."""
     return max(float(F_top(s)), float(S_top(s))) if s >= SPINE else float(F_top(s))
 
 
 # the canopy: a bubble on the body's back — how high over the shoulders, how wide. It does not close at its
-# rear: it runs into the spine, and the glass ends there in a point on the centre line (the user: from above it
+# rear: it runs into the spine, and the glass ends there in a point on the center line (the user: from above it
 # is a triangle, not a straight cut — a shallow one, five times as wide as long). CAN_TRI: where the glass begins to
 # narrow and where its point is.
 CAN = (2.35, 5.75)
@@ -86,7 +86,7 @@ CAN_hw = C([[2.35, 0.05], [2.8, 0.34], [3.6, 0.47], [4.5, 0.51], [5.2, 0.545], [
 
 
 def wst(z):
-    """The wing's section z metres out: the leading edge runs back, the trailing edge forward."""
+    """The wing's section z meters out: the leading edge runs back, the trailing edge forward."""
     k = (z - ROOT) / (SPAN - ROOT)
     return dict(le=(X(6.1 + 3.0 * k), 1.96, z), chord=5.8 - 4.2 * k, t=0.05 - 0.012 * k, up=UP)
 
@@ -106,12 +106,12 @@ def tst(z):
 
 
 def fst(h):
-    """A fin's section h metres up it: it leans outward."""
+    """A fin's section h meters up it: it leans outward."""
     c = CANT * DEG
     return dict(le=(X(10.7 + 2.05 * h / 2.5), 2.12 + h * math.cos(c), 1.45 + h * math.sin(c)), chord=3.0 - 1.8 * h / 2.5, t=0.045, up=(0, -math.sin(c), math.cos(c)))
 
 
-# the pylons under the inner wing: (the hard point's kind, metres out, the stations it runs between, how deep)
+# the pylons under the inner wing: (the hard point's kind, meters out, the stations it runs between, how deep)
 PYLONS = (("in", 2.9, 7.6, 10.3, 0.34, 8.6), ("mid", 3.85, 8.2, 10.4, 0.34, 9.0))
 OUT = (5.3, 9.35)
 

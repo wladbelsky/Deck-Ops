@@ -223,7 +223,7 @@ const MISSION = (() => {
         ac: (d.ac || []).slice(),
         by: d.by !== undefined ? d.by : S.events[d.ev - 1].close,
         urgent: !!k.urgent,
-        /* what it supports; a target with air defences or fighters of its own */
+        /* what it supports; a target with air defenses or fighters of its own */
         with: d.with || 0,
         sam: !!d.sam,
         cap: !!d.cap,

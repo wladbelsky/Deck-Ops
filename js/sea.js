@@ -5,7 +5,7 @@
    - **One table of waves for JS and for the shader** (`WAVES` → `comps`): a dozen sines drawn from a seed, their
      lengths in no simple ratio and their bearings to both sides of `DIR`, so they run in groups that do not come
      twice the same. The phases are worked out here (`sync`) and handed to the shader, wrapped. The first `geo`
-     of them are true to the table wherever a pixel is less than a metre or two of water — they are what
+     of them are true to the table wherever a pixel is less than a meter or two of water — they are what
      `height` answers with; the shorter ones, and far off the long ones too, are bent and grouped by a noise in
      the shader, so the sea is not a lattice.
    - **The scene is the ship's frame, and the sea runs past it.** `at` is where the scene's origin is in the
@@ -14,7 +14,7 @@
      noise has an offset of its own (`tile`), the origin as a fraction of that noise's tile.
    - **The sheet is flat** (the waves are in its shading only): the showroom's ship does not move, and a sea that
      rose and fell would climb her side.
-   - **The material does its own lighting**: the water's colour modelled by the waves' slope against the sun
+   - **The material does its own lighting**: the water's color modeled by the waves' slope against the sun
      (`relief`), the sky mirrored by Fresnel, the sun's path, foam where crests pile up — along the short waves'
      crest lines, torn by a lace, older foam trailing behind — and the haze of the distance. Everything keyed to
      "how big is a pixel here" asks the screen (`px`, from the derivatives of the place), never the camera: a
@@ -59,8 +59,8 @@ const SEA = {
      much of the water old foam covers where a pixel is too large to show its lace; heart: how much higher
      than where it begins to break the water is all foam, seen from afar (from, to); unseen: how much of its
      height a wave too short for the pixels still adds to the piling; film: how white the ship's foam is where
-     it is thinnest; milk: how much of the water's colour the air beaten into it takes; path: the
-     sun's path; shade: how dark the water's own colour is in a shadow; gust: how much less of the sky ruffled
+     it is thinnest; milk: how much of the water's color the air beaten into it takes; path: the
+     sun's path; shade: how dark the water's own color is in a shadow; gust: how much less of the sky ruffled
      water mirrors than slack water; lines: the components foam lies along (from, to) and how narrow a band of
      each */
   LOOK: {
@@ -78,7 +78,7 @@ const SEA = {
     gust: 0.5,
     lines: [5, 8, 7],
   },
-  // the water's own colour, the light that comes through a crest, water full of air, foam in the sun
+  // the water's own color, the light that comes through a crest, water full of air, foam in the sun
   COL: { deep: 0x0b3048, through: 0x1a6a74, milk: 0x5b9aa6, foam: 0xdde5e8 },
   /* the ship's water. FULL: the way (m/s) at which it is as written here, less of it slower. SKIRT: the wash
      along her side, m wide at the stem and at the stern; SIDE: how much of it is left abaft her shoulders.
@@ -238,7 +238,7 @@ const SEA = {
     this.at.x += Math.cos(this.head) * v * dt;
     this.at.z += Math.sin(this.head) * v * dt;
     if (this.hull) {
-      // where her stern is now: a point of her track, every so many metres
+      // where her stern is now: a point of her track, every so many meters
       const T = this.TRAIL,
         L = this.trail,
         x = this.at.x + Math.cos(this.head) * this.hull.x0,
@@ -302,22 +302,22 @@ const SEA = {
     }
     tex.needsUpdate = true;
   },
-  /* the sky the water mirrors (up the sky and at the horizon) and the haze the distance ends in: colours as
-     THREE.Color takes them. The sun: where it stands (a vector towards it) and its light. */
+  /* the sky the water mirrors (up the sky and at the horizon) and the haze the distance ends in: colors as
+     THREE.Color takes them. The sun: where it stands (a vector toward it) and its light. */
   sky(top, mid) {
     this.U.skyTop.value.set(top);
     this.U.skyMid.value.set(mid);
     this.U.haze.value.set(mid);
   },
-  light(dir, colour, power) {
+  light(dir, color, power) {
     this.U.sun.value.copy(dir).normalize();
-    if (colour !== undefined) this.U.light.value.set(colour).multiplyScalar(power === undefined ? 1 : power);
+    if (color !== undefined) this.U.light.value.set(color).multiplyScalar(power === undefined ? 1 : power);
   },
   /* how far one sees over the water, m (nothing given: a fine day) */
   mist(m) {
     this.U.mist.value = m || this.MIST[0];
   },
-  /* how much light there is on the water, 1 by day: its own colours and its foam are as dark as the night is
+  /* how much light there is on the water, 1 by day: its own colors and its foam are as dark as the night is
      (the churned water astern more so: it glowed) */
   dusk(k) {
     for (const n of ['deep', 'through', 'milk', 'foam'])
@@ -410,7 +410,7 @@ const SEA = {
     t.minFilter = h > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = h > 1;
-    // (the sea is mostly seen at a low angle: without this its grain is gone a few metres from the eye)
+    // (the sea is mostly seen at a low angle: without this its grain is gone a few meters from the eye)
     t.anisotropy = h > 1 ? 8 : 1;
     t.colorSpace = THREE.NoColorSpace;
     t.needsUpdate = true;
@@ -577,7 +577,7 @@ const SEA = {
           ph = Xk.sub(y.mul(t)).mul(qq).mul(U.k0),
           lam = float(TAU).div(U.k0.mul(qq).mul(qq)),
           seen = one(ss(0.2, 0.5, px.div(lam))),
-          // (the diverging ones are hers towards the wedge's edge; near her track they are too short to live)
+          // (the diverging ones are hers toward the wedge's edge; near her track they are too short to live)
           lives = ss(2.5, 9, lam),
           part = div ? s.mul(2.83).min(1).mul(lives).mul(W.STEEP[1]) : float(W.STEEP[0]),
           a = all.mul(seen).mul(part),
@@ -640,7 +640,7 @@ const SEA = {
       one = v => float(1).sub(v),
       sq = (k, rate, off) => this.tile([1 / k, 0, 0, 1 / k], rate, off),
       PH = U.ph.flatMap(u => [u.x, u.y, u.z, u.w]);
-    /* the colour of the water at this pixel; lit: how much of the sun reaches it (1: all of it) */
+    /* the color of the water at this pixel; lit: how much of the sun reaches it (1: all of it) */
     const water = lit => {
       const p = positionWorld.xz,
         // the place in the sea's own frame (the phases and the noises' offsets carry where the scene is in it)
@@ -805,7 +805,7 @@ const SEA = {
       const whiteK = white.clamp(0, 1),
         foam = U.foam.mul(relief.mul(0.25).add(1)).mul(lit.mul(0.45).add(0.55));
       c.assign(mix(c, foam, whiteK));
-      // the haze of the distance: the colour the sky has at the horizon; far off the sheet ends in it
+      // the haze of the distance: the color the sky has at the horizon; far off the sheet ends in it
       const haze = one(exp(dist.div(U.mist).pow(this.MIST[1]).negate())),
         edge = ss(this.FAR[0], this.FAR[1], dist);
       return mix(c, U.haze, max(haze, edge));
@@ -819,7 +819,7 @@ const SEA = {
       return m;
     }
     /* The scene's lights are asked for one thing only: how much of each is shadowed here — that is all the
-       lighting gives out, and the material's output makes the colour of it. Not in the lighting model itself:
+       lighting gives out, and the material's output makes the color of it. Not in the lighting model itself:
        a uniform met only there is written once and never again (three r187), and the sea stood still. */
     class Shade extends THREE.LightingModel {
       constructor() {
@@ -839,7 +839,7 @@ const SEA = {
     return m;
   },
   /* the sea as a mesh, level at its own y = 0 (put it where the sea is). o: { sky: { top, mid }, sun: a vector
-     towards it, light: its colour, power: × that, shadows: false for none, size: m across } */
+     toward it, light: its color, power: × that, shadows: false for none, size: m across } */
   mesh(o) {
     o = o || {};
     const shadows = o.shadows !== false,

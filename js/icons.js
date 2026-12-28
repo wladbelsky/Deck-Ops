@@ -1,5 +1,5 @@
 'use strict';
-/* The small drawings of the interface: one line's width, in the colour of the words beside them. `ICON(name, cls)`
+/* The small drawings of the interface: one line's width, in the color of the words beside them. `ICON(name, cls)`
    → svg. Twenty units square about the middle. */
 const ICON = (() => {
   const P = {
@@ -8,7 +8,7 @@ const ICON = (() => {
     pilot: 'M-3 -4.5A3 3 0 1 0 3 -4.5A3 3 0 1 0 -3 -4.5ZM-6.5 7V5A4 4 0 0 1 -2.5 1H2.5A4 4 0 0 1 6.5 5V7Z',
     fix: 'M3 -8A5 5 0 0 0 -1 -2L-8 5L-5 8L2 1A5 5 0 0 0 8 -3L4.5 -1.5L1.5 -4.5Z',
     fire: 'M0 -8.5C1 -4 6 -2 6 3A6 5.5 0 0 1 -6 3C-6 0 -4 -1 -4 -4C-2 -3 -1 -2 -1 -1C0 -3 0 -5 0 -8.5Z',
-    tyre: 'M-7 0A7 7 0 1 0 7 0A7 7 0 1 0 -7 0ZM-3 0A3 3 0 1 0 3 0A3 3 0 1 0 -3 0Z',
+    tire: 'M-7 0A7 7 0 1 0 7 0A7 7 0 1 0 -7 0ZM-3 0A3 3 0 1 0 3 0A3 3 0 1 0 -3 0Z',
     engine: 'M-7 -5H3L8 -2V2L3 5H-7ZM-3.5 -5V5M0 -5V5',
     helo: 'M-8 -6H8M0 -6V-3M-4 -3H2A5 5 0 0 1 7 2H-1A4 4 0 0 1 -4 -1ZM-4 -2H-9M-3 6H6M0 2V6',
     man: 'M-7 0A7 7 0 1 0 7 0A7 7 0 1 0 -7 0ZM-3 0A3 3 0 1 0 3 0A3 3 0 1 0 -3 0ZM-5 -5L-2 -2M5 -5L2 -2M-5 5L-2 2M5 5L2 2',

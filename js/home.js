@@ -2,7 +2,7 @@
 /* The player's own ship between two deployments (stage 9.5). Pure. Plain data H = { v, name, number, funds, hull, up, escorts, wing: [{ type,
    modex, shifts, sorties }], xp, skill, help, log: [{ op, kind, hard, state, cause, points, max, shifts, of }] }.
    `create()` a new one; `take(H, C)` what a deployment that is over (or was given up) has left of her: who was lost stays
-   lost, what the crews have learnt stays learnt; → what there is to say of it. */
+   lost, what the crews have learned stays learned; → what there is to say of it. */
 const HOME = (() => {
   /* the command never leaves her with fewer jets than that: the rest it lends for nothing */
   const LEAST = 14,
@@ -10,7 +10,7 @@ const HOME = (() => {
     MOST = 31;
   /* what can be improved: three steps each (the hangar two) */
   const UP = {
-      guns: { name: 'Defence', says: 'Stops 7% more missiles', most: 3 },
+      guns: { name: 'Defense', says: 'Stops 7% more missiles', most: 3 },
       dam: { name: 'Damage control', says: 'Shorter fires, lighter hits', most: 3 },
       radar: { name: 'Radar', says: 'Threats seen 25 s earlier', most: 3 },
       cats: { name: 'Catapults', says: 'Breakdowns are 25% shorter', most: 3 },
@@ -31,13 +31,13 @@ const HOME = (() => {
       hard: { name: 'Win on Hard', ok: H => H.log.some(l => l.state === 'won' && l.hard > 1) },
       hardest: { name: 'Win on Hardest', ok: H => H.log.some(l => l.state === 'won' && l.hard > 2) },
     },
-    /* colours: of an aircraft's whole paint, of its fins and their stripes, of the ship. `hex` null: as it was made;
+    /* colors: of an aircraft's whole paint, of its fins and their stripes, of the ship. `hex` null: as it was made;
        `deed`: what opens it */
     COLORS = {
       paint: {
-        grey: { name: 'Standard grey', hex: null },
-        light: { name: 'Light grey', hex: 0x98a1a6 },
-        dark: { name: 'Dark grey', hex: 0x454c52 },
+        gray: { name: 'Standard gray', hex: null },
+        light: { name: 'Light gray', hex: 0x98a1a6 },
+        dark: { name: 'Dark gray', hex: 0x454c52 },
         sand: { name: 'Sand', hex: 0x9c8a68, deed: 'win' },
         olive: { name: 'Olive', hex: 0x59603f, deed: 'three' },
         navy: { name: 'Navy blue', hex: 0x2c3f5e, deed: 'clean' },
@@ -56,9 +56,9 @@ const HOME = (() => {
         white: { name: 'White', hex: 0xcfd4d6, deed: 'whole' },
       },
       ship: {
-        grey: { name: 'Standard grey', hex: null },
-        light: { name: 'Light grey', hex: 0x9aa4aa },
-        dark: { name: 'Dark grey', hex: 0x535c64 },
+        gray: { name: 'Standard gray', hex: null },
+        light: { name: 'Light gray', hex: 0x9aa4aa },
+        dark: { name: 'Dark gray', hex: 0x535c64 },
         blue: { name: 'Sea blue', hex: 0x3e566b, deed: 'win' },
         sand: { name: 'Sand', hex: 0x9a8a6c, deed: 'three' },
         white: { name: 'White', hex: 0xc9ced0, deed: 'whole' },
@@ -123,10 +123,10 @@ const HOME = (() => {
   const looks = () => {
     const sq = {};
     for (const t in SQUADRONS)
-      sq[t] = { name: SQUADRONS[t].name, paint: 'grey', tail: 'none', stripe: 'yellow', emblem: FIRST[t] };
-    return { hull: 'grey', island: 'grey', lines: 'yellow', sq };
+      sq[t] = { name: SQUADRONS[t].name, paint: 'gray', tail: 'none', stripe: 'yellow', emblem: FIRST[t] };
+    return { hull: 'gray', island: 'gray', lines: 'yellow', sq };
   };
-  /* which list a part takes its colours from */
+  /* which list a part takes its colors from */
   const LIST = { paint: 'paint', tail: 'tail', stripe: 'tail', hull: 'ship', island: 'ship', lines: 'lines' };
   const colors = part => (part === 'emblem' ? EMBLEMS : COLORS[LIST[part]]);
   const open = (H, part, id, type) => {
@@ -251,7 +251,7 @@ const HOME = (() => {
         if (need(t, id) > was && need(t, id) <= now)
           news.push({ tone: 'ok', text: `${H.look.sq[t].name}: a new emblem, ${EMBLEMS[id].name.toLowerCase()}` });
     }
-    for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colours` });
+    for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colors` });
     return news;
   }
   /* ---- in port: each is false when there is no money or no room for it ---- */
@@ -261,7 +261,12 @@ const HOME = (() => {
     if (H) for (const w of H.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
     if (H && H.look) {
       if (!H.merits) Object.assign(H, { merits: {}, code: '' });
-      for (const t in H.look.sq) if (!EMBLEMS[H.look.sq[t].emblem]) H.look.sq[t].emblem = FIRST[t];
+      /* (a color or an emblem there is no more: the first one) */
+      const fresh = looks();
+      for (const k of ['hull', 'island', 'lines']) if (!colors(k)[H.look[k]]) H.look[k] = fresh[k];
+      for (const t in H.look.sq)
+        for (const k of ['paint', 'tail', 'stripe', 'emblem'])
+          if (!colors(k)[H.look.sq[t][k]]) H.look.sq[t][k] = fresh.sq[t][k];
     }
     if (H && !H.look) Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(), name: clean(H.name, 10) });
     return H;

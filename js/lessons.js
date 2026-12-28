@@ -1,6 +1,6 @@
 'use strict';
 /* "How to play" in pictures: a few leaves, each a small moving drawing and a line or two. `LESSONS.all` →
-   [{ name, says, draw() → svg or html }], `start(el)` sets the drawings in it going. The drawings are SVG, in metres of the deck:
+   [{ name, says, draw() → svg or html }], `start(el)` sets the drawings in it going. The drawings are SVG, in meters of the deck:
    160 × 76, an aircraft is 18 long. (The lessons one plays are stage 10.) */
 const LESSONS = (() => {
   let body = '';

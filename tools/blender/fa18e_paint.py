@@ -1,7 +1,7 @@
 """The F/A-18E's paint: one 2048 atlas for every painted skin, drawn here (lib.py has the atlas's three views
-and the tools to draw with), and shadows kept in the corners' colours.
+and the tools to draw with), and shadows kept in the corners' colors.
 
-Drawn: the two greys, panel lines, patches of fresher paint, streaks and soot, the non-skid walkways, the
+Drawn: the two grays, panel lines, patches of fresher paint, streaks and soot, the non-skid walkways, the
 anti-glare panel, our own squadron's marks."""
 
 
@@ -85,7 +85,7 @@ def build_paint():
     Ys = Y_TOP - (rows - ROW_SIDE) / KY
     up, lo = srgb(0x69747D), srgb(0x8C979E)
 
-    # ---- the two greys: the top, the bottom; on the side the line between them runs under the extensions
+    # ---- the two grays: the top, the bottom; on the side the line between them runs under the extensions
     t = np.where(top, 1.0, np.where(bot, 0.0, sm(1.72, 2.0, Ys))) * np.ones((H, W), np.float32)
     col = lo[None, None, :] + (up - lo)[None, None, :] * t[..., None]
     rough = np.full((H, W), 0.56, np.float32)
@@ -112,8 +112,8 @@ def build_paint():
     rough += 0.2 * aft + 0.1 * grime + 0.12 * (noise(rng, 50, 50) - 0.5)
     sk = [col, rough, ln, rng, None, tone]
 
-    def mark(tr, pts, colour, a=1.0, r=None):
-        skin_mark(sk, tr, pts, colour, a, r)
+    def mark(tr, pts, color, a=1.0, r=None):
+        skin_mark(sk, tr, pts, color, a, r)
 
     # ---- the anti-glare panel ahead of the windscreen, the non-skid walkways on the extensions
     mark(t_top, [(2.0, 0), (2.0, 0.15), (2.7, 0.27), (3.26, 0.33), (3.26, 0)], 0x30353A, 0.95, 0.8)
@@ -122,8 +122,8 @@ def build_paint():
     mark(t_top, walk, 0x4E565D, 0.9, 0.95)
     # ---- our own marks, low in contrast: a ring with a diamond on the wings and the nacelles, the fin's band
     #      and chevrons
-    def emblem(tr, s, a, r, colour):
-        skin_emblem(sk, tr, s, a, r, colour)
+    def emblem(tr, s, a, r, color):
+        skin_emblem(sk, tr, s, a, r, color)
 
     emblem(t_top, 11.1, 5.3, 0.42, 0x4C555D)
     emblem(t_bot, 11.1, 5.3, 0.42, 0x6F797F)

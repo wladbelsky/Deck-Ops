@@ -7,7 +7,7 @@ SLAT0 = 2.45
 
 
 def wst(z, dog=0.0):
-    """The wing's section z metres out: the leading edge runs back 0.51 m a metre, the trailing 0.16 forward."""
+    """The wing's section z meters out: the leading edge runs back 0.51 m a meter, the trailing 0.16 forward."""
     le = 8.3 + (z - 1.55) * 0.51 - dog
     te = 13.45 - (z - 1.55) * 0.16
     return dict(le=(X(le), 2.38 - (z - 1.2) * 0.05, z), chord=te - le, t=max(0.032, 0.05 - 0.004 * (z - 1.2)), up=UP)

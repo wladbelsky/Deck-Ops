@@ -5,7 +5,7 @@ const fs = require('fs'),
   path = require('path');
 const file = path.resolve(__dirname, 'blender', 'deck.json');
 
-/* numbers to a tenth of a millimetre: the file is the same whoever writes it */
+/* numbers to a tenth of a millimeter: the file is the same whoever writes it */
 const r = v => Math.round(v * 1e4) / 1e4;
 
 function make({ DECK }) {
