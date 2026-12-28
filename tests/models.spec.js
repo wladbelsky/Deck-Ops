@@ -601,12 +601,77 @@ test('the A-4E: its size, a wing that does not fold, slats that slide, and long 
   expect(words(F).shown('squadron').trim()).toBe('PLOVERS');
 });
 
+test('the E-1B: its size, a fixed radome, wings that fold aft beside the fins, propellers of three blades', () => {
+  const ord = file('ordnance60.glb'),
+    F = file('e1b.glb'),
+    N = F.nodes,
+    P = F.scene.poses,
+    size = F.hi.map((v, i) => v - F.lo[i]),
+    span = (pts, k) => [Math.min(...pts.map(q => q[k])), Math.max(...pts.map(q => q[k]))];
+  whole(F, 'e1b', ord);
+  /* 13.56 m long along its own line: as it stands, nose up, 13.65 m from the nose to the fins; 22.04 m across,
+     5.05 m to the radome's top; the middle of its length at x = 0 */
+  expect(Math.abs(size[0] - 13.65)).toBeLessThan(0.15);
+  expect(Math.abs(size[2] - 22.04)).toBeLessThan(0.15);
+  expect(Math.abs(F.hi[1] - 5.05)).toBeLessThan(0.12);
+  expect(Math.abs(F.hi[0] + F.lo[0])).toBeLessThan(0.15);
+  expect(F.tris).toBeLessThan(25000);
+  for (const k of ['wing', 'flap', 'ail', 'prop', 'gear']) {
+    for (const side of 'LR') expect(N[k + side], k + side).toBeTruthy();
+  }
+  for (const k of ['radome', 'noseGear', 'hook', 'names']) expect(N[k], k).toBeTruthy();
+  expect(N.flapR.parent).toBe('wingR');
+  expect(N.ailR.parent).toBe('wingR');
+  /* the radome is a part of its own that nothing turns (the aerial turns inside it), of a material of its own:
+     no skin paints it */
+  expect(N.radome.extras.axis).toBeUndefined();
+  for (const k in P) expect(P[k].radome, k).toBeUndefined();
+  for (const p of N.radome.prims) expect(F.J.materials[p.material].name).toBe('dome');
+  /* it stands nose high, turned whole about its main wheels: the propellers' shafts point a little upward. Three
+     blades each, clear of the fuselage and of the deck */
+  for (const k of ['propL', 'propR']) {
+    const [ax, ay] = N[k].extras.axis;
+    expect(Math.abs(ax), k).toBeGreaterThan(0.99);
+    expect(ay / ax, k).toBeGreaterThan(0.05);
+    expect(ay / ax, k).toBeLessThan(0.08);
+  }
+  const blades = posed(F, 'propR', 0),
+    reach = Math.max(...blades.map(q => Math.hypot(q[1] - N.propR.at[1], q[2] - N.propR.at[2])));
+  expect(reach).toBeGreaterThan(1.55);
+  expect(reach).toBeLessThan(1.75);
+  expect(N.propR.at[2] - reach).toBeGreaterThan(1.0);
+  expect(N.propR.at[1] - reach).toBeGreaterThan(0.4);
+  const third = posed(F, 'propR', 120);
+  for (const k of [1, 2]) {
+    for (const i of [0, 1]) expect(Math.abs(span(third, k)[i] - span(blades, k)[i]), 'blades ' + k).toBeLessThan(0.02);
+  }
+  /* folded, an outer panel lies aft along the fuselage on its leading edge: beside it and not through it, its
+     tip by the fins and higher than its root, under the radome's top; the aircraft is then 9.4 m wide */
+  const back = posed(F, 'wingR', P.parked.wing),
+    out = posed(F, 'wingR', 0);
+  expect(span(out, 2)[1]).toBeGreaterThan(10.95);
+  expect(Math.abs(N.wingR.at[2] - 4.2)).toBeLessThan(0.01);
+  expect(span(back, 2)[0]).toBeGreaterThan(3.3);
+  expect(span(back, 2)[1]).toBeLessThan(4.8);
+  expect(span(back, 0)[0]).toBeLessThan(-5.0);
+  expect(span(back, 0)[0]).toBeGreaterThan(F.lo[0]);
+  expect(span(back, 1)[1]).toBeGreaterThan(4.3);
+  expect(span(back, 1)[1]).toBeLessThan(F.hi[1]);
+  expect(span(back, 1)[0]).toBeGreaterThan(1.4);
+  /* in flight the wheels are not seen; it carries nothing under its wings */
+  expect(F.scene.hidden.flight).toEqual(['noseGear', 'gearL', 'gearR']);
+  expect((F.scene.hard || []).length).toBe(0);
+  expect(Object.keys(F.scene.loadouts || {}).length).toBe(0);
+  expect(words(F).shown('number')).toBe('711');
+  expect(words(F).shown('squadron').trim()).toBe('LAPWINGS');
+});
+
 test('a skin in layers: the livery is a picture of its own, and another can take its place', () => {
   const be = (raw, i) => ((raw[i] << 24) | (raw[i + 1] << 16) | (raw[i + 2] << 8) | raw[i + 3]) >>> 0,
     size = raw => [be(raw, 16), be(raw, 20)],
     other = /glass|window|canopy|rubber|hub|blade|spinner|dome|marks|lamp/,
     show = fs.readFileSync(path.join(root, 'js/show.js'), 'utf8');
-  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'a4e', 'mh60s']) {
+  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'a4e', 'e1b', 'mh60s']) {
     const F = file(name + '.glb'),
       paint = F.J.materials.filter(m => m.name === 'paint');
     expect(paint.length, name).toBe(1);
@@ -901,6 +966,7 @@ test('the words a model shows are not in the baked shadows', () => {
       'a6a',
       'ea6a',
       'a4e',
+      'e1b',
       'mh60s',
       'tractor',
       'ship',
