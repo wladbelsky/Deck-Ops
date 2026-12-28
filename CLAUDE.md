@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed together (the user tests them on the telephone and reports); T4, the menu, is next; the escorts (7.8) are built as models on the second PC, pushed 2026-12-28 with the suite and Prettier not run there (not in the game yet); the port (7.9) is next there. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; **next: the escorts into the game** (the user), then 9.7; the escorts (7.8) are built as models on the second PC, pushed 2026-12-28 with the suite and Prettier not run there (not in the game yet); the port (7.9) is next there. Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -133,7 +133,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=39` (`models.html` has its own: `v=18`).
+change the user will look at. Current: `v=40` (`models.html` has its own: `v=18`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -642,11 +642,14 @@ begins on the **plan**, not in 3D.
   slid out at a time (`G.drawer`, `data-drawer` on the body), and `#hand` along the foot with all of the selected aircraft
   (`UI.strip`). Incidents that can wait are a sign and a time. A shift asks for the full screen and lies on its side
   (`whole` in `js/main.js`). It begins with low graphics, 30 fps and the plan (`js/save.js`).
-- The menu's pages only scroll on a telephone until T4 — but for Colors (the user, on the telephone: the ship was not to be
-  seen at all): a narrow panel, the 3D deck read for it whatever the view, the ship in the middle of what is free
-  (`beside` in `js/menu.js`). **The full screen is offered as the page opens** (`#offer`, `offer()` in `js/main.js`; the
-  user's idea), with "Install as an app" beside it where the browser would; "Not now" holds until the next visit: **under Chrome's bars the user's
-  iQOO leaves the page only about 760 × 260 px**, 794 × 357 without them.
+- **The menu (T4)**: a page has the whole width, its title stays at the top with what it leads to and the way back beside it;
+  choices in two columns, a lesson's words beside its picture. `#menu` carries `p-<page>` for the styles. **Colors** has a
+  narrow panel with the ship or the aircraft in the middle of what is free (`beside` in `js/menu.js`), and reads the 3D
+  deck for it whatever the view.
+- **The full screen** (`#offer`, `offer`, `lost` in `js/main.js`; the user's wishes): offered as the page opens and every time
+  it was lost — a browser that was put away comes back without it —, with "Install as an app" where the browser would;
+  "Don't ask again" (`PREFS.ask`) holds until it is turned on in Settings. Under Chrome's bars the user's iQOO leaves the
+  page only about 760 × 260 px, 794 × 357 without them: both sizes are in the tests.
 - Tests: `tests/touch.spec.js`, with real touch events through the browser's own protocol (`Input.dispatchTouchEvent`).
 
 ## The app (built 2026-12-28, asked for before T4)
@@ -1265,6 +1268,18 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     aboard — every aircraft lands and has to be put somewhere: a puzzle of packing the deck and the hangar
     tight (no launches; who goes below, who is chained down where, what must stay reachable). True to life: a
     carrier in transit carries its whole wing, the hangar holds less than half of it, and the deck is packed.
+    **9.7, more to paint** (the user, 2026-12-28: **right after T4**, **more liveries than
+    the examples below, and a plan of them goes to the user first**):
+    - **Camouflage** and **a second color** on an aircraft: patterns (splinter, two-tone above and below, desert, sea, a
+      winter one for the northern places of 7.10) drawn on the livery's canvas in the player's two colors (`livery` in
+      `js/paint.js`), one more row on the page Colors.
+    - **Special liveries** that nod to real life and to Ace Combat: the user's examples are a display team in blue and yellow
+      like the Blue Angels, a gray jet with one red wing (Solo Wing Pixy, AC0) and a gray one with blue wings (Cipher, AC0).
+      Colors and the idea of a scheme are taken; names, emblems and lettering are our own (the project's rule: nothing
+      copied). Opened by achievements or by an aircraft's stars, so that they are something to earn.
+    - To know beforehand: both sides of a model share one picture, so **one red wing cannot be painted in it** — it wants a
+      mask by the side in the material (TSL: the sign of the model's z, within the wing) or another atlas from Blender.
+      Every new livery has to be looked at on all six types, and later on the sixties' aircraft.
 10. **Lessons** — the five lessons, hints from the handler. **With pictures** (the user, 2026-12-27: "now it
     is simply a great deal of text"): the start card's wall of text goes; each rule is shown — a picture or a
     short animation of the board with the thing pointed at — and tried by the player, one at a time.
@@ -1282,6 +1297,10 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     ship and other aircraft (the F-4E was their example; the carrier's own Phantoms were the F-4B and F-4J), and the rest
     of a wing of that time (A-4, A-6, F-8, E-1 or E-2A, SH-3), all real types made in Blender. It takes the place of the
     first idea, a smaller deck with vertical landings (the user agreed).
+    **Its models are made ahead of time on the second PC** (the user, 2026-12-28), after the escorts and the port: F-4B, F-8E,
+    A-4E, A-6A, E-1B, SH-3A, perhaps a KA-3B, and the ship — proposed: a Midway-like deck of some 295 m, three catapults,
+    three elevators, one in the middle of the deck. **Its deck is agreed on as numbers first** (`tools/blender/deck60.json`):
+    the rules are built on the same file.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
     a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,

@@ -514,38 +514,49 @@ const GAME = (() => {
     tank: () => tank(),
   };
   /* Where there are fingers the game is played on the whole screen (a telephone's browser takes a third of the height for
-     itself), lying on its side. It is offered as the page opens (`#offer`); whoever does not want it is not asked again
-     until the next visit, and a shift does not take it by itself then */
-  let refused = false;
+     itself), lying on its side. It is offered as the page opens and whenever it has been lost: a browser that was put
+     away comes back without it (`#offer`; the user's wish). "Not now" holds until then, and a shift does not take it by
+     itself; "Don't ask again" (`PREFS.ask`) until the player turns it on in Settings */
+  let refused = false,
+    /* the player has turned it off in Settings: that is no loss */
+    meant = false;
   const small = () =>
     (TOUCH.able || TOUCH.used) &&
     !APP.on &&
     !document.fullscreenElement &&
     !!document.documentElement.requestFullscreen;
-  function whole() {
-    if (NOLOOP || refused || !small()) return;
+  const enter = () =>
     document.documentElement
       .requestFullscreen({ navigationUI: 'hide' })
-      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .then(() => TOUCH.phone && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
       .catch(() => {});
+  function whole() {
+    if (!NOLOOP && !refused && PREFS.now.ask && small()) enter();
   }
   function offer() {
-    const el = document.getElementById('offer'),
-      /* (the browser may say only later that it would install the game) */
-      app = document.getElementById('offer-app');
-    app.hidden = !APP.can;
-    if (el.dataset.told || NOLOOP || !small()) return;
-    el.dataset.told = 'yes';
-    el.hidden = false;
-    el.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      el.hidden = true;
-      if (b.id === 'offer-no') refused = true;
-      else if (b.id === 'offer-app') APP.install();
-      else whole();
-    });
+    const el = document.getElementById('offer');
+    /* (the browser may say only later that it would install the game) */
+    document.getElementById('offer-app').hidden = !APP.can;
+    if (NOLOOP || document.hidden) return;
+    const on = small() && PREFS.now.ask && !refused;
+    if (el.hidden === !on) return;
+    el.hidden = !on;
+    /* (nothing goes on behind it) */
+    if (on) G.paused = true;
   }
+  /* it was lost, or the page is seen again */
+  function lost() {
+    if (document.hidden) return;
+    refused = meant;
+    meant = false;
+    offer();
+  }
+  const OFFER = {
+    'offer-yes': enter,
+    'offer-app': () => APP.install(),
+    'offer-no': () => (refused = true),
+    'offer-never': () => PREFS.set('ask', false),
+  };
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
     const menu = MENU.main;
@@ -824,6 +835,19 @@ const GAME = (() => {
     TOUCH.change = shaped;
     shaped();
     window.addEventListener('resize', shaped);
+    document.getElementById('offer').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      OFFER[b.id]();
+      /* (the full screen comes a little later: until then this is not asked again) */
+      document.getElementById('offer').hidden = true;
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) lost();
+      else document.getElementById('offer').hidden = true;
+      if (MENU.page === 'settings') MENU.draw();
+    });
+    document.addEventListener('visibilitychange', lost);
     document.getElementById('below').addEventListener('click', () => (G.below = !G.below));
     const strike = document.getElementById('strike');
     strike.addEventListener('mouseenter', () => TOUCH.used || (G.hover = { place: 'HANGAR' }));
@@ -977,6 +1001,16 @@ const GAME = (() => {
         openMenu('main');
       },
       apply,
+      /* Settings: whoever turns it on there wants to be asked again when it is lost */
+      full(on) {
+        if (on) {
+          PREFS.set('ask', true);
+          refused = false;
+          return enter();
+        }
+        meant = true;
+        return document.fullscreenElement ? document.exitFullscreen() : (meant = false);
+      },
       /* what is painted has to be seen: the 3D deck is read for it, whatever the shifts are played in */
       model() {
         if (NOLOOP || DECK3D.ready) return;

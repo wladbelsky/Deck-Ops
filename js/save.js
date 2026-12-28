@@ -134,6 +134,8 @@ const PREFS = (() => {
       hints: [false, true],
       /* fingers: how many taps on a spot send an aircraft there (the first one shows the way) */
       taps: [2, 1],
+      /* … and whether the full screen is offered whenever it is lost */
+      ask: [true, false],
     },
     now = {};
   const old = SAVE.read(KEY) || {};

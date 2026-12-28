@@ -459,7 +459,9 @@ for (const [w, h] of [
           return {
             edge: document.querySelector('#menu > .deck').getBoundingClientRect().right / innerWidth,
             cut: s.scrollWidth - s.clientWidth,
-            wide: Math.max(...[...s.querySelectorAll('button, input')].map(e => e.getBoundingClientRect().right)),
+            wide: Math.max(
+              ...[...s.querySelectorAll('button:not(.back), input')].map(e => e.getBoundingClientRect().right)
+            ),
             side: s.getBoundingClientRect().right,
           };
         });
@@ -472,7 +474,7 @@ for (const [w, h] of [
   });
 }
 
-test('the full screen is offered as the page opens; not now is not now', async ({ page }) => {
+test('the full screen is offered whenever it is lost, until the player wants no more of it', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -482,8 +484,11 @@ test('the full screen is offered as the page opens; not now is not now', async (
       return Promise.resolve();
     };
   });
+  const offer = page.locator('#offer'),
+    back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+    asked = () => page.evaluate(() => window.asked);
   await page.goto('/index.html?view=board&seed=5');
-  await expect(page.locator('#offer')).toBeVisible();
+  await expect(offer).toBeVisible();
   await expect(page.locator('#offer-app')).toBeHidden();
   await page.evaluate(() => {
     const e = new Event('beforeinstallprompt', { cancelable: true });
@@ -492,18 +497,115 @@ test('the full screen is offered as the page opens; not now is not now', async (
   });
   await expect(page.locator('#offer-app')).toBeVisible();
   await page.tap('#offer-no');
-  await expect(page.locator('#offer')).toBeHidden();
+  await expect(offer).toBeHidden();
   /* a shift does not take it all the same */
   await page.tap('[data-do="new"]');
   await page.tap('#card-go');
   await expect(page.locator('#menu')).toBeHidden();
-  expect(await page.evaluate(() => window.asked)).toBe(0);
-  await page.goto('/index.html?view=board&seed=5');
+  expect(await asked()).toBe(0);
+  /* the browser was put away and is seen again: asked again, and the game waits */
+  await page.evaluate(() => (__t.G.paused = false));
+  await back();
+  await expect(offer).toBeVisible();
+  expect(await page.evaluate(() => __t.G.paused)).toBe(true);
   await page.tap('#offer-yes');
-  expect(await page.evaluate(() => window.asked)).toBe(1);
-  await expect(page.locator('#offer')).toBeHidden();
+  expect(await asked()).toBe(1);
+  await expect(offer).toBeHidden();
+  /* it was lost */
+  await page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+  await expect(offer).toBeVisible();
+  await page.tap('#offer-never');
+  await back();
+  await expect(offer).toBeHidden();
+  await page.goto('/index.html?view=board&seed=5');
+  await page.waitForTimeout(200);
+  await expect(offer).toBeHidden();
+  /* turned on in Settings: from then on it is offered again */
+  await page.tap('[data-do="settings"]');
+  await page.tap('[data-full="true"]');
+  expect(await asked()).toBe(1);
+  expect(await page.evaluate(() => PREFS.now.ask)).toBe(true);
+  await page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+  await expect(offer).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+for (const [w, h] of [
+  [794, 357],
+  [760, 260],
+]) {
+  test.describe(() => {
+    test.use({ viewport: { width: w, height: h } });
+    test(`the menu on a telephone, ${w} × ${h}: each page fits across, and is pressed with a finger`, async ({
+      page,
+    }) => {
+      const errors = [];
+      page.on('pageerror', e => errors.push(String(e)));
+      await page.goto('/index.html?view=board&seed=5');
+      await page.tap('#offer-no');
+      const look = async name => {
+        const got = await page.evaluate(() => {
+          const s = document.querySelector('#menu .side'),
+            seen = q =>
+              [...document.querySelectorAll(q)].filter(e => e.offsetParent || getComputedStyle(e).position === 'fixed'),
+            box = e => e.getBoundingClientRect(),
+            top = [...seen('#menu-body h2 .money, #menu-body > .go'), ...seen('#menu-body .back[data-do="back"]')].map(
+              box
+            );
+          return {
+            across: s.scrollWidth - s.clientWidth,
+            at: s.scrollTop,
+            small: seen('#menu-body button, #menu-body input')
+              .map(e => [e.textContent || e.id, box(e)])
+              .filter(([, r]) => Math.min(r.width, r.height) < 39.5)
+              .map(([t, r]) => `${t} ${Math.round(r.width)}×${Math.round(r.height)}`),
+            /* what stands at the top of the page, side by side */
+            over: top.some((a, i) => top.some((b, k) => k > i && a.left < b.right - 1 && b.left < a.right - 1)),
+          };
+        });
+        expect(got, name).toEqual({ across: 0, at: 0, small: [], over: false });
+      };
+      const go = async (what, wait) => {
+        await page.tap(what);
+        await page.waitForSelector(wait);
+      };
+      await go('[data-do="settings"]', '[data-taps]');
+      await look('settings');
+      await go('[data-do="back"]', '[data-do="new"]');
+      await go('[data-do="new"]', '#card-go');
+      await look('new');
+      await go('[data-do="back"]', '[data-do="rules"]');
+      await go('[data-do="rules"]', '.leaf');
+      for (let i = 0; i < 13; i++) {
+        await look('leaf ' + i);
+        if (await page.locator('[data-leaf="1"]').isDisabled()) break;
+        await page.tap('[data-leaf="1"]');
+        await page.evaluate(() => (document.querySelector('#menu .side').scrollTop = 0));
+      }
+      await go('[data-do="back"]', '[data-do="tour"]');
+      await go('[data-do="tour"]', '[data-do="launch"]');
+      await look('new ship');
+      await page.locator('[data-write="name"]').fill('ALBATROSS');
+      await page.locator('[data-write="name"]').press('Enter');
+      await page.tap('[data-perma="true"]');
+      await go('[data-do="launch"]', '.money');
+      await page.evaluate(() => {
+        const H = SAVE.ship();
+        H.funds = 1850;
+        SAVE.ship(H);
+        MENU.draw();
+      });
+      await look('port');
+      await go('[data-do="orders"]', '[data-op]');
+      await look('operations');
+      await go('[data-op="2"]', '[data-do="sail"]');
+      await look('briefing');
+      await go('[data-do="crews"]', '[data-learn]');
+      await look('crews');
+      expect(errors).toEqual([]);
+    });
+  });
+}
 
 test.describe(() => {
   test.use({ viewport: { width: 794, height: 357 }, deviceScaleFactor: 2 });

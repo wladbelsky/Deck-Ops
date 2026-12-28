@@ -409,6 +409,8 @@ const MENU = (() => {
     part = 'ship',
     /* a new ship while it is being made: { name, number, perma } */
     draft = null,
+    /* the page that is seen */
+    drawn = '',
     going = 0;
   /* small drawings: an aircraft from above (its nose to the right), and what the sky does */
   let plan = '';
@@ -681,9 +683,14 @@ const MENU = (() => {
         : page === 'looks'
           ? ' wide paint'
           : '') +
-      (page === 'main' || page === 'pause' ? '' : ' sub');
+      (page === 'main' || page === 'pause' ? '' : ' sub') +
+      ' p-' +
+      page;
     document.body.classList.toggle('menu', root !== 'pause');
     $('menu-body').innerHTML = PAGES[page]();
+    /* (another page begins at its top) */
+    if (drawn !== page) $('menu').querySelector('.side').scrollTop = 0;
+    drawn = page;
     LESSONS.start($('menu-body'));
     REEL.studio(page === 'looks' ? part : null, api.tour.home());
     sign();
@@ -799,12 +806,8 @@ const MENU = (() => {
       const n = Number(d.seed);
       api.deal({ seed: n ? Math.max(1, api.G.seed + n) : 1 + Math.floor(Math.random() * 9999) });
     } else if (d.full) {
-      const on = d.full === 'true';
-      const p = on
-        ? document.documentElement.requestFullscreen()
-        : document.fullscreenElement && document.exitFullscreen();
-      /* (it answers a little later, and may be refused) */
-      if (p) p.then(draw, draw);
+      /* (it answers a little later, and the page is drawn again then) */
+      api.full(d.full === 'true');
       return;
     } else
       for (const k in PREFS.MAY)
