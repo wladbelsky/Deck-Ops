@@ -1,7 +1,7 @@
 'use strict';
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
-   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|f4b|a6a|ea6a|a4e|e1b|mh60s|tractor|crew|ordnance|ordnance60|ship &pose=parked|spread|launch|flight|…
+   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|f4b|a6a|ea6a|a4e|e1b|sh3a|mh60s|tractor|crew|ordnance|ordnance60|ship &pose=parked|spread|launch|flight|…
    &az= &el= &d= &y= &x= &z= (the point looked at) &alone (a port without its ships) &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's color) &load=strike (what hangs under it)
    &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
    &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
@@ -51,6 +51,7 @@
     ea6a: { name: 'EA-6A', url: 'assets/models/ea6a.glb?v=6' },
     a4e: { name: 'A-4E', url: 'assets/models/a4e.glb?v=1' },
     e1b: { name: 'E-1B', url: 'assets/models/e1b.glb?v=1' },
+    sh3a: { name: 'SH-3A', url: 'assets/models/sh3a.glb?v=1' },
     ordnance60: { name: 'Weapons, 1960s', url: 'assets/models/ordnance60.glb?v=3' },
     mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=4' },
     tractor: { name: 'Tug', url: 'assets/models/tractor.glb?v=4' },

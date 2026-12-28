@@ -671,7 +671,7 @@ test('a skin in layers: the livery is a picture of its own, and another can take
     size = raw => [be(raw, 16), be(raw, 20)],
     other = /glass|window|canopy|rubber|hub|blade|spinner|dome|marks|lamp/,
     show = fs.readFileSync(path.join(root, 'js/show.js'), 'utf8');
-  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'a4e', 'e1b', 'mh60s']) {
+  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'a4e', 'e1b', 'sh3a', 'mh60s']) {
     const F = file(name + '.glb'),
       paint = F.J.materials.filter(m => m.name === 'paint');
     expect(paint.length, name).toBe(1);
@@ -848,6 +848,94 @@ test('the MH-60S: the mast where the rules have it, rotors that turn, doors that
   expect(words(F).shown('number')).toBe('61');
 });
 
+test('the SH-3A: the mast at the origin, five blades and a tail that fold, a door that slides', () => {
+  const F = file('sh3a.glb'),
+    N = F.nodes,
+    P = F.scene.poses,
+    span = (pts, k) => [Math.min(...pts.map(q => q[k])), Math.max(...pts.map(q => q[k]))],
+    still = name => {
+      const out = [];
+      for (const p of N[name].prims) {
+        const a = F.floats(p.attributes.POSITION);
+        for (let i = 0; i < a.length; i += 3) out.push([0, 1, 2].map(k => a[i + k] + N[name].at[k]));
+      }
+      return out;
+    };
+  whole(F, 'sh3a');
+  expect(F.tris).toBeLessThan(25000);
+  /* the frame is a helicopter's: the mast at the origin, its shaft leaning a little forward. 16.69 m of
+     fuselage, the nose 5.09 m ahead of the mast; 5.13 m to the top of the rotor head's dome */
+  expect(Math.hypot(N.rotor.at[0], N.rotor.at[2])).toBeLessThan(1e-3);
+  expect(N.rotor.extras.axis[0]).toBeGreaterThan(0.03);
+  expect(N.rotor.extras.axis[1]).toBeGreaterThan(0.99);
+  const nose = span(still('body'), 0)[1],
+    tail = span(still('pylon'), 0)[0];
+  expect(Math.abs(nose - 5.09)).toBeLessThan(0.05);
+  expect(Math.abs(nose - tail - 16.69)).toBeLessThan(0.15);
+  expect(Math.abs(span(still('rotor'), 1)[1] - 5.13)).toBeLessThan(0.1);
+  /* the tail rotor stands higher still: its tip is the top of the whole aircraft */
+  expect(F.hi[1]).toBeGreaterThan(5.3);
+  expect(F.hi[1]).toBeLessThan(5.9);
+  /* five blades of a rotor 18.9 m across, each a part of the rotor on a hinge of its own; the first stands aft
+     over the tail and stays there, the other four fold back to lie beside it, over the boom */
+  const fold = P.folded;
+  expect(fold.blade1).toBeUndefined();
+  for (let k = 1; k <= 5; k++) {
+    const B = N['blade' + k],
+      box = B.prims.map(p => F.J.accessors[p.attributes.POSITION]),
+      tip = [0, 1, 2].map(i => {
+        const lo = Math.min(...box.map(a => a.min[i])),
+          hi = Math.max(...box.map(a => a.max[i]));
+        return B.at[i] + (-lo > hi ? lo : hi);
+      });
+    expect(B.parent, 'blade' + k).toBe('rotor');
+    /* the corner of a blade's box: a little further out than its tip, by its chord */
+    expect(Math.abs(Math.hypot(tip[0], tip[2]) - 9.5), 'blade' + k).toBeLessThan(0.25);
+    const far = k > 1 ? turned([tip[0], B.at[1], tip[2]], B.at, B.extras.axis, fold['blade' + k]) : tip;
+    if (k > 1) expect(fold['blade' + k], 'blade' + k).toBeGreaterThan(20);
+    /* the two whose hinges are ahead of the mast end that much short of the others */
+    expect(far[0], 'blade' + k).toBeLessThan(-7.8);
+    expect(Math.abs(far[2]), 'blade' + k).toBeLessThan(1.3);
+    expect(far[1], 'blade' + k).toBeGreaterThan(3.9);
+  }
+  /* the tail folds too: the pylon turns forward to starboard about an upright hinge 14.43 m aft of the nose,
+     with the tail rotor — which is on its port side — and the tailplane on it. Folded, nothing is aft of the
+     blades' tips: 14.4 m in all */
+  expect(N.pylon.extras.axis).toEqual([0, 1, 0]);
+  expect(Math.abs(nose - N.pylon.at[0] - 14.43)).toBeLessThan(0.02);
+  expect(N.pylon.at[2]).toBeGreaterThan(0.1);
+  expect(N.tailRotor.parent).toBe('pylon');
+  expect(N.tailRotor.at[2]).toBeLessThan(-0.3);
+  expect(N.tailRotor.extras.axis).toEqual([0, 0, -1]);
+  expect(fold.pylon).toBeGreaterThan(120);
+  const away = posed(F, 'pylon', fold.pylon);
+  expect(span(away, 0)[0]).toBeGreaterThan(N.pylon.at[0] - 0.5);
+  /* the tailplane's tip comes round over the boom to port */
+  expect(span(away, 2)[0]).toBeGreaterThan(-1.2);
+  expect(span(away, 2)[1]).toBeGreaterThan(1);
+  /* the cargo door is to starboard and slides aft; the main legs swing aft and up into the floats, 3.96 m
+     apart; the small wheel under the hull's step stays down */
+  expect(N.door.extras.slide).toBeTruthy();
+  expect(N.door.extras.axis).toEqual([-1, 0, 0]);
+  expect(N.door.at[2]).toBeGreaterThan(1);
+  expect(P.open.door).toBeGreaterThan(1);
+  expect(Math.abs(N.gearR.at[2] - 1.98)).toBeLessThan(0.01);
+  for (const side of 'LR') expect(Math.abs(N['gear' + side].extras.axis[2]), side).toBeGreaterThan(0.999);
+  const low = k => span(posed(F, 'gearR', k), 1)[0],
+    fore = k => span(posed(F, 'gearR', k), 0)[1];
+  expect(low(0)).toBeLessThan(0.02);
+  expect(low(P.flight.gear)).toBeGreaterThan(0.3);
+  expect(fore(P.flight.gear)).toBeLessThan(fore(0) - 0.1);
+  expect(span(still('body'), 1)[0]).toBeLessThan(0.02);
+  for (const k of ['glass', 'crew', 'names']) expect(N[k], k).toBeTruthy();
+  expect(F.scene.show).toEqual(['crew']);
+  /* it hunts with what is inside it: nothing hangs under it */
+  expect((F.scene.hard || []).length).toBe(0);
+  expect(Object.keys(F.scene.loadouts || {}).length).toBe(0);
+  expect(words(F).shown('number')).toBe('52');
+  expect(words(F).shown('squadron').trim()).toBe('DIPPERS');
+});
+
 test('what stands about in the hangar: inside it, clear of the bays, the lane and the doors', () => {
   const F = file('hangar.glb'),
     N = F.nodes;
@@ -967,6 +1055,7 @@ test('the words a model shows are not in the baked shadows', () => {
       'ea6a',
       'a4e',
       'e1b',
+      'sh3a',
       'mh60s',
       'tractor',
       'ship',
