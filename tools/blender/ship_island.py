@@ -149,10 +149,11 @@ def offset(pts, d):
     return out
 
 
-def runs(sgn, a=3.0, b=330.0):
+def runs(sgn, a=3.0, b=None):
     """The deck's edge on one side, in the stretches between its elevators: [[(x, z)…]…]."""
     ch = DK["STARBOARD"] if sgn > 0 else DK["PORT"]
-    cuts = sorted((q["x0"] - 0.7, q["x1"] + 0.7) for q in LIFTS.values() if (q["y1"] < 0) == (sgn < 0))
+    b = BOW - 3.0 if b is None else b
+    cuts = sorted((q["x0"] - 0.7, q["x1"] + 0.7) for q in LIFTS.values() if not amid(q) and aport(q) == (sgn < 0))
     out, x = [], a
     for c0, c1 in cuts + [(b, b)]:
         xs = sorted(set([x, c0] + [p[0] for p in ch if x < p[0] < c0] + [x + (c0 - x) * i / max(1, round((c0 - x) / 9)) for i in range(1, max(1, round((c0 - x) / 9)))]))
@@ -171,14 +172,8 @@ def sponson(m, sgn, x, half, z0, z1, y):
     SPONSONS.append((sgn, x, half, z0, z1, y))
 
 
-def build_gear():
-    clear(["hull."])
-    del SPONSONS[:]
-    H, DK_, W = mat("hull"), mat("dark"), mat("dome")
-    G = mat("glass_dark")
-    m = Mesh()
-    m.use(H)
-    # the catwalks under the deck's edge: a walk with a wall at its outer side
+def catwalks(m):
+    """The catwalks under the deck's edge: a walk with a wall at its outer side."""
     walk = [(0.0, -1.62), (1.45, -1.62), (1.45, -0.5), (1.37, -0.5), (1.37, -1.5), (0.0, -1.5)]
     for sgn in (1, -1):
         for run in runs(sgn):
@@ -186,11 +181,104 @@ def build_gear():
                 continue
             lines = [offset(run, sgn * o) for o, _ in walk]
             m.loft([[(lines[k][i][0], walk[k][1], lines[k][i][1]) for k in range(len(walk))] for i in range(len(run))])
-    # the rails an elevator rides on, on her side in its pocket
+
+
+def lift_rails(m):
+    """The rails an elevator at the deck's edge rides on, on her side in its pocket."""
     for q in LIFTS.values():
-        zi = q["y1"] + 0.1 if q["y1"] < 0 else q["y0"] - 0.1
+        if amid(q):
+            continue
+        zi = q["y1"] + 0.1 if aport(q) else q["y0"] - 0.1
         for x in (q["x0"] + 2.5, q["x1"] - 2.5):
             m.box((x, (HANGAR - 2.2) / 2 - 0.2, zi), 0.28, (-HANGAR + 2.2) / 2 - 0.2, 0.09)
+
+
+def lso(m, x):
+    """The platform the landing signal officers stand on, at the port edge, with its screen against the wind."""
+    z = -(edge(-1, x) + 1.7)
+    m.use(mat("hull"))
+    m.box((x, -0.5, z), 2.3, 0.08, 1.7)
+    m.box((x, -1.4, z + 1.0), 2.0, 0.85, 0.08)
+    m.box((x + 1.2, 0.15, z - 0.2), 0.35, 0.55, 0.5)
+    m.use(mat("glass_dark"))
+    m.box((x + 2.2, 0.55, z), 0.05, 1.0, 1.6)
+
+
+def lens(m, x):
+    """The lens a pilot flies down to, at the port edge: its lamps look aft."""
+    z = -(edge(-1, x) + 2.2)
+    m.use(mat("hull"))
+    m.box((x, -0.7, z), 2.6, 0.08, 2.2)
+    m.box((x - 0.4, -1.7, z + 1.4), 2.2, 0.95, 0.08)
+    m.use(mat("dark"))
+    m.box((x + 0.3, 0.6, z), 0.28, 1.2, 0.5)
+    m.box((x + 0.3, 0.75, z), 0.12, 0.12, 3.1)
+    m.use(mat("lamp_green", 0x3BD16F, 0.3, emit=3.0))
+    for sg in (-1, 1):
+        for i in range(5):
+            m.box((x + 0.16, 0.75, z + sg * (0.85 + i * 0.5)), 0.03, 0.09, 0.14)
+    m.use(mat("lamp_amber", 0xFFB43A, 0.3, emit=4.0))
+    m.box((x + 0.02, 0.75, z), 0.02, 0.5, 0.2)
+
+
+def whips(m, starboard, port):
+    """Whips along the deck's edge, leaning out: where each stands along her."""
+    m.use(mat("mast"))
+    for sgn, xs in ((1, starboard), (-1, port)):
+        for x in xs:
+            z = sgn * (edge(sgn, x) + 0.7)
+            m.tube((x, -1.3, z), (x, 7.8, z + sgn * 2.4), 0.07, 0.03, 6)
+
+
+def openings(m, sides, y0, y1, stern, s0, s1_):
+    """Openings in her sides, where boats and lines are worked: (side, from, to) between the heights y0 and y1;
+    and in her stern, (from, to) across between s0 and s1_."""
+    m.use(mat("dark"))
+    for sgn, a, b in sides:
+        za, zb = sgn * (HB(a) + 0.02), sgn * (HB(b) + 0.02)
+        m.plate([(a, y0, za), (b, y0, zb), (b, y1, zb), (a, y1, za)], (0, 0, -0.3 * sgn))
+    x = ENDS[0] - 0.03
+    for z0, z1 in stern:
+        m.plate([(x, s0, z0), (x, s0, z1), (x, s1_, z1), (x, s1_, z0)], (0.2, 0, 0))
+
+
+def anchors(m, x, y):
+    """The anchors at her bows: found on her skin by a ray."""
+    hull = bpy.data.objects["hull"]
+    for sgn in (1, -1):
+        hit, loc, nrm, _ = hull.ray_cast(Vector(to_b((x, y, sgn * 40.0))), Vector(to_b((0, 0, -sgn))))
+        if not hit:
+            continue
+        p, nn = (loc[0], loc[2], -loc[1]), (nrm[0], nrm[2], -nrm[1])
+        m.use(mat("dark"))
+        m.tube(vadd(p, vmul(nn, -0.2)), vadd(p, vmul(nn, 0.22)), 1.0, 0.85, 12)
+        a = vadd(p, vmul(nn, 0.3))
+        b = vadd(a, (0.0, -2.6, sgn * 0.5))
+        m.tube(a, b, 0.17, 0.17, 8)
+        m.tube(vadd(b, (-1.2, 0.1, 0)), vadd(b, (1.2, 0.1, 0)), 0.22, 0.22, 8)
+
+
+def hangar_lamps(m):
+    """Lamps under the hangar's roof, but where an elevator's well opens it."""
+    m.use(mat("lamp"))
+    wells = [q for q in LIFTS.values() if amid(q)]
+    for i in range(int((BAY[1] - BAY[0] - 14) / 12) + 1):
+        x = BAY[0] + 10 + i * 12.0
+        if any(q["x0"] - 1 < x < q["x1"] + 1 for q in wells):
+            continue
+        for z in (-0.6 * BAY[2], 0.0, 0.6 * BAY[2]):
+            m.box((x, HANGAR + HEAD - 0.07, z), 0.7, 0.06, 0.16)
+
+
+def build_gear():
+    clear(["hull."])
+    del SPONSONS[:]
+    H, DK_, W = mat("hull"), mat("dark"), mat("dome")
+    mat("glass_dark")
+    m = Mesh()
+    m.use(H)
+    catwalks(m)
+    lift_rails(m)
     # platforms at her quarters and bows with what defends her: a gun under its dome, a box of missiles
     def gun(x, y, z, sgn):
         m.use(H)
@@ -218,59 +306,12 @@ def build_gear():
         m.use(H)
         sponson(m, sgn, x, 2.6, z0 - 0.3, ye + out - 2.0, y)
         what(x, y, sgn * (ye + out - 4.3), sgn)
-    # the platform the landing signal officers stand on, with its screen against the wind
-    x, z = 24.2, -(edge(-1, 24.2) + 1.7)
-    m.use(H)
-    m.box((x, -0.5, z), 2.3, 0.08, 1.7)
-    m.box((x, -1.4, z + 1.0), 2.0, 0.85, 0.08)
-    m.box((x + 1.2, 0.15, z - 0.2), 0.35, 0.55, 0.5)
-    m.use(G)
-    m.box((x + 2.2, 0.55, z), 0.05, 1.0, 1.6)
-    # the lens a pilot flies down to: its lamps look aft
-    x, z = 112.0, -(edge(-1, 112.0) + 2.2)
-    m.use(H)
-    m.box((x, -0.7, z), 2.6, 0.08, 2.2)
-    m.box((x - 0.4, -1.7, z + 1.4), 2.2, 0.95, 0.08)
-    m.use(DK_)
-    m.box((x + 0.3, 0.6, z), 0.28, 1.2, 0.5)
-    m.box((x + 0.3, 0.75, z), 0.12, 0.12, 3.1)
-    m.use(mat("lamp_green", 0x3BD16F, 0.3, emit=3.0))
-    for sg in (-1, 1):
-        for i in range(5):
-            m.box((x + 0.16, 0.75, z + sg * (0.85 + i * 0.5)), 0.03, 0.09, 0.14)
-    m.use(mat("lamp_amber", 0xFFB43A, 0.3, emit=4.0))
-    m.box((x + 0.02, 0.75, z), 0.02, 0.5, 0.2)
-    # whips along the bows and at the stern, leaning out
-    m.use(mat("mast"))
-    for sgn, xs in ((1, (268, 282, 296, 310)), (-1, (242, 258, 288, 308))):
-        for x in xs:
-            z = sgn * (edge(sgn, x) + 0.7)
-            m.tube((x, -1.3, z), (x, 7.8, z + sgn * 2.4), 0.07, 0.03, 6)
-    # openings in her sides: where boats and lines are worked
-    m.use(DK_)
-    for sgn, a, b in ((1, 70, 82), (1, 150, 158), (1, 205, 214), (-1, 28, 40), (-1, 120, 132), (-1, 160, 171), (-1, 196, 206)):
-        za, zb = sgn * (HB(a) + 0.02), sgn * (HB(b) + 0.02)
-        m.plate([(a, -14.6, za), (b, -14.6, zb), (b, -12.4, zb), (a, -12.4, za)], (0, 0, -0.3 * sgn))
-    for z0, z1 in ((-12, -4), (4, 12)):
-        m.plate([(4.97, -13.0, z0), (4.97, -13.0, z1), (4.97, -8.6, z1), (4.97, -8.6, z0)], (0.2, 0, 0))
-    # the anchors at her bows: found on her skin by a ray
-    hull = bpy.data.objects["hull"]
-    for sgn in (1, -1):
-        hit, loc, nrm, _ = hull.ray_cast(Vector(to_b((305.0, -8.5, sgn * 40.0))), Vector(to_b((0, 0, -sgn))))
-        if not hit:
-            continue
-        p, nn = (loc[0], loc[2], -loc[1]), (nrm[0], nrm[2], -nrm[1])
-        m.use(DK_)
-        m.tube(vadd(p, vmul(nn, -0.2)), vadd(p, vmul(nn, 0.22)), 1.0, 0.85, 12)
-        a = vadd(p, vmul(nn, 0.3))
-        b = vadd(a, (0.0, -2.6, sgn * 0.5))
-        m.tube(a, b, 0.17, 0.17, 8)
-        m.tube(vadd(b, (-1.2, 0.1, 0)), vadd(b, (1.2, 0.1, 0)), 0.22, 0.22, 8)
-    # lamps under the hangar's roof
-    m.use(mat("lamp"))
-    for i in range(16):
-        for z in (-9.0, 0.0, 9.0):
-            m.box((62 + i * 12.0, HANGAR + HEAD - 0.07, z), 0.7, 0.06, 0.16)
+    lso(m, 24.2)
+    lens(m, 112.0)
+    whips(m, (268, 282, 296, 310), (242, 258, 288, 308))
+    openings(m, ((1, 70, 82), (1, 150, 158), (1, 205, 214), (-1, 28, 40), (-1, 120, 132), (-1, 160, 171), (-1, 196, 206)), -14.6, -12.4, ((-12, -4), (4, 12)), -13.0, -8.6)
+    anchors(m, 305.0, -8.5)
+    hangar_lamps(m)
     m.obj("hull.gear", sharp=32)
 
 

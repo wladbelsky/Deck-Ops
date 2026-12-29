@@ -38,7 +38,12 @@ MODELS = {
     "crew": ["figure", "crew"],
     "ordnance": ["ordnance"],
     "ship": ["steel", "ship", "ship_island", "ship_paint"],
+    # the ship of the 1960s: the same scripts, told what differs by the file that runs before them, and given an
+    # island and fittings of her own time by the file that runs after them
+    "ship60": ["steel", "ship60", "ship", "ship_island", "ship_paint", "ship60_island"],
     "hangar": ["ordnance", "hangar"],
+    # the hangar of the ship of the 1960s: the same furniture in another room
+    "hangar60": ["ordnance", "hangar60", "hangar"],
     # the ships that sail with the carrier: what they share, then each one's own file
     # … each as she is seen from afar, and once more with what is seen from near by (the port): `near` says so
     "destroyer": ["escort", "destroyer"],

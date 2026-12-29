@@ -8,19 +8,48 @@ starboard: so things stand only in a strip along the port wall, hang on the star
 
 Parts: `marks` (lines on the deck), `walls` (frames, pipes, lamps, hoses, lockers), `stores` (tanks on racks,
 crates, bottles, tires), `works` (engines on their stands, benches, tool chests, steps, jacks), `truck` (a fork
-lift). Runs after ordnance.py, whose drop tank it uses."""
+lift). Runs after ordnance.py, whose drop tank it uses.
 
-COLL = "hangar"
+Another ship's hangar is furnished by the same code: a file that runs before this one says `ROOM` (hangar60.py) —
+the collection's name, the deck's and the frames' heights, the room (from, to, half its width), the elevators'
+doors, where the bays are, the lockers, and `pit`: where an elevator in the middle of the deck comes down."""
+
+ROOM = globals().get("ROOM", {})
+COLL = ROOM.get("coll", "hangar")
 STAGES = ["marks", "walls", "stores", "works", "truck", "finish"]
 POSES = {"parked": {}, "rest": {}}
 SHOW = ()
 HIDDEN = {}
 LOADOUTS = {}
 UNSHADED = ("marks",)
-FLOOR, TOP = -10.5, -3.75
+FLOOR, TOP = ROOM.get("heights", (-10.5, -3.75))
+X0, X1, HALF = ROOM.get("room", (52, 250, 15.0))
 # where an elevator's door is: nothing stands before it or hangs there. (side, from, to)
-DOORS = ((1, 225, 242), (1, 177.5, 194.5), (1, 104.5, 121.5), (-1, 58, 75))
-BAYS = [84 + 17 * i for i in range(10)]
+DOORS = ROOM.get("doors", ((1, 225, 242), (1, 177.5, 194.5), (1, 104.5, 121.5), (-1, 58, 75)))
+BAYS = ROOM.get("bays", [84 + 17 * i for i in range(10)])
+LOCKERS = ROOM.get("lockers", ((82, 3), (89, 4), (127, 4), (134, 3), (152, 4), (166, 3), (200, 4), (212, 3), (246, 2)))
+# (from, to, port, starboard) of the platform of an elevator in the middle of the deck, where it stands when down
+PIT = ROOM.get("pit")
+# how far from the after end the first hose hangs on a wall (one every 12 m from there)
+HUNG = ROOM.get("hung", 5)
+
+
+# the numbers below were written for the first hangar (x 52 … 250, 30 m wide): by its after end, by its forward
+# end, along a wall, and across its middle
+def AFT(x):
+    return X0 + (x - 52)
+
+
+def FORE(x):
+    return X1 + (x - 250)
+
+
+def WALL(z):
+    return z - math.copysign(15 - HALF, z)
+
+
+def MID(z):
+    return z * (HALF / 15)
 
 
 class Plain(Mesh):
@@ -56,29 +85,43 @@ def build_marks():
     white, yellow, red = mat("h_white", 0xC9CCC8, 0.8), mat("h_yellow", 0xD0A426, 0.75), mat("h_red", 0xA83A2C, 0.8)
     # the lane to starboard, and the slant lines between the bays
     m.use(yellow)
-    x = 60.0
-    while x < 246:
-        stripe(m, (x, 4.6), (x + 3, 4.6), 0.16)
+    x = AFT(60.0)
+    while x < (PIT[0] - 2 if PIT else FORE(246)):
+        stripe(m, (x, MID(4.6)), (x + 3, MID(4.6)), 0.16)
         x += 5
     m.use(white)
     c, s = math.cos(math.radians(40)), math.sin(math.radians(40))
     for b in BAYS + [BAYS[-1] + 17]:
         x0 = b - 8.5
-        if x0 > 243:
+        if x0 > FORE(243):
             break
-        stripe(m, (x0 - 8.5 * c, -5.2 + 8.5 * s), (x0 + 8.5 * c, -5.2 - 8.5 * s))
+        stripe(m, (x0 - 8.5 * c, MID(-5.2) + 8.5 * s), (x0 + 8.5 * c, MID(-5.2) - 8.5 * s))
         # where the nose wheel stops
         if b != BAYS[-1] + 17:
-            stripe(m, (b + 4.4 * c - 0.7 * s, -5.2 - 4.4 * s - 0.7 * c), (b + 4.4 * c + 0.7 * s, -5.2 - 4.4 * s + 0.7 * c), 0.2)
+            stripe(m, (b + 4.4 * c - 0.7 * s, MID(-5.2) - 4.4 * s - 0.7 * c), (b + 4.4 * c + 0.7 * s, MID(-5.2) - 4.4 * s + 0.7 * c), 0.2)
     # red and yellow before every door
     for sg, a, b in DOORS:
         n = 0
         x = a + 1.0
         while x < b - 1.0:
             m.use(red if n % 2 else yellow)
-            stripe(m, (x, 13.9 * sg), (min(x + 1.2, b - 1.0), 13.9 * sg), 0.45)
+            stripe(m, (x, (HALF - 1.1) * sg), (min(x + 1.2, b - 1.0), (HALF - 1.1) * sg), 0.45)
             x += 1.2
             n += 1
+    # … and round the place an elevator in the middle of the deck comes down on
+    if PIT:
+        a, b, z0, z1 = PIT
+        ring = [(a - 0.5, z0 - 0.5), (b + 0.5, z0 - 0.5), (b + 0.5, z1 + 0.5), (a - 0.5, z1 + 0.5)]
+        n = 0
+        for i in range(4):
+            p, q = ring[i], ring[(i + 1) % 4]
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            k = round(d / 1.2)
+            at = lambda f: (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f)
+            for j in range(k):
+                m.use(red if n % 2 else yellow)
+                stripe(m, at(j / k), at((j + 1) / k), 0.45)
+                n += 1
     m.obj("marks")
 
 
@@ -114,31 +157,31 @@ def build_walls():
     steel, pipe = mat("h_frame", 0x9AA19F, 0.7), mat("h_pipe", 0x7F8A90, 0.5)
     lamp = mat("h_lamp", 0xFFF1D6, 0.5, emit=2.2)
     for sg in (1, -1):
-        w = 15.0 * sg
-        x = 54.0
-        while x < 249:
+        w = HALF * sg
+        x = AFT(54.0)
+        while x < FORE(249):
             if not door(sg, x):
                 m.use(steel)
                 m.box((x, (FLOOR + TOP) / 2, w - 0.13 * sg), 0.07, (TOP - FLOOR) / 2, 0.13)
             if not door(sg, x + 3, 1.6):
                 m.use(lamp)
-                m.box((x + 3, -4.6, w - 0.16 * sg), 0.9, 0.07, 0.08)
+                m.box((x + 3, TOP - 0.85, w - 0.16 * sg), 0.9, 0.07, 0.08)
             x += 6.0
         # pipes and a cable tray along the wall, over the doors
-        for y, r, col in ((-4.15, 0.1, pipe), (-4.4, 0.06, mat("h_red_gloss")), (-5.05, 0.05, mat("h_blue", 0x36608A, 0.5))):
-            if y < -4.5:
+        for y, r, col in ((TOP - 0.4, 0.1, pipe), (TOP - 0.65, 0.06, mat("h_red_gloss")), (TOP - 1.3, 0.05, mat("h_blue", 0x36608A, 0.5))):
+            if y < TOP - 0.75:
                 # (the lowest stops at the doors)
                 cuts = sorted((a, b) for s, a, b in DOORS if s == sg)
-                x0 = 52.2
-                for a, b in cuts + [(249.8, None)]:
+                x0 = X0 + 0.2
+                for a, b in cuts + [(X1 - 0.2, None)]:
                     m.use(col)
                     m.tube((x0, y, w - 0.3 * sg), (a - 0.2, y, w - 0.3 * sg), r, r, 8)
                     x0 = None if b is None else b + 0.2
             else:
                 m.use(col)
-                m.tube((52.2, y, w - 0.34 * sg), (249.8, y, w - 0.34 * sg), r, r, 8)
+                m.tube((X0 + 0.2, y, w - 0.34 * sg), (X1 - 0.2, y, w - 0.34 * sg), r, r, 8)
         # what hangs on it: hoses, extinguishers, a box of switches
-        for i, x in enumerate(range(57, 248, 12)):
+        for i, x in enumerate(range(int(X0) + HUNG, int(X1) - 2, 12)):
             if door(sg, x, 1.0):
                 continue
             q = Plain()
@@ -150,8 +193,8 @@ def build_walls():
             m.use(mat("h_box", 0xB7BDB9, 0.55))
             m.box((x - 1.1, FLOOR + 1.6, w - 0.3 * sg), 0.3, 0.42, 0.1)
     # lockers along the starboard wall, thin enough for the lane
-    for x, col in ((82, 3), (89, 4), (127, 4), (134, 3), (152, 4), (166, 3), (200, 4), (212, 3), (246, 2)):
-        stand(m, lambda q, n=col: locker(q, n), x, 14.55, 180)
+    for x, col in LOCKERS:
+        stand(m, lambda q, n=col: locker(q, n), x, WALL(14.55), 180)
     m.obj("walls")
 
 
@@ -224,29 +267,40 @@ def tank_rack(m):
 def build_stores():
     m = Mesh()
     # the aft end: tanks on racks, crates and cases stacked, with a way left between them
-    stand(m, tank_rack, 55.6, 11.4)
-    stand(m, tank_rack, 55.6, 7.4)
+    stand(m, tank_rack, AFT(55.6), MID(11.4))
+    stand(m, tank_rack, AFT(55.6), MID(7.4))
     for x, z, w, h, d, t in ((54.0, 3.6, 1.6, 1.2, 1.2, 4), (55.9, 3.7, 1.4, 0.9, 1.2, -6), (54.1, 2.0, 1.4, 1.0, 1.0, 0), (54.0, 3.5, 1.2, 0.8, 0.9, 12)):
         y = FLOOR + 1.27 if (x, z) == (54.0, 3.5) else FLOOR
-        stand(m, lambda q, a=(w, h, d): crate(q, *a), x, z, t, y)
+        stand(m, lambda q, a=(w, h, d): crate(q, *a), AFT(x), MID(z), t, y)
     for x, z, w, h, d, t in ((53.9, -0.6, 2.2, 0.8, 0.9, 90), (55.3, -0.6, 2.2, 0.8, 0.9, 90), (54.6, -0.6, 2.0, 0.6, 0.8, 90)):
-        stand(m, lambda q, a=(w, h, d): case(q, *a), x, z, t, FLOOR + (0.82 if x == 54.6 else 0))
-    stand(m, tires, 54.0, -13.9)
+        stand(m, lambda q, a=(w, h, d): case(q, *a), AFT(x), MID(z), t, FLOOR + (0.82 if x == 54.6 else 0))
+    stand(m, tires, AFT(54.0), WALL(-13.9))
+    # beside the place an elevator in the middle of the deck comes down on: tanks to port, crates to starboard
+    if PIT:
+        a, b = PIT[0], PIT[1]
+        stand(m, tank_rack, a + 6.0, -(HALF - 2.2))
+        stand(m, lambda q: crate(q, 1.6, 1.2, 1.2), a + 11.4, -(HALF - 1.3), -5)
+        stand(m, tires, a + 14.2, -(HALF - 1.1))
+        stand(m, lambda q: crate(q, 1.5, 1.1, 1.1), a + 2.6, HALF - 1.3, 4)
+        stand(m, lambda q: crate(q, 1.2, 0.8, 0.9, 0x86754F), a + 4.3, HALF - 1.2, -7)
+        stand(m, lambda q: case(q, 2.2, 0.8, 0.9, 0x6A6F72), b - 3.4, HALF - 1.1)
+        stand(m, lambda q: case(q, 1.6, 0.6, 0.8), b - 3.5, HALF - 1.1, 5, FLOOR + 0.82)
+        stand(m, bottles, b - 0.9, HALF - 1.0, 90)
     # the port wall, in the gaps between the noses
     for i, b in enumerate(BAYS):
-        x = b + 14.4 if i < 9 else b + 11
+        x = b + 14.4 if i < len(BAYS) - 1 else b + 11
         k = i % 4
         if k == 0:
-            stand(m, lambda q: crate(q, 1.5, 1.1, 1.1), x - 7.5, -14.1, 3)
-            stand(m, lambda q: crate(q, 1.1, 0.8, 0.9, 0x86754F), x - 9.0, -14.2, -8)
+            stand(m, lambda q: crate(q, 1.5, 1.1, 1.1), x - 7.5, WALL(-14.1), 3)
+            stand(m, lambda q: crate(q, 1.1, 0.8, 0.9, 0x86754F), x - 9.0, WALL(-14.2), -8)
         elif k == 1:
-            stand(m, tires, x - 7.4, -14.2)
+            stand(m, tires, x - 7.4, WALL(-14.2))
         elif k == 2:
-            stand(m, bottles, x - 7.6, -14.0, 10)
-            stand(m, lambda q: case(q, 1.8, 0.7, 0.8), x - 9.6, -14.2)
+            stand(m, bottles, x - 7.6, WALL(-14.0), 10)
+            stand(m, lambda q: case(q, 1.8, 0.7, 0.8), x - 9.6, WALL(-14.2))
         else:
-            stand(m, lambda q: case(q, 2.2, 0.8, 0.9, 0x6A6F72), x - 7.8, -14.1)
-            stand(m, lambda q: case(q, 1.6, 0.6, 0.8), x - 7.9, -14.1, 4, FLOOR + 0.82)
+            stand(m, lambda q: case(q, 2.2, 0.8, 0.9, 0x6A6F72), x - 7.8, WALL(-14.1))
+            stand(m, lambda q: case(q, 1.6, 0.6, 0.8), x - 7.9, WALL(-14.1), 4, FLOOR + 0.82)
     m.obj("stores")
 
 
@@ -352,28 +406,28 @@ def jack(m):
 def build_works():
     m = Mesh()
     # engines on their stands at the aft end, one with its steps beside it
-    stand(m, engine, 55.4, -4.2, 90)
-    stand(m, engine, 55.4, -9.4, 90)
-    stand(m, chest, 53.0, -6.8, 90)
+    stand(m, engine, AFT(55.4), MID(-4.2), 90)
+    stand(m, engine, AFT(55.4), MID(-9.4), 90)
+    stand(m, chest, AFT(53.0), MID(-6.8), 90)
     # along the port wall between the noses
     for i, b in enumerate(BAYS):
-        x = b + 14.4 if i < 9 else b + 11
+        x = b + 14.4 if i < len(BAYS) - 1 else b + 11
         k = i % 3
-        if i == 9:
-            stand(m, bench, 247.6, -14.3)
-            stand(m, chest, 245.6, -14.4, 0)
+        if i == len(BAYS) - 1:
+            stand(m, bench, FORE(247.6), WALL(-14.3))
+            stand(m, chest, FORE(245.6), WALL(-14.4), 0)
             continue
         if k == 0:
-            stand(m, bench, x - 4.6, -14.35)
-            stand(m, lambda q: chest(q), x - 2.4, -14.45)
+            stand(m, bench, x - 4.6, WALL(-14.35))
+            stand(m, lambda q: chest(q), x - 2.4, WALL(-14.45))
         elif k == 1:
-            stand(m, steps, x - 4.8, -14.2)
-            stand(m, jack, x - 1.6, -14.1)
+            stand(m, steps, x - 4.8, WALL(-14.2))
+            stand(m, jack, x - 1.6, WALL(-14.1))
         else:
-            stand(m, lambda q: chest(q, 0x2F5F92), x - 5.0, -14.45)
-            stand(m, lambda q: chest(q), x - 3.7, -14.45)
-            stand(m, jack, x - 2.3, -14.1, 30)
-            stand(m, jack, x - 0.9, -14.0, 70)
+            stand(m, lambda q: chest(q, 0x2F5F92), x - 5.0, WALL(-14.45))
+            stand(m, lambda q: chest(q), x - 3.7, WALL(-14.45))
+            stand(m, jack, x - 2.3, WALL(-14.1), 30)
+            stand(m, jack, x - 0.9, WALL(-14.0), 70)
     m.obj("works")
 
 
@@ -403,7 +457,7 @@ def build_truck():
             for z in (-0.5, 0.5):
                 wheel(q, (x, r, z), r, 0.2, 16)
 
-    stand(m, lift, 58.6, 2.9, 170)
+    stand(m, lift, AFT(58.6), MID(2.9), 170)
     m.obj("truck")
 
 

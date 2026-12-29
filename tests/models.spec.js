@@ -1047,6 +1047,44 @@ test('what stands about in the hangar: inside it, clear of the bays, the lane an
   expect(F.hi[2]).toBeLessThan(15.1);
 });
 
+test('the hangar of the 1960s’ ship: its furniture inside it, clear of the doors and the middle elevator', () => {
+  const F = file('hangar60.glb'),
+    S = file('ship60.glb').scene,
+    D = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck60.json'), 'utf8')),
+    N = F.nodes;
+  expect(F.bytes).toBeLessThan(4e6);
+  expect(F.tris).toBeLessThan(40000);
+  /* the same parts as the first hangar's file: the game shows either with the same code */
+  expect(Object.keys(N).sort()).toEqual(Object.keys(file('hangar.glb').nodes).sort());
+  /* her hangar is x 40 … 222, z −13.5 … 13.5 (tools/blender/ship60.py), its deck where her file says */
+  expect(F.lo[0]).toBeGreaterThan(39.8);
+  expect(F.hi[0]).toBeLessThan(222.2);
+  expect(F.lo[1]).toBeGreaterThan(S.hangar - 0.1);
+  expect(F.lo[1]).toBeLessThan(S.hangar + 0.1);
+  expect(F.hi[1]).toBeLessThan(S.hangar + 6.4);
+  expect(F.lo[2]).toBeGreaterThan(-13.6);
+  expect(F.hi[2]).toBeLessThan(13.6);
+  /* nothing but paint lies where the middle elevator comes down, or before a door of the two at her sides */
+  const pos = (F, n) => {
+    const out = [];
+    for (const p of n.prims) {
+      const f = F.floats(p.attributes.POSITION);
+      for (let i = 0; i < f.length; i += 3) out.push([f[i] + n.at[0], f[i + 1] + n.at[1], f[i + 2] + n.at[2]]);
+    }
+    return out;
+  };
+  const mid = D.lifts.find(l => l.y0 < 0 && l.y1 > 0),
+    doors = D.lifts.filter(l => l !== mid);
+  expect(doors.length).toBe(2);
+  for (const k of ['walls', 'stores', 'works', 'truck'])
+    for (const [x, y, z] of pos(F, N[k])) {
+      const inPit = x > mid.x0 && x < mid.x1 && z > mid.y0 && z < mid.y1,
+        low = y < S.hangar + 3.5,
+        atDoor = doors.some(l => x > l.x0 + 0.3 && x < l.x1 - 0.3 && (l.y1 < 0 ? z < -12.6 : z > 12.6));
+      expect(inPit || (low && atDoor), `${k} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+    }
+});
+
 test('the tractor, the deck crew, the weapons: their sizes, their parts, their colors', () => {
   const tractor = file('tractor.glb'),
     crew = file('crew.glb'),
@@ -1157,6 +1195,7 @@ test('the words a model shows are not in the baked shadows', () => {
       'mh60s',
       'tractor',
       'ship',
+      'ship60',
       ...escorts,
     ];
   for (const name of all) {
@@ -1305,6 +1344,202 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
   expect(W.shown('ship').trim()).toBe('ALBATROSS');
   expect(F.GLB.number(W.g, 12)).toBe(true);
   expect(W.shown('number')).toBe('12');
+});
+
+test('the ship of the 1960s: built on her own deck’s numbers, an elevator in the middle of the deck', () => {
+  /* her deck is a file of numbers the model and, later, the rules are both built on (tools/deck60.py writes it) */
+  const D = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck60.json'), 'utf8')),
+    now = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck.json'), 'utf8')),
+    F = file('ship60.glb'),
+    N = F.nodes,
+    S = F.scene,
+    near = (a, b, eps, what) => expect(Math.abs(a - b), what).toBeLessThan(eps),
+    box = k => {
+      const lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of N[k].prims) {
+        const a = F.J.accessors[p.attributes.POSITION];
+        for (let i = 0; i < 3; i++) {
+          lo[i] = Math.min(lo[i], a.min[i] + N[k].at[i]);
+          hi[i] = Math.max(hi[i], a.max[i] + N[k].at[i]);
+        }
+      }
+      return { lo, hi };
+    };
+  /* the file says of the deck what today's deck's file says, in the same words */
+  expect(Object.keys(D).sort()).toEqual(Object.keys(now).sort());
+  for (const k of ['LA', 'island']) expect(Object.keys(D[k]).sort(), k).toEqual(Object.keys(now[k]).sort());
+  for (const k of ['cats', 'lifts']) expect(Object.keys(D[k][0]).sort(), k).toEqual(Object.keys(now[k][0]).sort());
+  /* a smaller ship: three catapults, one of them on the angle; three elevators */
+  expect(D.BOW).toBeLessThan(now.BOW - 30);
+  expect(D.cats.map(c => c.waist)).toEqual([false, false, true]);
+  expect(D.lifts.length).toBe(3);
+  /* every way joins two nodes there are; a place is of a kind the rules know */
+  const ids = new Set(D.nodes.map(n => n[0]));
+  expect(ids.size).toBe(D.nodes.length);
+  for (const [a, b] of D.edges) expect(ids.has(a) && ids.has(b), a + '-' + b).toBe(true);
+  for (const n of D.nodes) expect(['lane', 'spot', 'pack', 'hold', 'cat', 'bow', 'lift', 'trap'], n[0]).toContain(n[3]);
+  for (const c of D.cats) expect(ids.has(c.id), c.id).toBe(true);
+  for (const l of D.lifts) expect(ids.has(l.id), l.id).toBe(true);
+
+  expect(F.bytes).toBeLessThan(4e6);
+  expect(F.J.buffers.length).toBe(1);
+  expect(F.tris).toBeLessThan(40000);
+  for (const k in N) {
+    expect(N[k].node.rotation, k).toBeUndefined();
+    expect(N[k].node.scale, k).toBeUndefined();
+    if (N[k].extras.axis) near(Math.hypot(...N[k].extras.axis), 1, 1e-4, k);
+  }
+  for (const k in S.poses) for (const part in S.poses[k]) expect(N[part] && N[part].extras.axis, part).toBeTruthy();
+
+  /* she lies in her deck's own frame: the stern at x = 0, the flight deck on y = 0; she is lower than today's
+     ship, and her waterline is her own */
+  const deck = box('deck');
+  near(deck.lo[0], 0, 0.01, 'stern');
+  near(deck.hi[0], D.BOW, 0.01, 'bow');
+  near(deck.lo[1], 0, 1e-4, 'flat');
+  near(deck.hi[1], 0, 1e-4, 'flat');
+  near(deck.lo[2], Math.min(...D.PORT.map(p => p[1])), 0.01, 'port');
+  near(deck.hi[2], Math.max(...D.STARBOARD.map(p => p[1])), 0.01, 'starboard');
+  const today = file('ship.glb').scene;
+  expect(S.sea).toBeLessThan(-14);
+  expect(S.sea).toBeGreaterThan(today.sea);
+  expect(S.hangar).toBeGreaterThan(S.sea);
+  expect(S.hangar).toBeLessThan(-8);
+  expect(F.lo[1]).toBeLessThan(S.sea - 5);
+  expect(S.waterline.stem).toBeLessThan(D.BOW);
+  expect(S.waterline.stem).toBeGreaterThan(D.BOW - 20);
+  const beam = W => Math.max(...W.outline.map(p => p[1]));
+  expect(beam(S.waterline)).toBeLessThan(beam(today.waterline));
+
+  /* the same materials as today's ship: a worn deck, skins in layers on her sides and island, rails as a picture */
+  const M = name => F.J.materials.find(q => q.name === name);
+  for (const p of N.deck.prims) expect(p.attributes.TEXCOORD_1, 'deck').toBeDefined();
+  expect(M('deck').occlusionTexture.texCoord).toBe(1);
+  for (const k of ['hull', 'island']) {
+    expect(M(k).extras.wear, k).toBeGreaterThan(1);
+    expect(M(k).pbrMetallicRoughness.baseColorTexture, k).toBeDefined();
+    expect(M(k).normalTexture, k).toBeDefined();
+  }
+  expect(M('rails').alphaMode).toBe('BLEND');
+  expect(M('rails').doubleSided).toBe(true);
+
+  /* an elevator is the platform her deck has, flush with it, and slides straight down to the hangar */
+  let amid = 0;
+  for (const L of D.lifts) {
+    const k = 'lift' + L.id,
+      b = box(k);
+    expect(N[k], k).toBeTruthy();
+    expect(N[k].extras.slide, k).toBe(true);
+    expect(N[k].extras.axis, k).toEqual([0, -1, 0]);
+    near(b.lo[0], L.x0, 0.2, k);
+    near(b.hi[0], L.x1, 0.2, k);
+    near(b.lo[2], L.y0, 0.2, k);
+    near(b.hi[2], L.y1, 0.2, k);
+    near(b.hi[1], 0, 1e-3, k);
+    near(S.poses.below[k], -S.hangar, 1e-6, k);
+    if (L.y0 < 0 && L.y1 > 0) {
+      /* the one in the middle of the deck: the deck lies all round it, and it is a thin slab that goes down a
+         well — as large as the largest aircraft of her wing, the KA-3B with its wings folded */
+      amid++;
+      expect(L.y1, k).toBeLessThan(Math.min(...D.STARBOARD.map(p => p[1])));
+      expect(b.lo[1], k).toBeGreaterThan(-1.5);
+      const big = file('ka3b.glb');
+      expect(L.x1 - L.x0, k).toBeGreaterThan(big.hi[0] - big.lo[0] + 1);
+      expect(L.y1 - L.y0, k).toBeGreaterThan(14.7 + 1);
+    }
+  }
+  expect(amid).toBe(1);
+
+  /* a catapult: its deflector lies behind its point across the track and rises on a hinge, clear of whoever
+     waits behind it; its shuttle slides along the track */
+  const at = Object.fromEntries(D.nodes.map(n => [n[0], n]));
+  for (const c of D.cats) {
+    const u = [Math.cos(c.h), 0, Math.sin(c.h)],
+      J = N['jbd' + c.id],
+      Sh = N['shuttle' + c.id];
+    expect(J && Sh, c.id).toBeTruthy();
+    near(J.extras.axis[1], 0, 1e-6, c.id);
+    near(J.extras.axis[0] * u[0] + J.extras.axis[2] * u[2], 0, 1e-4, c.id);
+    const back = (J.at[0] - c.x) * u[0] + (J.at[2] - c.y) * u[2];
+    expect(back, c.id).toBeLessThan(-9);
+    expect(back, c.id).toBeGreaterThan(-11);
+    const edge = [J.at[0] - 3.5 * u[0], 0, J.at[2] - 3.5 * u[2]],
+      far = turned(edge, J.at, J.extras.axis, S.poses.launch['jbd' + c.id]);
+    expect(far[1], c.id).toBeGreaterThan(2.2);
+    expect(Sh.extras.slide, c.id).toBe(true);
+    for (let i = 0; i < 3; i++) near(Sh.extras.axis[i], u[i], 1e-4, c.id);
+    const ahead = (Sh.at[0] - c.x) * u[0] + (Sh.at[2] - c.y) * u[2];
+    expect(ahead + S.poses.stroke['shuttle' + c.id], c.id).toBeLessThan(c.len);
+    /* the nose of an F-4B in the hold is short of the deflector's pit */
+    const hold = at['H' + c.n];
+    if (hold) expect(hold[1] + 17.75 / 2, c.id).toBeLessThan(box('jbd' + c.id).lo[0]);
+  }
+
+  /* the island of her time stands on the place her deck keeps for it: a funnel, a mast, two aerials that turn */
+  const I = D.island,
+    isle = box('island');
+  expect(N.island.at[0]).toBeGreaterThan(I.x0);
+  expect(N.island.at[0]).toBeLessThan(I.x1);
+  expect(N.island.at[2]).toBeGreaterThan(I.y0);
+  expect(N.island.at[2]).toBeLessThan(I.y1);
+  expect(isle.hi[1]).toBeGreaterThan(35);
+  expect(M('stack'), 'the funnel’s black cap').toBeTruthy();
+  for (const k of ['radar', 'radar2']) {
+    expect(N[k].parent, k).toBe('island');
+    expect(N[k].extras.axis, k).toEqual([0, 1, 0]);
+  }
+  for (let i = 1; i <= D.LA.wires.length; i++) near(N['wire' + i].at[0], D.LA.wires[i - 1], 0.01, 'wire ' + i);
+  /* a horn runs on from each bow catapult's track over the bow and down, to catch the bridle: the deck ends at
+     the bow, her hull does not */
+  const hull = box('hull');
+  expect(hull.hi[0]).toBeGreaterThan(D.BOW + 5);
+  expect(hull.hi[0]).toBeLessThan(D.BOW + 9);
+  for (const c of D.cats) if (!c.waist) expect(c.ex, c.id).toBeGreaterThan(D.BOW - 5);
+
+  /* her guns and her crane are parts of their own that turn about an upright axis: a gun stands outboard of the
+     deck's edge and under it, built looking at the bow — a pose's number is its bearing —, and every pose trains
+     it out over the sea; the crane stands on its post at the starboard edge, its jib laid forward */
+  const side = (x, pts) => {
+    const i = pts.findIndex(p => p[0] >= x),
+      a = pts[i - 1],
+      b = pts[i];
+    return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  };
+  const guns = Object.keys(N).filter(k => /^gun\d$/.test(k));
+  expect(guns.length).toBe(6);
+  for (const k of [...guns, 'crane']) {
+    expect(N[k].parent, k).toBe('hull');
+    expect(N[k].extras.axis, k).toEqual([0, 1, 0]);
+    expect(N[k].extras.slide, k).toBeFalsy();
+  }
+  for (const k of guns) {
+    const at = N[k].at,
+      b = box(k),
+      out = at[2] > 0 ? at[2] - side(at[0], D.STARBOARD) : side(at[0], D.PORT) - at[2];
+    expect(out, k).toBeGreaterThan(1);
+    expect(at[1], k).toBeLessThan(-4);
+    /* looking at the bow: the barrel reaches further ahead of the ring than the house does behind it */
+    expect(b.hi[0] - at[0], k).toBeGreaterThan(5);
+    expect(at[0] - b.lo[0], k).toBeLessThan(2.5);
+    for (const pose in S.poses) {
+      const deg = S.poses[pose][k],
+        aim = turned([at[0] + 1, at[1], at[2]], at, [0, 1, 0], deg);
+      expect((aim[2] - at[2]) * Math.sign(at[2]), k + ' ' + pose).toBeGreaterThan(0.5);
+    }
+  }
+  expect(N.crane.at[2]).toBeGreaterThan(side(N.crane.at[0], D.STARBOARD) - 5);
+  expect(N.crane.at[1]).toBeGreaterThan(4);
+  expect(box('crane').hi[0] - N.crane.at[0]).toBeGreaterThan(12);
+  expect(S.poses.ready.crane || 0).toBe(0);
+  expect(Math.abs(S.poses.turn.crane)).toBeGreaterThan(30);
+
+  /* her number and her name are words the game writes */
+  const W = words(F);
+  expect(W.shown('number')).toBe('54');
+  expect(W.shown('ship').trim()).toBe('HALVARD');
+  expect(F.GLB.write(W.g, 'ship', 'albatross')).toBe(true);
+  expect(W.shown('ship').trim()).toBe('ALBATROSS');
 });
 
 test('the escorts: the water on y = 0, aerials that turn, the places they fire from and are lit at', () => {

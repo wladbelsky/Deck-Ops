@@ -1,7 +1,7 @@
 'use strict';
 /* ===== The showroom (models.html): every model on its own, built by the same code as in the game =====
    Drag to turn, the wheel to come nearer, the right button (or Shift) to move the point looked at.
-   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|f4b|a6a|ea6a|a4e|e1b|sh3a|ka3b|mh60s|tractor|crew|ordnance|ordnance60|ship &pose=parked|spread|launch|flight|…
+   ?m=fa18e|fa18e_b|fa18f|ea18g|f35c|e2d|f4b|a6a|ea6a|a4e|e1b|sh3a|ka3b|mh60s|tractor|crew|ordnance|ordnance60|ship|ship60 &pose=parked|spread|launch|flight|…
    &az= &el= &d= &y= &x= &z= (the point looked at) &alone (a port without its ships) &hour= &gl=webgl2 &off=pilot,canopy &tint=red (a shirt's color) &load=strike (what hangs under it)
    &no=315 &squadron=… &ship=… (the words a model shows, by their names; `no` is the side number)
    &skin=cag (another livery of the model: one of those its entry in FILES names, or a picture's address)
@@ -59,6 +59,8 @@
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
     ordnance: { name: 'Weapons', url: 'assets/models/ordnance.glb?v=3' },
     ship: { name: 'Ship', url: 'assets/models/ship.glb?v=5' },
+    /* the ship of the 1960s: the same scripts make her, from a deck of her own (tools/blender/deck60.json) */
+    ship60: { name: 'Ship, 1960s', url: 'assets/models/ship60.glb?v=1' },
     destroyer: { name: 'Destroyer', url: 'assets/models/destroyer.glb?v=3' },
     destroyer_near: { name: 'Destroyer (near)', url: 'assets/models/destroyer_near.glb?v=2' },
     cruiser: { name: 'Cruiser', url: 'assets/models/cruiser.glb?v=1' },

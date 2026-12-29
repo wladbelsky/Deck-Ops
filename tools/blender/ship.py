@@ -15,27 +15,43 @@ of anything), `island` (ship_island.py), `liftE1`…`liftE4` (slide down to the 
 `wire1`…`wire4`, `radar` and `radar2` (turn), `names` (the number and the name, which the game can write anew).
 
 The deck's materials are worn by one picture laid over the whole deck (the second uv; the rubber in the landing
-area, the ways the aircraft taxi, the stains where they park), as an aircraft's paint is by its wear."""
+area, the ways the aircraft taxi, the stains where they park), as an aircraft's paint is by its wear.
+
+One set of scripts makes more than one ship, as one makes the three F/A-18s: a file that runs before this one
+says what differs in `OWN` (ship60.py: the ship of the 1960s — another deck's file, other heights, another hull),
+and a file that runs after the three gives her an island and fittings of her own. Nothing said: today's ship."""
 
 import json
 
 from mathutils import geometry
 
-COLL = "ship"
+OWN = globals().get("OWN", {})
+COLL = OWN.get("coll", "ship")
 L = 0.0
 STAGES = ["hull", "deck", "lifts", "cats", "island", "gear", "bits", "names", "rails", "finish", "paint"]
-with open(os.path.join(REPO, "tools", "blender", "deck.json"), encoding="utf-8") as _f:
+with open(os.path.join(REPO, "tools", "blender", OWN.get("deck", "deck.json")), encoding="utf-8") as _f:
     DK = json.load(_f)
 # the sea and the hangar's deck, below the flight deck; the hangar's height; the foot of the deck's edge
-SEA, HANGAR, HEAD, EDGE = -19.5, -10.5, 7.4, -2.4
+SEA, HANGAR, HEAD, EDGE = OWN.get("heights", (-19.5, -10.5, 7.4, -2.4))
 # our own (no real ship's): the game can write others
-NAME, NUMBER = "MERIDIAN", "97"
+NAME, NUMBER = OWN.get("name", ("MERIDIAN", "97"))
 LIFTS = {q["id"]: q for q in DK["lifts"]}
 CATS = {q["id"]: q for q in DK["cats"]}
 BOW = DK["BOW"]
 # a deflector lies behind its catapult's point from, to (m), half its width; where the shuttle waits ahead of it
-JBD = (9.5, 13.5, 5.5)
+JBD = OWN.get("jbd", (9.5, 13.5, 5.5))
 SHUTTLE = 6.5
+# the hangar: from, to along her, half its width
+BAY = OWN.get("bay", (52, 250, 15))
+
+
+def amid(q):
+    """An elevator in the middle of the deck, not at its edge: it goes down a well into the hangar."""
+    return q["y0"] < 0 < q["y1"]
+
+
+def aport(q):
+    return q["y1"] < 0
 POSES = {
     "ready": {},
     "launch": {"jbd" + c: 50 for c in CATS},
@@ -79,6 +95,9 @@ def sea_stage():
     g = bpy.data.objects.get("Ground")
     if g:
         g.hide_render = g.hide_viewport = True
+    # (made anew: another ship built in the same file has the sea at another height)
+    if "Sea" in bpy.data.objects:
+        bpy.data.objects.remove(bpy.data.objects["Sea"], do_unlink=True)
     if "Sea" not in bpy.data.objects:
         me = bpy.data.meshes.new("Sea")
         r = 6000
@@ -92,16 +111,27 @@ def sea_stage():
 
 # ---------------------------------------------------------------- the hull
 # half her breadth at the waterline, and the line of her keel, stem and stern, by x
-HB_AT = [[4, 15.5], [12, 17.6], [30, 19.6], [70, 20.4], [205, 20.4], [250, 18.2], [285, 11.5], [308, 4.6], [318, 1.2], [322, 0.25]]
+HB_AT = OWN.get("waterline", [[4, 15.5], [12, 17.6], [30, 19.6], [70, 20.4], [205, 20.4], [250, 18.2], [285, 11.5], [308, 4.6], [318, 1.2], [322, 0.25]])
 HB = C(HB_AT)
-# the sea is told the same (js/sea.js: her wash and her wake): where her waterline ends astern and at the stem
-EXTRA["waterline"] = {"outline": HB_AT, "stern": 5, "stem": 322}
+# where her waterline ends astern and at the stem
+ENDS = OWN.get("ends", (5, 322))
+# the sea is told the same (js/sea.js: her wash and her wake)
+EXTRA["waterline"] = {"outline": HB_AT, "stern": ENDS[0], "stem": ENDS[1]}
 BOT = C(
-    [[0, -3.2], [4.4, -4.2], [5.0, -6.0], [5.1, -21], [10, -25], [28, -29], [300, -29], [312, -28.5]]
-    + [[318, -26], [322, -19.6], [327, -11], [331, -5.2], [333, -2.9]]
+    OWN.get(
+        "keel",
+        [[0, -3.2], [4.4, -4.2], [5.0, -6.0], [5.1, -21], [10, -25], [28, -29], [300, -29], [312, -28.5]]
+        + [[318, -26], [322, -19.6], [327, -11], [331, -5.2], [333, -2.9]],
+    )
 )
 # the heights every frame has a point at: the bottom's turn, the black band at the waterline, the side
-LEVELS = [-28.6, -27.0, -25.0, -22.5, SEA - 0.8, SEA + 0.6, -15.5, -12.5]
+LEVELS = OWN.get("levels", [-28.6, -27.0, -25.0, -22.5, SEA - 0.8, SEA + 0.6, -15.5, -12.5])
+# where along her the hull changes: the side flares out to the deck's edge (from, to), the bottom's turn rises to
+# the stem (from, to), the frames fill out aft and fine down forward (four stations); the height the bottom's
+# turn ends at amidships, the height the flare begins at
+FORM = OWN.get("form", {"flare": (232, 264), "rise": (250, 322), "full": (5, 40, 240, 318), "turn": -24, "shoulder": -17})
+# the frames: those at her stern, from, to and how far apart along her, those at her stem
+FRAMES = OWN.get("frames", ([0, 2, 4.4, 5.0, 5.1, 6.5, 8], (10, 322, 3), [322, 324.5, 327, 329, 331, 332.2, 333]))
 
 
 def frame_at(x):
@@ -112,22 +142,22 @@ def frame_at(x):
     halves = []
     for sgn in (1, -1):
         ye, hb = edge(sgn, x), HB(x)
-        top = lerp(hb, ye - 0.5, s1(232, 264, x))
+        top = lerp(hb, ye - 0.5, s1(*FORM["flare"], x))
         yj = min(max(EDGE - min(max(ye - max(hb, top), 0) * 0.55, 9.5), yb + 0.3), EDGE - 0.1)
-        yf = min(max(lerp(-24, yj, s1(250, 322, x)), yb + 3), yj)
-        n = lerp(lerp(3, 6, s1(5, 40, x)), 1.25, s1(240, 318, x))
+        yf = min(max(lerp(FORM["turn"], yj, s1(*FORM["rise"], x)), yb + 3), yj)
+        n = lerp(lerp(3, 6, s1(*FORM["full"][:2], x)), 1.25, s1(*FORM["full"][2:], x))
         pts = []
         for i, lv in enumerate(LEVELS + [yj]):
             y = min(max(lv, yb + 0.02 * (i + 1)), yj - 0.02 * (8 - i))
             t = min(max((y - yb) / (yf - yb), 0), 1)
-            w = hb * (1 - (1 - t) ** n) ** (1 / n) + max(top - hb, 0) * s1(max(-17, yb), yj, y) ** 1.2
+            w = hb * (1 - (1 - t) ** n) ** (1 / n) + max(top - hb, 0) * s1(max(FORM["shoulder"], yb), yj, y) ** 1.2
             pts.append((x, y, sgn * min(w, ye - 0.4)))
         halves.append(pts + [(x, EDGE, sgn * ye), (x, -0.03, sgn * ye)])
     return [(x, yb, 0.0)] + halves[0] + halves[1][::-1]
 
 
 def stations():
-    xs = set([0, 2, 4.4, 5.0, 5.1, 6.5, 8] + list(range(10, 322, 3)) + [322, 324.5, 327, 329, 331, 332.2, 333])
+    xs = set(FRAMES[0] + list(range(*FRAMES[1])) + FRAMES[2])
     xs |= set(float(p[0]) for p in DK["STARBOARD"] + DK["PORT"])
     out = []
     for x in sorted(xs):
@@ -177,12 +207,16 @@ def build_hull():
                 m.fm[i * n + j] = foul
     hull = m.obj("hull", sharp=32)
     # the hangar, the pockets the elevators ride in, and a door from each into the hangar
-    boolean(hull, cutter("_bay", 52, 250, HANGAR, HANGAR + HEAD, -15, 15, mat("hangar"), mat("hangar_deck")))
+    boolean(hull, cutter("_bay", BAY[0], BAY[1], HANGAR, HANGAR + HEAD, -BAY[2], BAY[2], mat("hangar"), mat("hangar_deck")))
     for q in LIFTS.values():
-        port = q["y1"] < 0
+        if amid(q):
+            # a well from the deck down through the hangar's roof
+            boolean(hull, cutter("_well", q["x0"] - 0.3, q["x1"] + 0.3, HANGAR + HEAD - 0.3, 1, q["y0"] - 0.3, q["y1"] + 0.3, mat("hangar")))
+            continue
+        port = aport(q)
         z0, z1 = (-70, q["y1"] + 0.2) if port else (q["y0"] - 0.2, 70)
         boolean(hull, cutter("_pocket", q["x0"] - 0.3, q["x1"] + 0.3, HANGAR - 2.4, 1, z0, z1, H))
-        d0, d1 = (q["y1"] - 1.5, -14) if port else (14, q["y0"] + 1)
+        d0, d1 = (q["y1"] - 1.5, 1 - BAY[2]) if port else (BAY[2] - 1, q["y0"] + 1)
         boolean(hull, cutter("_door", q["x0"] + 0.9, q["x1"] - 0.9, HANGAR, HANGAR + HEAD - 0.4, d0, d1, H, mat("hangar_deck")))
     # the deck lies on her: what was under it is taken away
     bm = bmesh.new()
@@ -251,14 +285,15 @@ def markings(rim=True):
         nx, ny = dy / ln * 0.75, -dx / ln * 0.75
         out.append(("white", strip((p[0] + nx, p[1] + ny), (q[0] + nx, q[1] + ny), 0.25, 0.3, 0.3)))
     # the landing area: its edges, the line a pilot flies down, the foul lines beside it, the ramp's stripes
-    for o in (-11.0, 11.0):
+    for o in (3.0 - A["half"], A["half"] - 3.0):
         out.append(("white", la_quad(A["x0"], A["x1"], o - 0.3, o + 0.3)))
     out.append(("white", la_quad(A["x0"], A["x1"], -0.75, 0.75)))
     out.append(("yellow", la_quad(A["x0"], A["x1"], -0.3, 0.3)))
     for o in (-A["half"], A["half"]):
         dashes(out, la_pt(A["x0"], o), la_pt(A["x1"], o), 0.45, 3.0, ("red", "white"))
-    for i in range(14):
-        out.append((("yellow", "white")[i % 2], la_quad(0.7, 2.3, -10.5 + i * 1.5, -9.0 + i * 1.5)))
+    n = int((A["half"] - 3.5) / 0.75)
+    for i in range(n):
+        out.append((("yellow", "white")[i % 2], la_quad(0.7, 2.3, (i - n / 2) * 1.5, (i + 1 - n / 2) * 1.5)))
     # an elevator's edge: red and yellow all round it
     for q in LIFTS.values():
         x0, x1, y0, y1 = q["x0"], q["x1"], q["y0"], q["y1"]
@@ -274,7 +309,7 @@ def markings(rim=True):
         out.append(("pit", strip(cat_pt(c, -JBD[1] - 0.12), cat_pt(c, -JBD[0] + 0.12), 2 * JBD[2] + 0.24)))
     # the wires' sheaves, let into the deck at their ends
     for s in A["wires"]:
-        for o in (-12.6, 12.6):
+        for o in (1.4 - A["half"], A["half"] - 1.4):
             out.append(("plate", strip(la_pt(s - 0.5, o), la_pt(s + 0.5, o), 1.5)))
     return out
 
@@ -364,8 +399,9 @@ def wear_image():
     w = (0.88 + 0.22 * vn(X / 11, Z / 11, t1)) * (0.94 + 0.12 * vn(X / 1.7, Z / 1.7, t2)) * (0.92 + 0.14 * vn(X / 45, Z / 0.9, t3))
     # rubber where they land: thick about the wires, in streaks along the line
     off = (Z - (A["y0"] + A["slope"] * X)) * math.cos(A["h"])
-    on = sm(28, 52, X) * (1 - sm(96, 150, X)) * np.exp(-((off / 5.2) ** 2))
-    far = 0.35 * sm(40, 100, X) * (1 - sm(170, 215, X)) * np.exp(-((off / 3.2) ** 2))
+    w0, w1 = A["wires"][0], A["wires"][-1]
+    on = sm(w0 - 22, w0 + 2, X) * (1 - sm(w1 + 13, w1 + 67, X)) * np.exp(-((off / 5.2) ** 2))
+    far = 0.35 * sm(w0 - 10, w0 + 50, X) * (1 - sm(A["x1"] - 45, A["x1"], X)) * np.exp(-((off / 3.2) ** 2))
     w *= 1 - np.clip(on * (0.3 + 0.4 * vn(X / 16, off / 0.4, t4)) + far * vn(X / 22, off / 0.5, t1), 0, 0.62)
 
     def near(p, q, pad):
@@ -551,20 +587,28 @@ def build_lifts():
     for q in LIFTS.values():
         g = 0.07
         x0, x1, y0, y1 = q["x0"] + g, q["x1"] - g, q["y0"] + g, q["y1"] - g
-        port = q["y1"] < 0
+        port = aport(q)
         m = Mesh()
         surface(m, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [], marks)
         # the platform under its deck: deep where it meets the ship, thin at its outer edge, on two girders
         m.use(mat("hull"))
         zi, zo = (y1, y0) if port else (y0, y1)
         # (with no top of its own: a face a centimeter under the deck's flickered through it from afar)
-        ends = [
-            [(x, -0.01, zo), (x, -0.5, zo), (x, -1.5, lerp(zi, zo, 0.45)), (x, -1.9, zi), (x, -0.01, zi)]
-            for x in (x0, x1)
-        ]
-        m.add(ends[0] + ends[1], [(j, j + 1, j + 6, j + 5) for j in range(4)] + [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)])
-        for x in (x0 + 2.5, x1 - 2.5):
-            m.plate([(x - 0.2, -0.4, zi), (x + 0.2, -0.4, zi), (x + 0.2, -2.3, zi), (x - 0.2, -2.3, zi)], (0, 0, (zo - zi) * 0.55))
+        if amid(q):
+            # in the middle of the deck: a slab that goes down its well, girders under it
+            zi = 0.0
+            ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            m.add([(x, -0.01, z) for x, z in ring] + [(x, -0.5, z) for x, z in ring], [(j, (j + 1) % 4, 4 + (j + 1) % 4, 4 + j) for j in range(4)] + [(7, 6, 5, 4)])
+            for x in (x0 + 3.0, (x0 + x1) / 2, x1 - 3.0):
+                m.box((x, -0.7, 0.0), 0.2, 0.2, (y1 - y0) / 2 - 0.3)
+        else:
+            ends = [
+                [(x, -0.01, zo), (x, -0.5, zo), (x, -1.5, lerp(zi, zo, 0.45)), (x, -1.9, zi), (x, -0.01, zi)]
+                for x in (x0, x1)
+            ]
+            m.add(ends[0] + ends[1], [(j, j + 1, j + 6, j + 5) for j in range(4)] + [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)])
+            for x in (x0 + 2.5, x1 - 2.5):
+                m.plate([(x - 0.2, -0.4, zi), (x + 0.2, -0.4, zi), (x + 0.2, -2.3, zi), (x - 0.2, -2.3, zi)], (0, 0, (zo - zi) * 0.55))
         # the rails it rides on stay on the ship's side: see build_gear
         ob = m.obj("lift" + q["id"], ((x0 + x1) / 2, 0, zi), (0, -1, 0), sharp=30, merge=0, recalc=False)
         ob["slide"] = True
@@ -617,7 +661,8 @@ def build_cats():
     for i, s in enumerate(DK["LA"]["wires"]):
         m = Mesh()
         m.use(mat("cable"))
-        pts = [la_pt(s, o) for o in (-12.4, -11.6, -6, 0, 6, 11.6, 12.4)]
+        hw = DK["LA"]["half"]
+        pts = [la_pt(s, o) for o in (1.6 - hw, 2.4 - hw, -6, 0, 6, hw - 2.4, hw - 1.6)]
         ys = (0.02, 0.09, 0.1, 0.1, 0.1, 0.09, 0.02)
         m.path([(p[0], y, p[1]) for p, y in zip(pts, ys)], 0.022, 6)
         mid = la_pt(s, 0)

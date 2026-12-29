@@ -68,6 +68,52 @@ def build_paint():
 
 
 # ---------------------------------------------------------------- rails, nets, ladders
+def edge_rails(m, lso_x, lens_x):
+    """What runs along the deck's edge and her sides: the nets, the rails round the two platforms at the port edge
+    (where the landing signal officers stand, where the lens is) and round the platforms her guns stand on."""
+    # the nets along the deck's edge: out from the catwalk's wall and a little up
+    for sgn in (1, -1):
+        for run in runs(sgn):
+            if len(run) < 2 or run[-1][0] - run[0][0] < 2:
+                continue
+            a, b = offset(run, sgn * 1.45), offset(run, sgn * 2.95)
+            for i in range(len(run) - 1):
+                p, q = (a[i][0], -0.5, a[i][1]), (a[i + 1][0], -0.5, a[i + 1][1])
+                fence(m, p, q, 1, 2.0, 0.35, (b[i][0] - a[i][0], 0, b[i][1] - a[i][1]))
+    # … across the bow and the stern, where there is no catwalk
+    for x, dx in ((BOW, 1.5), (0.0, -1.5)):
+        fence(m, (x, -0.4, -edge(-1, x) + 0.5), (x, -0.4, edge(1, x) - 0.5), 1, 2.0, 0.35, (dx, 0, 0))
+    # … round the two platforms at the port edge
+    for x, half, wide, y, ahead in ((lso_x, 2.3, 1.7, -0.42, False), (lens_x, 2.6, 2.2, -0.62, True)):
+        z0, z1 = -(edge(-1, x) + 2 * wide), -(edge(-1, x) + 0.1)
+        fence(m, (x - half, y, z0), (x + half, y, z0), 0, 1.3, 1.1)
+        fence(m, (x - half, y, z0), (x - half, y, z1), 0, 1.3, 1.1)
+        if ahead:
+            fence(m, (x + half, y, z0), (x + half, y, z1), 0, 1.3, 1.1)
+    # … and round the platforms her guns stand on
+    for sgn, x, half, z0, z1, y in SPONSONS:
+        a, b = sgn * (z0 + 0.3), sgn * (z1 - 0.05)
+        fence(m, (x - half, y, a), (x - half, y, b), 0, 1.3, 1.1)
+        fence(m, (x - half, y, b), (x + half, y, b), 0, 1.3, 1.1)
+        fence(m, (x + half, y, b), (x + half, y, a), 0, 1.3, 1.1)
+
+
+def rafts(m, starboard, port):
+    """The rafts in their canisters along the catwalks, five in a row on a rack: where each row begins."""
+    m.use(mat("dome"))
+    for sgn, xs in ((1, starboard), (-1, port)):
+        for x in xs:
+            for i in range(5):
+                xc = x + i * 1.7
+                z = sgn * (edge(sgn, xc) + 1.78)
+                m.tube((xc - 0.62, -1.15, z), (xc + 0.62, -1.15, z), 0.3, 0.3, 8)
+    m.use(mat("dark"))
+    for sgn, xs in ((1, starboard), (-1, port)):
+        for x in xs:
+            z = sgn * (edge(sgn, x + 3.4) + 1.6)
+            m.box((x + 3.4, -1.5, z), 4.3, 0.04, 0.2)
+
+
 def build_rails():
     clear(["rails"])
     R = decal_material("rails", rails_image(), 0.6)
@@ -88,31 +134,7 @@ def build_rails():
     ladder(m, (MAST[0] - 1.0, 20.5, MAST[1]), 14.4, (0, 0, 1))
     for y, r in ((25.2, 2.2), (30.2, 1.8), (35.2, 1.2)):
         round_fence(m, MAST, r, y)
-    # the nets along the deck's edge: out from the catwalk's wall and a little up
-    for sgn in (1, -1):
-        for run in runs(sgn):
-            if len(run) < 2 or run[-1][0] - run[0][0] < 2:
-                continue
-            a, b = offset(run, sgn * 1.45), offset(run, sgn * 2.95)
-            for i in range(len(run) - 1):
-                p, q = (a[i][0], -0.5, a[i][1]), (a[i + 1][0], -0.5, a[i + 1][1])
-                fence(m, p, q, 1, 2.0, 0.35, (b[i][0] - a[i][0], 0, b[i][1] - a[i][1]))
-    # … across the bow and the stern, where there is no catwalk
-    for x, dx in ((BOW, 1.5), (0.0, -1.5)):
-        fence(m, (x, -0.4, -edge(-1, x) + 0.5), (x, -0.4, edge(1, x) - 0.5), 1, 2.0, 0.35, (dx, 0, 0))
-    # … round the two platforms at the port edge: where the landing signal officers stand, where the lens is
-    for x, half, wide, y in ((24.2, 2.3, 1.7, -0.42), (112.0, 2.6, 2.2, -0.62)):
-        z0, z1 = -(edge(-1, x) + 2 * wide), -(edge(-1, x) + 0.1)
-        fence(m, (x - half, y, z0), (x + half, y, z0), 0, 1.3, 1.1)
-        fence(m, (x - half, y, z0), (x - half, y, z1), 0, 1.3, 1.1)
-        if x > 50:
-            fence(m, (x + half, y, z0), (x + half, y, z1), 0, 1.3, 1.1)
-    # … and round the platforms her guns stand on
-    for sgn, x, half, z0, z1, y in SPONSONS:
-        a, b = sgn * (z0 + 0.3), sgn * (z1 - 0.05)
-        fence(m, (x - half, y, a), (x - half, y, b), 0, 1.3, 1.1)
-        fence(m, (x - half, y, b), (x + half, y, b), 0, 1.3, 1.1)
-        fence(m, (x + half, y, b), (x + half, y, a), 0, 1.3, 1.1)
+    edge_rails(m, 24.2, 112.0)
     m.obj("rails", sharp=30, merge=0, recalc=False)
 
 
@@ -121,18 +143,7 @@ def build_bits():
     on the island."""
     clear(["hull.bits", "island.bits"])
     m = Mesh()
-    m.use(mat("dome"))
-    for sgn, xs in ((1, (50, 132, 164, 252, 288)), (-1, (42, 92, 142, 182, 244, 290))):
-        for x in xs:
-            for i in range(5):
-                xc = x + i * 1.7
-                z = sgn * (edge(sgn, xc) + 1.78)
-                m.tube((xc - 0.62, -1.15, z), (xc + 0.62, -1.15, z), 0.3, 0.3, 8)
-    m.use(mat("dark"))
-    for sgn, xs in ((1, (50, 132, 164, 252, 288)), (-1, (42, 92, 142, 182, 244, 290))):
-        for x in xs:
-            z = sgn * (edge(sgn, x + 3.4) + 1.6)
-            m.box((x + 3.4, -1.5, z), 4.3, 0.04, 0.2)
+    rafts(m, (50, 132, 164, 252, 288), (42, 92, 142, 182, 244, 290))
     m.obj("hull.bits", sharp=32)
     m = Mesh()
     m.use(mat("mast"))
