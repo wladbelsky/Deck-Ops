@@ -530,6 +530,13 @@ const MENU = (() => {
   /* the player's ships, one of them in hand; a new one is made from here, too */
   const ships = () => VOYAGE.ships(api.tour.kinds(), SAVE.at);
 
+  /* how many of the achievements are done */
+  const deeds = () => {
+    const H = api.tour.ship(),
+      n = H ? Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length : 0;
+    return n ? `${n} of ${Object.keys(HOME.DEEDS).length}` : '';
+  };
+
   const PAGES = {
     main() {
       const k = api.kept();
@@ -540,10 +547,12 @@ const MENU = (() => {
         item('tour', 'Deployment', api.tour.says(), k ? '' : 'first') +
         item('new', 'Single shift') +
         item('school', 'Lessons', lessons()) +
+        item('deeds', 'Achievements', deeds()) +
         item('rules', 'How to play') +
         item('settings', 'Settings')
       );
     },
+    deeds: () => VOYAGE.deeds(api.tour.home()) + back,
     /* the game is opened for the first time: the first lesson is offered, once */
     hello: () =>
       '<h2>Welcome</h2><p class="hello">You run the flight deck of an aircraft carrier. Move the aircraft, launch them on time and bring them home. The first lesson takes about five minutes.</p>' +
@@ -796,7 +805,7 @@ const MENU = (() => {
     $('menu').hidden = false;
     $('menu').className =
       (root === 'pause' ? 'pause' : 'main') +
-      (['port', 'offer', 'brief', 'crews', 'over', 'commission'].includes(page)
+      (['port', 'offer', 'brief', 'crews', 'over', 'commission', 'deeds'].includes(page)
         ? ' wide'
         : page === 'looks'
           ? ' wide paint'
@@ -879,6 +888,7 @@ const MENU = (() => {
     },
     orders: () => open('offer'),
     looks: () => (open('looks'), api.model()),
+    deeds: () => open('deeds'),
     reroll: () => (api.tour.reroll(), draw()),
     sail: () => api.tour.go(),
     abandon: () => open('abandon'),

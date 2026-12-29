@@ -3286,19 +3286,64 @@ body.menu #map {
 #menu .deeds {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px 16px;
+  gap: 0 26px;
   margin: 0;
   padding: 0;
-  color: var(--dim);
-  font-size: 15px;
   list-style: none;
-  white-space: nowrap;
+}
+#menu .deeds li {
+  display: flex;
+  gap: 12px;
+  padding: 3px 0 4px;
+  border-bottom: 1px solid #2a3742;
+  color: var(--dim);
 }
 #menu .deeds .ic {
-  width: 15px;
-  height: 15px;
-  margin-right: 9px;
-  vertical-align: -2px;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+}
+#menu .deeds div {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+}
+#menu .deeds b {
+  flex: 1 1 auto;
+  color: var(--text);
+  font-size: 15.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#menu .deeds .ok b {
+  color: var(--ok);
+}
+#menu .deeds i {
+  width: 42px;
+  height: 5px;
+  background: #22303b;
+}
+#menu .deeds u {
+  display: block;
+  height: 100%;
+  background: var(--launch);
+}
+#menu .deeds em {
+  min-width: 38px;
+  font-size: 13px;
+  font-style: normal;
+  text-align: right;
+}
+#menu .deeds span {
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.25;
 }
 /* (narrower than the other wide pages: what is painted is seen beside it) */
 #menu.paint > .deck {
@@ -4055,9 +4100,6 @@ body {
 }
 .phone #menu .crest {
   gap: 14px;
-}
-.phone #menu .deeds {
-  grid-template-columns: 1fr;
 }
 /* asked as the page opens, over everything, also over "turn your phone": the full screen turns it by itself */
 #offer {
@@ -5049,4 +5091,56 @@ body {
 }
 .phone #menu .kinds .hull {
   height: 62px;
+}
+#menu h2 small {
+  margin-left: 14px;
+}
+#menu.p-deeds h2 {
+  margin-bottom: 8px;
+}
+#menu.p-deeds .side {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+/* a telephone's main menu: two columns, what is said of an item under its name */
+.phone #menu.p-main #menu-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+.phone #menu.p-main .item {
+  position: relative;
+  min-height: 50px;
+  padding: 4px 0 10px;
+}
+.phone #menu.p-main .item b {
+  font-size: 21px;
+}
+.phone #menu.p-main .item > span {
+  position: absolute;
+  bottom: 3px;
+  left: 42px;
+  overflow: hidden;
+  max-width: calc(100% - 42px);
+  font-size: 11.5px;
+  line-height: 1;
+  text-overflow: ellipsis;
+}
+@media (max-height: 300px) {
+  .phone #menu.p-main .head p {
+    display: none;
+  }
+  .phone #menu.p-main .mark {
+    margin: 0;
+    font-size: 34px;
+  }
+  .phone #menu.p-main .item {
+    min-height: 46px;
+  }
+}
+.phone #menu.p-main .head {
+  margin-bottom: 10px;
+}
+#menu.p-deeds .back {
+  margin-top: 6px;
 }

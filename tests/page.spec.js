@@ -630,6 +630,7 @@ test('the main menu: a shift is dealt as it is asked for, paused, left and gone 
     /Deployment/,
     /Single shift/,
     'Lessons',
+    /Achievements/,
     /How to play/,
     /Settings/,
   ]);
@@ -2083,12 +2084,13 @@ test('the page of special liveries: what is open can be worn, what is not says h
     MENU.open('main');
     MENU.open('looks');
   });
-  /* (the ship's page, with all its achievements, is seen as a whole) */
+  /* (all the achievements are seen at once, on a page of their own) */
   const over = () =>
     page.evaluate(() => {
       const s = document.querySelector('#menu .side');
       return s.scrollHeight - s.clientHeight;
     });
+  await page.evaluate(() => (MENU.open('main'), MENU.open('deeds')));
   await expect(page.locator('.deeds li')).toHaveCount(22);
   expect(await over()).toBeLessThanOrEqual(1);
   expect(
@@ -2096,6 +2098,9 @@ test('the page of special liveries: what is open can be worn, what is not says h
       [...document.querySelectorAll('.deeds li')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)
     )
   ).toEqual([]);
+  await expect(page.locator('.deeds li').first()).toContainText('Paint: Sand');
+  await expect(page.locator('.deeds .ok')).toHaveCount(1);
+  await page.evaluate(() => (MENU.open('main'), MENU.open('looks')));
   await page.click('[data-part="fa18e"]');
   await page.click('[data-fancy="true"]');
   await expect(page.locator('.liveries button')).toHaveCount(19);

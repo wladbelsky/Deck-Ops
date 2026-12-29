@@ -586,6 +586,10 @@ for (const [w, h] of [
         await page.evaluate(() => (document.querySelector('#menu .side').scrollTop = 0));
       }
       await go('[data-do="back"]', '[data-do="tour"]');
+      await go('[data-do="deeds"]', '.deeds');
+      await look('achievements');
+      await go('[data-do="back"]', '[data-do="tour"]');
+      await look('main');
       await go('[data-do="tour"]', '[data-do="launch"]');
       await look('new ship');
       await page.locator('[data-write="name"]').fill('ALBATROSS');

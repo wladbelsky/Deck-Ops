@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=80` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=81` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -663,6 +663,8 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
     materials of its own (`fancy` in `js/paint.js`, `GLB.recoat`; about 20 MB, a quarter with low graphics); the others share
     theirs. **One wing red**: both sides share the picture, so where it is half seen through the material puts `SPECIAL.SIDE` to
     starboard alone (`across`, a number at every point of the painted parts: `GLB.across`).
+  - **The achievements have a page of their own** in the main menu (the user, 2026-12-29: a telephone has no room for them under the
+    colors; `VOYAGE.deeds`, `HOME.opens`): how far each is, what it unlocks, those that are done last. Colors has a button to it.
   - **What is counted for achievements** (`CAMPAIGN.TALLY`, `H.tally`): intercepts and SEAD that went well, night sorties,
     landings in a row with no wave-off (`S.row`; a bolter does not break it, it is chance), perfect shifts, attacks beaten off
     without a hit.  A deed is `ok(H)` or `far(H)` of `of`.

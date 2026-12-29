@@ -51,7 +51,7 @@ const HOME = (() => {
       },
       full: { name: 'Make every point of a shift', ok: H => H.tally.full > 0 },
       nights: { name: 'Fly 50 sorties at night', of: 50, far: H => H.tally.night },
-      weasel: { name: 'Complete 10 SEAD missions', of: 10, far: H => H.tally.sead },
+      weasel: { name: 'Win 10 SEAD or jamming missions', of: 10, far: H => H.tally.sead },
       shield: { name: 'Beat off an attack without a hit', ok: H => H.tally.saved > 0 },
       built: {
         name: 'Buy every ship upgrade',
@@ -250,6 +250,26 @@ const HOME = (() => {
       }
     return out;
   }
+  /* what an achievement opens: [what kind of thing, its names], for the page of them */
+  const OPENS = {
+    special: 'Special livery',
+    emblem: 'Emblem',
+    paint: 'Paint',
+    camo: 'Pattern',
+    tail: 'Tail color',
+    ship: 'Ship color',
+    pattern: 'Ship pattern',
+    lines: 'Deck lines',
+  };
+  const opens = k =>
+    Object.keys(OPENS)
+      .map(p => [
+        OPENS[p],
+        Object.values(p === 'emblem' ? EMBLEMS : COLORS[p])
+          .filter(c => c.deed === k)
+          .map(c => c.name),
+      ])
+      .filter(q => q[1].length);
   /* paint a part: `type` — a squadron's aircraft, '' — the ship */
   function dye(H, type, part, id) {
     if (!open(H, part, id, type)) return false;
@@ -540,6 +560,7 @@ const HOME = (() => {
     setLead,
     leads,
     DEEDS,
+    opens,
     squad,
     colors,
     open,

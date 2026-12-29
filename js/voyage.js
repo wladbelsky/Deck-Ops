@@ -314,8 +314,7 @@ const VOYAGE = (() => {
           );
         },
         text = (label, key, value, most, more) =>
-          `<div class="dye"><label for="w-${key}">${label}</label><div class="line"><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false">${more || ''}</div></div>`,
-        done = Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length;
+          `<div class="dye"><label for="w-${key}">${label}</label><div class="line"><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false">${more || ''}</div></div>`;
       return (
         `<h2>${paint ? 'Colors' : 'Ship'}</h2>` +
         (paint
@@ -354,16 +353,34 @@ const VOYAGE = (() => {
             row('Tail', 'tail') +
             (L.tail === 'none' ? '' : row('Stripes', 'stripe')) +
             badges()) +
-        (ship
-          ? `<h3>Achievements<small>${done} of ${Object.keys(HOME.DEEDS).length}, they unlock colors</small></h3><ul class="deeds">` +
-            Object.entries(HOME.DEEDS)
-              .map(
-                ([k, d]) =>
-                  `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}${!H.deeds[k] && d.of ? ` <small>${Math.min(d.far(H), d.of)}/${d.of}</small>` : ''}</li>`
-              )
-              .join('') +
-            '</ul>'
-          : crest())
+        (ship ? '<button class="learn" data-do="deeds">Achievements</button>' : crest())
+      );
+    },
+    /* the achievements: common to all the player's ships. Each says how far it is and what it unlocks; the ones that are done come last */
+    deeds(H) {
+      const all = Object.entries(HOME.DEEDS),
+        done = all.filter(([k]) => H.deeds[k]);
+      return (
+        `<h2>Achievements<small>${done.length} of ${all.length}</small></h2><ul class="deeds">` +
+        all
+          .filter(([k]) => !H.deeds[k])
+          .concat(done)
+          .map(([k, d]) => {
+            const ok = H.deeds[k],
+              n = d.of ? Math.min(d.far(H), d.of) : 0,
+              what = HOME.opens(k)
+                .map(([kind, names]) => `${kind}: ${names.join(', ')}`)
+                .join('. ');
+            return (
+              `<li class="${ok ? 'ok' : ''}">${ICON(ok ? 'check' : 'lock')}<div><b>${d.name}</b>` +
+              (!ok && d.of
+                ? `<i title="${n} of ${d.of}"><u style="width:${(100 * n) / d.of}%"></u></i><em>${n}/${d.of}</em>`
+                : '') +
+              `<span>${what}</span></div></li>`
+            );
+          })
+          .join('') +
+        '</ul>'
       );
     },
     /* a new ship is made: D — what is written so far { era, name, number, perma }; all: [{ era, H, far }], the player's ships */
