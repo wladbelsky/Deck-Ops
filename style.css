@@ -5144,3 +5144,8 @@ body {
 #menu.p-deeds .back {
   margin-top: 6px;
 }
+#menu .version {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}

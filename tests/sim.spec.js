@@ -4156,3 +4156,43 @@ for (const id of FAST.DECK.list)
       if (other !== id)
         for (const s of DECK.ship(other).three.escorts.ships) expect(E.ships.map(q => q[1])).not.toContain(s[1]);
   });
+
+test('an order whose short way is shut by somebody who only stands there takes the long way; one that will clear is waited for', () => {
+  const S = deck(
+      [
+        { at: 'E3', event: 2, fuel: 1 },
+        { at: 'S128', type: 'mh60s' },
+        { at: 'S168', event: 1 },
+        { at: 'S98', event: 1 },
+      ],
+      null,
+      { open: true }
+    ),
+    a = S.ac[0],
+    pv = SIM.preview(S, 0, 'F77');
+  /* what is shown is what will be done: a longer way, and round whom */
+  expect(pv.ok).toBe(true);
+  expect(pv.round.by.map(o => o.id)).toEqual([1]);
+  expect(pv.round.stays).toBe(true);
+  /* (a handler who only asks is not sent round) */
+  expect(SIM.check(S, 0, 'F77').ok).toBe(false);
+  SIM.order(S, 0, 'F77');
+  run(S, 200);
+  expect([a.at, a.order]).toEqual(['F77', null]);
+  /* the one in the way is to leave: it is waited for, and the player is told for whom */
+  const R = deck(
+    [
+      { at: 'E3', event: 2, fuel: 1 },
+      { at: 'S128', type: 'mh60s' },
+      { at: 'S168', event: 1 },
+      { at: 'S98', event: 1 },
+    ],
+    null,
+    { open: true }
+  );
+  R.ac[1].order = { to: 'S221', n: 1, why: 'occupied', hold: true };
+  SIM.order(R, 0, 'F77');
+  run(R, 3);
+  expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1]]);
+  expect(SIM.preview(R, 0, 'F77').round.stays).toBe(false);
+});

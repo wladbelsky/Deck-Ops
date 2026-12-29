@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=81` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=82` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -196,6 +196,10 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     turns to the new place from where it is (`turnTo`; `order()` → `turned`). Only when no way there can begin now
     does it go on to where it was going, with the order waiting for it there — the page says so. `reach` and
     `preview` answer for one under way as if it stood where it is (`halted`). Queueing is Shift+click only.
+  - **A way much longer than the straight one** (`K.DETOUR`) is waited out — unless those in the straight one only stand there: then an
+    order that has been given takes the long way (`round` in `js/sim.js`; the user, 2026-12-29: shown a green way, the aircraft stood
+    "blocked" for ever). `preview().round` says whom it goes round or waits for, `order.by` who shuts the way: both are shown.
+    `SIM.check` (the handler) knows the straight ways alone. (A lane from K2 to T113 was tried in its place: more wave-offs.)
   - **No order is ever left over for the place an aircraft stands at or is going to** (`order` drops it, so do the
     arrival and `attempt`). One left over on a catapult once made the aircraft back off to the hold, or — with the
     hold taken — stand "READY" for ever: an aircraft with an order does not launch. The user met both.
@@ -755,6 +759,8 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
   lesson under way. `__t.lesson(i)`.
 - **It cannot be lost**: the state is packed as a step begins (`SAVE.pack`), a collision or a window that closes says so and
   the step is taken again from there. "Repeat step" does the same at any time.
+- **A step taken again brings back no wrong order** (`SCHOOL.again`; the user, 2026-12-29: aircraft drove off by themselves into the same
+  collision): whoever has an order the lesson did not ask for (`sent` of its steps) stops; if it fails twice, everybody does.
 - **The main menu ends it** (`openMenu`): it draws the page once more, as its own frames draw nothing of the shift; the panel
   once stayed beside the menu (the user, 2026-12-29).
 - **Nothing of it is kept**, and a shift or a deployment that was left stays. Lessons played: `deckops.school`.

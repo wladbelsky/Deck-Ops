@@ -18,6 +18,8 @@ const COACH = (() => {
   };
   let R = null,
     back = '',
+    /* the step that has failed last */
+    failed = -1,
     /* the last of them has just been done */
     all5 = false;
 
@@ -52,13 +54,15 @@ const COACH = (() => {
   function begin(i, G) {
     R = SCHOOL.run(i);
     all5 = false;
+    failed = -1;
     next(G);
     return R;
   }
   function retry(G) {
     G.S = SAVE.unpack(back);
-    R.fail = '';
-    R.crashes = G.S.score.crunches;
+    const twice = R.fail && failed === R.n;
+    failed = R.fail ? R.n : -1;
+    SCHOOL.again(R, G.S, twice);
     G.sel = G.hover = G.aim = null;
     G.group = [];
     G.drawer = '';

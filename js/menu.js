@@ -537,6 +537,9 @@ const MENU = (() => {
     return n ? `${n} of ${Object.keys(HOME.DEEDS).length}` : '';
   };
 
+  /* which one this is: an app that was kept may be an older one */
+  const version = () => (document.querySelector('script[src*="menu.js"]').src.match(/v=(\d+)/) || [])[1] || '';
+
   const PAGES = {
     main() {
       const k = api.kept();
@@ -785,6 +788,7 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      `<p class="version">Version ${version()}</p>` +
       back,
     /* the lessons one plays: the first that is not done yet is offered */
     school: () => COACH.page() + back,

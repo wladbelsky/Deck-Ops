@@ -449,7 +449,7 @@ const GAME = (() => {
               ? 'the spot is taken'
               : a.order.why === 'tractor'
                 ? 'no free tug'
-                : 'the path is blocked')
+                : UI.blocked(S, a))
         );
     });
     G.rev++;
@@ -506,7 +506,7 @@ const GAME = (() => {
       r = G.aim && v.reach && v.reach[G.aim],
       w = v.preview,
       /* (green: now, amber: it would wait or meet somebody, red: taken) */
-      tone = !r || !(r.ok || r.wait) ? 'bad' : r.ok && !(w && (w.meet || w.noTug || !w.ok)) ? 'ok' : 'warn',
+      tone = !r || !(r.ok || r.wait) ? 'bad' : r.ok && !(w && (w.meet || w.noTug || w.round || !w.ok)) ? 'ok' : 'warn',
       html =
         `<b>${n > 1 ? n + ' aircraft' : a.modex}</b>${some ? some.says : ''}` +
         (to

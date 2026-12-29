@@ -2129,13 +2129,13 @@ const DECK3D = (() => {
     /* the way the chosen aircraft would take to the place under the pointer, and who is in it */
     const pv = V.preview;
     if (pv && pv.mv) {
-      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug ? COL.wait : COL.ok,
+      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug || pv.round ? COL.wait : COL.ok,
         tr = ROUTE.trace(pv.mv);
       tint(c, 0.95);
       line(tr, 0.6, false, pv.ok ? null : [2, 1.6]);
-      for (const o of pv.meet ? [pv.meet.with] : pv.by || [])
+      for (const o of pv.meet ? [pv.meet.with] : pv.round ? pv.round.by : pv.by || [])
         line(outline(o.type, o.spread, o.x, o.y, o.h, 1.18).pts, 0.5, true);
-      if ((pv.meet || pv.noTug) && tr.length > 1)
+      if ((pv.meet || pv.noTug || (pv.round && pv.round.by.length)) && tr.length > 1)
         tag(
           tr[tr.length - 2],
           3,
@@ -2143,7 +2143,9 @@ const DECK3D = (() => {
           'note wait',
           pv.meet
             ? `${ICON('warn')}${pv.meet.with.modex} ${clockText(Math.ceil(pv.meet.t))}`
-            : ICON('tug') + 'No free tug'
+            : pv.noTug
+              ? ICON('tug') + 'No free tug'
+              : ICON('warn') + (pv.round.stays ? 'Long way round ' : 'Waits for ') + pv.round.by[0].modex
         );
     }
     /* what the handler would do now */

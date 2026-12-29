@@ -115,7 +115,7 @@ const UI = (() => {
     if (a.burn) return { text: `${where}, on fire`, tone: 'bad' };
     if (a.order)
       return {
-        text: `${where}, ordered to ${name(a.order.to)}: ` + (WAITS[a.order.why] || 'the path is blocked'),
+        text: `${where}, ordered to ${name(a.order.to)}: ` + (WAITS[a.order.why] || blocked(S, a)),
         tone: 'warn',
       };
     if (a.hung > 0)
@@ -181,6 +181,9 @@ const UI = (() => {
     }
     if (a.helo) return st('helo', left(S.helo.until - S.t));
     if (cat && a.dead) return st('engine', 'Engine fault', 'bad');
+    /* (whose fault it is is said by the panel, and here where there is none: on a telephone) */
+    if (a.order && TOUCH.phone && a.order.why === 'blocked' && (a.order.by || []).length)
+      return st('hold', `Blocked by ${S.ac[a.order.by[0]].modex}`, 'warn');
     if (a.order) return st('hold', name(a.order.to), 'warn');
     if (a.hung > 0) return st('arm', 'Hung weapon', 'bad');
     if (a.down) return st('fix', a.down.kind === 'minor' ? 'Needs repair' : 'Hangar repair', 'bad');
@@ -756,6 +759,11 @@ const UI = (() => {
 
   /* ---- what is chosen: who it is, what it has, what it wants next, and what can be asked of it ---- */
   const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  /* whose fault it is that an order waits */
+  const blocked = (S, a) => {
+    const by = ((a.order && a.order.by) || []).map(i => S.ac[i].modex);
+    return by.length ? `the path is blocked by ${by.slice(0, 2).join(' and ')}` : 'the path is blocked';
+  };
   function advice(S, a) {
     const minor = a.down && a.down.kind === 'minor',
       flies = (a.event || a.spare) && a.state !== 'airborne',
@@ -772,7 +780,7 @@ const UI = (() => {
       return a.order.hold
         ? ['Stopped by your order', 'warn']
         : [
-            why === 'occupied' ? 'The spot is taken' : why === 'tractor' ? 'Waiting for a tug' : 'The path is blocked',
+            why === 'occupied' ? 'The spot is taken' : why === 'tractor' ? 'Waiting for a tug' : cap(blocked(S, a)),
             'warn',
           ];
     }
@@ -1011,6 +1019,7 @@ const UI = (() => {
   return DECK.bound({
     status,
     brief,
+    blocked,
     /* the strip of a telephone: what it is doing, its fuel and weapons, what can be asked of it */
     strip(S, a) {
       const st = brief(S, a),

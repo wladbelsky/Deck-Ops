@@ -16,7 +16,11 @@ const SCHOOL = (() => {
     /* where it is going in the end (one in the air: where it taxis once it is down) */
     goal = a => a.after || (a.order ? a.order.to : a.move ? a.move.to : a.at),
     /* select it, then the place */
-    send = (modex, to) => (S, u) => (goal(by(S, modex)) === to ? {} : u.sel === modex ? { to } : { ac: modex }),
+    send = (modex, to) =>
+      Object.assign((S, u) => (goal(by(S, modex)) === to ? {} : u.sel === modex ? { to } : { ac: modex }), {
+        /* (what the lesson wants of it: `again`) */
+        sent: [[modex, to]],
+      }),
     air = a => ['inbound', 'final', 'rollout', 'trapped'].includes(a.state),
     inHangar = a => a.below || a.state === 'lift' || a.state === 'hangar',
     held = a => !!(a.order && a.order.hold),
@@ -101,6 +105,10 @@ const SCHOOL = (() => {
           says: () => 'Now <b>102</b> and <b>103</b> are moving. Pilots may not see each other.',
           note: () => 'Preventing collisions is your job.',
           look: [115, -15],
+          sent: [
+            [102, 'K2'],
+            [103, 'P108'],
+          ],
           begin(S) {
             SIM.order(S, by(S, 102).id, 'K2');
             SIM.order(S, by(S, 103).id, 'P108');
@@ -239,6 +247,7 @@ const SCHOOL = (() => {
             `<b>104</b> is crossing the landing area and <b>303</b> is close. ${w.touch ? 'Tap <b>Hold landings</b>' : 'Press <kbd>D</kbd> to hold all landings'}.`,
           note: () => '<b class="warn">Bolter</b>: 302 missed the wires with its hook. It goes around and tries again.',
           stop: true,
+          sent: [[104, 'F45']],
           begin(S) {
             SIM.order(S, by(S, 104).id, 'F45');
             by(S, 303).eta = S.t + 40;
@@ -313,6 +322,7 @@ const SCHOOL = (() => {
               : 'Give it the next order now: select <b>201</b>, hold <kbd>Shift</kbd> and click <b>Cat 1</b>.',
           note: () => 'It goes to the catapult by itself when it has fuel and weapons.',
           stop: true,
+          sent: [[201, 'C1']],
           mark: (S, u) =>
             u.sel !== 201 ? { ac: 201 } : u.touch && !u.queue ? { ui: 'queue' } : { to: 'C1', then: true },
           done: S => by(S, 201).queue.includes('C1') && goal(by(S, 201)) === 'S168',
@@ -331,6 +341,7 @@ const SCHOOL = (() => {
           says: w =>
             `<b>202</b> has engine damage. Only the hangar can repair it. Select it and ${w.click.toLowerCase()} <b>To hangar</b>${w.phone ? ' ' + ICON('hangar') : ''}.`,
           note: () => 'An elevator takes it down. Smaller faults are repaired on deck.',
+          sent: [[202, 'HANGAR']],
           mark: (S, u) => (u.sel === 202 ? { ui: 'below' } : { ac: 202 }),
           done: S => inHangar(by(S, 202)),
         },
@@ -547,6 +558,35 @@ const SCHOOL = (() => {
     else if (s.begin) s.begin(S);
     return s;
   }
+  /* The step is taken again, S: the deck as it was when it began. Whoever was under way then with an order the lesson did not ask
+     for stops and forgets it, or it would drive into the same collision (the user, 2026-12-29). Where the player is on their own
+     (`free`) every order is their own: those stay, unless it has failed a second time (`all`). A window that has little time
+     left is held open */
+  function again(R, S, all) {
+    const steps = LIST[R.i].steps.slice(0, R.n + 1),
+      want = {};
+    for (const s of steps)
+      for (const [modex, to] of s.sent || (s.mark && s.mark.sent) || []) (want[modex] = want[modex] || []).push(to);
+    R.fail = '';
+    R.crashes = S.score.crunches;
+    R.waves = S.score.waveoffs;
+    R.idle = R.tip = null;
+    if (all || !step(R).free)
+      for (const a of S.ac) {
+        if (a.state === 'moving' || a.order || a.queue.length || a.after || a.below || a.call) {
+          const asked = to => (want[a.modex] || []).includes(to);
+          if (!all && asked(a.below ? 'HANGAR' : goal(a)) && a.queue.every(asked)) continue;
+          if (a.state === 'moving') SIM.hold(S, a.id);
+          SIM.cancel(S, a.id);
+        }
+      }
+    for (const ev of S.events)
+      if (S.t > ev.open && S.t < ev.close && ev.close < S.t + 300) {
+        ev.close = S.t + 300;
+        ev.end = ev.close + 60;
+        S.limit = Math.max(S.limit, ev.end + 600);
+      }
+  }
   /* A step with nothing pointed at (`free`): the player is on their own, and is helped when nothing has been ordered for a
      while — by the clock of the deck or by their own (`u.now`: s) — with what the handler would do; sooner the next time */
   const STUCK = 30;
@@ -592,5 +632,5 @@ const SCHOOL = (() => {
       .slice(0, R.n + 1)
       .flatMap(s => s.show || [])
       .join(' ');
-  return { LIST, words, run, step, enter, check, points, shows };
+  return { LIST, words, run, step, enter, again, check, points, shows };
 })();

@@ -733,24 +733,39 @@ const SIM = (() => {
   }
   /* where an order would take `a` now, and how: { goal, mv } or { why } — the place itself, or, for a catapult that
      is taken, the place to wait behind it */
-  function route(S, a, to) {
+  /* A way much longer than the straight one: → { by: who is in the straight one, stays: they only stand there, so that waiting for
+     them is waiting for ever } or null: it is not */
+  function round(S, a, to, mv) {
+    if (mv && mv.total <= K.DETOUR * ROUTE.ideal(S, a, to) + K.SLACK) return null;
+    const free = ROUTE.plan(S, a, to, { free: true }),
+      by = free ? ROUTE.blockers(S, a, free) : [];
+    return { by, stays: by.length > 0 && by.every(o => o.state === 'parked' && !o.order && !o.burn) };
+  }
+  /* `given`: an order that has been given (a handler that only asks is told of the straight ways alone) */
+  function route(S, a, to, given) {
     const P = DECK.nodes[to],
       hold = P.kind === 'cat' ? DECK.cats[to].hold : null;
     let goal = null;
     if (free(S, to, a)) goal = to;
     else if (hold && a.at !== hold && free(S, hold, a)) goal = hold;
     if (!goal) return { why: 'occupied' };
-    /* a way that is much longer than the straight one is not taken: it waits for the straight one to clear */
+    /* a way that is much longer than the straight one is not taken: it waits for the straight one to clear — unless those in
+       it only stand there (the user, 2026-12-29: shown a green way, the aircraft stood "blocked" for ever) */
+    let by = null;
     const way = g => {
       const m = ROUTE.plan(S, a, g);
-      return m && m.total <= K.DETOUR * ROUTE.ideal(S, a, g) + K.SLACK ? m : null;
+      if (m && m.total <= K.DETOUR * ROUTE.ideal(S, a, g) + K.SLACK) return m;
+      if (!given) return null;
+      const r = round(S, a, g, m);
+      by = by || r.by;
+      return m && r.stays ? m : null;
     };
     let mv = way(goal);
     if (!mv && goal === to && hold && a.at !== hold && free(S, hold, a)) {
       goal = hold;
       mv = way(goal);
     }
-    if (!mv) return { why: 'blocked' };
+    if (!mv) return { why: 'blocked', by };
     /* towed, or pushed back some of the way: a tractor has to be free */
     if (mv.tug && tugsFree(S) < 1) return { why: 'tractor' };
     return { goal, mv: fetch(S, a, mv) };
@@ -917,9 +932,11 @@ const SIM = (() => {
       a.order = null;
       return false;
     }
-    const r = route(S, a, a.order.to);
+    const r = route(S, a, a.order.to, true);
     if (!r.mv) {
       a.order.why = r.why;
+      /* who is in the way, by their ids: for the player */
+      a.order.by = (r.by || []).map(o => o.id);
       return false;
     }
     begin(S, a, r.mv, r.goal);
@@ -2359,7 +2376,17 @@ const SIM = (() => {
     }
     if (a.at === to) return null;
     let mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
-    if (mv) return { mv, ok: true, by: [], meet: ROUTE.meet(S, a, mv), lift, noTug: mv.tug && tugsFree(S) < 1 };
+    if (mv)
+      return {
+        mv,
+        ok: true,
+        by: [],
+        meet: ROUTE.meet(S, a, mv),
+        lift,
+        noTug: mv.tug && tugsFree(S) < 1,
+        /* a long way round: whom it goes round, or whom it would wait for */
+        round: a.at ? round(S, a, to, mv) : null,
+      };
     if (!a.at) return null;
     mv = ROUTE.plan(S, a, to, { free: true });
     return mv ? { mv, ok: false, by: ROUTE.blockers(S, a, mv), meet: null, lift } : null;

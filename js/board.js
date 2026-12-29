@@ -562,25 +562,29 @@ const BOARD = (() => {
     /* the way the chosen aircraft would take to the place under the pointer */
     const pv = V.preview;
     if (pv && pv.mv) {
-      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug ? COL.wait : COL.ok;
+      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug || pv.round ? COL.wait : COL.ok;
       path(ROUTE.trace(pv.mv), true);
       g.strokeStyle = c;
       g.lineWidth = 2.5;
       g.setLineDash(pv.ok ? [] : [6, 5]);
       g.stroke();
       g.setLineDash([]);
-      for (const o of pv.meet ? [pv.meet.with] : pv.by) {
+      for (const o of pv.meet ? [pv.meet.with] : pv.round ? pv.round.by : pv.by) {
         shape(o.type, o.x, o.y, o.h, o.spread, 1.18);
         g.strokeStyle = c;
         g.lineWidth = 2.5;
         g.stroke();
       }
-      if (pv.meet || pv.noTug) {
+      if (pv.meet || pv.noTug || (pv.round && pv.round.by.length)) {
         const tr = ROUTE.trace(pv.mv),
           size = Math.max(11, k * 2.8),
           text = pv.meet
             ? `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
-            : 'no free tug: it would wait';
+            : pv.noTug
+              ? 'no free tug: it would wait'
+              : pv.round.stays
+                ? `long way round ${pv.round.by[0].modex}`
+                : `it would wait for ${pv.round.by[0].modex}`;
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
         const w = g.measureText(text).width + 12,
           x = sx(tr[tr.length - 2]),
