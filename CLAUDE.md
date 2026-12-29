@@ -822,7 +822,7 @@ begins on the **plan**, not in 3D.
 
 ## The sound (11.1 and 11.2 built 2026-12-29 on the second PC, on the branch `sound`)
 - **Real recordings only**, cut out of videos made on real carriers (DVIDS, public domain), of Wikimedia Commons (CC BY) and
-  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 54 files, 5.8 MB.
+  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 53 files, 5.8 MB.
 - **Sites that ask programs to stay away are left alone**: Freesound and OpenGameArt altogether; BigSoundBank's files are
   downloaded by the user by hand.
 - `tools/sound/build.py [names]`: which seconds of which source, how it is filtered, how loud; the sources are in
@@ -859,7 +859,10 @@ begins on the **plan**, not in 3D.
 - **The engines run up for seven seconds before a stroke** (`runUp`; the user missed them), if it is really about to go.
 - **Alarms and clicks have a bus of their own** (`calls`): an alarm stops the clock and with it the deck, but has to be heard.
   Two electronic alarms made by build.py, one for missiles, one for fire (the Navy's recorded gong was "a church bell" to the
-  user; a hi-lo siren for the fire was "an ambulance": now a low horn; an alarm runs down with an echo, cut off it sounded broken), a boatswain's pipe for the others and as a shift begins.
+  user; a hi-lo siren for the fire was "an ambulance": now a low horn; an alarm runs down with an echo, cut off it sounded broken), a boatswain's pipe for the others (not as a shift or a lesson begins: the user did not like it, 2026-12-29).
+- **Chosen by the user out of several, 2026-12-29**: the menu's press (`click2`: a small switch, 0.09 s; an industrial switch that hummed
+  for a quarter of a second was "strange") and a collision (`crash`: a container set down and a fork lift's metal, 0.8 s, short and
+  dull; steel bars that fall rang). What is sent to listen to must not repeat or go on in silence: they took it for the sound itself.
 - **What happens once is read ahead** (`ONCE`, as the deck begins to be heard; the guns when an attack is dealt): the first
   launch was silent when its file was only asked for as it went.
 - **No number of a ship is in js/sound.js**: `DECK.of(S)` first, then her length (`DECK.BOW`), guns (`RAID.guns()`), missile boxes

@@ -12,7 +12,7 @@ round; before and after it the file goes on for PAD seconds, because an mp3 begi
 import base64, glob, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-from scipy.signal import butter, fftconvolve, sosfiltfilt
+from scipy.signal import butter, fftconvolve, sosfilt, sosfiltfilt
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 RAW = os.path.join(ROOT, "review", "sound", "raw")
@@ -85,8 +85,7 @@ SHOTS = {
     "boom2": ("dvids_954143", 25.06, 31.5, dict(a=0.002, r=3.0, at=0.01, hp=26, db=-12, fall=(0.9, 0.25))),
     # a fire that starts; two aircraft that collide; a tire that bursts
     "ignite": ("FIREIgn_Gasoline fire 1", 0.0, 1.3, dict(a=0.01, r=0.6, at=0.1, hp=35, db=-14, low=1.5, sat=1.8, tail=0.3, t60=1.5, ld=0.6)),
-    "crash": ("METLCrsh_Fall 2 sheet steel bars 1", 0.0, 1.6, dict(a=0.003, r=0.6, at=0.02, hp=50, db=-13, low=1.6, sat=1.8, tail=0.3, t60=1.4, ld=0.25)),
-    "bar": ("METLCrsh_Iron bar falls 2", 0.0, 1.05, dict(a=0.003, r=0.4, at=0.02, hp=80, db=-18)),
+    "crash": ("made:crash", 0, 0, dict(a=0.001, r=0.2, at=0, hp=40, db=-13)),
     "skid": ("VEHSkid_Screeching tires 1", 0.0, 1.95, dict(a=0.02, r=0.6, at=0.05, hp=150, db=-19)),
     # the alarms are electronic on a ship of today, and so are these: out of her loudspeakers (`alarm`)
     "whoop": ("made:whoop", 0, 0, dict(a=0.03, r=2.2, at=0, hp=300, db=-18, tail=0.5, t60=3.4, even=True)),
@@ -95,7 +94,7 @@ SHOTS = {
     "pipe": ("Pipegeneralcall", 0.0, 4.7, dict(a=0.01, r=0.4, at=0, hp=700, db=-20)),
     # the page's own clicks
     "click1": ("MECHClik_Switch 5", 0.17, 0.34, dict(a=0.002, r=0.06, at=0, hp=200, db=-24)),
-    "click2": ("MECHClik_Industrial switch 2", 0.0, 0.45, dict(a=0.002, r=0.25, at=0, hp=150, db=-24)),
+    "click2": ("made:tumbler", 0, 0, dict(a=0.001, r=0.045, at=0, hp=60, db=-20)),
     "chain1": ("CHAINMvmt_Heavy chain", 1.9, 3.7, dict(a=0.02, r=0.4, at=0.3, hp=200, db=-24)),
     "chain2": ("CHAINMvmt_Medium chain", 16.25, 19.4, dict(a=0.05, r=0.5, at=0.2, hp=300, db=-26)),
     "chain3": ("CHAINMvmt_Medium chain", 26.4, 28.6, dict(a=0.05, r=0.5, at=0.2, hp=300, db=-26)),
@@ -226,7 +225,50 @@ def fuel_fire():
     return np.stack([x, x], 1)
 
 
+def part(name, a, b, rate, hp, lp, db, rel):
+    """A piece of a recording for a sound made of several: slowed (`rate` below 1), filtered gently, so loud, faded out."""
+    x = read(name, a, b).mean(1)
+    x = np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
+    for f, kind in ((hp, "hp"), (lp, "lp")):
+        x = sosfilt(butter(2, f, kind, fs=SR, output="sos"), x)
+    n = min(int(rel * SR), len(x))
+    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
+    w = int(0.05 * SR)
+    return x * 10 ** (db / 20) / np.sqrt(np.convolve(x**2, np.ones(w) / w, "same").max())
+
+
+def collide():
+    """Two aircraft that run into each other at a walk (the user chose it out of three, 2026-12-29; steel bars that fall had
+    sounded like a bell): a container set down on a ship, short and dull, and a fork lift's metal giving after it."""
+    crane, lift = "WWS_Containershipgantrycrane", "WWS_Forklifttruck"
+    x = np.zeros(int(1.05 * SR))
+    for at, y in (
+        (0, part(crane, 56.97, 57.6, 0.85, 90, 2500, -12, 0.44)),
+        (0, part(crane, 56.97, 57.6, 0.85, 300, 4000, -18, 0.44)),
+        (0.03, part(lift, 71.2, 71.6, 0.8, 120, 2200, -17, 0.3)),
+        (0.22, part(lift, 71.96, 72.4, 0.7, 120, 1800, -20, 0.3)),
+    ):
+        i = int(at * SR)
+        x[i : i + len(y)] += y[: len(x) - i]
+    x = np.tanh(1.4 * x) / 1.4
+    # (nothing after the last of it: it ends where it is no longer heard)
+    x = x[: int(np.flatnonzero(np.abs(x) > 0.003 * np.abs(x).max())[-1])]
+    return np.stack([x, x], 1)
+
+
+def tumbler():
+    """One press of a small switch, its edge taken off: what the menu's buttons sound like (the user chose it out of five)."""
+    x = read("MECHClik_Switch 5", 0.24, 0.42).mean(1)
+    i = int(np.argmax(np.abs(x))) - int(0.012 * SR)
+    x = x[i : i + int(0.09 * SR)]
+    for f, kind in ((3200, "lp"), (180, "hp")):
+        x = sosfilt(butter(2, f, kind, fs=SR, output="sos"), x)
+    return np.stack([x, x], 1)
+
+
 MADE = {
+    "crash": collide,
+    "tumbler": tumbler,
     "ocean": ocean,
     "fuel_fire": fuel_fire,
     "whoop": lambda: alarm([(0.85, 480, 1150), (0.05, 480, 480)] * 5),

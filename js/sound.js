@@ -56,8 +56,7 @@ const SOUND = (() => {
       torpedo: { of: ['blast1', 'blast2', 'blast3'], half: 330, vol: 2, big: 0.25, rate: 0.66 },
       boom: { of: ['boom1', 'boom2'], half: 480, vol: 1.3, big: 0.5 },
       /* (these through `calls`: they are heard though the clock has stopped) */
-      crash: { of: ['crash'], half: 90, vol: 1.5, call: true },
-      bar: { of: ['bar'], half: 90, vol: 1, call: true },
+      crash: { of: ['crash'], half: 90, vol: 2.4, call: true },
       whoop: { of: ['whoop'], flat: 0.4, call: true },
       horn: { of: ['horn'], flat: 0.4, call: true },
       pipe: { of: ['pipe'], flat: 0.35, call: true },
@@ -456,8 +455,6 @@ const SOUND = (() => {
   const told = { S: null, alarm: 0, crunches: 0 };
   function alarms(S) {
     if (told.S !== S) {
-      /* (a shift that begins is piped) */
-      if (S.t < 1 && !S.over) once('pipe', null, 0);
       Object.assign(told, { S, alarm: S.alarm, crunches: S.score.crunches });
       return;
     }
@@ -465,7 +462,6 @@ const SOUND = (() => {
       const a = S.ac[Number(Object.keys(S.touch).pop()?.split(/\D+/)[0])] || S.ac.find(a => a.down && SIM.onDeck(a)),
         p = a ? { x: a.x, y: 1, z: a.y } : { x: DECK.BOW / 2, y: 1, z: 0 };
       once('crash', p, 0);
-      once('bar', p, -0.22);
     }
     if (S.alarm > told.alarm) {
       const l = S.log.filter(l => l.tone === 'bad').pop();

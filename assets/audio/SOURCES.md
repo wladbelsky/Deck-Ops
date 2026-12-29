@@ -30,7 +30,8 @@ endorsement of this game.
 
 | Files | Recording | By | License |
 |---|---|---|---|
-| `tug` | [WWS Forklifttruck.ogg](https://commons.wikimedia.org/wiki/File:WWS_Forklifttruck.ogg) | Work With Sounds / Werstas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `tug`, a part of `crash` | [WWS Forklifttruck.ogg](https://commons.wikimedia.org/wiki/File:WWS_Forklifttruck.ogg) | Work With Sounds / Werstas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| a part of `crash` | [WWS Containershipgantrycrane.ogg](https://commons.wikimedia.org/wiki/File:WWS_Containershipgantrycrane.ogg) | Work With Sounds / Werstas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `steam` | [WWS SteamlocomotiveS06-018Steamrelease.ogg](https://commons.wikimedia.org/wiki/File:WWS_SteamlocomotiveS06-018Steamrelease.ogg) | Work With Sounds / Technical Museum of Slovenia | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `sea`, `rough`, `wash`, `wave1`, `wave2`, `wave3`, `wave4` | [Oceanwavescrushing.ogg](https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg), as made for Fishy | Luftrum | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 
@@ -66,10 +67,7 @@ downloaded by hand.
 | `wind` | 0154 | Strong wind #4 | Joseph Sardin |
 | `masts` | 2443 | Masts whistling #1 | Dorian Clair |
 | `fire`, `ignite` | 1340 | Gasoline fire #1 | Joseph Sardin |
-| `crash` | 1776 | Fall 2 sheet steel bars #1 | Joseph Sardin |
-| `bar` | 0235 | Iron bar falls #2 | Denis Chardonnet |
 | `skid` | 2368 | Screeching tires #1 | Dorian Clair |
-| `click1` | 0321 | Switch #5 | David Greck |
-| `click2` | 3062 | Industrial switch #2 | Joseph Sardin |
+| `click1`, `click2` | 0321 | Switch #5 | David Greck |
 | `chain1` | 0359 | Heavy chain | Denis Chardonnet |
 | `chain2`, `chain3` | 0619 | Medium chain | Joseph Sardin |
