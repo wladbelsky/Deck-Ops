@@ -776,8 +776,8 @@ const DECK3D = (() => {
 
   /* the player's ships as they are to look (js/home.js, js/paint.js), by their kinds: kept until there is something to paint */
   const coats = {};
-  /* … each one's alone. (`painted` in the ship's file: there is paint for it, js/paint.js) */
-  const mine = K => !!K && !!K.M.painted && !!coats[K.id];
+  /* … each one's alone. (`paint` in the ship's file: where it goes, js/paint.js) */
+  const mine = K => !!K && !!K.M.paint && !!coats[K.id];
   /* who leads its squadron: the one with the lead's number; where nobody has it (a single shift), the first of its type */
   function lead(a) {
     const no = mine(kit) && coats[kit.id].leads && coats[kit.id].leads[a.type],

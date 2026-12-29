@@ -153,42 +153,33 @@ const HOME = (() => {
         green: { name: 'Green', hex: 0x3f8a4a, deed: 'clean' },
         blue: { name: 'Blue', hex: 0x3a76ad, deed: 'hard' },
       },
-    },
-    /* a squadron for each type; how long its name may be */
-    SQUADRONS = {
-      fa18e: { name: 'PETRELS', most: 9 },
-      fa18f: { name: 'GANNETS', most: 9 },
-      ea18g: { name: 'NIGHTJARS', most: 9 },
-      f35c: { name: 'MERLINS', most: 9 },
-      e2d: { name: 'CURLEWS', most: 9 },
-      mh60s: { name: 'TERNS', most: 8 },
     };
   /* a squadron's emblem, the picture on its crest (js/crests.js): opened by its own missions that went well — `need` of
-     them for the two F/A-18s, fewer for those who are fewer (`SHARE`) */
+     them for the two F/A-18s, fewer for those who are fewer (`share` of a squadron) */
   const EMBLEMS = {
-      none: { name: 'No emblem', need: 0 },
-      falcon: { name: 'Falcon', need: 0 },
-      shark: { name: 'Shark', need: 0 },
-      serpent: { name: 'Serpent', need: 0 },
-      anchor: { name: 'Anchor', need: 0 },
-      wolf: { name: 'Wolf', need: 8 },
-      bull: { name: 'Bull', need: 15 },
-      owl: { name: 'Owl', need: 25 },
-      cobra: { name: 'Cobra', need: 35 },
-      scorpion: { name: 'Scorpion', need: 50 },
-      tiger: { name: 'Tiger', need: 65 },
-      knight: { name: 'Knight', need: 80 },
-      kraken: { name: 'Kraken', need: 100 },
-      reaper: { name: 'Reaper', need: 120 },
-      skull: { name: 'Skull', need: 145 },
-      phoenix: { name: 'Phoenix', need: 170 },
-      ace: { name: 'Ace of spades', need: 200 },
-      /* (this one by an achievement) */
-      boss: { name: 'Deck boss', need: 0, deed: 'school' },
-    },
-    FIRST = { fa18e: 'falcon', fa18f: 'shark', ea18g: 'serpent', f35c: 'falcon', e2d: 'serpent', mh60s: 'anchor' },
-    SHARE = { fa18e: 1, fa18f: 1, ea18g: 0.4, f35c: 0.5, e2d: 0.25, mh60s: 0.35 };
-  const need = (type, id) => Math.ceil(EMBLEMS[id].need * SHARE[type]);
+    none: { name: 'No emblem', need: 0 },
+    falcon: { name: 'Falcon', need: 0 },
+    shark: { name: 'Shark', need: 0 },
+    serpent: { name: 'Serpent', need: 0 },
+    anchor: { name: 'Anchor', need: 0 },
+    wolf: { name: 'Wolf', need: 8 },
+    bull: { name: 'Bull', need: 15 },
+    owl: { name: 'Owl', need: 25 },
+    cobra: { name: 'Cobra', need: 35 },
+    scorpion: { name: 'Scorpion', need: 50 },
+    tiger: { name: 'Tiger', need: 65 },
+    knight: { name: 'Knight', need: 80 },
+    kraken: { name: 'Kraken', need: 100 },
+    reaper: { name: 'Reaper', need: 120 },
+    skull: { name: 'Skull', need: 145 },
+    phoenix: { name: 'Phoenix', need: 170 },
+    ace: { name: 'Ace of spades', need: 200 },
+    /* (this one by an achievement) */
+    boss: { name: 'Deck boss', need: 0, deed: 'school' },
+  };
+  /* the squadron of a type, as its ship's file has it: { name, most: how long that may be, emblem: the first one, share } */
+  const squad = type => DECK.ship(DECK.list.find(id => type in DECK.ship(id).port.squadrons)).port.squadrons[type];
+  const need = (type, id) => Math.ceil(EMBLEMS[id].need * squad(type).share);
   /* the two letters on every fin: the ship's, as a real air wing's are — the player's own, or out of her name */
   const code = H => {
     if (H.code) return H.code;
@@ -205,18 +196,18 @@ const HOME = (() => {
     return true;
   }
   /* the squadrons that are painted: those of the types there are aboard such a ship */
-  const squads = era => Object.keys(SQUADRONS).filter(t => t in DECK.ship(era).port.price);
+  const squads = era => Object.keys(DECK.ship(era).port.squadrons);
   const looks = era => {
     const sq = {};
     for (const t of squads(era))
       sq[t] = {
-        name: SQUADRONS[t].name,
+        name: squad(t).name,
         paint: 'gray',
         camo: 'none',
         second: 'dark',
         tail: 'none',
         stripe: 'yellow',
-        emblem: FIRST[t],
+        emblem: squad(t).emblem,
         special: 'none',
         all: false,
         lead: 0,
@@ -301,7 +292,7 @@ const HOME = (() => {
   const fit = (what, text, was) =>
     (what === 'name' ? clean(text, 10) : Number(String(text).replace(/\D/g, '').slice(0, 2))) || was;
   function rename(H, type, text) {
-    const t = clean(text, type ? SQUADRONS[type].most : 10);
+    const t = clean(text, type ? squad(type).most : 10);
     if (!t) return false;
     if (type) H.look.sq[type].name = t;
     else H.name = t;
@@ -489,6 +480,8 @@ const HOME = (() => {
       /* (a color or an emblem there is no more: the first one) */
       const fresh = looks(H.era);
       for (const k of ['hull', 'island', 'pattern', 'shade', 'lines']) if (!colors(k)[H.look[k]]) H.look[k] = fresh[k];
+      /* (a type that could not be painted yet) */
+      for (const t in fresh.sq) if (!H.look.sq[t]) H.look.sq[t] = fresh.sq[t];
       for (const t in H.look.sq)
         for (const k of ['paint', 'camo', 'second', 'tail', 'stripe', 'emblem', 'special'])
           if (!colors(k)[H.look.sq[t][k]]) H.look.sq[t][k] = fresh.sq[t][k];
@@ -547,7 +540,7 @@ const HOME = (() => {
     setLead,
     leads,
     DEEDS,
-    SQUADRONS,
+    squad,
     colors,
     open,
     dye,

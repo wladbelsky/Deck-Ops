@@ -4,21 +4,10 @@
    model's own wear. They nod to display teams, to history and to flight games by their colors alone: names, crests and
    letters are ours.
    `SPECIAL.BASE[id]` → { tone, over: { pattern, tone } }: the color of all of it, and a camouflage on that;
-   `SPECIAL.draw(id, x, F, B)` paints the rest on the canvas context x; F: the type's numbers, B: its shape (`BODY`);
+   `SPECIAL.draw(id, x, F)` paints the rest on the canvas context x; F: the type's numbers (`PAINT.FIN`), F.body: its shape;
    `SPECIAL.url(id, type)` → a small picture for the menu; `SPECIAL.SIDE[id]`: a color for one side only: where the picture is
    half seen through, the model has that color to starboard (the two sides share their picture) */
 const SPECIAL = (() => {
-  /* a type's shape in meters: the wing from station a to b, out from `root` to `tip`; the tailplane the same; `nose`: how
-     long it is; `line`: the height of a stripe along the side; `end`: where that stops */
-  const HORNET = { wing: [8.2, 13.9, 1.85, 6.6], tail: [14.2, 18.3, 1.4, 3.56], nose: 1.55, line: 2.3, end: 14 },
-    BODY = {
-      fa18e: HORNET,
-      fa18f: HORNET,
-      ea18g: HORNET,
-      f35c: { wing: [7, 13.1, 1.9, 6.55], tail: [12.6, 15.7, 1.6, 4.3], nose: 1.35, line: 2, end: 12 },
-      e2d: { wing: [6.6, 10.7, 1.3, 12.3], tail: [15.3, 17.5, 0.6, 4.4], nose: 1, line: 1.85, end: 15 },
-      mh60s: { wing: null, tail: [13.4, 14.7, 0.4, 2.2], nose: 1.1, line: 1.4, end: 11.8 },
-    };
   const RED = '#9c1c1a',
     BLUE = '#1c4a9b',
     YELLOW = '#dca514',
@@ -48,8 +37,10 @@ const SPECIAL = (() => {
 
   const css = hex => '#' + hex.toString(16).padStart(6, '0');
   /* what a livery is painted with: pieces in meters. `both`: on the back and on the belly alike */
-  function brush(x, F, B) {
-    const kx = F.k[0],
+  function brush(x, F) {
+    const B = F.body,
+      U = F.under,
+      kx = F.k[0],
       ky = F.k[1],
       poly = (list, at) => {
         x.beginPath();
@@ -73,8 +64,28 @@ const SPECIAL = (() => {
       ink(c) {
         x.fillStyle = c;
       },
-      top: list => strip(0, F.low, () => poly(list, top)),
-      under: list => strip(F.low, F.row - F.low, () => poly(list, low)),
+      top: list =>
+        strip(0, F.low, () => {
+          if (U) {
+            /* (not over the undersides that lie in its corner) */
+            x.beginPath();
+            x.rect(0, 0, x.canvas.width, F.low);
+            for (const [, , px, py, w, h] of U.parts) x.rect(px, py, w, h);
+            x.clip('evenodd');
+          }
+          poly(list, top);
+        }),
+      under(list) {
+        strip(F.low, F.row - F.low, () => poly(list, low));
+        for (const [s0, z0, px, py, w, h] of U ? U.parts : []) {
+          x.save();
+          x.beginPath();
+          x.rect(px, py, w, h);
+          x.clip();
+          poly(list, (s, z) => [px + (s - s0) * U.k, py + (z - z0) * U.k]);
+          x.restore();
+        }
+      },
       side: list => strip(F.row, x.canvas.height - F.row, () => poly(list, side)),
       both(list) {
         me.top(list);
@@ -93,23 +104,12 @@ const SPECIAL = (() => {
         me.both(box(s0, s1, at(a), at(b)));
       },
       /* the fins from the share a of their height to b */
-      fin(a, b) {
-        const [p, q, r, o] = F.fin,
-          at = k => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)],
-          u = at(a),
-          v = at(b);
-        me.side([u, v, [r[0], v[1]], [o[0], u[1]]]);
-      },
+      fin: (a, b) => me.side(F.piece(a, b)),
       /* a fin but for its edge: d m wide ahead, less where the fin is small */
       inner(d) {
-        const [p, q, r, o] = F.fin,
+        const [p, q, , o] = F.corners,
           e = Math.min(d, (o[0] - p[0]) * 0.09);
-        me.side([
-          [p[0] + e, p[1]],
-          [q[0] + e * 0.9, q[1] - e * 0.5],
-          [r[0] - e * 0.4, r[1] - e * 0.5],
-          [o[0] - e * 0.4, o[1]],
-        ]);
+        me.side(F.piece(0, 1 - (e * 0.5) / (q[1] - p[1]), e));
       },
       nose(s) {
         me.both(box(-1, s, 0, 3));
@@ -137,12 +137,12 @@ const SPECIAL = (() => {
       ring(s0, s1) {
         const z = B.wing ? B.wing[2] + 0.1 : 1.3;
         me.both(box(s0, s1, 0, z));
-        me.side(box(s0, s1, -1, F.fin[0][1] - 0.12));
+        me.side(box(s0, s1, -1, F.corners[0][1] - 0.12));
       },
       /* a star of five points, r m, on the wing at the share k of it, or on the fin */
       star(k, r, onFin) {
         const p = [],
-          [f0, f1, f2, f3] = F.fin,
+          [f0, f1, f2, f3] = F.corners,
           s = onFin
             ? (lerp(f0[0], f1[0], k) + lerp(f3[0], f2[0], k)) / 2
             : B.wing
@@ -234,7 +234,7 @@ const SPECIAL = (() => {
     },
     /* three strokes over each fin */
     claws(P) {
-      const [p, q, r, o] = P.F.fin,
+      const [p, q, r, o] = P.F.corners,
         at = (u, v) => [lerp(lerp(p[0], o[0], u), lerp(q[0], r[0], u), v), lerp(p[1], q[1], v)];
       P.ink('#d0d5d8');
       for (const u of [0.46, 0.63, 0.8])
@@ -411,7 +411,7 @@ const SPECIAL = (() => {
       P.inner(0.26);
     },
   };
-  const draw = (id, x, F, B) => DRAW[id](brush(x, F, B), x);
+  const draw = (id, x, F) => DRAW[id](brush(x, F), x);
 
   /* ---- a small picture: the aircraft from above, a fin beside it ---- */
   const small = {};
@@ -422,8 +422,16 @@ const SPECIAL = (() => {
       H = 92,
       k = 0.14,
       cv = document.createElement('canvas'),
-      f = { ...F, k: F.k.map(v => v * k), row: F.row * k, low: F.low * k },
-      B = BODY[type],
+      f = {
+        ...F,
+        k: F.k.map(v => v * k),
+        row: F.row * k,
+        low: F.low * k,
+        under: F.under && {
+          k: F.under.k * k,
+          parts: F.under.parts.map(([s, z, ...r]) => [s, z, ...r.map(v => v * k)]),
+        },
+      },
       b = BASE[id];
     cv.width = cv.height = Math.round(2048 * k);
     const x = cv.getContext('2d');
@@ -437,7 +445,7 @@ const SPECIAL = (() => {
       c.fillRect(0, 0, m.width, m.height);
       x.drawImage(m, 0, 0);
     }
-    draw(id, x, f, B);
+    draw(id, x, f);
     const out = document.createElement('canvas'),
       o = out.getContext('2d');
     out.width = W;
@@ -479,8 +487,8 @@ const SPECIAL = (() => {
     o.lineWidth = 1;
     o.stroke();
     /* the fin, twice as large */
-    const [s0, y0] = F.fin[0],
-      q = Math.min(24 / (F.fin[1][1] - y0), 34 / (F.fin[3][0] - s0));
+    const [[s0, y0], up, , aft] = F.corners,
+      q = Math.min(24 / (up[1] - y0), 34 / (aft[0] - s0));
     o.save();
     o.translate(W - 88, H / 2 - 5);
     o.beginPath();
@@ -495,5 +503,5 @@ const SPECIAL = (() => {
     o.restore();
     return (small[key] = out.toDataURL());
   }
-  return { BASE, SIDE, BODY, draw, url, ALL: Object.keys(DRAW) };
+  return { BASE, SIDE, draw, url, ALL: Object.keys(DRAW) };
 })();

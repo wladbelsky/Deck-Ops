@@ -4090,3 +4090,49 @@ test('a ship of each kind: what has been achieved is common to them, all else is
   expect(HOME.mend(old).era).toBe('now');
   expect(CAMPAIGN.mend({ op: OPERATION.make('convoy', { rs: 1 }), wing: [] }).era).toBe('now');
 });
+for (const id of FAST.DECK.list)
+  test(`ship ${id}: every type of its wing has a squadron, and can be painted: letters and emblem lie on its fin`, () => {
+    const { DECK, HOME } = FAST,
+      E = DECK.ship(id),
+      Q = E.port.squadrons,
+      H = HOME.create(id);
+    expect(Object.keys(Q).sort()).toEqual(Object.keys(E.port.price).sort());
+    expect(Object.keys(E.three.paint).sort()).toEqual(Object.keys(Q).sort());
+    expect(Object.keys(E.port.jobs).sort()).toEqual(Object.keys(Q).sort());
+    const at = (pts, y) => {
+      const i = Math.max(
+          1,
+          pts.findIndex(p => y <= p[0])
+        ),
+        [a, b] = [pts[i - 1], pts[i] || pts[pts.length - 1]];
+      return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0] || 1);
+    };
+    for (const t in Q) {
+      expect([t, Q[t].name.length <= Q[t].most]).toEqual([t, true]);
+      /* its first emblem is open from the start, and all of them are something to fly for */
+      expect(HOME.open(H, 'emblem', H.look.sq[t].emblem, t)).toBe(true);
+      expect(HOME.need(t, 'ace')).toBeGreaterThan(10);
+      const P = E.three.paint[t],
+        [le, te] = P.edge,
+        [s, y, h] = P.code,
+        [u, v, w] = P.emblem;
+      for (const pts of P.edge) for (let i = 1; i < pts.length; i++) expect(pts[i][0]).toBeGreaterThan(pts[i - 1][0]);
+      expect([t, P.stripe[0] > P.tall[0] && P.stripe[1] < P.tall[1]]).toEqual([t, true]);
+      /* (the letters are one and a half times as wide as high; an MH-60S has them partly on its boom) */
+      if (t === 'mh60s') continue;
+      for (const [x0, x1, y0, y1] of [
+        [s - h * 0.7, s + h * 0.7, y - h / 2, y + h / 2],
+        [u - w * 0.4, u + w * 0.4, v - w * 0.4, v + w * 0.4],
+      ])
+        for (const q of [y0, y1]) {
+          expect([t, q, x0 > at(le, q) - 0.12]).toEqual([t, q, true]);
+          expect([t, q, x1 < at(te, q) + 0.12]).toEqual([t, q, true]);
+        }
+      /* side by side */
+      expect([t, Math.abs(s - u) > h * 0.7 + w * 0.35 || Math.abs(y - v) > (h + w) * 0.4]).toEqual([t, true]);
+    }
+    /* a ship that was made before its aircraft could be painted */
+    const old = JSON.parse(JSON.stringify(H));
+    old.look.sq = {};
+    expect(HOME.mend(old).look.sq).toEqual(H.look.sq);
+  });

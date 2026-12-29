@@ -23,23 +23,8 @@ const VOYAGE = (() => {
   /* the signs of the crews, and of what they do by themselves */
   const CREW = { fuel: 'fuel', arm: 'arm', fix: 'fix', tug: 'tug', cat: 'cat', land: 'down' },
     JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat' };
-  /* … of the ship's parts, and what each type is for */
-  const PART = { guns: 'escort', dam: 'fix', radar: 'aew', cats: 'cat', lift: 'lift', hangar: 'hangar' },
-    DOES = {
-      fa18e: 'Intercept, patrol, escort',
-      fa18f: 'Strike, CAS, recon',
-      mh60s: 'Rescue, medevac, boats',
-      ea18g: 'SEAD',
-      e2d: 'Early warning',
-      f35c: 'All jet missions',
-      f4b: 'Intercept, patrol, recon',
-      a4e: 'Strike, CAS, boats',
-      a6a: 'Strike at night',
-      ea6a: 'Jamming',
-      e1b: 'Early warning',
-      ka3b: 'Tanker',
-      sh3a: 'Submarines, rescue',
-    };
+  /* … of the ship's parts */
+  const PART = { guns: 'escort', dam: 'fix', radar: 'aew', cats: 'cat', lift: 'lift', hangar: 'hangar' };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const f1 = v => v.toFixed(1);
   const mark = (name, x, y, s, cls) =>
@@ -232,7 +217,7 @@ const VOYAGE = (() => {
         (fix
           ? `<button class="buy wide" data-port="repair" data-id=""${H.funds < 2 ? ' disabled' : ''}>Repair ${F(Math.min(fix, H.funds))}</button>`
           : '') +
-        `<button class="learn" data-do="looks">${E.three.painted ? 'Colors' : 'Ship'}</button>` +
+        `<button class="learn" data-do="looks">${E.three.paint ? 'Colors' : 'Ship'}</button>` +
         `<button class="learn next ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
         `<div class="crews"><div><h3>Air wing<small>${H.wing.length} of ${HOME.room(H) + H.wing.length}</small></h3>` +
         Object.entries(E.port.price)
@@ -240,7 +225,7 @@ const VOYAGE = (() => {
             const have = H.wing.filter(w => w.type === t).length,
               T = TYPES[t];
             return (
-              `<div class="crew"><i>${ICON(sign(t))}</i><div><b>${T.name}</b><span>${DOES[t]}</span></div><strong>${have}</strong>` +
+              `<div class="crew"><i>${ICON(sign(t))}</i><div><b>${T.name}</b><span>${E.port.jobs[t]}</span></div><strong>${have}</strong>` +
               `<button class="sell" data-port="sell" data-id="${t}" title="Sell one for ${Math.round(n / 2)}"${!have || (T.jet && few) ? ' disabled' : ''}>${ICON('minus')}</button>` +
               buy('buy', t, n, full) +
               '</div>'
@@ -268,8 +253,8 @@ const VOYAGE = (() => {
       if (fancy && what !== 'ship') return pictures(H, what, peek);
       const ship = what === 'ship',
         /* (there is paint for it: js/ship-now.js) */
-        paint = DECK.ship(H.era).three.painted,
-        Q = HOME.SQUADRONS[what],
+        paint = DECK.ship(H.era).three.paint,
+        Q = ship ? null : HOME.squad(what),
         L = ship ? H.look : H.look.sq[what],
         row = (label, part) =>
           `<div class="dye"><label>${label}</label><div>${Object.entries(HOME.colors(part))

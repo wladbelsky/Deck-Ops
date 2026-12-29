@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=78` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=79` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -459,7 +459,17 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   - Only here: the bridle in place of a launch bar (`bridle` of a type's points), six single guns that turn at what comes and leave
     black puffs, the funnel's smoke, a torpedo's wake and the water it throws up, the KA-3B straight across its bay with its fin
     folded below.
-  - The player's colors are today's ship's alone (`painted` in the ship's `three`; `coats` by the kind) until 12.5. **Not done**: torpedoes under the SH-3A (its file has no
+  - **Its wing is painted as today's is** (12.5, built 2026-12-29): where the fins, the letters, the emblem and the undersides are on each
+    type's picture is the ship file's `three.paint` (`js/ship-now.js` says what each number means), its squadrons and first emblems are
+    `port.squadrons`. `js/paint.js`, `js/special.js` and `js/home.js` have no list of types any more: **a new ship brings its own**.
+    `coats` in `js/deck3d.js` has a ship of each kind, painted apart (`runs`, `done`, `slates` by the kind).
+    - A plate on the fin finds its place from the picture by the model's own points (`stand`: a plane through the fin's uv), so types that
+      stand nose high need no numbers for it. On a KA-3B and an SH-3A it hangs on the part that folds (`on`).
+    - The 1960s' models are gull gray over white: `gray` 0.655 and `flat`, so that a color covers the white too. As made, they keep the
+      cap on the fin the file has; a special livery paints it over (`caps`). A KA-3B's undersides lie in a corner of the top view (`under`).
+    - Found on the way: since the models were made to drawings, special liveries had painted only the foot of the fins
+      (they took the first four points of `fin` for its corners): `corners` and `piece` now.
+  - **Not done**: torpedoes under the SH-3A (its file has no
     hard points and the weapons' file no torpedo: the second PC's), nothing is dropped when the bridle lets go, the frame has not been
     measured with this ship.
 - **The player has a ship of each kind** (12.4, built 2026-12-29; `port` in the ship's file: whom a new one sails with, prices, whom
@@ -635,7 +645,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   - **Measured** (the handler, training and buying): a deployment brings about 180 (easy), 320–550 (normal), 600–670
     (hard), up to 1850 (hardest); everything together costs some 5000–6000. All of easy, normal and the four of hard were
     won, the hardest 2 of 3.
-- **9.5.3, colors, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `SQUADRONS`,
+- **9.5.3, colors, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `squad(type)`,
   `DEEDS`): for each type its squadron's name, the paint, the fins and their stripes; for the ship name, number, hull,
   island, deck lines. Six deeds open the locked colors; nothing is sold. A single shift is flown with them too.
   - `js/paint.js`: a livery is a picture of flat colors, painted anew on a canvas (`mix`: grays keep how light they are,
@@ -645,9 +655,9 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
     squadron; the ship's are `pattern` — plain, two-tone, dazzle — and `shade`). A pattern is drawn once, in meters, and laid on
     every view of a type's picture so that it runs on from the back to the side (`views`, `sides` in `js/paint.js`; `low`,
     `turn`, `waist` in `FIN`). Winter is always white. Opened by achievements (`HOME.colors('camo')`). A new type wants its
-    three numbers in `FIN`. Painted again while it is being painted, the later colors win (`runs`).
+    three numbers in its ship's file (`three.paint`). Painted again while it is being painted, the later colors win (`runs`).
   - **Special liveries** (9.7.2 and 9.7.3, eighteen, looked at on all six types; `js/special.js`; the page behind the button "Special livery" on Colors,
-    `pictures` in `js/voyage.js`): painted on a type's picture by its shape (`BODY`), for a squadron's **lead aircraft** or all
+    `pictures` in `js/voyage.js`): painted on a type's picture by its shape (`body` there), for a squadron's **lead aircraft** or all
     of it (`special`, `all`, `lead` of a squadron: a side number, 0: whoever has flown most; `HOME.leads` says who it is now, so
     one that is shot down is followed by the next). In a single shift the first of its type leads. The lead has a picture and
     materials of its own (`fancy` in `js/paint.js`, `GLB.recoat`; about 20 MB, a quarter with low graphics); the others share
@@ -657,7 +667,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
     landings in a row with no wave-off (`S.row`; a bolter does not break it, it is chance), perfect shifts, attacks beaten off
     without a hit.  A deed is `ok(H)` or `far(H)` of `of`.
   - Behind the page a **studio** (`REEL.studio`): one aircraft on the empty deck, or the ship, turning slowly.
-  - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `FIN` in `js/paint.js` has in
+  - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `three.paint` in the ship's file has in
     meters where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
     `tools/blender`), so all six types can be painted. **The two letters are the ship's** (`HOME.code`: out of the ship's
     name, or the player's own), as a real air wing's are; they lie on plates of their own on either side (`plate`: laid on
@@ -2117,7 +2127,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
     the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** (built 2026-12-29) a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
-    **12.5** paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's
+    **12.5** (built 2026-12-29) paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's
     for now; the lessons are on the modern deck only.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,

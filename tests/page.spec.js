@@ -2685,3 +2685,52 @@ test('two ships: a second one is made while the first is at sea, each has its ow
   expect(await page.evaluate(() => [__t.G.S.era, __t.G.C])).toEqual(['60', null]);
   expect(errors).toEqual([]);
 });
+
+test('the colors of another ship in 3D: its own squadrons, name and number; letters go with a fin that folds; today’s ship keeps its own', async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60 * 1000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2&ship=60&missions=1');
+  const got = await page.evaluate(async () => {
+    PREFS.set('quality', 'low');
+    const A = HOME.create('now'),
+      B = HOME.create('60');
+    A.look.sq.fa18e.paint = 'dark';
+    HOME.rename(B, '', 'orca');
+    HOME.renumber(B, 12);
+    HOME.rename(B, 'f4b', 'sea foxes');
+    Object.assign(B.look.sq.f4b, { paint: 'dark', tail: 'red' });
+    Object.assign(B.look.sq.ka3b, { special: 'king', all: true });
+    B.look.hull = 'dark';
+    SAVE.ship(A, 'now');
+    SAVE.board('60');
+    SAVE.ship(B);
+    await __t.view(true);
+    /* (painted twice at once, one ship and the other: neither stops the other) */
+    await Promise.all([DECK3D.dress({ ...A, leads: {} }), DECK3D.dress({ ...B, leads: HOME.leads(B, B.wing) })]);
+    __t.render();
+    const plates = [];
+    DECK3D.scene.traverse(o => o.isMesh && o.material.polygonOffset && plates.push(o.parent.name));
+    return {
+      fins: plates.filter(n => n === 'fin').length,
+      tails: plates.filter(n => n === 'pylon').length,
+      ac: __t.G.S.ac.map(a => a.type),
+    };
+  });
+  expect(got.ac).toContain('ka3b');
+  expect(got.fins).toBeGreaterThan(0);
+  expect(got.tails).toBeGreaterThan(0);
+  /* what is on the page of its colors is its own */
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => (MENU.open('main'), MENU.open('looks')));
+  await expect(page.locator('#menu .tabs button')).toHaveCount(8);
+  await page.click('[data-part="ka3b"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('FULMARS');
+  await page.click('[data-dye="tail"][data-color="green"]');
+  expect(await page.evaluate(() => [SAVE.ship().look.sq.ka3b.tail, SAVE.ship(undefined, 'now').look.sq.ka3b])).toEqual([
+    'green',
+    undefined,
+  ]);
+  expect(errors).toEqual([]);
+});
