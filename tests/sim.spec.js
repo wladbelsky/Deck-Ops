@@ -4234,8 +4234,12 @@ test('the people at a catapult: called in, hooked up, thrown off, and nobody sta
         const L = CATCREW.plan(S, id, S.t, null),
           on = S.ac.find(a => a.at === id && a.state === 'stroke');
         if (on && L.find(q => q.who === 'officer').act !== 'launch') way[`${id} thrown off with no signal`] = 1;
+        if (!L) way[`${id}: nobody`] = 1;
         if (!L) continue;
         if (L.length !== 4) way[`${id}: ${L.length} of them`] = 1;
+        /* between two launches they wait out of the way, and nobody is gone (the user) */
+        if (L.some(q => q.off && Math.abs(q.z) + 1 > Math.abs(DECK.edge(q.z > 0 ? 1 : -1, q.x))))
+          way[`${id} waits overboard`] = 1;
         for (const q of L) {
           (seen[q.who] = seen[q.who] || new Set()).add(q.act);
           /* on deck, and never under one that taxis by */
@@ -4341,4 +4345,55 @@ test('the daily shift: out of the date alone, harder toward Sunday; the first tr
   const html = DAILY.page(D, n + 100, { sky: 'day', min: 26, go: '' });
   expect(html).not.toMatch(/undefined|NaN|null/);
   expect(html.match(/<li class="[^"]*none/g).length).toBe(6);
+});
+
+test('initiative "Move up": who stands ready behind a catapult goes onto it when it is free, and nobody else moves', () => {
+  const { SIM, DECK, HANDLER } = load({ fast: true }),
+    make = (over, help) => {
+      const S = SIM.create({
+        seed: 3,
+        open: true,
+        help: help || { hold: true },
+        events: [{ open: 400, close: 900, end: 1000, back: null }],
+        aircraft: [
+          { modex: 200, at: 'S200', event: 1 },
+          { modex: 201, at: DECK.cats.C1.hold, event: 1, ...over },
+          { modex: 202, at: 'S168', event: 1 },
+        ].map(d => ({ pilot: true, ...d })),
+        limit: 6000,
+      });
+      /* (the first of them is on the catapult when it begins) */
+      Object.assign(S.ac[0], { at: 'C1', state: 'ready', x: DECK.cats.C1.x, y: DECK.cats.C1.y, h: DECK.cats.C1.h });
+      return S;
+    },
+    go = (S, sec, keep) => {
+      for (let i = 0; i < sec * 10; i++) {
+        if (i % 5 === 0) HANDLER.help(S, keep);
+        SIM.tick(S);
+      }
+      return S;
+    };
+  DECK.use('now');
+  /* the catapult is taken: it waits; the other catapult is free, but it does not stand behind that one */
+  const S = go(make(), 60);
+  expect(S.ac.map(a => a.at)).toEqual(['C1', DECK.cats.C1.hold, 'S168']);
+  /* the first one has gone: up it goes, though the player has put it there */
+  S.ac[1].mine = true;
+  while (S.ac[0].state !== 'airborne') go(S, 1);
+  go(S, 60);
+  expect(['hookup', 'ready', 'stroke', 'airborne']).toContain(S.ac[1].state);
+  expect(S.ac[2].at).toBe('S168');
+  /* not one without fuel, not the selected one, and not with the job off */
+  for (const [over, help, keep] of [
+    [{ fuel: 1 }, null, []],
+    [{}, null, [1]],
+    [{}, { hold: false }, []],
+  ]) {
+    const Q = make(over, help);
+    Q.crew.fuel = [];
+    Q.crew.arm = [];
+    while (Q.ac[0].state !== 'airborne') go(Q, 1, keep);
+    go(Q, 60, keep);
+    expect(Q.ac[1].at).toBe(DECK.cats.C1.hold);
+  }
 });

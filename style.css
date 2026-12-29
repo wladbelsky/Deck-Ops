@@ -2994,7 +2994,7 @@ body.menu #map {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 58px;
+  min-height: 53px;
   border-bottom: 1px solid #2a3742;
 }
 #menu .crew > i .ic {

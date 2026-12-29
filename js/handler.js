@@ -80,6 +80,22 @@ const HANDLER = (() => {
     if (want === sh.fox) sh.mine = false;
     else if (!sh.mine) SIM.steer(S, want);
   }
+  /* The job 'hold' (the user, 2026-12-29): whoever stands behind a catapult and could fly goes onto it once it is free, also one that the
+     player has put there. A later launch lets the one the deck works for go first */
+  function moveUp(S, keep) {
+    const n = (S.plan || S.events[0]).n,
+      now = S.ac.some(o => o.event === n && SIM.onDeck(o) && !SIM.flown(o) && o.state !== 'ready');
+    for (const id in DECK.cats) {
+      const c = DECK.cats[id];
+      if (!c.hold || S.catDown[id] > S.t || S.ac.some(o => o.at === id || (o.move && o.move.to === id))) continue;
+      const a = S.ac.find(o => o.at === c.hold && o.state === 'parked' && !o.order && !o.move),
+        ev = a && a.event && S.events[a.event - 1];
+      if (!ev || a.helo || a.burn || a.down || a.hung > 0 || !a.pilot || !SIM.fit(a) || SIM.flown(a)) continue;
+      if ((keep && keep.includes(a.id)) || (ev.n > n && !ev.alert && now)) continue;
+      const r = SIM.check(S, a.id, id);
+      if (r.ok && r.safe) SIM.order(S, a.id, id);
+    }
+  }
   /* `only`: { [job]: true } — the crews' own initiative (`help`): just these jobs are done, and not with an aircraft the
      player has sent somewhere — but once it is parked and ready, the catapult crews take it all the same —, nor with one
      that is selected (`keep`: its id), nor against the player's own word to the bridge. The jobs: 'strike' (below, or off the landing area, with whoever flies no more),
@@ -479,7 +495,9 @@ const HANDLER = (() => {
     },
     /* the crews' own initiative, twice a second: the jobs that are on (S.help); keep: [ids] the player has selected */
     help(S, keep) {
-      if (S.help && !S.over && Object.values(S.help).some(Boolean)) think(S, null, S.help, keep);
+      if (!S.help || S.over) return;
+      if (S.help.hold && !S.transit) moveUp(S, keep);
+      if (Object.keys(S.help).some(k => k !== 'hold' && S.help[k])) think(S, null, S.help, keep);
     },
     copy,
   });
