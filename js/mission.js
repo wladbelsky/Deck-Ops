@@ -277,10 +277,23 @@ const MISSION = (() => {
   function load(a, kind) {
     const want = KINDS[kind].load;
     if (a.load === want) return;
+    /* (what comes off it first: told until the new ones are on) */
+    if (a.arm > 0) a.had = a.load;
     a.load = want;
     /* (what carries no weapons has nothing to wait for) */
     a.arm = TYPES.arms(a.type, want) ? 0 : 1;
   }
+  /* weapons in a word or two, as the player reads them ('': it carries none) */
+  const LOADS = {
+    fighter: 'Air-to-air',
+    strike: 'Bombs',
+    ship: 'Anti-ship',
+    harm: 'Anti-radar',
+    guns: 'Guns',
+    torpedo: 'Torpedoes',
+    tanker: 'Fuel pods',
+  };
+  const weapons = load => (wing().loads && wing().loads[load]) || LOADS[load] || '';
   const can = (S, a) =>
     !a.helo &&
     !a.burn &&
@@ -1073,6 +1086,7 @@ const MISSION = (() => {
     best,
     only,
     called,
+    weapons,
     word,
     dark,
     eyes,

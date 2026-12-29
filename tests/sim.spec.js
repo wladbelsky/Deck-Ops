@@ -4570,3 +4570,39 @@ test('the sandbox: everybody finds room, whoever is on a catapult goes and comes
     expect(Q.over).toBe(false);
   }
 });
+
+test('weapons: another mission with other weapons, and it is known what the aircraft had until the new ones are on', () => {
+  const { SIM, MISSION, DECK } = load({ fast: true });
+  DECK.use('now');
+  const S = SIM.create({
+      seed: 3,
+      open: true,
+      events: [{ open: 900, close: 1200, end: 1300, back: null }],
+      aircraft: [
+        { modex: 200, at: 'S168', event: 1, pilot: true, load: 'fighter' },
+        { modex: 201, at: 'S200', event: 1, pilot: true, load: 'strike' },
+      ],
+      missions: [
+        { kind: 'patrol', ev: 1, need: 1, ac: [0] },
+        { kind: 'strike', ev: 1, need: 1, ac: [1] },
+      ],
+      limit: 6000,
+    }),
+    [a, b] = S.ac;
+  expect(MISSION.assign(S, 0, 2).ok).toBe(true);
+  /* they change places: each is armed anew */
+  expect([a.load, a.had, a.arm, b.load, b.had]).toEqual(['strike', 'fighter', 0, 'fighter', 'strike']);
+  /* back again before anybody has touched it: still the same that came off */
+  MISSION.assign(S, 0, 1);
+  expect([a.load, a.had]).toEqual(['fighter', 'fighter']);
+  MISSION.assign(S, 0, 2);
+  while (a.arm < 1) SIM.tick(S);
+  expect([a.load, a.had]).toEqual(['strike', '']);
+  expect([MISSION.weapons('strike'), MISSION.weapons('harm'), MISSION.weapons('none')]).toEqual([
+    'Bombs',
+    'Anti-radar',
+    '',
+  ]);
+  DECK.use('60');
+  expect(MISSION.weapons('harm')).toBe('Jamming pods');
+});

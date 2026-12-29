@@ -541,6 +541,8 @@ DECK.add({
   },
 
   wing: {
+    /* (its weapons where they are called otherwise: js/mission.js, `LOADS`) */
+    loads: { harm: 'Jamming pods' },
     jets: ['a4e', 'f4b', 'a6a', 'ea6a'],
     plan: 'f4b',
     numbers: { a4e: [300], f4b: [200, 10], a6a: [500, 4], ea6a: [600, 2] },

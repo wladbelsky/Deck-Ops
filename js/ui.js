@@ -870,6 +870,17 @@ const UI = (() => {
             ? act('crews', '', 'tug', 'Leave to crews').replace('<kbd></kbd>', '')
             : '');
   }
+  /* what hangs under it, and while it is armed anew what it had before (the user, 2026-12-29) */
+  function carries(S, a) {
+    if (!S.missions || a.helo) return '';
+    const now = MISSION.weapons(a.load),
+      had = a.arm < 1 && a.had && a.had !== a.load ? MISSION.weapons(a.had) : '',
+      wants = a.arm >= 1 || a.event || a.spare;
+    if (!wants || (!now && !had)) return '';
+    const says =
+      a.arm >= 1 ? `Armed: ${now}` : had ? `Changing weapons: ${had} to ${now || 'none'}` : `Needs weapons: ${now}`;
+    return `<span class="load${a.arm >= 1 ? '' : ' off'}" title="${says}">${ICON('arm')}${had ? `<s>${had}</s>${ICON('go')}` : ''}<b>${now || 'None'}</b></span>`;
+  }
   function info(S, sel, group) {
     const el = $('info');
     if (group && group.length > 1) {
@@ -915,6 +926,7 @@ const UI = (() => {
         (a.down && ['Needs repair', 'Hangar repair', 'In hangar'].includes(st.text) ? `<em>${a.down.what}</em>` : '') +
         a.queue.map(q => `${ICON('go', 'then')}<span>${name(q)}</span>`).join('') +
         (a.after ? `${ICON('go', 'then')}<span>${name(a.after)}</span>` : '') +
+        carries(S, a) +
         '</div>' +
         (a.helo
           ? ''

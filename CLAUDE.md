@@ -145,7 +145,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=93` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=94` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -526,6 +526,8 @@ The user: "make the ships and eras modular, so that more can easily be added lat
 - **An urgent flight never comes empty** (the user got a recon with no aircraft, 2026-12-28): with nobody free one is taken
   from a launch at least `T.ahead` = 8:00 off and replaced there (`borrow`); with none of those either the message and the
   list say which type is wanted and the player assigns one; with no such type aboard it is not called at all.
+- **What hangs under an aircraft** is told in its panel (the user, 2026-12-29; `MISSION.weapons(load)`, a ship's own words in `wing.loads`), and while it
+  is armed anew what it had before (`a.had`, struck out). Not in a telephone's strip.
 - **Nobody stays in the air** (the user lost a spare, 2026-12-28): an event's aircraft are called home once; whoever took off
   after that (an evacuation may be left late, its recovery is near) is called alone, `K.ALONE` later (`SIM.homeAt`). A spare
   that an urgent flight takes (`a.lent`) is the spare again when it is back or has missed it.

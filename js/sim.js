@@ -1273,8 +1273,10 @@ const SIM = (() => {
             a.hung = 0;
             say(S, `${a.modex}: weapon made safe`, 'ok');
           }
-        } else if (kind === 'arm') a.arm = Math.min(1, a.arm + (DT / K.ARM) * rate);
-        else {
+        } else if (kind === 'arm') {
+          a.arm = Math.min(1, a.arm + (DT / K.ARM) * rate);
+          if (a.arm >= 1) a.had = '';
+        } else {
           a.down.left -= DT * rate;
           if (a.down.left <= 0) {
             a.down = null;
@@ -1912,6 +1914,7 @@ const SIM = (() => {
     const so = (a.sorties && a.sorties[a.rec]) || {};
     a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
     a.arm = TYPES.arms(a.type, a.load) ? 0 : 1;
+    a.had = '';
     a.gripe = so.gripe || null;
     a.tire = !!so.tire;
     a.hang = !!so.hung;

@@ -5602,3 +5602,28 @@ body {
 .phone #menu .by-wing button {
   height: 40px;
 }
+
+/* what hangs under the selected aircraft: at the right, beside where it stands */
+#info .at .load {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: #dbe6ee;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#info .at .load b {
+  font-weight: 400;
+}
+#info .at .load s {
+  color: var(--dim);
+}
+#info .at .load .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--dim);
+}
+#info .at .load.off b {
+  color: var(--warn);
+}
