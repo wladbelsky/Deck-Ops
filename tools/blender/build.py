@@ -31,6 +31,7 @@ MODELS = {
     "a4e": ["fa18e_cockpit", "a4e"],
     "e1b": ["e1b"],
     "sh3a": ["figure", "sh3a"],
+    "ka3b": ["fa18e_cockpit", "ka3b"],
     "ordnance60": ["ordnance", "ordnance60"],
     "mh60s": ["figure", "mh60s"],
     "tractor": ["figure", "tractor"],

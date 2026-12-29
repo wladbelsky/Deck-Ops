@@ -666,12 +666,109 @@ test('the E-1B: its size, a fixed radome, wings that fold aft beside the fins, p
   expect(words(F).shown('squadron').trim()).toBe('LAPWINGS');
 });
 
+test('the KA-3B: its size, wings that fold over its back, a fin that folds, slats that slide', () => {
+  const F = file('ka3b.glb'),
+    N = F.nodes,
+    P = F.scene.poses,
+    size = F.hi.map((v, i) => v - F.lo[i]),
+    span = (pts, k) => [Math.min(...pts.map(q => q[k])), Math.max(...pts.map(q => q[k]))];
+  whole(F, 'ka3b');
+  /* 23.3 m from the probe's tip to the fin as it stands, nose up; 22.1 m across, 7.0 m to the fin's top; the
+     middle of its length at x = 0 */
+  expect(Math.abs(size[0] - 23.3)).toBeLessThan(0.2);
+  expect(Math.abs(size[2] - 22.1)).toBeLessThan(0.1);
+  expect(Math.abs(F.hi[1] - 6.98)).toBeLessThan(0.1);
+  expect(Math.abs(F.hi[0] + F.lo[0])).toBeLessThan(0.05);
+  expect(F.tris).toBeLessThan(25000);
+  for (const k of ['wing', 'slat', 'slat2', 'flap', 'ail', 'brake', 'gear']) {
+    for (const side of 'LR') expect(N[k + side], k + side).toBeTruthy();
+  }
+  for (const k of ['fin', 'rud', 'noseGear', 'hook', 'glass', 'pilot', 'bn', 'names']) expect(N[k], k).toBeTruthy();
+  expect(N.slat2R.parent).toBe('wingR');
+  expect(N.ailR.parent).toBe('wingR');
+  expect(N.rud.parent).toBe('fin');
+  /* the outer panels are parts of their own: their hinge runs aft and inboard, square to the swept leading edge,
+     and folded a panel lies over the inner wing, its tip near the fuselage and well above it, under the fin's top;
+     the aircraft is then two thirds as wide */
+  const [ax, ay, az] = N.wingR.extras.axis;
+  expect(ax).toBeLessThan(-0.75);
+  expect(az).toBeLessThan(-0.5);
+  expect(Math.abs(ay)).toBeLessThan(0.1);
+  const out = posed(F, 'wingR', 0),
+    over = posed(F, 'wingR', P.parked.wing);
+  expect(span(out, 2)[1]).toBeGreaterThan(11.0);
+  expect(span(out, 2)[0]).toBeGreaterThan(6.2);
+  expect(span(over, 2)[0]).toBeGreaterThan(2.0);
+  expect(span(over, 2)[0]).toBeLessThan(3.0);
+  expect(span(over, 2)[1]).toBeLessThan(7.5);
+  expect(span(over, 1)[1]).toBeGreaterThan(5.0);
+  expect(span(over, 1)[1]).toBeLessThan(5.8);
+  expect(span(over, 1)[0]).toBeGreaterThan(span(out, 1)[0] + 0.3);
+  /* the fin folds to starboard about a hinge along the fuselage, and lies over the tailplane; the rudder goes
+     with it. The aircraft is then no higher than its folded wings */
+  expect(N.fin.extras.axis[0]).toBeGreaterThan(0.99);
+  expect(P.stowed.fin).toBeGreaterThan(60);
+  expect(P.parked.fin).toBeUndefined();
+  const up = posed(F, 'fin', 0),
+    down = posed(F, 'fin', P.stowed.fin);
+  expect(span(up, 1)[1]).toBeGreaterThan(6.9);
+  expect(span(down, 1)[1]).toBeLessThan(4.8);
+  expect(span(down, 2)[1]).toBeGreaterThan(2.8);
+  expect(span(down, 2)[0]).toBeGreaterThan(-0.2);
+  /* the slats hang open on deck: they slide forward, down and out along the leading edge's normal; shut in flight */
+  for (const [k, side] of [
+    ['slatR', 1],
+    ['slatL', -1],
+    ['slat2R', 1],
+    ['slat2L', -1],
+  ]) {
+    expect(N[k].extras.slide, k).toBeTruthy();
+    expect(N[k].extras.axis[0], k).toBeGreaterThan(0.6);
+    expect(N[k].extras.axis[1], k).toBeLessThan(-0.15);
+    expect(N[k].extras.axis[2] * side, k).toBeGreaterThan(0.5);
+  }
+  expect(P.parked.slat).toBeGreaterThan(0.05);
+  expect(P.parked.slat2).toBe(P.parked.slat);
+  expect(P.flight.slat).toBeUndefined();
+  /* a flap goes down, a brake opens out of the body's side, the hook comes down */
+  const low = (k, deg) => span(posed(F, k, deg), 1)[0];
+  expect(low('flapR', P.landing.flap)).toBeLessThan(low('flapR', 0) - 0.25);
+  expect(low('hook', P.landing.hook)).toBeLessThan(low('hook', 0) - 0.8);
+  expect(span(posed(F, 'brakeR', P.landing.brake), 2)[1]).toBeGreaterThan(span(posed(F, 'brakeR', 0), 2)[1] + 1);
+  expect(span(posed(F, 'brakeL', P.landing.brake), 2)[0]).toBeLessThan(span(posed(F, 'brakeL', 0), 2)[0] - 1);
+  /* it stands nose high, turned whole about its main wheels: the fin's hinge leans up toward the nose */
+  expect(N.fin.extras.axis[1] / N.fin.extras.axis[0]).toBeGreaterThan(0.07);
+  expect(N.fin.extras.axis[1] / N.fin.extras.axis[0]).toBeLessThan(0.09);
+  /* a bridle launched it: no bar. In flight the wheels are not seen; it carries nothing under its wings */
+  expect(N.bar).toBeUndefined();
+  expect(F.scene.hidden.flight).toEqual(['noseGear', 'gearL', 'gearR']);
+  expect(F.scene.show).toEqual(['pilot', 'bn']);
+  expect((F.scene.hard || []).length).toBe(0);
+  expect(Object.keys(F.scene.loadouts || {}).length).toBe(0);
+  expect(words(F).shown('number')).toBe('610');
+  expect(words(F).shown('squadron').trim()).toBe('FULMARS');
+});
+
 test('a skin in layers: the livery is a picture of its own, and another can take its place', () => {
   const be = (raw, i) => ((raw[i] << 24) | (raw[i + 1] << 16) | (raw[i + 2] << 8) | raw[i + 3]) >>> 0,
     size = raw => [be(raw, 16), be(raw, 20)],
     other = /glass|window|canopy|rubber|hub|blade|spinner|dome|marks|lamp/,
     show = fs.readFileSync(path.join(root, 'js/show.js'), 'utf8');
-  for (const name of ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'f4b', 'a6a', 'ea6a', 'a4e', 'e1b', 'sh3a', 'mh60s']) {
+  for (const name of [
+    'fa18e',
+    'fa18f',
+    'ea18g',
+    'f35c',
+    'e2d',
+    'f4b',
+    'a6a',
+    'ea6a',
+    'a4e',
+    'e1b',
+    'sh3a',
+    'ka3b',
+    'mh60s',
+  ]) {
     const F = file(name + '.glb'),
       paint = F.J.materials.filter(m => m.name === 'paint');
     expect(paint.length, name).toBe(1);
@@ -1056,6 +1153,7 @@ test('the words a model shows are not in the baked shadows', () => {
       'a4e',
       'e1b',
       'sh3a',
+      'ka3b',
       'mh60s',
       'tractor',
       'ship',
