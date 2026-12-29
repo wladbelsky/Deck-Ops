@@ -477,8 +477,8 @@ The user: "make the ships and eras modular, so that more can easily be added lat
       cap on the fin the file has; a special livery paints it over (`caps`). A KA-3B's undersides lie in a corner of the top view (`under`).
     - Found on the way: since the models were made to drawings, special liveries had painted only the foot of the fins
       (they took the first four points of `fin` for its corners): `corners` and `piece` now.
-  - **Not done**: torpedoes under the SH-3A (its file has no
-    hard points and the weapons' file no torpedo: the second PC's), nothing is dropped when the bridle lets go, the frame has not been
+  - The SH-3A carries two torpedoes when it is armed for a submarine hunt, and nothing for a rescue (`stores` in its ship's file, 2026-12-29).
+  - **Not done**: nothing is dropped when the bridle lets go, the frame has not been
     measured with this ship.
 - **The player has a ship of each kind** (12.4, built 2026-12-29; `port` in the ship's file: whom a new one sails with, prices, whom
   the command lends, how many find room, names, who stands on deck in port).
