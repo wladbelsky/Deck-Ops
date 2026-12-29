@@ -259,7 +259,7 @@ const UI = (() => {
       Array.from(
         { length: Math.max(0, m.need - m.ac.length) },
         () =>
-          `<div class="one none">${m.state === 'planned' ? `Needs ${MISSION.only(m.kind) || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : '–'}</div>`
+          `<div class="one none">${m.state === 'planned' ? `Needs ${MISSION.only(m.kind) || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : m.ac.length ? '–' : 'No aircraft'}</div>`
       ).join('') +
       '</li>'
     );

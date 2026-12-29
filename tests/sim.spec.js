@@ -2135,7 +2135,7 @@ test('a pilot who was shot down: a helicopter goes for the pilot, with an escort
   expect([h.load, h.arm]).toEqual(['guns', 0]);
   h.down = { kind: 'major', left: 200, what: 'engine damage' };
   run(S, 215);
-  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'not launched' });
+  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'the aircraft was in repair' });
   expect(radio(S, 'MISSILES INBOUND')).toBe(true);
   h.down = null;
   const r = MISSION.call(S, { kind: 'rescue', n: 1, for: 300 });
@@ -4434,4 +4434,33 @@ test('the spare on a catapult goes for one in repair, though it is made for some
   /* nobody is in need of it: it stands there and says so */
   const idle = make('ea18g', 'harm', null, 200);
   expect([idle.ac[1].state, idle.ac[1].why]).toEqual(['ready', 'nobody to replace']);
+});
+
+test('a mission nobody has flown says why: no such aircraft, nobody assigned, in repair, or simply not launched', () => {
+  const { SIM, DECK } = load({ fast: true });
+  const why = (aircraft, ac, change) => {
+    DECK.use('now');
+    const S = SIM.create({
+      seed: 3,
+      open: true,
+      events: [{ open: 20, close: 60, end: 90, back: null }],
+      aircraft,
+      missions: [{ kind: 'recon', ev: 1, need: 1, ac }],
+      limit: 6000,
+    });
+    if (change) change(S);
+    S.crew.fix = [];
+    for (let i = 0; i < 1000; i++) SIM.tick(S);
+    const m = S.missions.list[0];
+    expect(m.result).toBe('failed');
+    return m.why;
+  };
+  const jet = (type, more) => ({ modex: 104, type, at: 'S168', pilot: true, ...more });
+  /* only an F/A-18F flies recon */
+  expect(why([jet('fa18e')], [])).toBe('no suitable aircraft available');
+  expect(why([jet('fa18f', { event: 1 })], [0], S => (S.ac[0].state = 'lost'))).toBe('no suitable aircraft available');
+  expect(why([jet('fa18f')], [], S => (S.missions.list[0].ac = []))).toBe('no aircraft assigned');
+  const down = { kind: 'minor', left: 500, what: 'radio failure' };
+  expect(why([jet('fa18f', { event: 1, down })], [0])).toBe('the aircraft was in repair');
+  expect(why([jet('fa18f', { event: 1 })], [0])).toBe('not launched');
 });
