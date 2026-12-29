@@ -55,7 +55,7 @@ const SCHOOL = (() => {
     {
       id: 'launch',
       name: 'Moving and launch',
-      about: 'Move aircraft around the deck and send them up',
+      about: 'Move aircraft around the deck and launch them',
       sign: 'up',
       deal: () => ({
         seed: 7,
@@ -115,13 +115,14 @@ const SCHOOL = (() => {
           done: S => held(by(S, 102)),
         },
         {
-          says: w => `Wait until <b>103</b> has passed. Then select <b>102</b> and ${w.key('H', 'Continue')} again.`,
+          says: w =>
+            `Wait until <b>103</b> has passed. Then select <b>102</b> and ${w.key('H', 'Continue')}${w.touch ? '' : ' again'}.`,
           mark: (S, u) => (by(S, 103).at === 'P108' && held(by(S, 102)) ? stopIt(102)(S, u) : {}),
           done: S => by(S, 103).at === 'P108' && !held(by(S, 102)) && !S.warn.length,
         },
         {
           says: w =>
-            `Nothing launches without wind over the deck. ${w.touch ? 'Tap <b>Turn into wind</b>.' : 'Press <kbd>W</kbd> to turn the ship.'}`,
+            `Nothing launches without wind over the deck. ${w.touch ? 'Tap <b>Turn into wind</b>.' : 'Press <kbd>W</kbd> to turn the ship into it.'}`,
           note: () => 'The ship can hold this course only for a limited time.',
           show: ['wind'],
           mark: () => ({ ui: 'wind' }),
@@ -131,7 +132,7 @@ const SCHOOL = (() => {
           says: w => `Send <b>201</b> to <b>Cat 1</b>.${w.again}`,
           note: w =>
             w.phone
-              ? 'The top left button shows the time until the launch window.'
+              ? 'The top left button shows the time until the launch window opens.'
               : 'It is on the launch list. The yellow bar at the top is the launch window.',
           look: [215, 5],
           show: ['launch'],
@@ -165,7 +166,7 @@ const SCHOOL = (() => {
           fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
         },
       ],
-      end: 'All four are in the air. You can move aircraft, prevent collisions and launch in time.',
+      end: 'All four are in the air. Now you know how to move aircraft, prevent collisions and launch on time.',
     },
     {
       id: 'landings',
@@ -195,7 +196,7 @@ const SCHOOL = (() => {
       steps: [
         {
           says: () => '<b>301</b> is coming in and the landing area is blocked. Send <b>101</b> to <b>Street 2</b>.',
-          note: () => 'The landing area is the long strip that runs across the deck to the left.',
+          note: () => 'The landing area is the long strip at an angle to the deck.',
           stop: true,
           show: ['wind', 'land'],
           begin(S) {
@@ -214,7 +215,7 @@ const SCHOOL = (() => {
         {
           says: w =>
             `Give <b>301</b> a spot: select it in the ${w.phone ? 'landings list' : 'list on the right'} and send it to <b>Corral 1</b>.`,
-          note: () => 'It goes there by itself after landing. Port spots are no good: they block the landing area.',
+          note: () => 'It goes there after landing. Do not use the Port spots: they block the landing area.',
           stop: true,
           begin: S => (by(S, 301).eta = S.t + 75),
           mark: send(301, 'S200'),
@@ -228,7 +229,7 @@ const SCHOOL = (() => {
           done: S => !air(by(S, 301)) && by(S, 301).state === 'parked',
         },
         {
-          says: () => '<b>302</b> is next. Watch the hook.',
+          says: () => '<b>302</b> is next. Watch it land.',
           begin: S => (by(S, 302).eta = S.t + 30),
           mark: () => ({ ac: 302 }),
           done: S => S.score.bolters > 0,
@@ -236,7 +237,7 @@ const SCHOOL = (() => {
         {
           says: w =>
             `<b>104</b> is crossing the landing area and <b>303</b> is close. ${w.touch ? 'Tap <b>Hold landings</b>' : 'Press <kbd>D</kbd> to hold all landings'}.`,
-          note: () => '<b class="warn">Bolter</b>: the hook of 302 missed the wires. It goes around and tries again.',
+          note: () => '<b class="warn">Bolter</b>: 302 missed the wires with its hook. It goes around and tries again.',
           stop: true,
           begin(S) {
             SIM.order(S, by(S, 104).id, 'F45');
@@ -254,7 +255,8 @@ const SCHOOL = (() => {
           done: S => !S.marshal && !SIM.foul(S).length,
         },
         {
-          says: () => 'Two more to land. Give <b>303</b> and <b>302</b> a spot and keep the landing area clear.',
+          says: () =>
+            'Two more to land. Give each of them a spot, first <b>303</b>, then <b>302</b>, and keep the landing area clear.',
           mark: (S, u) => {
             const lost = [303, 302].find(n => {
               const a = by(S, n);
@@ -267,7 +269,7 @@ const SCHOOL = (() => {
             !SIM.foul(S).length,
         },
       ],
-      end: 'Everyone is aboard. You can keep the landing area clear, assign spots early and hold landings.',
+      end: 'Everyone is aboard. Now you know how to clear the landing area, assign spots early and hold landings.',
     },
     {
       id: 'turnaround',
@@ -294,7 +296,7 @@ const SCHOOL = (() => {
         {
           says: () =>
             '<b>201</b> has landed and flies again soon. It needs fuel and weapons. Send it to <b>Street 3</b>.',
-          note: () => 'Crews work on filled spots. On outlined spots they do not.',
+          note: () => 'Crews work only on the filled spots, not on the outlined ones.',
           stop: true,
           show: ['launch', 'wind'],
           begin(S) {
@@ -334,14 +336,14 @@ const SCHOOL = (() => {
         },
         {
           says: () =>
-            '<b>203</b> is in the hangar and flies too. Bring it up: select it and send it to <b>Corral 2</b>.',
+            '<b>203</b> has to fly too, and it is in the hangar. Bring it up: select it and send it to <b>Corral 2</b>.',
           note: () => 'Fuel and weapons are loaded only on deck.',
           mark: send(203, 'S210'),
           done: S => goal(by(S, 203)) === 'S210',
         },
         {
           says: () => 'Launch all four. Send each one to a catapult when it is ready.',
-          note: w => `A green tick means ready.${w.touch ? '' : ' Speed up time while the crews work.'}`,
+          note: w => `A green check mark means ready.${w.touch ? '' : ' Speed up time while the crews work.'}`,
           look: [205, 5],
           begin(S) {
             const ev = S.events[0];
@@ -366,12 +368,12 @@ const SCHOOL = (() => {
           fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
         },
       ],
-      end: 'You can refuel, rearm and repair aircraft, and send them up again.',
+      end: 'Now you know how to refuel, rearm and repair aircraft, and launch them again.',
     },
     {
       id: 'incidents',
       name: 'Incidents',
-      about: 'Fire, a burst tire, a hung weapon, a broken catapult',
+      about: 'A fire, a burst tire, a hung weapon, a catapult out of order',
       sign: 'fire',
       deal: () => ({
         seed: 17,
@@ -393,7 +395,7 @@ const SCHOOL = (() => {
       steps: [
         {
           says: () => '<b>201</b> is on fire, and <b>202</b> is next to it. Send <b>202</b> to <b>Street 2</b>.',
-          note: () => 'After a while the fire damages everything close to it.',
+          note: () => 'The fire damages aircraft that stay close to it.',
           stop: true,
           look: [205, 20],
           show: ['wind', 'land'],
@@ -406,12 +408,12 @@ const SCHOOL = (() => {
         },
         {
           says: () => 'The repair crew puts the fire out by itself.',
-          note: () => 'Nobody refuels, arms or repairs near a fire.',
+          note: () => 'Other crews do not work near a fire.',
           mark: () => ({ ac: 201 }),
           done: S => !S.fire,
         },
         {
-          says: () => '<b>301</b> lands now. Watch its tires.',
+          says: () => '<b>301</b> is next. Watch it land.',
           look: [120, -5],
           begin: S => (by(S, 301).eta = S.t + 25),
           mark: () => ({ ac: 301 }),
@@ -427,7 +429,7 @@ const SCHOOL = (() => {
         },
         {
           says: () => '<b>301</b> cannot taxi. Send it to <b>Street 3</b>, and a tug tows it there.',
-          note: () => 'The tug has to wait until the tire is secured.',
+          note: () => `It takes ${SIM.K.TIRE} s after the landing until a tug can move it.`,
           stop: true,
           mark: send(301, 'S168'),
           done: S => goal(by(S, 301)) === 'S168',
@@ -441,20 +443,20 @@ const SCHOOL = (() => {
         },
         {
           says: () =>
-            '<b>302</b> brings back a weapon that did not release. Give it a spot at the edge: <b>Corral 2</b>.',
-          note: () => 'It may not go to the hangar until the weapon is safe.',
+            '<b>302</b> has a hung weapon: it did not release. Give the aircraft a spot at the deck edge, <b>Corral 2</b>.',
+          note: () => 'It cannot go to the hangar until the weapon is safe.',
           stop: true,
           mark: send(302, 'S210'),
           done: S => goal(by(S, 302)) === 'S210',
         },
         {
-          says: () => 'The weapons crew makes it safe at the deck edge.',
+          says: () => 'The weapons crew makes the weapon safe at the deck edge.',
           mark: () => ({ ac: 302 }),
           done: S => by(S, 302).state === 'parked' && !by(S, 302).hang && !(by(S, 302).hung > 0),
         },
         {
           says: () => '<b>Cat 1</b> is out of order, and <b>203</b> has to launch. Send it to <b>Cat 2</b>.',
-          note: () => 'A broken elevator is the same: use another one.',
+          note: () => 'The same goes for an elevator: use another one.',
           stop: true,
           look: [215, 0],
           show: ['launch'],
@@ -467,7 +469,7 @@ const SCHOOL = (() => {
           fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
         },
       ],
-      end: 'You can deal with a fire, a burst tire, a hung weapon and a broken catapult.',
+      end: 'Now you know what to do about a fire, a burst tire, a hung weapon and a catapult out of order.',
     },
     {
       id: 'cycle',
@@ -527,7 +529,7 @@ const SCHOOL = (() => {
           fail: S => (S.t > S.events[1].close ? 'The launch window has closed.' : ''),
         },
       ],
-      end: 'That was a full cycle. This is what every shift is made of. You are ready for a deployment.',
+      end: 'That was a full cycle, and every shift is made of them. You are ready for a deployment.',
     },
   ];
 

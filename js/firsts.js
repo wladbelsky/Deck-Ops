@@ -13,12 +13,13 @@ const FIRSTS = (() => {
       id: 'urgent',
       when: S => !!S.missions && S.missions.list.some(m => m.state === 'planned' && S.events[m.ev - 1].alert),
       says: touch =>
-        `An urgent flight has its own launch. To change who goes, select an aircraft and ${touch ? 'tap' : 'click'} the mission in the launch list.`,
+        `An urgent mission has a launch of its own. To change who flies it, select an aircraft and ${touch ? 'tap' : 'click'} the mission in the launch list.`,
     },
     {
       id: 'hung',
       when: S => onDeck(S, a => a.hung > 0 && a.state === 'parked'),
-      says: () => 'A weapon did not release. Park the aircraft at the deck edge, and the weapons crew makes it safe.',
+      says: () =>
+        'Hung weapon: it did not release. Park the aircraft at the deck edge, and the weapons crew makes it safe.',
     },
     {
       id: 'tire',
@@ -33,7 +34,7 @@ const FIRSTS = (() => {
     {
       id: 'lift',
       when: S => Object.values(S.lift).some(L => L.down),
-      says: () => 'An elevator is out of order. The others still work.',
+      says: () => 'An elevator is out of order. Use another one.',
     },
     {
       id: 'major',
@@ -44,7 +45,7 @@ const FIRSTS = (() => {
       id: 'ice',
       when: S => S.ac.some(a => SIM.iced(a)),
       says: () =>
-        `Ice on the aircraft. The catapult crew sprays it off, which takes ${SIM.K.ICE.spray} s more. In the hangar it melts.`,
+        `Aircraft on deck are icing up. The catapult crew sprays the ice off, which takes ${SIM.K.ICE.spray} s more. In the hangar it melts.`,
     },
     {
       id: 'bolter',
@@ -54,18 +55,18 @@ const FIRSTS = (() => {
     {
       id: 'helo',
       when: S => !!S.helo && S.helo.told && S.helo.state === 'due',
-      says: () => 'A helicopter brings supplies. Keep its spot clear, or it flies back.',
+      says: () => 'A helicopter brings supplies. Keep its spot clear, or it leaves without unloading.',
     },
     {
       id: 'room',
       when: S => !!S.ship && S.ship.fox && S.ship.room < 120,
       says: () =>
-        'Sea room is running out. The ship has to turn away from the wind soon, and nothing flies until it is back.',
+        'Sea room is running out. The ship has to turn away from the wind soon, and nothing launches or lands until it turns back.',
     },
   ];
   const PAGES = {
     port: 'Every shift earns funds. Spend them here on repairs, aircraft, upgrades and escorts.',
-    crews: 'Trained crews work faster. They can also do up to two jobs on their own, so you have less to order.',
+    crews: 'Trained crews work faster. They can also do up to two jobs on their own, so you give fewer orders.',
   };
   const told = () => (Array.isArray(SAVE.read(KEY)) ? SAVE.read(KEY) : []),
     tell = id => SAVE.write(KEY, [...told(), id]);

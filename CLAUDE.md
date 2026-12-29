@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=65` (`models.html` has its own: `v=38`).
+change the user will look at. Current: `v=66` (`models.html` has its own: `v=38`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -677,6 +677,9 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **The first time** something happens in a usual shift, or the port or the crews' page is opened, a line says what it is
   (`js/firsts.js`: `LIST`, `PAGES`; kept in `deckops.firsts`; `PREFS.now.tips`): one at a time, never over what has stopped the
   game. Under `?noloop` only with `?firsts`. A new thing in the game wants a line there.
+- **Read over** (10.4, 2026-12-29): a lesson ends with "Now you know how to …"; "out of order", not broken; an urgent *mission*;
+  "hung weapon: it did not release", said once in full; a check mark, not a tick; nothing is spoken of that cannot be seen on
+  the plan (the hook). The emblem Deck boss is a figure with two raised wands: its first picture, a helmet, the user could not read.
 - Words: `SCHOOL.words(touch, twice, phone)` — "Click" or "Tap", a key or a button; a telephone has buttons in place of the
   panels, so a step that speaks of a panel has to say something else there.
 
@@ -1734,7 +1737,10 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     - **Voices**: new ones, alike in manner to those of `../Earth Fleet Task Force` (the user finds them great) but not
       the same: it should not repeat itself.
     - **Music**: inspired by the soundtrack of Space Battleship Yamato — its spirit (a full orchestra, brass, a march, a
-      wide and somewhat sad melody), with melodies of our own: nothing quoted or copied.
+      wide and somewhat sad melody), with melodies of our own: nothing quoted or copied. **Several themes are to be tried**
+      (the user, 2026-12-29), for them to choose from; two more to be inspired by: the soundtrack of the film Top Gun (synthesizers
+      and an electric guitar of the 1980s) and those of the Ace Combat games (an orchestra with a choir, rock, electronics). The
+      same holds: the spirit only.
 12. **More to play** — what stage 9 leaves of helicopters and of more types in the air wing; surge days,
     a second ship with another puzzle. **The user (2026-12-28): a ship of another era, the sixties for example** — a smaller
     ship and other aircraft (the F-4E was their example; the carrier's own Phantoms were the F-4B and F-4J), and the rest

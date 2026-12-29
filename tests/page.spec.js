@@ -1505,7 +1505,7 @@ test('the loading screen names the ship: the first one, or the one the player ha
 test('the escorts in 3D: as many as there are, where the rules have them, and one that is lost goes down', async ({
   page,
 }) => {
-  test.setTimeout(2 * 60 * 1000);
+  test.setTimeout(4 * 60 * 1000);
   const errors = await open(page, 'noloop&seed=5&gl=webgl2&missions=1');
   await page.evaluate(() => {
     PREFS.set('quality', 'low');
@@ -1514,7 +1514,8 @@ test('the escorts in 3D: as many as there are, where the rules have them, and on
   await page.waitForFunction(() => DECK3D.ready, null, { timeout: 90000 });
   const seen = () => page.evaluate(() => (__t.render(), FLEET.seen()));
   await page.evaluate(() => (__t.G.S.fleet.n = 3));
-  await expect.poll(async () => (await seen()).length, { timeout: 40000 }).toBe(3);
+  /* (their files are read between two frames, which are slow while other 3D tests run beside it) */
+  await expect.poll(async () => (await seen()).length, { timeout: 100000 }).toBe(3);
   const off = await page.evaluate(() => {
     const S = __t.G.S,
       want = MISSION.fleet(S, (S.ship.h - S.wind.from) * DEG);

@@ -111,7 +111,7 @@ const COACH = (() => {
             ? s.note(w)
             : '';
     const html = R.over
-      ? `<h3>${ICON('check')}Lesson complete</h3><p>${L.end}</p>${all5 ? `<small>${ICON('star')}Achievement unlocked: all lessons complete. Your squadrons can wear the Deck boss emblem.</small>` : ''}<footer>${b('leave', 'Lessons', more ? '' : 'go')}${b('again', 'Play again')}` +
+      ? `<h3>${ICON('check')}Lesson complete</h3><p>${L.end}</p>${all5 ? `<small>${ICON('star')}Achievement unlocked: all lessons complete. Your squadrons can now wear the Deck boss emblem.</small>` : ''}<footer>${b('leave', 'Lessons', more ? '' : 'go')}${b('again', 'Play again')}` +
         `${more ? b('next', 'Next lesson', 'go') : ''}</footer>`
       : R.fail
         ? `<h3>${ICON('warn')}${R.fail}</h3><footer>${b('retry', 'Try again', 'go')}</footer>`

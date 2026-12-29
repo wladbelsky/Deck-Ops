@@ -1259,7 +1259,7 @@ const GAME = (() => {
           console.error(e);
           SAVE.report(box({ error: String(e.stack) }), G.S);
         }
-        UI.flash(`Error: ${(said = e.message)}`);
+        UI.flash(`Error: ${(said = e.message)}. You can save a report in Settings`);
       }
     };
     const draw = now => {
