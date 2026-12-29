@@ -11,9 +11,15 @@ const SAVE = (() => {
     TOUR_RULES = 1,
     /* the player's ship (js/home.js) */
     SHIP = 'deckops.ship',
+    /* which of the player's ships is the one in hand: its kind (js/deck.js, `id`) */
+    AT = 'deckops.at',
     /* the deck as it was before the last press, until that has gone well; what is left of one that has not */
     BOX = 'deckops.box',
-    REPORT = 'deckops.report';
+    REPORT = 'deckops.report',
+    /* the numbers of all the shifts (js/stats.js) */
+    NUMBERS = 'deckops.stats',
+    /* what was made of the daily shifts (js/daily.js) */
+    DAYS = 'deckops.daily';
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -89,6 +95,12 @@ const SAVE = (() => {
       return false;
     }
   };
+  /* The player may have a ship of each kind, each with its deployment and the shift of it that was left. Today's are kept under
+     the names there were when it was the only one; another's have its kind after them */
+  let hand = '';
+  const at = () => hand || (hand = DECK.ship(read(AT)).id),
+    of = (key, id) => ((id || at()) === 'now' ? key : key + '.' + (id || at())),
+    slot = tour => (tour ? of(KEY + '.tour') : KEY);
   /* a shift kept under rules 4 differs in the spelling alone (t-y-r-e, before the project went over to American) */
   const respell = text => text.replace(/\bty(?=re\b)/g, 'ti');
   return {
@@ -99,16 +111,16 @@ const SAVE = (() => {
     write,
     /* the one shift that is kept; `about`: how it was dealt and what the menu says of it */
     keep(S, about) {
-      return write(about.tour ? KEY + '.tour' : KEY, { rules: RULES, about, state: pack(S) });
+      return write(slot(about.tour), { rules: RULES, about, state: pack(S) });
     },
     /* → { about, load() } or null */
     kept(tour) {
-      const k = read(tour ? KEY + '.tour' : KEY);
+      const k = read(slot(tour));
       if (!k || !(k.rules === RULES || k.rules === RULES - 1) || !k.state || !k.about) return null;
       return { about: k.about, load: () => SIM.mend(unpack(k.rules === RULES ? k.state : respell(k.state))) };
     },
     drop(tour) {
-      write(tour ? KEY + '.tour' : KEY, null);
+      write(slot(tour), null);
     },
     /* The black box: a page that hangs cannot say so itself. `box(about, S)` before a press is answered, `box(null)` when all
        has gone well; one that is found as the page opens is a report. → is there a report */
@@ -136,17 +148,36 @@ const SAVE = (() => {
     report(about, S) {
       return about ? write(REPORT, { rules: RULES, about, state: pack(S) }) : read(REPORT);
     },
-    /* the player's ship: read (null: there is none yet), or kept */
-    ship(H) {
-      return H === undefined ? read(SHIP) : write(SHIP, H);
+    /* the kind of the ship in hand: all that follows, and a deployment's shift above, is that ship's */
+    get at() {
+      return at();
     },
+    /* another one is taken in hand */
+    board(id) {
+      hand = DECK.ship(id).id;
+      write(AT, hand);
+    },
+    /* the player's ship: read (null: there is none yet), or kept; `id`: the one of that kind */
+    ship(H, id) {
+      return H === undefined ? read(of(SHIP, id)) : write(of(SHIP, id), H);
+    },
+    /* the numbers of all the shifts: read, or kept */
+    stats(T) {
+      return T ? write(NUMBERS, T) : { ...STATS.create(), ...read(NUMBERS) };
+    },
+    /* the daily shifts: read, or kept */
+    daily(D) {
+      return D ? write(DAYS, D) : { ...DAILY.create(), ...read(DAYS) };
+    },
+    /* the kinds the player has a ship of */
+    ships: () => DECK.list.filter(id => read(of(SHIP, id))),
     /* the deployment (js/campaign.js: plain data): kept, read (null: none), given up */
-    tour(C) {
+    tour(C, id) {
       if (C === undefined) {
-        const k = read(TOUR);
+        const k = read(of(TOUR, id));
         return k && k.rules === TOUR_RULES ? k.C : null;
       }
-      return write(TOUR, C && { rules: TOUR_RULES, C });
+      return write(of(TOUR, id), C && { rules: TOUR_RULES, C });
     },
   };
 })();

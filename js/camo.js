@@ -4,7 +4,7 @@
    runs on from the back to the side —, and laid on every view a model's picture has.
    `CAMO.mask(id, w, h, views)` → a canvas, white where the second color goes. A view: { x, y, w, h: its part of the picture
    in pixels, k: [pixels a meter along, across], s, u: the meters at its corner, low: from which u on the lower color of
-   `two` begins (none: all of it is upper, 0: all of it is lower) }; `size`: how many times larger than on an aircraft.
+   `two` begins (none: all of it is upper, 0: all of it is lower), anew: it lies over another one }; `size`: how many times larger than on an aircraft.
    `CAMO.url(id, a, b)` → a small picture for the menu. Our own patterns, copied from nobody. */
 const CAMO = (() => {
   /* the piece of plane a pattern is drawn on, m: from, to along; from, to across */
@@ -203,6 +203,7 @@ const CAMO = (() => {
       x.beginPath();
       x.rect(v.x, v.y, v.w, v.h);
       x.clip();
+      if (v.anew) x.clearRect(v.x, v.y, v.w, v.h);
       if (id === 'two') {
         if (v.low !== undefined) {
           const at = v.y + (v.low - v.u) * v.k[1],

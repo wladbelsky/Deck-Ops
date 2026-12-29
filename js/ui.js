@@ -115,7 +115,7 @@ const UI = (() => {
     if (a.burn) return { text: `${where}, on fire`, tone: 'bad' };
     if (a.order)
       return {
-        text: `${where}, ordered to ${name(a.order.to)}: ` + (WAITS[a.order.why] || 'the path is blocked'),
+        text: `${where}, ordered to ${name(a.order.to)}: ` + (WAITS[a.order.why] || blocked(S, a)),
         tone: 'warn',
       };
     if (a.hung > 0)
@@ -181,6 +181,9 @@ const UI = (() => {
     }
     if (a.helo) return st('helo', left(S.helo.until - S.t));
     if (cat && a.dead) return st('engine', 'Engine fault', 'bad');
+    /* (whose fault it is is said by the panel, and here where there is none: on a telephone) */
+    if (a.order && TOUCH.phone && a.order.why === 'blocked' && (a.order.by || []).length)
+      return st('hold', `Blocked by ${S.ac[a.order.by[0]].modex}`, 'warn');
     if (a.order) return st('hold', name(a.order.to), 'warn');
     if (a.hung > 0) return st('arm', 'Hung weapon', 'bad');
     if (a.down) return st('fix', a.down.kind === 'minor' ? 'Needs repair' : 'Hangar repair', 'bad');
@@ -256,7 +259,7 @@ const UI = (() => {
       Array.from(
         { length: Math.max(0, m.need - m.ac.length) },
         () =>
-          `<div class="one none">${m.state === 'planned' ? `Needs ${MISSION.only(m.kind) || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : '–'}</div>`
+          `<div class="one none">${m.state === 'planned' ? `Needs ${MISSION.only(m.kind) || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : m.ac.length ? '–' : 'No aircraft'}</div>`
       ).join('') +
       '</li>'
     );
@@ -326,7 +329,7 @@ const UI = (() => {
               .filter(e => !e.over && !(e.alert && S.missions && S.t > e.end))
               .map(e => {
                 const m = e.alert && S.missions && S.missions.list.find(x => x.ev === e.n);
-                return `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''}>${m ? ICON(m.kind) : e.alert ? 'A' : e.n}</button>`;
+                return `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''}>${m ? ICON(m.kind) : e.alert ? 'A' : SIM.no(e)}</button>`;
               })
               .join('')
           : '',
@@ -385,7 +388,7 @@ const UI = (() => {
             a.state === 'inbound' || a.state === 'final'
               ? bar('fuel', a.fuel / 6, `Fuel ${a.fuel.toFixed(1)}`)
               : a.event && !flown(a)
-                ? `<em title="Flies again in launch ${a.event}">${ICON('cat')}${S.events[a.event - 1].alert ? 'A' : a.event}</em>`
+                ? `<em title="Flies again in launch ${SIM.no(S.events[a.event - 1])}">${ICON('cat')}${S.events[a.event - 1].alert ? 'A' : SIM.no(S.events[a.event - 1])}</em>`
                 : ''
           )
         )
@@ -501,14 +504,17 @@ const UI = (() => {
 
   function timeline(S) {
     let end = 0;
+    /* (a shift with no end: only what is near) */
+    const from = S.surge ? Math.max(0, S.t - 240) : 0;
     for (const ev of S.events) if (!ev.hold) end = Math.max(end, ev.close + 60);
     for (const ev of S.events) if (ev.back !== null) end = Math.max(end, ev.back + 7 * 60);
     for (const a of S.ac) if (a.state === 'inbound' || a.state === 'final') end = Math.max(end, a.eta + 45);
     end = Math.max(end, S.t + 30);
-    const at = t => ((100 * t) / end).toFixed(2) + '%';
+    const wide = t => ((100 * t) / (end - from)).toFixed(2) + '%',
+      at = t => wide(t - from);
     let html = '';
     for (const ev of S.events) {
-      if (ev.hold) continue;
+      if (ev.hold || (S.surge && Math.max(ev.close, ev.called ? 0 : ev.back || 0) < from + 30)) continue;
       /* a launch that is over says how it went */
       const c = ev.score,
         done = S.t > ev.close && !S.ac.some(a => a.event === ev.n && !SIM.flown(a)),
@@ -520,13 +526,13 @@ const UI = (() => {
             (c.missed ? `, ${c.missed} missed` : '')
           : `${clockText(ev.open)}–${clockText(ev.close)}`;
       html +=
-        `<div class="win${done ? ' done' : ''}${m ? ' call' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''} style="left:${at(ev.open)};width:${at(ev.close - ev.open)}">` +
+        `<div class="win${done ? ' done' : ''}${m ? ' call' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''} style="left:${at(ev.open)};width:${wide(ev.close - ev.open)}">` +
         (m
           ? ICON(m.kind)
-          : `${ev.alert ? 'alert' : 'launch'} ${ev.alert ? '' : S.events.length > 1 ? ev.n + ' · ' : ''}${ev.alert && !done ? '' : text}`) +
+          : `${ev.alert ? 'alert' : 'launch'} ${ev.alert ? '' : S.events.length > 1 ? SIM.no(ev) + ' · ' : ''}${ev.alert && !done ? '' : text}`) +
         '</div>';
       if (ev.back !== null && !ev.called)
-        html += `<div class="rec" style="left:${at(ev.back)};width:${at(m ? 60 * m.need : 6 * 60)}">${m ? '' : 'recovery ' + ev.n}</div>`;
+        html += `<div class="rec" style="left:${at(ev.back)};width:${wide(m ? 60 * m.need : 6 * 60)}">${m ? '' : 'recovery ' + SIM.no(ev)}</div>`;
     }
     for (const a of S.ac)
       if (a.state === 'inbound' || a.state === 'final')
@@ -534,8 +540,8 @@ const UI = (() => {
     /* the squalls the day's forecast has */
     if (S.wx)
       for (const q of S.wx.squalls)
-        if (q.from < end)
-          html += `<div class="rain${S.wx.snow ? ' snow' : ''}" style="left:${at(q.from)};width:${at(Math.min(q.to, end) - q.from)}" title="${S.wx.snow ? 'Snow' : 'Rain'}"></div>`;
+        if (q.from < end && q.to > from)
+          html += `<div class="rain${S.wx.snow ? ' snow' : ''}" style="left:${at(q.from)};width:${wide(Math.min(q.to, end) - q.from)}" title="${S.wx.snow ? 'Snow' : 'Rain'}"></div>`;
     html += `<div class="now" style="left:${at(S.t)}"></div>`;
     set($('timeline'), html);
   }
@@ -607,14 +613,25 @@ const UI = (() => {
         );
     /* the next landing, and whether it would find the landing area clear */
     if (V && V.next && V.landing)
-      add(
-        V.foul.length ? 'bad' : 'ok',
-        V.foul.length ? 'warn' : 'check',
-        V.foul.length ? 'Landing area blocked' : 'Landing area clear',
-        left(V.next.eta - S.t),
-        V.foul.length ? `Move ${V.foul.map(a => (a.helo ? 'the helicopter' : a.modex)).join(', ')}` : '',
-        V.foul.length ? V.foul[0].id : V.next.id
-      );
+      V.foul.length
+        ? add(
+            'bad',
+            'warn',
+            'Landing area blocked',
+            left(V.next.eta - S.t),
+            `Move ${V.foul.map(a => (a.helo ? 'the helicopter' : a.modex)).join(', ')}`,
+            V.foul[0].id
+          )
+        : V.leaving
+          ? add(
+              'warn',
+              'clock',
+              'Landing area clearing',
+              left(V.next.eta - S.t),
+              `${V.leaving.by.map(a => a.modex).join(', ')} out in ${left(V.leaving.until - S.t)}`,
+              V.leaving.by[0].id
+            )
+          : add('ok', 'check', 'Landing area clear', left(V.next.eta - S.t), '', V.next.id);
     if (S.marshal) {
       const st = S.ac.filter(a => a.state === 'inbound' && !a.emerg && !a.bingo),
         low = st.reduce((m, a) => (!m || a.fuel < m.fuel ? a : m), null);
@@ -756,6 +773,11 @@ const UI = (() => {
 
   /* ---- what is chosen: who it is, what it has, what it wants next, and what can be asked of it ---- */
   const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  /* whose fault it is that an order waits */
+  const blocked = (S, a) => {
+    const by = ((a.order && a.order.by) || []).map(i => S.ac[i].modex);
+    return by.length ? `the path is blocked by ${by.slice(0, 2).join(' and ')}` : 'the path is blocked';
+  };
   function advice(S, a) {
     const minor = a.down && a.down.kind === 'minor',
       flies = (a.event || a.spare) && a.state !== 'airborne',
@@ -772,7 +794,7 @@ const UI = (() => {
       return a.order.hold
         ? ['Stopped by your order', 'warn']
         : [
-            why === 'occupied' ? 'The spot is taken' : why === 'tractor' ? 'Waiting for a tug' : 'The path is blocked',
+            why === 'occupied' ? 'The spot is taken' : why === 'tractor' ? 'Waiting for a tug' : cap(blocked(S, a)),
             'warn',
           ];
     }
@@ -852,7 +874,8 @@ const UI = (() => {
       what =
         role === 'launch'
           ? MISSION.of(S, a)
-            ? MISSION.name(MISSION.of(S, a)) + (S.events[a.event - 1].alert ? '' : `, launch ${a.event}`)
+            ? MISSION.name(MISSION.of(S, a)) +
+              (S.events[a.event - 1].alert ? '' : `, launch ${SIM.no(S.events[a.event - 1])}`)
             : S.events[a.event - 1].alert
               ? 'Alert launch'
               : `Launch ${a.event}`
@@ -904,8 +927,36 @@ const UI = (() => {
     );
   }
 
+  /* a surge is over: what counts, and why it ended */
+  function surged(S, G) {
+    const c = S.score,
+      line = (n, text) => (n ? `<tr><td>${n}</td><td>${text}</td><td></td></tr>` : '');
+    return (
+      `<h1>${{ missed: 'Three aircraft missed their launch', hull: 'The ship is out of action' }[S.surge.why] || 'Surge ended'}</h1>` +
+      `<h3>${SURGE.launched(S)} aircraft launched, ${clockText(S.t)}</h3>` +
+      (G.records.length
+        ? `<p class="par">New record: ${G.records.map(r => `${r.name} <b>${r.value}</b>`).join(', ')}</p>`
+        : '') +
+      '<table>' +
+      line(c.onTime, 'launched on time') +
+      line(c.late, 'launched late') +
+      line(SURGE.missed(S), 'missed their launch') +
+      line(c.traps, 'landed') +
+      line(c.waveoffs, 'waved off, landing area blocked') +
+      line(c.diverts, 'diverted ashore') +
+      line(S.missions.list.filter(m => m.result === 'success').length, 'missions successful') +
+      line(c.stopped, 'missiles shot down') +
+      line(c.hits, 'hits on the ship') +
+      line(c.down, 'aircraft shot down') +
+      line(c.crunches, 'collisions') +
+      line(c.fires, 'fires') +
+      '</table><button id="card-next">New Surge</button> <button id="card-menu">Main menu</button>'
+    );
+  }
+
   const CARDS = {
     end: (S, G) => {
+      if (S.surge) return surged(S, G);
       const c = S.score,
         p = G.par,
         par = !p
@@ -925,6 +976,12 @@ const UI = (() => {
       return (
         `<h1>Shift over</h1><h3>${c.points} of ${c.max} points, ${clockText(S.t)}</h3>` +
         (G.C ? VOYAGE.after(G.C) : '') +
+        (G.daily && !G.C
+          ? `<p class="par">Daily shift, ${DAILY.of(G.daily).name}</p>${DAILY.says(SAVE.daily().days[G.daily])}`
+          : '') +
+        (G.records.length
+          ? `<p class="par">New record: ${G.records.map(r => `${r.name} <b>${r.value}</b>`).join(', ')}</p>`
+          : '') +
         '<table>' +
         line(c.onTime, 'launched on time', 100) +
         line(c.late, 'launched late', 50) +
@@ -1002,7 +1059,9 @@ const UI = (() => {
         (G.C
           ? '<button id="card-tour">Continue</button>'
           : par +
-            '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ' +
+            (G.daily
+              ? '<button id="card-again">Try again</button> <button id="card-days">All days</button> '
+              : '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ') +
             '<button id="card-menu">Main menu</button>')
       );
     },
@@ -1011,6 +1070,7 @@ const UI = (() => {
   return DECK.bound({
     status,
     brief,
+    blocked,
     /* the strip of a telephone: what it is doing, its fuel and weapons, what can be asked of it */
     strip(S, a) {
       const st = brief(S, a),
@@ -1026,7 +1086,16 @@ const UI = (() => {
     update(G, V) {
       const S = G.S;
       set($('clock'), clockText(S.t));
-      set($('score'), `${S.score.points} <em>of ${S.score.max}</em>`);
+      set(
+        $('score'),
+        S.surge
+          ? `${SURGE.launched(S)} <em>launched</em><span class="strikes" title="${SURGE.missed(S)} of ${SURGE.MOST} aircraft missed their launch">` +
+              Array.from({ length: SURGE.MOST }, (_, i) => `<i class="${i < SURGE.missed(S) ? 'on' : ''}"></i>`).join(
+                ''
+              ) +
+              `</span><em class="${S.surge.hull < 50 ? 'bad' : ''}" title="Ship condition">${ICON('ship')}${S.surge.hull}%</em>`
+          : `${S.score.points} <em>of ${S.score.max}</em>`
+      );
       $('pause').classList.toggle('on', G.paused);
       for (const b of document.querySelectorAll('#speeds [data-speed]'))
         b.classList.toggle('on', !G.paused && Number(b.dataset.speed) === G.speed);

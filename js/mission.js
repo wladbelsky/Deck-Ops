@@ -400,8 +400,22 @@ const MISSION = (() => {
       const i = m.ac.indexOf(b.id);
       if (i < 0 || m.gone.some(g => g[0] === b.id)) continue;
       m.ac[i] = a.id;
-      if (m.ev === a.event) load(a, m.kind);
+      if (m.ev !== a.event) continue;
+      /* (on the catapult it goes with what it carries) */
+      if (a.state !== 'ready') load(a, m.kind);
+      else if (a.load !== KINDS[m.kind].load) m.odd = (m.odd || 0) + 1;
     }
+  }
+  /* it is to fly the mission `m` too, after what it is listed for already (a launch that is made as the shift goes) */
+  function book(S, a, m) {
+    const busy =
+      a.event &&
+      (!SIM.flown(a) ||
+        ['stroke', 'spool', 'airborne', 'inbound', 'hover', 'final', 'rollout', 'trapped', 'settle'].includes(a.state));
+    a.plan = (a.plan || (a.event ? [a.event] : [])).concat(m.ev);
+    if (busy) return;
+    a.event = m.ev;
+    load(a, m.kind);
   }
   /* a listing for a later launch begins: another load, perhaps */
   function turn(S, a) {
@@ -432,7 +446,7 @@ const MISSION = (() => {
       /* (a threat nobody met is `step`'s: it comes on) */
       if (KINDS[m.kind].threat && !m.gone.length) continue;
       if (m.gone.length) off(S, m);
-      else done(S, m, 'failed', 'not launched');
+      else done(S, m, 'failed', grounded(S, m));
     }
   }
   /* did its support go in time: before it, or a little after */
@@ -463,6 +477,7 @@ const MISSION = (() => {
     const mean = m.gone.reduce((n, g) => n + suits(m.kind, S.ac[g[0]].type), 0) / Math.max(1, m.gone.length);
     if (m.gone.length && mean < 0.9) less(k.base * (1 - mean), `no ${TYPES[best(m.kind)].name}`);
     else p *= m.gone.length ? mean : 1;
+    if (m.odd) less((k.base * 0.3 * m.odd) / Math.max(1, m.gone.length), 'the spare had the wrong weapons');
     if (eyes(S) && !only(m.kind)) p += T.eyes[1];
     const can = dark(S, m.kind);
     if (can && m.gone.length) {
@@ -480,6 +495,22 @@ const MISSION = (() => {
     }
     bad.sort((a, b) => b[0] - a[0]);
     return { p: clamp(p, 0, 1), risk, why: bad.length ? bad[0][1] : '' };
+  }
+  /* why nobody has gone (the user, 2026-12-29: "not launched" was said of a mission there was no aircraft for, too) */
+  function grounded(S, m) {
+    const mine = m.ac.map(i => S.ac[i]).filter(a => !['lost', 'diverted'].includes(a.state));
+    if (!mine.length)
+      return S.ac.some(
+        a =>
+          can(S, a) &&
+          !a.event &&
+          suits(m.kind, a.type) >= 0.5 &&
+          (SIM.onDeck(a) || a.state === 'hangar') &&
+          !(a.down && a.down.kind === 'major')
+      )
+        ? 'no aircraft assigned'
+        : 'no suitable aircraft available';
+    return mine.every(a => a.down) ? `the aircraft ${mine.length > 1 ? 'were' : 'was'} in repair` : 'not launched';
   }
   function done(S, m, result, why) {
     const k = KINDS[m.kind];
@@ -513,6 +544,16 @@ const MISSION = (() => {
           boats: 'the boats got through',
           sub: 'the submarine got away',
           recon: 'no clear pictures',
+          patrol: 'an aircraft got past',
+          station: 'an aircraft got past',
+          escort: 'a fighter got through',
+          csar: 'enemy troops came close',
+          rescue: 'the pilot was not found',
+          aew: 'the radar failed',
+          tanker: 'the fuel hose failed',
+          medevac: 'engine trouble on the way',
+          evac: 'engine trouble on the way',
+          airlift: 'engine trouble on the way',
         }[m.kind] ||
         'target missed'
     );
@@ -777,7 +818,7 @@ const MISSION = (() => {
      guns stop one */
   const FLY = { v: 270, from: 2500, sam: 1250, gun: 420 },
     /* … and a torpedo: nothing stops it, but it may miss; `y`: m, how deep it runs under the deck; `warn`: s it is heard before */
-    TORP = { v: 24, from: 700, y: -17, warn: 26, hits: 0.65 };
+    TORP = { v: 24, from: 700, y: -17, warn: 26, hits: 0.5 };
   /* where the i-th missile of an attack is at the time t, in the deck's frame (y up, z to starboard):
      { x, y, z, h, d: m to go } or null — not to be seen yet, or gone */
   function missile(R, i, t) {
@@ -858,11 +899,14 @@ const MISSION = (() => {
     const q = all.sort((a, b) => near(a) - near(b))[0];
     return { i: q.i, x: q.x, z: q.z, sinks: roll(S) < ESCORT.sinks };
   }
+  function stopped(S, s) {
+    if (!s.torp) S.score.stopped = (S.score.stopped || 0) + 1;
+    SIM.say(S, s.torp ? 'Torpedo missed' : 'Missile shot down', 'ok');
+  }
   function taken(S, s) {
     const F = S.fleet;
     /* (it has been sunk by another in the meantime: this one finds nothing) */
-    if (F.hits.some(h => h.i === s.off.i && h.sunk))
-      return SIM.say(S, s.torp ? 'Torpedo missed' : 'Missile shot down', 'ok');
+    if (F.hits.some(h => h.i === s.off.i && h.sunk)) return stopped(S, s);
     F.hits.push({ i: s.off.i, t: S.t, sunk: s.off.sinks });
     if (s.off.sinks) {
       S.escorts--;
@@ -972,7 +1016,12 @@ const MISSION = (() => {
         if (m.gone.length) resolve(S, m);
         else {
           const saved = escorts(S, m);
-          done(S, m, saved ? 'partial' : 'failed', saved ? 'not launched, the escorts dealt with it' : 'not launched');
+          done(
+            S,
+            m,
+            saved ? 'partial' : 'failed',
+            saved ? `${grounded(S, m)}, the escorts dealt with it` : grounded(S, m)
+          );
           if (!saved && KINDS[m.kind].deep) raid(S, m.hit, 2, m, true);
           else if (!saved) raid(S, m.hit, m.kind === 'boats' ? 2 : 3 + Math.floor(roll(S) * 2), m);
           /* (whoever was listed for it has nothing to meet any more) */
@@ -997,7 +1046,7 @@ const MISSION = (() => {
         const s = R.shots[R.i++];
         if (s.off) taken(S, s);
         else if (s.hit) strike(S, s);
-        else SIM.say(S, s.torp ? 'Torpedo missed' : 'Missile shot down', 'ok');
+        else stopped(S, s);
       }
       if (R.i >= R.shots.length && S.t > R.shots[R.shots.length - 1].t + 8) S.raid = null;
     }
@@ -1026,6 +1075,7 @@ const MISSION = (() => {
     eyes,
     create,
     add,
+    book,
     of,
     get,
     name,

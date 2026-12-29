@@ -50,7 +50,7 @@ const HANDLER = (() => {
           if (L.hung.some(p => go(a, p))) continue;
         }
         /* (a wide one does not go on the bow's track, nor between two others) */
-        const list = TYPES[a.type].wide ? L.wide : L.away;
+        const list = (TYPES[a.type].wide ? L.wide : L.away).filter(p => !(air.length && DECK.nodes[p].foul));
         /* (every third goes below: the bow is reached along the landing area's edge) */
         const deep = S.ac.filter(o => o.state === 'hangar').length < S.bays && a.id % 3 === 0 && !TYPES[a.type].wide;
         if (deep && go(a, 'HANGAR')) continue;
@@ -79,6 +79,22 @@ const HANDLER = (() => {
     if (!sh || !only.bridge) return;
     if (want === sh.fox) sh.mine = false;
     else if (!sh.mine) SIM.steer(S, want);
+  }
+  /* The job 'hold' (the user, 2026-12-29): whoever stands behind a catapult and could fly goes onto it once it is free, also one that the
+     player has put there. A later launch lets the one the deck works for go first */
+  function moveUp(S, keep) {
+    const n = (S.plan || S.events[0]).n,
+      now = S.ac.some(o => o.event === n && SIM.onDeck(o) && !SIM.flown(o) && o.state !== 'ready');
+    for (const id in DECK.cats) {
+      const c = DECK.cats[id];
+      if (!c.hold || S.catDown[id] > S.t || S.ac.some(o => o.at === id || (o.move && o.move.to === id))) continue;
+      const a = S.ac.find(o => o.at === c.hold && o.state === 'parked' && !o.order && !o.move),
+        ev = a && a.event && S.events[a.event - 1];
+      if (!ev || a.helo || a.burn || a.down || a.hung > 0 || !a.pilot || !SIM.fit(a) || SIM.flown(a)) continue;
+      if ((keep && keep.includes(a.id)) || (ev.n > n && !ev.alert && now)) continue;
+      const r = SIM.check(S, a.id, id);
+      if (r.ok && r.safe) SIM.order(S, a.id, id);
+    }
   }
   /* `only`: { [job]: true } — the crews' own initiative (`help`): just these jobs are done, and not with an aircraft the
      player has sent somewhere — but once it is parked and ready, the catapult crews take it all the same —, nor with one
@@ -287,7 +303,7 @@ const HANDLER = (() => {
           /* (on the waist it is in the way of every landing: below, if there is no other place) */
           firstOf(a, SIDE) || firstOf(a, AGAIN) || (CW.includes(a.at) && go(a, 'HANGAR'));
         /* listed for a later launch, while somebody who is to go now waits for a catapult: it gives it up */ else if (
-          TIGHT &&
+          (TIGHT || S.surge) &&
           a.state === 'ready' &&
           a.event &&
           !due(a) &&
@@ -335,7 +351,7 @@ const HANDLER = (() => {
         if (kind !== 'hold' && kind !== 'bow') continue;
         /* (with one track free the other catapult will do: one that is being turned round ahead of it stays) */
         if (kind === 'bow' && !ahead && !CB.every(c => onTrack(c))) continue;
-        if (firstSafe(a, SIDE) || kind !== 'bow') continue;
+        if (firstSafe(a, SIDE) || (S.surge && !a.spare && go(a, 'HANGAR')) || kind !== 'bow') continue;
         /* nowhere to go, and both tracks are stood on: over to the other one, and this one is free */
         const next = other(DECK.nodes[a.at].track);
         if (onTrack(next)) firstSafe(a, DECK.tracks[next].slice().reverse());
@@ -379,7 +395,7 @@ const HANDLER = (() => {
         if (!cycle) firstOf(a, BOW);
         else if (below(a)) firstOf(a, LIFTS.landed) || firstOf(a, SIDE) || firstOf(a, AGAIN);
         /* (with every place of the turnaround taken: anywhere, but out of the wires) */
-        else firstOf(a, AGAIN) || firstOf(a, SIDE) || firstOf(a, BOW);
+        else firstOf(a, AGAIN) || firstOf(a, SIDE) || firstOf(a, BOW) || (S.surge && firstOf(a, LIFTS.landed));
       } else if (cycle && P.kind === 'lift' && below(a)) {
         /* on an elevator, and not wanted on deck */
         job = 'strike';
@@ -418,7 +434,7 @@ const HANDLER = (() => {
         else if (P.kind === 'bow' || P.kind === 'hold') cat = P.track;
         else if (onTrack(cat) && !dead(other(cat))) cat = other(cat);
         /* out of the pack the waist catapults are next door; and they are all there is when both bow ones are down */
-        const waist = P.foul || CB.every(dead);
+        const waist = P.foul || CB.every(dead) || (!!S.surge && CB.every(c => onTrack(c, a) || promised.has(c)));
         if (calm && waist && CW.some(c => !promised.has(c) && !dead(c) && go(a, c))) continue;
         if (dead(cat)) continue;
         /* whoever stands on the track ahead of a catapult goes first: nothing launches past it; a spare does not
@@ -430,6 +446,10 @@ const HANDLER = (() => {
           /* landings one after another: a catapult whose way never touches the landing area can still be used */
           for (const c of [cat, other(cat)]) if (!dead(c) && !onTrack(c) && clear(a, c) && go(a, c)) break;
         }
+      } else if (S.surge && P.foul) {
+        /* (everybody flies again some time: whoever waits for a later launch does not do so on the landing area) */
+        job = 'strike';
+        firstOf(a, SIDE) || firstOf(a, AGAIN) || firstOf(a, IDLE);
       }
     }
     job = 'bring';
@@ -479,7 +499,9 @@ const HANDLER = (() => {
     },
     /* the crews' own initiative, twice a second: the jobs that are on (S.help); keep: [ids] the player has selected */
     help(S, keep) {
-      if (S.help && !S.over && Object.values(S.help).some(Boolean)) think(S, null, S.help, keep);
+      if (!S.help || S.over) return;
+      if (S.help.hold && !S.transit) moveUp(S, keep);
+      if (Object.keys(S.help).some(k => k !== 'hold' && S.help[k])) think(S, null, S.help, keep);
     },
     copy,
   });

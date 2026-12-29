@@ -1964,6 +1964,10 @@ body.menu #menu-dark.on {
   stroke: var(--warn);
 }
 #menu .leaf .p.bad,
+#menu .leaf .strip.warn {
+  fill: rgba(242, 182, 74, 0.22);
+  stroke: #f2b64a;
+}
 #menu .leaf .strip.bad {
   fill: rgba(236, 95, 85, 0.22);
   stroke: var(--bad);
@@ -2990,7 +2994,7 @@ body.menu #map {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 58px;
+  min-height: 53px;
   border-bottom: 1px solid #2a3742;
 }
 #menu .crew > i .ic {
@@ -3286,19 +3290,64 @@ body.menu #map {
 #menu .deeds {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px 16px;
+  gap: 0 26px;
   margin: 0;
   padding: 0;
-  color: var(--dim);
-  font-size: 15px;
   list-style: none;
-  white-space: nowrap;
+}
+#menu .deeds li {
+  display: flex;
+  gap: 12px;
+  padding: 2px 0 2px;
+  border-bottom: 1px solid #2a3742;
+  color: var(--dim);
 }
 #menu .deeds .ic {
-  width: 15px;
-  height: 15px;
-  margin-right: 9px;
-  vertical-align: -2px;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+}
+#menu .deeds div {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+}
+#menu .deeds b {
+  flex: 1 1 auto;
+  color: var(--text);
+  font-size: 15.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#menu .deeds .ok b {
+  color: var(--ok);
+}
+#menu .deeds i {
+  width: 42px;
+  height: 5px;
+  background: #22303b;
+}
+#menu .deeds u {
+  display: block;
+  height: 100%;
+  background: var(--launch);
+}
+#menu .deeds em {
+  min-width: 38px;
+  font-size: 13px;
+  font-style: normal;
+  text-align: right;
+}
+#menu .deeds span {
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.25;
 }
 /* (narrower than the other wide pages: what is painted is seen beside it) */
 #menu.paint > .deck {
@@ -4055,9 +4104,6 @@ body {
 }
 .phone #menu .crest {
   gap: 14px;
-}
-.phone #menu .deeds {
-  grid-template-columns: 1fr;
 }
 /* asked as the page opens, over everything, also over "turn your phone": the full screen turns it by itself */
 #offer {
@@ -4954,4 +5000,510 @@ body {
   margin-left: auto;
   padding: 8px 14px;
   white-space: nowrap;
+}
+
+/* ---- several ships (12.4): which one is in hand, and what kind a new one is ---- */
+#menu .ships {
+  margin-bottom: 8px;
+}
+#menu.p-port h2,
+#menu.p-brief h2,
+#menu.p-commission h2 {
+  margin-bottom: 8px;
+}
+#menu:is(.p-port, .p-brief, .p-commission) .side {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+#menu.p-port .state + .crews .crew {
+  min-height: 48px;
+}
+#cam-says:empty {
+  display: none;
+}
+#menu .ships button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+}
+#menu .ships b {
+  color: var(--text);
+  font-size: 17px;
+  font-stretch: 85%;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#menu .ships .ic {
+  width: 11px;
+  height: 11px;
+}
+#menu .kinds {
+  grid-template-columns: 1fr 1fr;
+  margin: 2px 0 6px;
+}
+#menu .kinds button {
+  padding: 8px 14px 10px;
+  border-top: 1px solid #33424e;
+}
+#menu .kinds button.on {
+  border-color: var(--launch);
+  background: #182531;
+  color: var(--text);
+}
+#menu .kinds b {
+  font-size: 20px;
+}
+#menu .kinds p {
+  margin: 0;
+}
+#menu .kinds .hull {
+  display: block;
+  position: static;
+  width: 100%;
+  height: 74px;
+  fill: none;
+  stroke: #6f8494;
+  stroke-width: 1.4;
+}
+#menu .kinds .on .hull {
+  stroke: #dbe5ec;
+}
+#menu .kinds .hull .area {
+  stroke: #57697680;
+  stroke-width: 24;
+  stroke-opacity: 0.35;
+}
+#menu .kinds .hull .cat {
+  stroke: var(--launch);
+  stroke-width: 2.4;
+}
+#menu .kinds .hull .isle {
+  fill: currentcolor;
+  fill-opacity: 0.35;
+}
+#menu .aim.bad {
+  color: #ff8a7d;
+}
+/* (a telephone has the page's title in the bar above: the ships come under it) */
+.phone #menu:is(.p-port, .p-brief, .p-commission) #menu-body {
+  display: flex;
+  flex-direction: column;
+}
+.phone #menu:is(.p-port, .p-brief, .p-commission) h2 {
+  order: -1;
+}
+.phone #menu .kinds .hull {
+  height: 62px;
+}
+#menu h2 small {
+  margin-left: 14px;
+}
+#menu.p-deeds h2 {
+  margin-bottom: 8px;
+}
+#menu.p-deeds .side {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+/* a telephone's main menu: two columns, what is said of an item under its name */
+.phone #menu.p-main #menu-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+.phone #menu.p-main .item {
+  position: relative;
+  min-height: 50px;
+  padding: 4px 0 10px;
+}
+.phone #menu.p-main .item b {
+  font-size: 21px;
+}
+.phone #menu.p-main .item > span {
+  position: absolute;
+  bottom: 3px;
+  left: 42px;
+  overflow: hidden;
+  max-width: calc(100% - 42px);
+  font-size: 11.5px;
+  line-height: 1;
+  text-overflow: ellipsis;
+}
+@media (max-height: 300px) {
+  .phone #menu.p-main .head p {
+    display: none;
+  }
+  .phone #menu.p-main .mark {
+    margin: 0;
+    font-size: 34px;
+  }
+  .phone #menu.p-main .item {
+    min-height: 46px;
+  }
+  .phone #menu.p-main #menu-body {
+    margin-top: 0;
+  }
+}
+.phone #menu.p-main .head {
+  margin-bottom: 10px;
+}
+#menu.p-deeds .back {
+  margin-top: 0;
+}
+#menu .version {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* ---- statistics (13.1) ---- */
+#menu.p-stats h2 {
+  margin-bottom: 8px;
+}
+#menu.p-stats .side {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+#menu.p-stats .by-stat {
+  display: block;
+  margin: 0 0 10px;
+}
+#menu.p-stats .by-stat > div {
+  display: flex;
+}
+#menu.p-stats .by-stat button {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+#menu .stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 28px;
+}
+#menu .stats ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#menu .stats .big {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 40px;
+}
+#menu .stats .big b {
+  display: block;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 600;
+  font-stretch: 80%;
+  line-height: 1;
+  white-space: nowrap;
+}
+#menu .stats .big span {
+  color: var(--dim);
+  font-size: 14px;
+}
+#menu .stats h3 {
+  margin: 0 0 4px;
+  color: var(--launch);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#menu .stats h3 small {
+  margin-left: 10px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#menu .stats .lines li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 3px;
+  border-bottom: 1px solid #2a3742;
+  color: #c9d3db;
+  font-size: 14.5px;
+  line-height: 1.3;
+}
+#menu .stats .lines b {
+  color: #fff;
+  font-weight: 400;
+  white-space: nowrap;
+}
+#menu .stats .lines .none,
+#menu .stats .lines .none b {
+  color: var(--dim);
+}
+#menu .stats .last {
+  grid-column: span 2;
+}
+/* (twenty places: a few shifts stand at the left) */
+#menu .stats .bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  align-items: end;
+  height: 112px;
+  margin: 22px 0 0 40px;
+  border-bottom: 1px solid #51626e;
+}
+#menu .stats .bars > i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 1px solid #2a3742;
+}
+#menu .stats .bars > em {
+  position: absolute;
+  left: -40px;
+  width: 34px;
+  color: var(--dim);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 0;
+  text-align: right;
+}
+#menu .stats .bars > u {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  text-decoration: none;
+}
+#menu .stats .bars s {
+  width: calc(100% - 4px);
+  max-width: 18px;
+  border-radius: 3px 3px 0 0;
+  background: var(--launch);
+}
+#menu .stats .bars > u:hover s {
+  background: #ffd77f;
+}
+#menu .stats .bars b {
+  position: absolute;
+  left: 50%;
+  margin-bottom: 3px;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+#menu .stats .who li {
+  display: grid;
+  grid-template-columns: 74px 1fr 30px;
+  align-items: center;
+  gap: 8px;
+  color: #c9d3db;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+#menu .stats .who span {
+  white-space: nowrap;
+}
+#menu .stats .who i u {
+  display: block;
+  height: 8px;
+  border-radius: 0 3px 3px 0;
+  background: var(--launch);
+}
+#menu .stats .who b {
+  color: #fff;
+  font-weight: 400;
+  text-align: right;
+}
+.phone #menu .stats .big {
+  justify-content: space-between;
+}
+.phone #menu .stats .big b {
+  font-size: 28px;
+}
+
+/* ---- the daily shift (13.2) ---- */
+#menu .by-mode {
+  display: block;
+  margin-bottom: 8px;
+}
+/* (four of them, with their signs) */
+#menu .by-rain button {
+  padding-right: 10px;
+  padding-left: 9px;
+}
+#menu .by-mode button {
+  flex: none;
+  width: auto;
+  padding: 7px 18px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+#menu .daily {
+  margin-bottom: 18px;
+}
+#menu .daily h3 {
+  margin: 0 0 6px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 600;
+  font-stretch: 85%;
+}
+#menu .daily ul {
+  margin: 0;
+  padding: 0;
+  color: #c9d3db;
+  font-size: 16px;
+  line-height: 1.5;
+  list-style: none;
+}
+#menu .week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  width: 340px;
+  max-width: 100%;
+  margin: 11px 0 8px;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+#menu .week b {
+  display: block;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+#menu .week i {
+  display: flex;
+  align-items: flex-end;
+  height: 64px;
+  margin: 3px 0 4px;
+  border-bottom: 1px solid #51626e;
+  background: #17212a;
+}
+#menu .week u {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--launch);
+}
+#menu .week span,
+#menu .week .none b {
+  color: var(--dim);
+  font-size: 13.5px;
+}
+#menu .week .now span {
+  color: var(--launch);
+}
+.tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0 0 10px;
+  color: var(--dim);
+  font-size: 15px;
+}
+.tries b {
+  margin-left: 5px;
+  color: #fff;
+}
+/* (in the line of the title, which they say as well) */
+.phone #menu .by-mode {
+  position: fixed;
+  z-index: 3;
+  top: 7px;
+  left: calc(22px + env(safe-area-inset-left));
+  margin: 0;
+}
+.phone #menu .by-mode button {
+  height: 40px;
+  padding: 0 13px;
+  font-size: 15px;
+}
+.phone #menu.p-new h2:has(+ .by-mode) {
+  color: transparent;
+}
+.phone #menu .daily {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto 1fr;
+  gap: 0 24px;
+  margin: 0;
+}
+.phone #menu .daily h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.phone #menu .daily .week {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  width: auto;
+  margin: 0;
+}
+.phone #menu .daily ul {
+  font-size: 15px;
+}
+.phone #menu .daily .tries {
+  gap: 2px 16px;
+  margin: 8px 0 0;
+}
+
+/* ---- surge (13.3) ---- */
+#score .strikes {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 10px 0 12px;
+}
+#score .strikes i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #6d7c88;
+  border-radius: 50%;
+}
+#score .strikes i.on {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+#score .ic {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+#score em.bad {
+  color: var(--bad);
+}
+#menu .surge .pick {
+  margin-top: 14px;
+}
+.phone #menu .surge h3,
+.phone #menu .surge ul {
+  grid-column: 1;
+}
+.phone #menu .surge .pick {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: start;
+  margin: 0;
+}
+/* (a low screen: twenty-five of them on one page) */
+@media (max-height: 760px) {
+  body:not(.phone) #menu .deeds li {
+    padding: 1px 0;
+  }
+  body:not(.phone) #menu .deeds b {
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+  body:not(.phone) #menu .deeds span {
+    font-size: 12px;
+    line-height: 1.2;
+  }
 }

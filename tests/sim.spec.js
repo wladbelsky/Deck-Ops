@@ -473,7 +473,7 @@ test('a small fault is mended on deck, a big one only below; a spare flies in pl
   expect(S.ac[1].state).toBe('airborne');
   expect([S.ac[0].event, S.ac[1].event]).toEqual([0, 1]);
   expect(S.ac[2].state, 'one spare for one that is down').toBe('ready');
-  expect(S.ac[2].why).toBe('not on the launch list');
+  expect(S.ac[2].why).toBe('nobody to replace');
   expect([S.score.onTime, S.score.max]).toEqual([1, 100]);
 });
 
@@ -2135,7 +2135,7 @@ test('a pilot who was shot down: a helicopter goes for the pilot, with an escort
   expect([h.load, h.arm]).toEqual(['guns', 0]);
   h.down = { kind: 'major', left: 200, what: 'engine damage' };
   run(S, 215);
-  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'not launched' });
+  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'the aircraft was in repair' });
   expect(radio(S, 'MISSILES INBOUND')).toBe(true);
   h.down = null;
   const r = MISSION.call(S, { kind: 'rescue', n: 1, for: 300 });
@@ -2449,7 +2449,7 @@ test('the ship between deployments: the lost stay lost, the learned stays learne
   expect(H.wing.some(w => w.type === 'fa18f')).toBe(false);
   expect([H.xp, H.skill.arm, H.help.park, H.log.length]).toEqual([7, 2, true, 1]);
   expect(H.log[0]).toMatchObject({ kind: 'nofly', state: 'lost', cause: 'trust' });
-  expect(HOME.jets(H.wing)).toBe(HOME.LEAST);
+  expect(HOME.jets(H.wing)).toBe(HOME.least(H));
   expect(news.length).toBe(1);
   expect(new Set(H.wing.map(w => w.modex)).size).toBe(H.wing.length);
   /* and off again with what there is */
@@ -2488,7 +2488,7 @@ test('the port: aircraft are bought and sold, the ship is improved, repaired and
   expect([H.funds, H.wing.length, new Set(H.wing.map(w => w.modex)).size]).toEqual([75, 21, 21]);
   H.funds = 5000;
   while (HOME.buy(H, 'f35c'));
-  expect([H.wing.length, HOME.room(H)]).toEqual([HOME.MOST, 0]);
+  expect([H.wing.length, HOME.room(H)]).toEqual([HOME.most(H), 0]);
   /* a bigger hangar: room for two more */
   expect(HOME.improve(H, 'hangar')).toBe(true);
   expect(HOME.room(H)).toBe(2);
@@ -2507,15 +2507,16 @@ test('the port: aircraft are bought and sold, the ship is improved, repaired and
   /* sold for half; never below what can fly a deployment */
   const jets = HOME.jets(H.wing);
   while (HOME.sell(H, 'f35c') || HOME.sell(H, 'fa18e') || HOME.sell(H, 'fa18f') || HOME.sell(H, 'ea18g'));
-  expect(jets).toBeGreaterThan(HOME.LEAST);
-  expect(HOME.jets(H.wing)).toBe(HOME.LEAST);
+  expect(jets).toBeGreaterThan(HOME.least(H));
+  expect(HOME.jets(H.wing)).toBe(HOME.least(H));
   /* repaired as far as the money goes */
   H.hull = 40;
   H.funds = 30;
   expect(HOME.repair(H)).toBe(true);
   expect([H.hull, H.funds]).toEqual([65, 0]);
   expect(HOME.repair(H)).toBe(false);
-  expect(CAMPAIGN.PRICE.f35c).toBeGreaterThan(2 * CAMPAIGN.PRICE.ea18g);
+  const price = CAMPAIGN.prices();
+  expect(price.f35c).toBeGreaterThan(2 * price.ea18g);
 });
 test('a ship out of action comes home for most of her money; a deployment that was won pays', () => {
   const { OPERATION, CAMPAIGN, HOME } = FAST,
@@ -2727,7 +2728,7 @@ test('permadeath: at 0% the ship is gone with all it had; what it has done stays
   expect(H.deeds.three).toBeUndefined();
   /* the next one */
   const to = HOME.after(H);
-  expect(to).toEqual({ name: 'MERIDIAN', number: 8 });
+  expect(to).toEqual({ era: 'now', name: 'MERIDIAN', number: 8 });
   const N = HOME.commission(H, { ...to, perma: false });
   expect([N.funds, N.up, N.xp, N.wing.length, N.log.length, N.hull]).toEqual([150, {}, 2, 20, 0, 100]);
   expect([N.deeds, N.merits, N.look]).toEqual([H.deeds, H.merits, H.look]);
@@ -4005,4 +4006,512 @@ test('every ship says how it is drawn: its files are there, and every type it ha
     expect(era.hangar.first + (era.hangar.bays - 1) * era.hangar.step).toBeLessThan(C.x1);
   }
   D.use();
+});
+
+/* ------------------------------------------------------------------ a ship of each kind for the player (stage 12.4) */
+for (const id of FAST.DECK.list)
+  test(`ship ${id}: its port has a wing to begin with, prices and names, and a whole deployment of it can be dealt`, () => {
+    const { DECK, HOME, CAMPAIGN, OPERATION, SIM: R, GEOM, TYPES } = FAST,
+      P = DECK.ship(id).port,
+      H = HOME.create(id);
+    expect([H.era, H.name]).toEqual([id, DECK.ship(id).called.name.toUpperCase()]);
+    expect(Object.keys(P.wing).sort()).toEqual(Object.keys(P.price).sort());
+    for (const t in P.price) expect(TYPES[t], t).toBeTruthy();
+    expect(P.price[P.lend]).toBeGreaterThan(0);
+    expect(HOME.jets(H.wing)).toBeGreaterThan(HOME.least(H));
+    expect(HOME.room(H)).toBeGreaterThan(2);
+    expect(new Set(P.names).size).toBe(P.names.length);
+    for (const n of P.names) expect(n).toMatch(/^[A-Z]{3,10}$/);
+    for (const at of P.laid) expect(DECK.use(id) && DECK.nodes[at], at).toBeTruthy();
+    /* bought full: no two have a number, and nobody is bought who does not belong there */
+    H.funds = 1e5;
+    for (let i = 0; HOME.room(H); i++)
+      expect(HOME.buy(H, Object.keys(P.price)[i % Object.keys(P.price).length])).toBe(true);
+    expect(new Set(H.wing.map(w => w.modex)).size).toBe(H.wing.length);
+    DECK.use(id);
+    const C = CAMPAIGN.begin(OPERATION.offer(4, 1)[0], 4, 1, H);
+    expect(C.era).toBe(id);
+    /* (`all`: before the first shift the hangar has no room for the whole of a full wing: the rest comes with the second) */
+    const whole = (S, all) => {
+      const on = S.ac.filter(a => a.at && a.state !== 'lost' && a.tail >= 0),
+        foot = a => TYPES.foot(a.type, a.x, a.y, a.h, 0, 0);
+      expect(S.era).toBe(id);
+      const n = new Set(S.ac.filter(a => a.tail >= 0).map(a => a.tail)).size;
+      expect(n).toBeGreaterThanOrEqual(H.wing.length - (all ? 0 : 4));
+      for (const a of on)
+        for (const b of on)
+          if (a.id < b.id) expect([a.at, b.at, GEOM.touch(foot(a), foot(b))]).toEqual([a.at, b.at, false]);
+    };
+    for (C.at = 0; C.at < C.shifts.length; C.at++) whole(R.create(CAMPAIGN.shift(C)));
+    /* the way home: everybody is there, whoever is aboard already stands apart */
+    C.state = 'transit';
+    whole(R.create(CAMPAIGN.shift(C)), true);
+  });
+test('a ship of each kind: what has been achieved is common to them, all else is each one’s own', () => {
+  const { HOME, CAMPAIGN, OPERATION, DECK } = FAST,
+    A = HOME.create('now'),
+    B = HOME.commission(null, HOME.after(null, '60', [A]), [A]),
+    win = (H, more) => {
+      DECK.use(H.era);
+      const C = CAMPAIGN.begin(OPERATION.offer(1, 1)[0], 1, 1, H);
+      Object.assign(C, { state: 'won' }, more);
+      return HOME.take(H, C);
+    };
+  expect([B.era, B.name, B.number]).toEqual(['60', 'HALVARD', 54]);
+  win(A, { hull: 50, tally: { ...CAMPAIGN.TALLY, sead: 6, row: 9, best: 9 } });
+  expect(A.deeds.win).toBe(true);
+  expect(B.deeds.win).toBeUndefined();
+  /* as it is read: with the others beside it */
+  HOME.mend(B, [A]);
+  expect([B.deeds.win, B.tally.sead, B.tally.best, B.tally.row]).toEqual([true, 6, 9, 0]);
+  expect([B.funds, B.hull, B.log.length, B.wing.length]).toEqual([150, 100, 0, 19]);
+  /* the wins of both count, each once, whichever is looked at */
+  win(B, { tally: { ...CAMPAIGN.TALLY, sead: 4 } });
+  expect(B.deeds.weasel).toBe(true);
+  HOME.mend(A, [B]);
+  expect([A.tally.sead, A.deeds.three]).toEqual([10, undefined]);
+  win(A);
+  expect(A.deeds.three).toBe(true);
+  /* one that sinks is on the list of both, and counts no more than before */
+  HOME.mend(B, [A]);
+  B.perma = true;
+  win(B, { state: 'lost', cause: 'hull' });
+  expect([B.sunk, B.fleet.length, B.fleet[0].era]).toEqual([true, 1, '60']);
+  HOME.mend(A, [B]);
+  expect(A.fleet.map(f => f.name)).toEqual(['HALVARD']);
+  expect(HOME.DEEDS.five.far(A)).toBe(3);
+  /* the next of its kind has another name, and does not touch the other one */
+  const N = HOME.commission(B, HOME.after(B, '60', [A]), [A]);
+  expect([N.era, N.name, N.sunk, N.fleet.length]).toEqual(['60', 'KESTREL', false, 1]);
+  expect(HOME.DEEDS.five.far(N)).toBe(3);
+  /* a ship from when there was one kind */
+  const old = HOME.create();
+  delete old.era;
+  expect(HOME.mend(old).era).toBe('now');
+  expect(CAMPAIGN.mend({ op: OPERATION.make('convoy', { rs: 1 }), wing: [] }).era).toBe('now');
+});
+for (const id of FAST.DECK.list)
+  test(`ship ${id}: every type of its wing has a squadron, and can be painted: letters and emblem lie on its fin`, () => {
+    const { DECK, HOME } = FAST,
+      E = DECK.ship(id),
+      Q = E.port.squadrons,
+      H = HOME.create(id);
+    expect(Object.keys(Q).sort()).toEqual(Object.keys(E.port.price).sort());
+    expect(Object.keys(E.three.paint).sort()).toEqual(Object.keys(Q).sort());
+    expect(Object.keys(E.port.jobs).sort()).toEqual(Object.keys(Q).sort());
+    const at = (pts, y) => {
+      const i = Math.max(
+          1,
+          pts.findIndex(p => y <= p[0])
+        ),
+        [a, b] = [pts[i - 1], pts[i] || pts[pts.length - 1]];
+      return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0] || 1);
+    };
+    for (const t in Q) {
+      expect([t, Q[t].name.length <= Q[t].most]).toEqual([t, true]);
+      /* its first emblem is open from the start, and all of them are something to fly for */
+      expect(HOME.open(H, 'emblem', H.look.sq[t].emblem, t)).toBe(true);
+      expect(HOME.need(t, 'ace')).toBeGreaterThan(10);
+      const P = E.three.paint[t],
+        [le, te] = P.edge,
+        [s, y, h] = P.code,
+        [u, v, w] = P.emblem;
+      for (const pts of P.edge) for (let i = 1; i < pts.length; i++) expect(pts[i][0]).toBeGreaterThan(pts[i - 1][0]);
+      expect([t, P.stripe[0] > P.tall[0] && P.stripe[1] < P.tall[1]]).toEqual([t, true]);
+      /* (the letters are one and a half times as wide as high; an MH-60S has them partly on its boom) */
+      if (t === 'mh60s') continue;
+      for (const [x0, x1, y0, y1] of [
+        [s - h * 0.7, s + h * 0.7, y - h / 2, y + h / 2],
+        [u - w * 0.4, u + w * 0.4, v - w * 0.4, v + w * 0.4],
+      ])
+        for (const q of [y0, y1]) {
+          expect([t, q, x0 > at(le, q) - 0.12]).toEqual([t, q, true]);
+          expect([t, q, x1 < at(te, q) + 0.12]).toEqual([t, q, true]);
+        }
+      /* side by side */
+      expect([t, Math.abs(s - u) > h * 0.7 + w * 0.35 || Math.abs(y - v) > (h + w) * 0.4]).toEqual([t, true]);
+    }
+    /* a ship that was made before its aircraft could be painted */
+    const old = JSON.parse(JSON.stringify(H));
+    old.look.sq = {};
+    expect(HOME.mend(old).look.sq).toEqual(H.look.sq);
+  });
+for (const id of FAST.DECK.list)
+  test(`ship ${id}: it sails with escorts of its own time, one for every station, whose files are there`, () => {
+    const { DECK, MISSION } = FAST,
+      E = DECK.ship(id).three.escorts,
+      fs = require('fs'),
+      path = require('path');
+    expect(E.ships.length).toBe(MISSION.STATIONS.length);
+    expect(new Set(E.ships.map(s => s[1])).size).toBe(E.ships.length);
+    expect(new Set(E.ships.map(s => s[2])).size).toBe(E.ships.length);
+    for (const [kind, name, no] of E.ships) {
+      expect(name).toMatch(/^[A-Z]{3,10}$/);
+      expect(no).toBeLessThan(100);
+      for (const f of [E.far[kind], E.near[kind]])
+        expect([f, fs.existsSync(path.join(__dirname, '..', f.split('?')[0]))]).toEqual([f, true]);
+    }
+    /* no two ships of one kind of carrier have the names of another's */
+    for (const other of DECK.list)
+      if (other !== id)
+        for (const s of DECK.ship(other).three.escorts.ships) expect(E.ships.map(q => q[1])).not.toContain(s[1]);
+  });
+
+test('an order whose short way is shut by somebody who only stands there takes the long way; one that will clear is waited for', () => {
+  const S = deck(
+      [
+        { at: 'E3', event: 2, fuel: 1 },
+        { at: 'S128', type: 'mh60s' },
+        { at: 'S168', event: 1 },
+        { at: 'S98', event: 1 },
+      ],
+      null,
+      { open: true }
+    ),
+    a = S.ac[0],
+    pv = SIM.preview(S, 0, 'F77');
+  /* what is shown is what will be done: a longer way, and round whom */
+  expect(pv.ok).toBe(true);
+  expect(pv.round.by.map(o => o.id)).toEqual([1]);
+  expect(pv.round.stays).toBe(true);
+  /* (a handler who only asks is not sent round) */
+  expect(SIM.check(S, 0, 'F77').ok).toBe(false);
+  SIM.order(S, 0, 'F77');
+  run(S, 200);
+  expect([a.at, a.order]).toEqual(['F77', null]);
+  /* the one in the way is to leave: it is waited for, and the player is told for whom */
+  const R = deck(
+    [
+      { at: 'E3', event: 2, fuel: 1 },
+      { at: 'S128', type: 'mh60s' },
+      { at: 'S168', event: 1 },
+      { at: 'S98', event: 1 },
+    ],
+    null,
+    { open: true }
+  );
+  R.ac[1].order = { to: 'S221', n: 1, why: 'occupied', hold: true };
+  SIM.order(R, 0, 'F77');
+  run(R, 3);
+  expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1]]);
+  expect(SIM.preview(R, 0, 'F77').round.stays).toBe(false);
+});
+test('the landing area is not clear while somebody is still on it, though it will be in time', () => {
+  const S = deck(
+    [
+      { at: 'K2', event: 1 },
+      { group: 'recover', eta: 70, fuel: 5 },
+    ],
+    null,
+    { open: true }
+  );
+  /* it stands there and goes nowhere */
+  expect(SIM.foul(S).map(a => a.id)).toEqual([0]);
+  expect(SIM.leaving(S)).toBeNull();
+  /* on its way off: not blocked, and not clear yet */
+  SIM.order(S, 0, 'F87');
+  run(S, 1);
+  expect(SIM.foul(S)).toEqual([]);
+  const L = SIM.leaving(S);
+  expect(L.by.map(a => a.id)).toEqual([0]);
+  expect(L.until).toBeGreaterThan(S.t);
+  expect(L.until).toBeLessThan(S.ac[1].eta - SIM.K.DECIDE);
+  run(S, L.until - S.t + 0.6);
+  expect(SIM.leaving(S)).toBeNull();
+  expect(SIM.foul(S)).toEqual([]);
+});
+
+test('the people at a catapult: called in, hooked up, thrown off, and nobody stands in the way of an aircraft', () => {
+  const { DECK, SIM, SCENARIO, HANDLER, CATCREW, TYPES } = load({ fast: true });
+  for (const era of DECK.list) {
+    const S = SIM.create(SCENARIO.day(9, 2, 0, era)),
+      seen = {},
+      way = {};
+    for (let n = 0; !S.over && S.t < 1500; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      for (const id in DECK.cats) {
+        const L = CATCREW.plan(S, id, S.t, null),
+          on = S.ac.find(a => a.at === id && a.state === 'stroke');
+        if (on && L.find(q => q.who === 'officer').act !== 'launch') way[`${id} thrown off with no signal`] = 1;
+        if (!L) way[`${id}: nobody`] = 1;
+        if (!L) continue;
+        if (L.length !== 4) way[`${id}: ${L.length} of them`] = 1;
+        /* between two launches they wait out of the way, and nobody is gone (the user) */
+        if (L.some(q => q.off && Math.abs(q.z) + 1 > Math.abs(DECK.edge(q.z > 0 ? 1 : -1, q.x))))
+          way[`${id} waits overboard`] = 1;
+        for (const q of L) {
+          (seen[q.who] = seen[q.who] || new Set()).add(q.act);
+          /* on deck, and never under one that taxis by */
+          if (Math.abs(q.z) > Math.abs(DECK.edge(q.z > 0 ? 1 : -1, q.x))) way[`${id} ${q.who} overboard`] = 1;
+          for (const a of S.ac) {
+            if (a.state !== 'moving' || a.move.to === id) continue;
+            const u = (q.x - a.x) * Math.cos(a.h) + (q.z - a.y) * Math.sin(a.h),
+              v = (q.z - a.y) * Math.cos(a.h) - (q.x - a.x) * Math.sin(a.h);
+            if (Math.abs(u) < TYPES[a.type].len / 2 && Math.abs(v) < 1.5) way[`${era} ${id} ${q.who} ${a.modex}`] = 1;
+          }
+        }
+      }
+    }
+    expect(way).toEqual({});
+    expect([...seen.director]).toEqual(expect.arrayContaining(['come', 'slow', 'stop', 'pass', 'stand']));
+    expect([...seen.officer]).toEqual(expect.arrayContaining(['palm', 'wind', 'launch']));
+    expect([...seen.near]).toEqual(expect.arrayContaining(['hook', 'ok']));
+  }
+});
+
+test('the statistics: a shift is counted once it is over, records are told, and each ship has its own', () => {
+  const { SIM, SCENARIO, HANDLER, STATS, DECK } = load({ fast: true }),
+    T = STATS.create();
+  const play = (seed, era, night) => {
+    const sc = SCENARIO.tasks(SCENARIO.day(seed, 2, 1, era));
+    if (night) sc.wx = { ...(sc.wx || { sea: 0, squalls: [] }), night: true };
+    const S = SIM.create(sc);
+    for (let n = 0; !S.over && n < 40000; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    return S;
+  };
+  /* one that was ended before anything had flown is none */
+  expect(STATS.add(T, SIM.create(SCENARIO.day(1, 2, 0)), { mode: 'shift', hard: 0 })).toEqual([]);
+  expect(T).toEqual(STATS.create());
+  const a = play(3, 'now'),
+    b = play(4, '60', true);
+  STATS.add(T, a, { mode: 'shift', hard: 1 });
+  STATS.add(T, b, { mode: 'tour', hard: 1 });
+  const N = STATS.sum(T, 'now'),
+    off = a.score.onTime + a.score.late;
+  expect([N.shifts, N.onTime + N.late, N.landed, N.points]).toEqual([1, off, a.score.traps, a.score.points]);
+  /* everybody who took off is known by the type */
+  expect(Object.values(N.types).reduce((n, k) => n + k, 0)).toBe(off);
+  expect([N.night, STATS.sum(T, '60').night]).toEqual([0, b.score.onTime + b.score.late]);
+  expect(STATS.sum(T).shifts).toBe(2);
+  expect(STATS.sum(T).best).toBe(Math.max(N.best, STATS.sum(T, '60').best));
+  /* kept as text and read again, a number it lacks is a nought */
+  const U = JSON.parse(JSON.stringify(T));
+  delete U.ships.now.stopped;
+  expect(STATS.sum(U)).toEqual(STATS.sum(T));
+  /* a record is worth a word once there are some shifts to compare with; twenty are kept one by one */
+  for (let i = 0; i < 25; i++) expect(STATS.add(T, a, { mode: 'shift', hard: 1 })).toEqual([]);
+  expect(T.last.length).toBe(20);
+  a.row.best = 999;
+  expect(STATS.add(T, a, { mode: 'shift', hard: 1 })).toEqual([
+    { name: 'landings in a row, no wave-off', value: '999' },
+  ]);
+  /* the page of each says no word that is missing */
+  for (const era of ['', ...DECK.list])
+    expect(STATS.page(T, era, () => ({ tours: 1, won: 1, lost: 0, row: 3 }))).not.toMatch(/undefined|NaN|null/);
+  expect(STATS.page(STATS.create(), '', () => ({ tours: 0, won: 0, lost: 0, row: 0 }))).toContain('Finish a shift');
+});
+
+test('the daily shift: out of the date alone, harder toward Sunday; the first try and the best are kept', () => {
+  const { DAILY, DECK, SCENARIO, SIM } = load({ fast: true });
+  /* the calendar, leap years and all */
+  for (const [y, m, d] of [
+    [1970, 1, 1],
+    [2024, 2, 29],
+    [2026, 12, 29],
+    [2027, 3, 1],
+    [2100, 2, 28],
+  ]) {
+    const n = DAILY.day(y, m, d);
+    expect(n).toBe(Date.UTC(y, m - 1, d) / 86400000);
+    expect(DAILY.date(n)).toEqual({ m, d });
+  }
+  const n = DAILY.day(2026, 12, 28),
+    week = [0, 1, 2, 3, 4, 5, 6].map(k => DAILY.of(n + k));
+  expect(week[0].name).toBe('Monday, December 28');
+  expect(week.map(q => q.hard)).toEqual([0, 1, 1, 2, 2, 3, 3]);
+  expect(week.map(q => DAILY.of(q.n))).toEqual(week);
+  expect(new Set(week.map(q => q.seed)).size).toBe(7);
+  /* both ships in turn, and all that is asked for can be dealt */
+  expect(new Set(week.map(q => q.era))).toEqual(new Set(DECK.list));
+  for (const q of week) expect(SIM.create(SCENARIO.day(q.seed, q.events, q.hard, q.era)).era).toBe(q.era);
+  const D = DAILY.create(),
+    p = (points, max = 1000) => ({ points, max });
+  DAILY.put(D, n, p(600));
+  DAILY.par(D, n, 800);
+  DAILY.put(D, n, p(500));
+  expect(D.days[n]).toEqual({ first: [600, 1000], best: [600, 1000], tries: 2, par: 800, beat: false });
+  DAILY.put(D, n, p(900));
+  expect(D.days[n]).toMatchObject({ first: [600, 1000], best: [900, 1000], tries: 3, beat: true });
+  DAILY.put(D, n, p(950));
+  /* a day counts once, however often it is played */
+  expect([D.done, D.beat]).toEqual([1, 1]);
+  /* old days are let go of, what they counted for is not */
+  DAILY.put(D, n + 100, p(-50));
+  expect([Object.keys(D.days).length, D.done, D.beat]).toEqual([1, 2, 1]);
+  const html = DAILY.page(D, n + 100, { sky: 'day', min: 26, go: '' });
+  expect(html).not.toMatch(/undefined|NaN|null/);
+  expect(html.match(/<li class="[^"]*none/g).length).toBe(6);
+});
+
+test('initiative "Move up": who stands ready behind a catapult goes onto it when it is free, and nobody else moves', () => {
+  const { SIM, DECK, HANDLER } = load({ fast: true }),
+    make = (over, help) => {
+      const S = SIM.create({
+        seed: 3,
+        open: true,
+        help: help || { hold: true },
+        events: [{ open: 400, close: 900, end: 1000, back: null }],
+        aircraft: [
+          { modex: 200, at: 'S200', event: 1 },
+          { modex: 201, at: DECK.cats.C1.hold, event: 1, ...over },
+          { modex: 202, at: 'S168', event: 1 },
+        ].map(d => ({ pilot: true, ...d })),
+        limit: 6000,
+      });
+      /* (the first of them is on the catapult when it begins) */
+      Object.assign(S.ac[0], { at: 'C1', state: 'ready', x: DECK.cats.C1.x, y: DECK.cats.C1.y, h: DECK.cats.C1.h });
+      return S;
+    },
+    go = (S, sec, keep) => {
+      for (let i = 0; i < sec * 10; i++) {
+        if (i % 5 === 0) HANDLER.help(S, keep);
+        SIM.tick(S);
+      }
+      return S;
+    };
+  DECK.use('now');
+  /* the catapult is taken: it waits; the other catapult is free, but it does not stand behind that one */
+  const S = go(make(), 60);
+  expect(S.ac.map(a => a.at)).toEqual(['C1', DECK.cats.C1.hold, 'S168']);
+  /* the first one has gone: up it goes, though the player has put it there */
+  S.ac[1].mine = true;
+  while (S.ac[0].state !== 'airborne') go(S, 1);
+  go(S, 60);
+  expect(['hookup', 'ready', 'stroke', 'airborne']).toContain(S.ac[1].state);
+  expect(S.ac[2].at).toBe('S168');
+  /* not one without fuel, not the selected one, and not with the job off */
+  for (const [over, help, keep] of [
+    [{ fuel: 1 }, null, []],
+    [{}, null, [1]],
+    [{}, { hold: false }, []],
+  ]) {
+    const Q = make(over, help);
+    Q.crew.fuel = [];
+    Q.crew.arm = [];
+    while (Q.ac[0].state !== 'airborne') go(Q, 1, keep);
+    go(Q, 60, keep);
+    expect(Q.ac[1].at).toBe(DECK.cats.C1.hold);
+  }
+});
+
+test('the spare on a catapult goes for one in repair, though it is made for something else; for one that will do it waits', () => {
+  const { SIM, SCENARIO, MISSION, DECK } = load({ fast: true });
+  const make = (type, load, down, t) => {
+    DECK.use('now');
+    const S = SIM.create({
+      seed: 3,
+      open: true,
+      events: [{ open: 100, close: 700, end: 850, back: null }],
+      aircraft: [
+        { modex: 104, type: 'fa18f', at: 'S168', event: 1, pilot: true, down },
+        { modex: 501, type, at: 'S200', spare: true, pilot: true, load },
+      ],
+      missions: [{ kind: 'strike', ev: 1, need: 1, ac: [0] }],
+      limit: 6000,
+    });
+    S.crew.fix = [];
+    S.ac[1].load = load;
+    S.ac[1].arm = 1;
+    S.t = t;
+    SIM.order(S, 1, 'C1');
+    for (let i = 0; i < 900; i++) SIM.tick(S);
+    return S;
+  };
+  const major = { kind: 'major', left: 200, what: 'engine damage' };
+  /* an EA-18G with other weapons takes the place of a strike aircraft in the hangar's care */
+  const S = make('ea18g', 'harm', major, 200),
+    m = S.missions.list.find(m => m.kind === 'strike');
+  expect(S.ac[1].state).toBe('airborne');
+  expect([m.ac, m.odd, S.ac[0].spare]).toEqual([[1], 1, true]);
+  expect(MISSION.odds(S, m).p).toBeLessThan(0.5);
+  /* one with the right weapons does it no worse than the one it was */
+  const good = make('fa18f', 'strike', major, 200);
+  expect([good.ac[1].state, good.missions.list[0].odd]).toEqual(['airborne', undefined]);
+  /* nobody is in need of it: it stands there and says so */
+  const idle = make('ea18g', 'harm', null, 200);
+  expect([idle.ac[1].state, idle.ac[1].why]).toEqual(['ready', 'nobody to replace']);
+});
+
+test('surge: the launches go on and come closer, who is lost is replaced, and three missed launches or a wreck end it', () => {
+  const { SIM, SCENARIO, HANDLER, SURGE, STATS, DECK, SAVE } = load({ fast: true });
+  for (const era of DECK.list) {
+    let S = SIM.create(SCENARIO.surge(6, era));
+    for (let n = 0; !S.over && S.t < 4200; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      /* (kept in the middle, it goes on as it was) */
+      if (n === 9000) S = SAVE.unpack(SAVE.pack(S));
+    }
+    const E = S.events.filter(e => !e.alert && !e.hold),
+      gaps = E.slice(2).map((e, i) => e.open - E[i + 1].open);
+    /* two are always seen ahead, numbered one after another whatever comes between */
+    expect(E.map(e => SIM.no(e))).toEqual(E.map((e, i) => i + 1));
+    if (!S.over) expect(E.filter(e => e.open > S.t).length).toBe(2);
+    expect(gaps.length).toBeGreaterThan(1);
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeLessThanOrEqual(gaps[i - 1]);
+    expect(SURGE.launched(S)).toBeGreaterThan(15);
+    /* everybody who is listed for something is in a mission of it */
+    for (const a of S.ac)
+      if (a.event && !SIM.flown(a) && !S.over && !S.events[a.event - 1].alert)
+        expect(S.missions.list.some(m => m.ev === a.event && m.ac.includes(a.id))).toBe(true);
+  }
+  /* one that is gone comes again from shore, with a number nobody has */
+  const S = SIM.create(SCENARIO.surge(3, 'now')),
+    a = S.ac[0],
+    was = a.modex;
+  Object.assign(a, { state: 'lost', event: 0, plan: null, at: null });
+  for (let i = 0; i < 2600; i++) SIM.tick(S);
+  expect(a.state).not.toBe('lost');
+  expect(a.modex).not.toBe(was);
+  expect(new Set(S.ac.map(o => o.modex)).size).toBe(S.ac.length);
+  /* nobody flies the second launch: that is the end of it */
+  while (!S.over && S.t < 4000) SIM.tick(S);
+  expect([S.over, S.surge.why]).toEqual([true, 'missed']);
+  /* … and so is a ship that is hit again and again */
+  const W = SIM.create(SCENARIO.surge(3, 'now'));
+  W.score.hits = 8;
+  for (let i = 0; i < 10; i++) SIM.tick(W);
+  expect([W.over, W.surge.why, W.surge.hull]).toEqual([true, 'hull', 0]);
+  /* it is counted by itself: it has no points */
+  const T = STATS.create();
+  W.score.onTime = 12;
+  STATS.add(T, W, { mode: 'surge' });
+  expect([STATS.surge(T), STATS.surge(T, '60'), T.last.length, STATS.sum(T).shifts, STATS.sum(T).best]).toEqual([
+    12, 0, 0, 1, 0,
+  ]);
+  W.score.onTime = 15;
+  expect(STATS.add(T, W, { mode: 'surge' })).toEqual([{ name: 'aircraft launched in a Surge', value: '15' }]);
+});
+
+test('a mission nobody has flown says why: no such aircraft, nobody assigned, in repair, or simply not launched', () => {
+  const { SIM, DECK } = load({ fast: true });
+  const why = (aircraft, ac, change) => {
+    DECK.use('now');
+    const S = SIM.create({
+      seed: 3,
+      open: true,
+      events: [{ open: 20, close: 60, end: 90, back: null }],
+      aircraft,
+      missions: [{ kind: 'recon', ev: 1, need: 1, ac }],
+      limit: 6000,
+    });
+    if (change) change(S);
+    S.crew.fix = [];
+    for (let i = 0; i < 1000; i++) SIM.tick(S);
+    const m = S.missions.list[0];
+    expect(m.result).toBe('failed');
+    return m.why;
+  };
+  const jet = (type, more) => ({ modex: 104, type, at: 'S168', pilot: true, ...more });
+  /* only an F/A-18F flies recon */
+  expect(why([jet('fa18e')], [])).toBe('no suitable aircraft available');
+  expect(why([jet('fa18f', { event: 1 })], [0], S => (S.ac[0].state = 'lost'))).toBe('no suitable aircraft available');
+  expect(why([jet('fa18f')], [], S => (S.missions.list[0].ac = []))).toBe('no aircraft assigned');
+  const down = { kind: 'minor', left: 500, what: 'radio failure' };
+  expect(why([jet('fa18f', { event: 1, down })], [0])).toBe('the aircraft was in repair');
+  expect(why([jet('fa18f', { event: 1 })], [0])).toBe('not launched');
 });

@@ -92,6 +92,12 @@ POSES = {
 }
 GHOSTS = ("glass", "names")
 SHOW = ("crew",)
+# what it hunts with: a torpedo under either stub, between the hull and the float. The gap is 0.45 m where the float
+# is widest and a torpedo 0.32 m thick, so it hangs in the middle of it, under the cargo door's sill, clear of the
+# wheels in every pose. Its stores are a file of its time (ordnance60.py)
+RACK_S, RACK_Y, RACK_Z = 4.4, 0.835, 1.313
+LOADOUTS = {"torpedo": {"strut": "torpedo"}, "clean": {}}
+EXTRA = {"armory": "ordnance60"}
 # the atlas: 120 px a meter, the side view 5.2 m high
 KX = KY = 120.0
 ROW_TOP, ROW_BOT, ROW_SIDE = 0, 300, 600
@@ -495,9 +501,21 @@ def build_gear():
         d = vunit(vsub(b, a))
         across = vunit(vcross(d, (1, 0, 0)))
         m.loft([[vadd(vadd(p, (dx, 0, 0)), vmul(across, dn)) for dx, dn in ((0.13, 0), (0.02, 0.045), (-0.13, 0), (0.02, -0.045))] for p in (a, b)])
+        # the rack a torpedo hangs from: a slim box up into the stub, its hooks, the pads that steady what hangs there
+        rings = []
+        for u, h, w in ((-0.5, 0.05, 0.01), (-0.42, 0.012, 0.045), (0.36, 0.012, 0.045), (0.5, 0.06, 0.01)):
+            y0, y1 = RACK_Y + h, 1.0
+            rings.append([(X(RACK_S + u), y0, RACK_Z - w), (X(RACK_S + u), y0, RACK_Z + w), (X(RACK_S + u), y1, RACK_Z + w), (X(RACK_S + u), y1, RACK_Z - w)])
+        m.loft(rings)
+        m.use(TR)
+        for du in (-0.3, 0.3):
+            for w in (-1, 1):
+                m.tube((X(RACK_S + du), RACK_Y + 0.045, RACK_Z + 0.03 * w), (X(RACK_S + du), RACK_Y - 0.012, RACK_Z + 0.09 * w), 0.013, 0.013, 6)
 
     m.mirror(one)
     m.obj("body.floats", recalc=False)
+    for sgn, side in SIDES:
+        hard("strut" + side, (X(RACK_S), RACK_Y, RACK_Z * sgn))
     # a main leg under each float: two wheels on one axle, the brace it swings up on
     for sgn, side in SIDES:
         def leg(m):

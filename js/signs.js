@@ -70,7 +70,7 @@ const SIGNS = (() => {
      always now) */
   function later(S, a) {
     const ev = a.event && S.events[a.event - 1];
-    return ev && !ev.alert && !ev.hold && SIM.role(a) === 'launch' && a.event > S.plan.n ? a.event : 0;
+    return ev && !ev.alert && !ev.hold && SIM.role(a) === 'launch' && a.event > S.plan.n ? SIM.no(ev) : 0;
   }
   /* does it carry ice that will have to be sprayed off: a small flake beside whatever else it shows */
   const ice = (S, a) => !a.helo && !a.spray && SIM.onDeck(a) && SIM.iced(a);

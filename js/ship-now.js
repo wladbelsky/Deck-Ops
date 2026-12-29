@@ -12,7 +12,8 @@
    - `wing`: who flies from it and what each is good at (js/mission.js); `words`: what the operations say otherwise than usual
      (js/operation.js);
    - `days`: how the deck of a day may stand (js/scenario.js) and what can go wrong where;
-   - `keep`: what js/campaign.js asks when it puts the wing on deck. */
+   - `keep`: what js/campaign.js asks when it puts the wing on deck;
+   - `port`: what the player has of it between two deployments (js/home.js): who it begins with, what is sold there. */
 DECK.add({
   id: 'now',
   name: 'Modern carrier',
@@ -28,7 +29,9 @@ DECK.add({
      `hangar`: an aircraft stands slantwise in its bay, its nose to port, `z` m off the middle line and turned by `h` (`long`: one that
      is too long for that); along the starboard side a lane is left, `lane` m off it; `cut`: what is taken off the ship to look inside —
      the deck over the hangar, from its walls up — and `y` how far below the deck that ends (the hangar's ceiling).
-     `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
+     `escorts`: whom it sails with — the i-th of `ships` [what it is, its name, its number] keeps
+     the i-th station (`MISSION.STATIONS`); their files, for afar and for the port; `arms`: their missiles lie on open launchers, so many degrees
+     up; `paint`: where things are on each type's picture (below); `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
      missiles leave (js/raid.js): [side, x, m out of the edge]. */
   three: {
     ship: 'assets/models/ship.glb?v=5',
@@ -124,6 +127,155 @@ DECK.add({
       [1, 15, 5],
       [-1, 270, 4.6],
     ],
+    /* whom it sails with (js/fleet.js, js/harbor.js) */
+    escorts: {
+      ships: [
+        ['destroyer', 'TARSK', 31],
+        ['frigate', 'MERROW', 74],
+        ['cruiser', 'KELVARY', 58],
+        ['destroyer', 'DUNMERE', 33],
+        ['destroyer', 'VESNA', 36],
+        ['supply', 'ORLEN', 12],
+        ['frigate', 'HADRIN', 77],
+        ['cruiser', 'CORVIN', 59],
+      ],
+      far: {
+        destroyer: 'assets/models/destroyer.glb?v=1',
+        cruiser: 'assets/models/cruiser.glb?v=1',
+        frigate: 'assets/models/frigate.glb?v=1',
+        supply: 'assets/models/supply.glb?v=1',
+      },
+      near: {
+        destroyer: 'assets/models/destroyer_near.glb?v=1',
+        cruiser: 'assets/models/cruiser_near.glb?v=1',
+        frigate: 'assets/models/frigate_near.glb?v=1',
+        supply: 'assets/models/supply_near.glb?v=1',
+      },
+    },
+    /* The player's colors (js/paint.js, js/special.js): where things are on a type's picture and on its body, in meters — s aft of the
+       nose, y up from the deck, as the picture was made (one that stands nose high was level then). half: the nose is so far ahead
+       of the model's middle; k: pixels a meter along and up; row, top: the row where the side view begins and the height there;
+       low: the row where the view from below begins; `under`: undersides that lie elsewhere, k pixels a meter: [s, z, their
+       corner and size in pixels];
+       `edge`: the fins' leading and trailing edge as [height, station] points, `tall`: from which height to which they are painted;
+       stripe: the band across them; old: a mark the file has there, to be painted over; caps: the colors it has there, which a
+       special livery takes away; spine: the back has the fins' color, too; on: the part that carries them, if it folds;
+       code: the middle of the two letters, how high they are; emblem: the crest's middle and how wide it is;
+       turn: the height where the back turns into the side; waist: where the lower color of a two-tone one begins;
+       gray: how light its gray is (0 … 1; 0.45); flat: what is lighter than that takes the color as it is;
+       body: its shape for the special liveries — the wing from station a to b, out from the root to the tip; the tailplane the same;
+       how long the nose is; the height of a stripe along the side, and where that stops */
+    paint: {
+      ...Object.fromEntries(
+        ['fa18e', 'fa18f', 'ea18g'].map(t => [
+          t,
+          {
+            half: 9.15,
+            k: [110, 104],
+            row: 1520,
+            top: 5,
+            low: 760,
+            edge: [
+              [
+                [2.47, 12.6],
+                [4.97, 14.965],
+              ],
+              [
+                [2.47, 15.75],
+                [4.97, 16.425],
+              ],
+            ],
+            tall: [2.95, 4.95],
+            stripe: [4.48, 4.7],
+            old: [14.2, 3.22, 15.3, 4.08],
+            code: [14.35, 3.25, 0.62],
+            emblem: [14.7, 3.9, 0.62],
+            spine: true,
+            turn: 2.6,
+            waist: 1.88,
+            body: { wing: [8.2, 13.9, 1.85, 6.6], tail: [14.2, 18.3, 1.4, 3.56], nose: 1.55, line: 2.3, end: 14 },
+          },
+        ])
+      ),
+      f35c: {
+        half: 7.85,
+        k: [110, 104],
+        row: 1520,
+        top: 5,
+        low: 760,
+        edge: [
+          [
+            [2.02, 11.48],
+            [4.62, 13.781],
+          ],
+          [
+            [2.07, 14.01],
+            [4.57, 15.2175],
+          ],
+        ],
+        tall: [2.5, 4.55],
+        stripe: [4.12, 4.3],
+        old: [12.95, 3.42, 14.05, 3.96],
+        code: [14.08, 3.5, 0.46],
+        emblem: [13.36, 3.5, 0.58],
+        turn: 2.4,
+        waist: 1.7,
+        body: { wing: [7, 13.1, 1.9, 6.55], tail: [12.6, 15.7, 1.6, 4.3], nose: 1.35, line: 2, end: 12 },
+      },
+      e2d: {
+        half: 8.8,
+        k: [110, 91],
+        row: 1520,
+        top: 5.8,
+        low: 1370,
+        edge: [
+          [
+            [1.4, 16.392],
+            [3.55, 15.62],
+            [4.95, 16.172],
+          ],
+          [
+            [1.4, 17.65],
+            [4.95, 17.65],
+          ],
+        ],
+        tall: [1.4, 4.95],
+        stripe: [4.5, 4.72],
+        old: [16.1, 3.72, 17.25, 4.32],
+        code: [17.08, 4.0, 0.46],
+        emblem: [16.4, 4.0, 0.58],
+        turn: 2.9,
+        waist: 1.9,
+        body: { wing: [6.6, 10.7, 1.3, 12.3], tail: [15.3, 17.5, 0.6, 4.4], nose: 1, line: 1.85, end: 15 },
+      },
+      mh60s: {
+        half: 4.66,
+        k: [130, 130],
+        row: 620,
+        top: 4.45,
+        low: 310,
+        edge: [
+          [
+            [1.58, 12.55],
+            [3.75, 14.785],
+          ],
+          [
+            [1.63, 14.42],
+            [2.1, 14.785],
+            [2.5, 14.8],
+            [3.75, 15.7625],
+          ],
+        ],
+        tall: [1.75, 3.75],
+        stripe: [3.1, 3.3],
+        old: [13.6, 2.1, 14.65, 2.66],
+        code: [14.1, 2.28, 0.48],
+        emblem: [14.42, 2.8, 0.46],
+        turn: 2.4,
+        waist: 1.2,
+        body: { wing: null, tail: [13.4, 14.7, 0.4, 2.2], nose: 1.1, line: 1.4, end: 11.8 },
+      },
+    },
   },
 
   deck(make) {
@@ -287,7 +439,8 @@ DECK.add({
      whoever stands by at the start of a day; `jam`: the one for air defenses; `heli`, `eyes`: the helicopter, the radar aircraft; `supply`:
      the helicopter that brings supplies.
      `all`: does every jet's mission, so well; `only`: a mission nothing else can fly; `does`: how well each does it (1 where
-     nothing is said); `extra`: who is aboard besides the launches' own, `kind` — flies that with every second launch, `from`
+     nothing is said); `notice`: a small deck needs longer for an urgent launch: so many
+     times as long is it given; `extra`: who is aboard besides the launches' own, `kind` — flies that with every second launch, `from`
      which on */
   wing: {
     jets: ['fa18e', 'fa18f', 'ea18g'],
@@ -357,5 +510,59 @@ DECK.add({
     /* the way home: the helicopters, and the jets that are aboard already */
     helis: ['S128', 'S98'],
     jets: ['F45', 'F56', 'F66', 'F77', 'K1'],
+  },
+
+  /* In port (js/home.js, js/campaign.js). `says`: a line for whoever chooses a ship; `wing`: who a new one sails with — how many of
+     a type, where its side numbers begin; `price`: what can be bought, in the order it is listed; `jobs`: what each is for; `squadrons`: who flies each type — name, `most`: how long the
+     player may make it, `emblem`: the first one, `share`: how many of the missions an emblem costs them; `lend`: whom the command sends for
+     nothing when there are fewer than `least` jets; `most`: so many aircraft find room (each step of the hangar two more); `full`: with
+     so many the deployment may end with the whole wing coming aboard; `names`: what the next ship may be called; `laid`: where some of
+     the wing stand while it lies at the quay */
+  port: {
+    says: '333 m, four catapults, elevators at the deck edge. Hornets, stealth jets and long range radar.',
+    wing: {
+      fa18e: [10, [200, 300, 400]],
+      fa18f: [5, [100]],
+      ea18g: [2, [500]],
+      e2d: [1, [600]],
+      mh60s: [2, [620]],
+      f35c: [0, [700]],
+    },
+    price: { fa18e: 60, fa18f: 75, mh60s: 50, ea18g: 100, e2d: 140, f35c: 220 },
+    jobs: {
+      fa18e: 'Intercept, patrol, escort',
+      fa18f: 'Strike, CAS, recon',
+      mh60s: 'Rescue, medevac, boats',
+      ea18g: 'SEAD',
+      e2d: 'Early warning',
+      f35c: 'All jet missions',
+    },
+    squadrons: {
+      fa18e: { name: 'PETRELS', most: 9, emblem: 'falcon', share: 1 },
+      fa18f: { name: 'GANNETS', most: 9, emblem: 'shark', share: 1 },
+      ea18g: { name: 'NIGHTJARS', most: 9, emblem: 'serpent', share: 0.4 },
+      f35c: { name: 'MERLINS', most: 9, emblem: 'falcon', share: 0.5 },
+      e2d: { name: 'CURLEWS', most: 9, emblem: 'serpent', share: 0.25 },
+      mh60s: { name: 'TERNS', most: 8, emblem: 'anchor', share: 0.35 },
+    },
+    lend: 'fa18e',
+    least: 14,
+    most: 31,
+    full: 25,
+    names: [
+      'MERIDIAN',
+      'HALCYON',
+      'ALBATROSS',
+      'SOLSTICE',
+      'NORTHSTAR',
+      'TEMPEST',
+      'LONGWATCH',
+      'AURORA',
+      'PILGRIM',
+      'CORSAIR',
+      'LODESTAR',
+      'EVENTIDE',
+    ],
+    laid: 'S98 S128 S168 S200 S210 S221 F56 F66 F77 F87 K1 K2 K3 P108 P119'.split(' '),
   },
 });

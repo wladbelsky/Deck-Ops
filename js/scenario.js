@@ -370,7 +370,7 @@ const SCENARIO = {
       sc.calls.push({
         kind,
         t,
-        n: kind === 'intercept' ? 1 + r(2) : 2,
+        n: kind === 'intercept' ? 1 + r(2) : kind === W.also ? 1 : 2,
         for: kind === 'intercept' ? 250 : MISSION.KINDS[kind].threat ? 300 : 420,
         what: what(kind),
       });
@@ -407,11 +407,27 @@ const SCENARIO = {
       sc.special = { name: aim.task.name, says: aim.task.says };
       if (aim.task.night) sc.wx = { sea: 0, squalls: [], ...sc.wx, night: true };
     }
+    /* (a small deck gets more notice) */
+    if (W.notice) for (const c of sc.calls) if (c.kind !== 'alert5') c.for = Math.round((c.for * W.notice) / 10) * 10;
     sc.calls.sort((a, b) => a.t - b.t);
     /* (the last of them are to be down before it ends: nothing is called for in this time) */
     if (hard || special) sc.limit += 240;
     /* (the plain alert of the days without missions is one of these now) */
     if (sc.troubles) sc.troubles = sc.troubles.filter(x => x.kind !== 'alert');
+    return sc;
+  },
+
+  /* the beginning of a shift with no end (js/surge.js): a day of two launches on which nothing goes wrong by itself */
+  surge(seed, era) {
+    const sc = SCENARIO.tasks(SCENARIO.day(seed, 2, 0, era)),
+      o = { rs: (seed | 0) * 4441 + 3 };
+    sc.surge = true;
+    sc.limit = 1e7;
+    sc.calls = [];
+    sc.troubles = [];
+    sc.wx = { night: chance(o) < 0.25, sea: 0, squalls: [] };
+    /* (somebody flies all the time: the ship may stay on its course for longer) */
+    sc.wind.room = 2400;
     return sc;
   },
 

@@ -536,18 +536,25 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
       a = S.ac.find(a => a.state === 'stroke');
     }
     if (!a) return null;
-    const seen = [];
+    const seen = [],
+      cat = a.at;
+    let crew = [];
     for (let i = 0; i < 60; i++) {
       SIM.tick(S);
       if (i % 5 === 4) {
         __t.render();
         seen.push(DECK3D.at(a.id));
+        if (i === 9) crew = CATCREW.seen(cat);
       }
     }
-    return { state: a.state, seen };
+    return { state: a.state, seen, crew };
   });
   expect(off.state).toBe('airborne');
   expect(off.seen[off.seen.length - 1].y).toBeGreaterThan(3);
+  /* and its catapult's officer has given the signal, down on a knee with an arm along the track */
+  const officer = off.crew.find(q => q.who === 'officer');
+  expect(officer.armR).toBeGreaterThan(80);
+  expect(officer.y).toBeLessThan(-0.15);
   await page.keyboard.press('v');
   await expect(page.locator('#board')).toBeVisible();
   await expect(page.locator('#deck3d')).toBeHidden();
@@ -630,6 +637,8 @@ test('the main menu: a shift is dealt as it is asked for, paused, left and gone 
     /Deployment/,
     /Single shift/,
     'Lessons',
+    /Achievements/,
+    'Statistics',
     /How to play/,
     /Settings/,
   ]);
@@ -1053,6 +1062,8 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
     MISSION.raid(S, S.t + 16, 2);
     S.raid.side = -1;
     S.raid.shots.forEach(s => Object.assign(s, { hit: true, sam: false, t: s.at }));
+    /* (the second one is met by a missile of the ship's own) */
+    Object.assign(S.raid.shots[1], { hit: false, sam: true, t: S.raid.shots[1].at - 1250 / 270 });
     window.R0 = S.raid;
   });
   await page.evaluate(() => __t.view(true));
@@ -1070,6 +1081,13 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
       },
       [s, n]
     );
+  /* the guns open up as soon as they see something, before it has met anything; the ship's own missile leaves its box with
+     fire and smoke */
+  expect(await page.evaluate(() => RAID.open)).toBeGreaterThan(2000);
+  const first = await page.evaluate(() => R0.shots[0].at - R0.t - RAID.open / 270);
+  expect((await at(first + 0.6, 5)).rounds).toBeGreaterThan(5);
+  const up = await page.evaluate(() => R0.shots[1].t - 5.5 - R0.t);
+  expect((await at(up + 0.4, 3)).shots).toBe(1);
   const near = await at(-1.5, 8);
   expect(near.rounds).toBeGreaterThan(20);
   expect(near.bodies).toBeGreaterThan(0);
@@ -1239,7 +1257,7 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   await page.click('[data-op="0"]');
   await expect(page.locator('#menu .learn b')).toHaveText('2');
   await page.click('[data-do="crews"]');
-  await expect(page.locator('#menu .crew')).toHaveCount(11);
+  await expect(page.locator('#menu .crew')).toHaveCount(12);
   await page.click('[data-learn="strike"]');
   await expect(page.locator('[data-assign="strike"]')).toHaveText('On');
   await expect(page.locator('#menu .buy:not(:disabled)')).toHaveCount(0);
@@ -1584,11 +1602,17 @@ test('in port: the quay behind the menu, with the escorts there are and her own 
     MENU.draw();
   });
   await expect.poll(async () => (await frame()).moored, { timeout: 110000 }).toBe(2);
-  /* her colors are looked at out at sea */
+  /* its colors are looked at there, the ship's and an aircraft's (the user found it strange that it put to sea for that) */
   await page.evaluate(() => MENU.open('looks'));
-  const sea = await frame();
-  expect(sea.port).toBe(false);
-  expect(sea.way).toBeGreaterThan(5);
+  expect(await frame()).toMatchObject({ port: true, moored: 2 });
+  await page.click('[data-part="e2d"]');
+  const one = await frame();
+  expect(one).toMatchObject({ port: true, way: 0 });
+  expect(one.ac[0]).toBe('e2d');
+  /* the film behind the main menu is at sea */
+  await page.evaluate(() => MENU.open('main'));
+  await expect.poll(async () => (await frame()).port, { timeout: 60000 }).toBe(false);
+  expect((await frame()).way).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
 
@@ -2076,19 +2100,23 @@ test('the page of special liveries: what is open can be worn, what is not says h
     MENU.open('main');
     MENU.open('looks');
   });
-  /* (the ship's page, with all its achievements, is seen as a whole) */
+  /* (all the achievements are seen at once, on a page of their own) */
   const over = () =>
     page.evaluate(() => {
       const s = document.querySelector('#menu .side');
       return s.scrollHeight - s.clientHeight;
     });
-  await expect(page.locator('.deeds li')).toHaveCount(22);
+  await page.evaluate(() => (MENU.open('main'), MENU.open('deeds')));
+  await expect(page.locator('.deeds li')).toHaveCount(25);
   expect(await over()).toBeLessThanOrEqual(1);
   expect(
     await page.evaluate(() =>
       [...document.querySelectorAll('.deeds li')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)
     )
   ).toEqual([]);
+  await expect(page.locator('.deeds li').first()).toContainText('Paint: Sand');
+  await expect(page.locator('.deeds .ok')).toHaveCount(1);
+  await page.evaluate(() => (MENU.open('main'), MENU.open('looks')));
   await page.click('[data-part="fa18e"]');
   await page.click('[data-fancy="true"]');
   await expect(page.locator('.liveries button')).toHaveCount(19);
@@ -2514,9 +2542,16 @@ test('another ship in 3D: its own ship, hangar and aircraft, and today’s in tu
       DECK3D.draw(S, { ...V, below: load === 'strike' });
       loads.add(load);
     }
-    return S.ac.filter(a => (SIM.onDeck(a) || a.state === 'hangar') && !DECK3D.at(a.id)).map(a => a.type);
+    let under = 0;
+    DECK3D.scene.traverse(o => (under += o.name === 'strutL:torpedo' ? 1 : 0));
+    return {
+      gone: S.ac.filter(a => (SIM.onDeck(a) || a.state === 'hangar') && !DECK3D.at(a.id)).map(a => a.type),
+      under,
+    };
   });
-  expect(drawn).toEqual([]);
+  expect(drawn.gone).toEqual([]);
+  /* (the last of them: a torpedo under its helicopter) */
+  expect(drawn.under).toBeGreaterThan(0);
   /* today's ship is read beside it: the two take turns, one of them in the scene at a time, each on its own waterline */
   const turns = await page.evaluate(async () => {
     await DECK3D.start(document.getElementById('deck3d'), { era: 'now' });
@@ -2572,5 +2607,336 @@ test('a torpedo in 3D: a wake on the water, a column of it where it hits, and no
   });
   expect(near).toEqual([0, [true]]);
   expect(hit).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('two ships: a second one is made while the first is at sea, each has its own deployment, port and shift that was left', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const spare = () =>
+      page.evaluate(() => {
+        const s = document.querySelector('#menu .side');
+        return s.scrollHeight - s.clientHeight;
+      }),
+    title = page.locator('#menu h2'),
+    ship = id => page.locator(`#menu .ships [data-ship="${id}"]`);
+  await page.goto('/index.html?view=board&seed=5');
+  /* the first one: today's, or the other kind */
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .ships')).toHaveCount(0);
+  await expect(page.locator('#menu [data-era]')).toHaveCount(2);
+  await page.click('[data-era="60"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('HALVARD');
+  await page.click('[data-era="now"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('MERIDIAN');
+  await page.click('[data-do="launch"]');
+  await expect(title).toContainText('MERIDIAN');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="orders"]');
+  await page.click('[data-op="0"]');
+  await expect(ship('now')).toContainText('shift 1 of');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.evaluate(() => (__t.step(200), __t.keep()));
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  /* the second: the other kind is offered. The one at sea cannot be given up */
+  await page.click('[data-do="commission"]');
+  await expect(page.locator('#menu [data-era="60"]')).toHaveClass(/on/);
+  await expect(page.locator('#menu .aim')).toContainText('MERIDIAN stays yours');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-era="now"]');
+  await expect(page.locator('#menu .aim')).toContainText('is on a deployment');
+  await expect(page.locator('#card-go')).toBeDisabled();
+  await page.click('[data-era="60"]');
+  await page.locator('[data-write="name"]').fill('osprey');
+  await page.locator('[data-write="name"]').press('Enter');
+  await page.click('[data-do="launch"]');
+  await expect(title).toContainText('OSPREY');
+  await expect(page.locator('#menu .crew', { hasText: 'KA-3B' })).toHaveCount(1);
+  await expect(page.locator('#menu .crew', { hasText: 'F/A-18' })).toHaveCount(0);
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await expect(page.locator('#menu > .deck .hull, #menu .hull').first()).toHaveText('54');
+  await page.click('[data-port="buy"][data-id="a4e"]');
+  await page.click('[data-do="orders"]');
+  await page.click('[data-op="0"]');
+  expect(await page.evaluate(() => [__t.G.C.era, __t.G.S.era, SAVE.tour(undefined, 'now').era])).toEqual([
+    '60',
+    '60',
+    'now',
+  ]);
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.evaluate(() => (__t.step(60), __t.keep()));
+  /* the page is opened again: the ship in hand is the last one, the other is a click away, with its own shift */
+  await page.goto('/index.html?view=board&seed=5');
+  await expect(page.locator('[data-do="tour"]')).toContainText('OSPREY');
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .left')).toContainText('1:00');
+  await ship('now').click();
+  await expect(page.locator('#menu .left')).toContainText('3:20');
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S.era, __t.G.S.t >= 200, DECK.of(__t.G.S).id])).toEqual(['now', true, 'now']);
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await ship('60').click();
+  /* one comes home, the other stays where it is */
+  await page.click('[data-do="abandon"]');
+  await page.click('[data-do="scuttle"]');
+  await expect(title).toContainText('OSPREY');
+  await expect(ship('60')).toContainText('in port');
+  await expect(ship('now')).toContainText('shift 1 of');
+  expect(await page.evaluate(() => SAVE.ship().wing.filter(w => w.type === 'a4e').length)).toBe(6);
+  /* what one has achieved, the other has too */
+  await page.evaluate(() => {
+    const H = SAVE.ship();
+    H.deeds.hard = true;
+    SAVE.ship(H);
+  });
+  await ship('now').click();
+  expect(await page.evaluate(() => HOME.mend(SAVE.ship(), [SAVE.ship(undefined, '60')]).deeds.hard)).toBe(true);
+  /* a single shift is played on either */
+  await page.click('[data-do="back"]');
+  await page.click('[data-do="new"]');
+  for (const id of ['60', 'now', '60']) {
+    await page.click(`#menu [data-era="${id}"]`);
+    expect(await page.evaluate(() => __t.G.S.era)).toBe(id);
+  }
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="go"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S.era, __t.G.C])).toEqual(['60', null]);
+  expect(errors).toEqual([]);
+});
+
+test('the colors of another ship in 3D: its own squadrons, name and number; letters go with a fin that folds; today’s ship keeps its own', async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60 * 1000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2&ship=60&missions=1');
+  const got = await page.evaluate(async () => {
+    PREFS.set('quality', 'low');
+    const A = HOME.create('now'),
+      B = HOME.create('60');
+    A.look.sq.fa18e.paint = 'dark';
+    HOME.rename(B, '', 'orca');
+    HOME.renumber(B, 12);
+    HOME.rename(B, 'f4b', 'sea foxes');
+    Object.assign(B.look.sq.f4b, { paint: 'dark', tail: 'red' });
+    Object.assign(B.look.sq.ka3b, { special: 'king', all: true });
+    B.look.hull = 'dark';
+    SAVE.ship(A, 'now');
+    SAVE.board('60');
+    SAVE.ship(B);
+    await __t.view(true);
+    /* (painted twice at once, one ship and the other: neither stops the other) */
+    await Promise.all([DECK3D.dress({ ...A, leads: {} }), DECK3D.dress({ ...B, leads: HOME.leads(B, B.wing) })]);
+    __t.render();
+    const plates = [];
+    DECK3D.scene.traverse(o => o.isMesh && o.material.polygonOffset && plates.push(o.parent.name));
+    return {
+      fins: plates.filter(n => n === 'fin').length,
+      tails: plates.filter(n => n === 'pylon').length,
+      ac: __t.G.S.ac.map(a => a.type),
+    };
+  });
+  expect(got.ac).toContain('ka3b');
+  expect(got.fins).toBeGreaterThan(0);
+  expect(got.tails).toBeGreaterThan(0);
+  /* what is on the page of its colors is its own */
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => (MENU.open('main'), MENU.open('looks')));
+  await expect(page.locator('#menu .tabs button')).toHaveCount(8);
+  await page.click('[data-part="ka3b"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('FULMARS');
+  await page.click('[data-dye="tail"][data-color="green"]');
+  expect(await page.evaluate(() => [SAVE.ship().look.sq.ka3b.tail, SAVE.ship(undefined, 'now').look.sq.ka3b])).toEqual([
+    'green',
+    undefined,
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('the escorts of another ship in 3D: of its time, a missile runs along its launcher first; today’s are gone with today’s ship', async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60 * 1000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2&missions=1&ship=60');
+  await page.click('#card-go');
+  await page.evaluate(() => (PREFS.set('quality', 'low'), __t.view(true)));
+  await page.evaluate(() => ((__t.G.S.fleet.n = 3), (__t.G.S.missions.calls.length = 0)));
+  const seen = () =>
+    page.evaluate(() => (__t.render(), FLEET.company.map(c => [c.i, c.ciws.length, c.guns.length, c.cells.length])));
+  /* a missile destroyer, an old one with guns, a cruiser; none has a close-in gun */
+  await expect.poll(seen, { timeout: 100000 }).toEqual([
+    [0, 0, 2, 2],
+    [1, 0, 2, 0],
+    [2, 0, 0, 4],
+  ]);
+  /* one that the ship has no missile for: an escort's goes up, off its arm toward its end of the ship */
+  const way = await page.evaluate(() => {
+    const S = __t.G.S,
+      out = [];
+    while (S.t < 5) SIM.tick(S);
+    MISSION.raid(S, S.t + 14, 1);
+    const s = S.raid.shots[0];
+    Object.assign(s, { hit: false, sam: false, off: null, t: s.at - 1250 / 270 });
+    while (S.t < s.t - 0.2) {
+      SIM.tick(S);
+      if (S.t < s.t - 5.7) continue;
+      __t.render();
+      out.push(RAID.count());
+    }
+    const c = FLEET.company[0];
+    return {
+      shots: Math.max(...out.map(q => q.shots)),
+      bodies: Math.max(...out.map(q => q.bodies)),
+      aim: c.aim[0],
+      cell: c.cells[0][0] - c.x,
+    };
+  });
+  expect(way.shots).toBe(1);
+  expect(way.bodies).toBeGreaterThan(1);
+  expect(Math.sign(way.aim[0])).toBe(Math.sign(way.cell));
+  expect(way.aim[1]).toBeGreaterThan(0.25);
+  expect(errors).toEqual([]);
+});
+
+test('statistics: a shift that is over is on the page of the main menu, once', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=3&hard=0&view=board&missions=1');
+  await page.evaluate(() => (MENU.open('main'), MENU.open('stats')));
+  await expect(page.locator('#menu .hello')).toContainText('Finish a shift');
+  await page.evaluate(() => (MENU.open('main'), MENU.open('new')));
+  await page.click('#card-go');
+  const S = await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let n = 0; !S.over && n < 40000; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    for (let i = 0; i < 4; i++) __t.render();
+    return { off: S.score.onTime + S.score.late, landed: S.score.traps };
+  });
+  await expect(page.locator('#card')).toContainText('Shift over');
+  await page.evaluate(() => MENU.open('main'));
+  await page.click('[data-do="stats"]');
+  await expect(page.locator('.stats .big li').nth(0)).toHaveText('1shift');
+  await expect(page.locator('.stats .big li').nth(2)).toHaveText(S.off + 'launches');
+  await expect(page.locator('.stats .big li').nth(3)).toHaveText(S.landed + 'landings');
+  await expect(page.locator('.stats .bars u')).toHaveCount(1);
+  /* (one kind of ship was sailed: there is nothing to choose) */
+  await expect(page.locator('[data-stat]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the daily shift: today's is played beside the own choices, kept, compared with the handler and counted", async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&seed=9&hard=0&view=board&missions=1&day=20817');
+  await page.evaluate(() => {
+    SAVE.ship(HOME.create('now'));
+    MENU.open('main');
+  });
+  await expect(page.locator('[data-do="new"]')).toContainText('new daily shift');
+  await page.click('[data-do="new"]');
+  await page.click('[data-events="4"]');
+  await page.click('[data-mode="daily"]');
+  await expect(page.locator('.daily h3')).toHaveText('Wednesday, December 30');
+  const said = await page.evaluate(() => {
+    const q = DAILY.of(20817),
+      S = __t.G.S;
+    return [S.era === q.era, S.events.filter(e => !e.alert).length === q.events, __t.G.seed === q.seed];
+  });
+  expect(said).toEqual([true, true, true]);
+  await page.click('#card-go');
+  /* left in the middle, it is still the shift of that day */
+  await page.evaluate(() => {
+    __t.step(60);
+    __t.keep();
+    __t.menu('main');
+  });
+  await expect(page.locator('[data-do="continue"]')).toContainText('daily shift');
+  await page.click('[data-do="continue"]');
+  expect(await page.evaluate(() => __t.G.daily)).toBe(20817);
+  const end = () =>
+    page.evaluate(() => {
+      SIM.end(__t.G.S);
+      __t.G.S.score.traps = __t.G.S.score.traps || 1;
+      __t.render();
+      __t.par();
+      __t.render();
+      return { day: SAVE.daily().days[20817], last: SAVE.stats().last.map(q => q.mode), H: SAVE.ship().daily };
+    });
+  const one = await end();
+  expect(one.day.tries).toBe(1);
+  expect(one.day.par).toBeGreaterThan(0);
+  expect(one.last).toEqual(['daily']);
+  expect(one.H).toEqual({ done: 1, beat: 0 });
+  await expect(page.locator('#card')).toContainText('Daily shift, Wednesday, December 30');
+  await expect(page.locator('#card .tries')).toContainText('Handler');
+  /* again: the first try stays */
+  await page.locator('#card-again').click();
+  const two = await end();
+  expect([two.day.tries, two.day.first]).toEqual([2, one.day.first]);
+  expect(two.H.done).toBe(1);
+  await page.locator('#card-days').click();
+  await expect(page.locator('.week li')).toHaveCount(7);
+  await expect(page.locator('.week .now')).not.toHaveClass(/none/);
+  /* the player's own choices are as they were */
+  await page.click('[data-mode="shift"]');
+  expect(await page.evaluate(() => [__t.G.seed, __t.G.events, __t.G.hard, __t.G.daily])).toEqual([9, 4, 0, null]);
+  await page.evaluate(() => MENU.open('main'));
+  await expect(page.locator('[data-do="new"]')).not.toContainText('daily');
+  expect(errors).toEqual([]);
+});
+
+test('surge: chosen beside the other shifts, played, left and gone on with, and its record kept', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=6&view=board');
+  await page.evaluate(() => {
+    SAVE.ship(HOME.create('now'));
+    MENU.open('main');
+  });
+  await page.click('[data-do="new"]');
+  await page.click('[data-mode="surge"]');
+  await expect(page.locator('.surge h3')).toContainText('as many aircraft as you can');
+  await page.click('#card-go');
+  await expect(page.locator('#score')).toContainText('0 launched');
+  await expect(page.locator('#score .strikes i')).toHaveCount(3);
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let i = 0; S.t < 700; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    __t.keep();
+    __t.menu('main');
+  });
+  await expect(page.locator('[data-do="continue"]')).toContainText(/launched · Surge/);
+  await page.click('[data-do="continue"]');
+  const n = await page.evaluate(() => {
+    const S = __t.G.S;
+    S.events[1].score.missed = 3;
+    for (let i = 0; i < 10; i++) SIM.tick(S);
+    __t.render();
+    __t.render();
+    return SURGE.launched(S);
+  });
+  expect(n).toBeGreaterThan(3);
+  await expect(page.locator('#card h1')).toHaveText('Three aircraft missed their launch');
+  expect(await page.evaluate(() => [STATS.surge(SAVE.stats()), SAVE.ship().surge])).toEqual([n, n]);
+  /* another one; and the player's own shift is there as it was */
+  await page.click('#card-next');
+  expect(await page.evaluate(() => [!!__t.G.S.surge, __t.G.S.t])).toEqual([true, 0]);
+  await page.evaluate(() => (__t.menu('main'), MENU.open('new')));
+  await expect(page.locator('.surge .tries')).toContainText(String(n));
+  await page.click('[data-mode="shift"]');
+  expect(await page.evaluate(() => [!!__t.G.S.surge, __t.G.seed])).toEqual([false, 6]);
   expect(errors).toEqual([]);
 });

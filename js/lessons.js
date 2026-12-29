@@ -135,7 +135,7 @@ const LESSONS = (() => {
       name: 'Orders',
       says: [
         'Click an aircraft, then click where it should go.',
-        '<b class="ok">Green</b>: goes now. <b class="warn">Amber</b>: has to wait. <b class="bad">Red</b>: no path.',
+        '<b class="ok">Green</b>: goes now. <b class="warn">Orange</b>: waits, or takes a long way round. <b class="bad">Red</b>: no path.',
       ],
       draw: () =>
         svg(
@@ -245,13 +245,14 @@ const LESSONS = (() => {
     {
       name: 'Landings',
       says: [
-        'Keep the landing area clear. If it is blocked, the aircraft has to go around.',
+        'Keep the landing area clear. <b class="bad">Red</b>: blocked, aircraft go around. <b class="warn">Orange</b>: clear in time. <b class="ok">Green</b>: clear.',
         '<b class="warn">Bolter</b>: the hook missed the wires, the aircraft goes around.',
       ],
       draw: () =>
         svg(
           '<path class="deck" d="M18 14H156V68H18Z"/>' +
-            `<path class="strip bad" d="M18 50L140 26V46L18 70Z">${fade(7, [1, 1, 0, 0, 1], [0, 0.34, 0.38, 0.97, 1])}</path>` +
+            `<path class="strip bad" d="M18 50L140 26V46L18 70Z">${fade(7, [1, 1, 0, 0, 1], [0, 0.11, 0.13, 0.97, 1])}</path>` +
+            `<path class="strip warn" d="M18 50L140 26V46L18 70Z">${fade(7, [0, 0, 1, 1, 0, 0], [0, 0.11, 0.13, 0.34, 0.38, 1])}</path>` +
             `<path class="strip ok" d="M18 50L140 26V46L18 70Z">${fade(7, [0, 0, 1, 1, 0], [0, 0.34, 0.38, 0.97, 1])}</path>` +
             [40, 46, 52].map(x => `<path class="wire" d="M${x} ${(50 - (x - 18) * 0.197).toFixed(1)}v20"/>`).join('') +
             `<g>${shift(7, ['88 46', '88 46', '96 22', '96 22'], [0, 0.12, 0.36, 1])}<g>${spin(7, [-11, -11, -72, -90, -90], [0, 0.1, 0.16, 0.36, 1])}${jet('stay')}</g></g>` +
@@ -314,6 +315,7 @@ const LESSONS = (() => {
       name: 'Aircraft types',
       says: [
         'Each type has its own missions. Helicopters need no catapult: they take off and land where the rotor has room.',
+        'The 1960s carrier has aircraft of its own.',
       ],
       draw: () => {
         const plan = (type, open) => {

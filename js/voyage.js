@@ -22,24 +22,9 @@ const VOYAGE = (() => {
   };
   /* the signs of the crews, and of what they do by themselves */
   const CREW = { fuel: 'fuel', arm: 'arm', fix: 'fix', tug: 'tug', cat: 'cat', land: 'down' },
-    JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat' };
-  /* … of the ship's parts, and what each type is for */
-  const PART = { guns: 'escort', dam: 'fix', radar: 'aew', cats: 'cat', lift: 'lift', hangar: 'hangar' },
-    DOES = {
-      fa18e: 'Intercept, patrol, escort',
-      fa18f: 'Strike, CAS, recon',
-      mh60s: 'Rescue, medevac, boats',
-      ea18g: 'SEAD',
-      e2d: 'Early warning',
-      f35c: 'All jet missions',
-      f4b: 'Intercept, patrol, recon',
-      a4e: 'Strike, CAS, boats',
-      a6a: 'Strike at night',
-      ea6a: 'Jamming',
-      e1b: 'Early warning',
-      ka3b: 'Tanker',
-      sh3a: 'Submarines, rescue',
-    };
+    JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat', hold: 'go' };
+  /* … of the ship's parts */
+  const PART = { guns: 'escort', dam: 'fix', radar: 'aew', cats: 'cat', lift: 'lift', hangar: 'hangar' };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const f1 = v => v.toFixed(1);
   const mark = (name, x, y, s, cls) =>
@@ -113,6 +98,30 @@ const VOYAGE = (() => {
     );
   };
 
+  /* a ship from above: her deck, catapults, elevators and island */
+  function hull(era) {
+    const was = DECK.era.id;
+    DECK.use(era);
+    const o = DECK.outline,
+      I = DECK.island,
+      box = (q, c) =>
+        `<rect class="${c}" x="${f1(q.x0)}" y="${f1(q.y0)}" width="${f1(q.x1 - q.x0)}" height="${f1(q.y1 - q.y0)}"/>`;
+    let d = '';
+    for (let i = 0; i < o.length; i += 2) d += (i ? 'L' : 'M') + f1(o[i]) + ' ' + f1(o[i + 1]);
+    const out =
+      `<svg class="hull" viewBox="-4 -46 342 92" aria-hidden="true"><path class="edge" d="${d}Z"/>` +
+      `<path class="area" d="M${f1(DECK.LA.x0 + 4)} ${f1(DECK.LA.y(DECK.LA.x0 + 4))}L${f1(DECK.LA.x1 - 6)} ${f1(DECK.LA.y(DECK.LA.x1 - 6))}"/>` +
+      Object.values(DECK.lifts)
+        .map(l => box(l, 'lift'))
+        .join('') +
+      Object.values(DECK.cats)
+        .map(c => `<path class="cat" d="M${f1(c.x)} ${f1(c.y)}L${f1(c.ex)} ${f1(c.ey)}"/>`)
+        .join('') +
+      box(I, 'isle') +
+      '</svg>';
+    DECK.use(was);
+    return out;
+  }
   /* what opens a thing, and how far it is */
   const locked = (H, k) => {
     const d = HOME.DEEDS[k];
@@ -123,7 +132,7 @@ const VOYAGE = (() => {
     const L = H.look.sq[what],
       wing = H.wing.filter(w => w.type === what).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex),
       no = HOME.leads(H, H.wing)[what],
-      heli = what === 'mh60s',
+      heli = TYPES[what].heli,
       list = Object.entries(HOME.colors('special')).filter(([, c]) => !(heli && c.wing)),
       now = HOME.colors('special')[L.special],
       /* (one that is not open yet was asked about) */
@@ -133,7 +142,7 @@ const VOYAGE = (() => {
     return (
       '<h2>Colors</h2>' +
       `<div class="tabs"><button data-part="ship">Ship</button>` +
-      Object.keys(HOME.SQUADRONS)
+      HOME.squads(H.era)
         .map(t => `<button data-part="${t}" class="${t === what ? 'on' : ''}">${TYPES[t].name}</button>`)
         .join('') +
       '</div>' +
@@ -175,14 +184,30 @@ const VOYAGE = (() => {
     SIGN,
     skull: () => ICON('skull'),
     track,
+    /* The player's ships, for the top of their pages. all: [{ era, H, far }], at: the kind of the one in hand */
+    ships: (all, at) =>
+      !all.some(q => q.H)
+        ? ''
+        : '<div class="tabs ships">' +
+          all
+            .filter(q => q.H)
+            .map(
+              q =>
+                `<button data-ship="${q.era}" class="${q.era === at ? 'on' : ''}"><b>${q.H.name}</b>${q.far || (q.H.sunk ? 'lost' : 'in port')}</button>`
+            )
+            .join('') +
+          `<button data-do="commission" class="more">${ICON('plus')}New ship</button></div>`,
     /* the port: what there is, and what can be had for money (H: js/home.js) */
     port(H, news) {
       const F = n => `${ICON('funds')}${n}`,
         buy = (what, id, n, no) =>
           `<button class="buy" data-port="${what}" data-id="${id}"${n > H.funds || no ? ' disabled' : ''}${no ? ` title="${no}"` : ''}>${F(n)}</button>`,
         full = HOME.room(H) < 1 ? 'No room aboard' : '',
-        few = HOME.jets(H.wing) <= HOME.LEAST,
-        fix = HOME.mending(H);
+        few = HOME.jets(H.wing) <= HOME.least(H),
+        fix = HOME.mending(H),
+        E = DECK.ship(H.era),
+        /* (the radar aircraft and the tanker have signs of their own) */
+        sign = t => (E.wing.extra.find(x => x.type === t && x.kind) || {}).kind || (TYPES[t].heli ? 'helo' : 'jet');
       return (
         `<h2>${H.name}${perma(H)}<small class="money">${F(H.funds)}</small></h2>` +
         (news && news.length
@@ -192,15 +217,15 @@ const VOYAGE = (() => {
         (fix
           ? `<button class="buy wide" data-port="repair" data-id=""${H.funds < 2 ? ' disabled' : ''}>Repair ${F(Math.min(fix, H.funds))}</button>`
           : '') +
-        `<button class="learn" data-do="looks">Colors</button>` +
+        `<button class="learn" data-do="looks">${E.three.paint ? 'Colors' : 'Ship'}</button>` +
         `<button class="learn next ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
         `<div class="crews"><div><h3>Air wing<small>${H.wing.length} of ${HOME.room(H) + H.wing.length}</small></h3>` +
-        Object.entries(CAMPAIGN.PRICE)
+        Object.entries(E.port.price)
           .map(([t, n]) => {
             const have = H.wing.filter(w => w.type === t).length,
               T = TYPES[t];
             return (
-              `<div class="crew"><i>${ICON(T.heli ? 'helo' : t === 'e2d' ? 'aew' : 'jet')}</i><div><b>${T.name}</b><span>${DOES[t]}</span></div><strong>${have}</strong>` +
+              `<div class="crew"><i>${ICON(sign(t))}</i><div><b>${T.name}</b><span>${E.port.jobs[t]}</span></div><strong>${have}</strong>` +
               `<button class="sell" data-port="sell" data-id="${t}" title="Sell one for ${Math.round(n / 2)}"${!have || (T.jet && few) ? ' disabled' : ''}>${ICON('minus')}</button>` +
               buy('buy', t, n, full) +
               '</div>'
@@ -227,7 +252,9 @@ const VOYAGE = (() => {
     looks(H, what, fancy, peek) {
       if (fancy && what !== 'ship') return pictures(H, what, peek);
       const ship = what === 'ship',
-        Q = HOME.SQUADRONS[what],
+        /* (there is paint for it: js/ship-now.js) */
+        paint = DECK.ship(H.era).three.paint,
+        Q = ship ? null : HOME.squad(what),
         L = ship ? H.look : H.look.sq[what],
         row = (label, part) =>
           `<div class="dye"><label>${label}</label><div>${Object.entries(HOME.colors(part))
@@ -287,15 +314,16 @@ const VOYAGE = (() => {
           );
         },
         text = (label, key, value, most, more) =>
-          `<div class="dye"><label for="w-${key}">${label}</label><div class="line"><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false">${more || ''}</div></div>`,
-        done = Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length;
+          `<div class="dye"><label for="w-${key}">${label}</label><div class="line"><input id="w-${key}" data-write="${key}" value="${value}" maxlength="${most}" autocomplete="off" spellcheck="false">${more || ''}</div></div>`;
       return (
-        '<h2>Colors</h2>' +
-        `<div class="tabs"><button data-part="ship" class="${ship ? 'on' : ''}">Ship</button>` +
-        Object.keys(HOME.SQUADRONS)
-          .map(t => `<button data-part="${t}" class="${t === what ? 'on' : ''}">${TYPES[t].name}</button>`)
-          .join('') +
-        '</div>' +
+        `<h2>${paint ? 'Colors' : 'Ship'}</h2>` +
+        (paint
+          ? `<div class="tabs"><button data-part="ship" class="${ship ? 'on' : ''}">Ship</button>` +
+            HOME.squads(H.era)
+              .map(t => `<button data-part="${t}" class="${t === what ? 'on' : ''}">${TYPES[t].name}</button>`)
+              .join('') +
+            '</div>'
+          : '') +
         (ship
           ? text(
               'Name',
@@ -303,12 +331,16 @@ const VOYAGE = (() => {
               H.name,
               10,
               `<label class="also" for="w-number">Number</label><input id="w-number" data-write="number" value="${H.number}" maxlength="2" autocomplete="off" spellcheck="false">` +
-                `<label class="also" for="w-code">Code</label><input id="w-code" data-write="code" value="${HOME.code(H)}" maxlength="2" autocomplete="off" spellcheck="false">`
+                (paint
+                  ? `<label class="also" for="w-code">Code</label><input id="w-code" data-write="code" value="${HOME.code(H)}" maxlength="2" autocomplete="off" spellcheck="false">`
+                  : '')
             ) +
-            row('Hull', 'hull') +
-            row('Island', 'island') +
-            camo('pattern', 'hull', 'shade') +
-            row('Deck lines', 'lines')
+            (paint
+              ? row('Hull', 'hull') +
+                row('Island', 'island') +
+                camo('pattern', 'hull', 'shade') +
+                row('Deck lines', 'lines')
+              : '')
           : text(
               'Squadron',
               'name',
@@ -321,30 +353,64 @@ const VOYAGE = (() => {
             row('Tail', 'tail') +
             (L.tail === 'none' ? '' : row('Stripes', 'stripe')) +
             badges()) +
-        (ship
-          ? `<h3>Achievements<small>${done} of ${Object.keys(HOME.DEEDS).length}, they unlock colors</small></h3><ul class="deeds">` +
-            Object.entries(HOME.DEEDS)
-              .map(
-                ([k, d]) =>
-                  `<li class="${H.deeds[k] ? 'ok' : ''}">${ICON(H.deeds[k] ? 'check' : 'lock')}${d.name}${!H.deeds[k] && d.of ? ` <small>${Math.min(d.far(H), d.of)}/${d.of}</small>` : ''}</li>`
-              )
-              .join('') +
-            '</ul>'
-          : crest())
+        (ship ? '<button class="learn" data-do="deeds">Achievements</button>' : crest())
       );
     },
-    /* a new ship is made: D — what is written so far { name, number, perma }; H — the ship before it, or null */
-    commission(H, D, news) {
+    /* the achievements: common to all the player's ships. Each says how far it is and what it unlocks; the ones that are done come last */
+    deeds(H) {
+      const all = Object.entries(HOME.DEEDS),
+        done = all.filter(([k]) => H.deeds[k]);
+      return (
+        `<h2>Achievements<small>${done.length} of ${all.length}</small></h2><ul class="deeds">` +
+        all
+          .filter(([k]) => !H.deeds[k])
+          .concat(done)
+          .map(([k, d]) => {
+            const ok = H.deeds[k],
+              n = d.of ? Math.min(d.far(H), d.of) : 0,
+              what = HOME.opens(k)
+                .map(([kind, names]) => `${kind}: ${names.join(', ')}`)
+                .join('. ');
+            return (
+              `<li class="${ok ? 'ok' : ''}">${ICON(ok ? 'check' : 'lock')}<div><b>${d.name}</b>` +
+              (!ok && d.of
+                ? `<i title="${n} of ${d.of}"><u style="width:${(100 * n) / d.of}%"></u></i><em>${n}/${d.of}</em>`
+                : '') +
+              `<span>${what}</span></div></li>`
+            );
+          })
+          .join('') +
+        '</ul>'
+      );
+    },
+    /* a new ship is made: D — what is written so far { era, name, number, perma }; all: [{ era, H, far }], the player's ships */
+    commission(all, D, news) {
       const input = (label, key, most) =>
-        `<div class="dye"><label for="w-${key}">${label}</label><input id="w-${key}" data-write="${key}" value="${D[key]}" maxlength="${most}" autocomplete="off" spellcheck="false"></div>`;
+          `<div class="dye"><label for="w-${key}">${label}</label><input id="w-${key}" data-write="${key}" value="${D[key]}" maxlength="${most}" autocomplete="off" spellcheck="false"></div>`,
+        mine = all.find(q => q.era === D.era),
+        stay = all.filter(q => q.H && !q.H.sunk && q !== mine).map(q => q.H.name);
       return (
         '<h2>New ship</h2>' +
         (news && news.length
           ? `<ul class="news">${news.map(n => `<li class="${n.tone}">${n.text}</li>`).join('')}</ul>`
           : '') +
-        (H
-          ? `<p class="aim">${H.sunk ? '' : `${H.name} is retired with its aircraft, funds and upgrades. `}Achievements, colors and emblems carry over.</p>`
-          : '') +
+        '<div class="ops kinds">' +
+        all
+          .map(({ era }) => {
+            const E = DECK.ship(era);
+            return `<button data-era="${era}" class="${era === D.era ? 'on' : ''}">${hull(era)}<b>${E.name}</b><p>${E.port.says}</p></button>`;
+          })
+          .join('') +
+        '</div>' +
+        (mine.H && mine.far
+          ? `<p class="aim bad">${mine.H.name} is on a deployment. It can be replaced once it is back in port.</p>`
+          : mine.H && !mine.H.sunk
+            ? `<p class="aim">${mine.H.name} is retired with its aircraft, funds and upgrades. Achievements, colors and emblems carry over.</p>`
+            : stay.length
+              ? `<p class="aim">${stay.join(' and ')} stays yours. Each ship has its own port, funds and deployment. Achievements are shared.</p>`
+              : mine.H
+                ? '<p class="aim">Achievements, colors and emblems carry over.</p>'
+                : '') +
         input('Name', 'name', 10) +
         input('Number', 'number', 2)
       );
@@ -364,7 +430,7 @@ const VOYAGE = (() => {
       const n = t => H.wing.filter(w => w.type === t).length;
       return (
         `<p class="own"><b>${H.name}</b>${perma(H)} ${ICON('jet')}${H.wing.length} aircraft: ` +
-        ['fa18e', 'fa18f', 'ea18g', 'f35c', 'e2d', 'mh60s']
+        Object.keys(DECK.ship(H.era).port.wing)
           .filter(n)
           .map(t => `${n(t)} ${TYPES[t].name}`)
           .join(', ') +

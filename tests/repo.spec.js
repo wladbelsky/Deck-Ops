@@ -31,11 +31,14 @@ test('the rules know nothing of the page', () => {
     'sim',
     'mission',
     'operation',
+    'surge',
     'scenario',
     'school',
     'campaign',
     'home',
     'handler',
+    'stats',
+    'daily',
     'tow',
   ]) {
     /* (what is only said does not count: an operation may be called Closed Window) */

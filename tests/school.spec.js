@@ -186,6 +186,65 @@ test('the first lesson on the page: by the mouse and the keys, a collision taken
   expect(errors).toEqual([]);
 });
 
+test('a step that is taken again does not bring back a wrong order: only what the lesson asked for goes on', async ({
+  page,
+}) => {
+  const errors = await open(page, 'view=board');
+  await page.evaluate(() => {
+    __t.lesson(0);
+    const G = __t.G,
+      by = n => G.S.ac.find(a => a.modex === n);
+    /* played as told up to the wind, a step that begins with nobody under way */
+    const points = () => SCHOOL.points(G.school, G.S, { sel: G.sel === null ? 0 : G.S.ac[G.sel].modex, speed: 1 });
+    for (let i = 0; i < 900 && G.school.n < 9; i++) {
+      const m = points();
+      if (m.ac) G.sel = by(m.ac).id;
+      else if (m.to && G.sel !== null) {
+        SIM.order(G.S, G.sel, m.to);
+        G.sel = null;
+      } else if (m.ui === 'hold') {
+        SIM.hold(G.S, G.sel);
+        G.sel = null;
+      } else if (m.ui === 'wind') SIM.steer(G.S, true);
+      G.paused = false;
+      __t.step(0.5);
+      COACH.update(G);
+    }
+    return G.school.n;
+  });
+  /* 201 and 202 are on their way to the catapult, as told. A wrong order of the player's from before the step: */
+  const again = () =>
+    page.evaluate(() => {
+      const G = __t.G;
+      G.S.score.crunches++;
+      COACH.update(G);
+      __t.render();
+      const said = G.school.fail;
+      document.querySelector('#coach [data-coach="retry"]').click();
+      return [
+        said,
+        G.school.n,
+        G.S.ac.filter(a => a.state === 'moving' || a.order || a.queue.length).map(a => a.modex),
+      ];
+    });
+  await page.evaluate(() => {
+    const G = __t.G;
+    /* (the ninth step begins anew with it) */
+    G.school.n = 8;
+    SIM.order(G.S, G.S.ac.find(a => a.modex === 203).id, 'K1');
+    for (let i = 0; i < 10; i++) SIM.tick(G.S);
+    COACH.update(G);
+  });
+  expect(await page.evaluate(() => __t.G.school.n)).toBe(9);
+  const first = await again();
+  expect(first.slice(0, 2)).toEqual(['The aircraft collided.', 9]);
+  expect(first[2]).not.toContain(203);
+  expect(first[2].every(n => [201, 202, 102].includes(n))).toBe(true);
+  /* the same step fails once more: nobody at all goes by itself */
+  expect((await again())[2]).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('a lesson that is played to its end is ticked in the menu', async ({ page }) => {
   const errors = await open(page, 'view=board');
   await page.evaluate(() => {

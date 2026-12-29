@@ -188,11 +188,13 @@ const DECK = (() => {
     built = {};
   let first = null;
   const D = {
-    /* the ships there are, by their ids; the one in use, as its file describes it */
+    /* the ships there are, by their ids; their ids in the order they came; the one in use, as its file describes it */
     eras,
+    list: [],
     era: null,
     add(era) {
       eras[era.id] = era;
+      D.list.push(era.id);
       first = first || era.id;
       if (!D.era) D.use(era.id);
     },
@@ -204,6 +206,15 @@ const DECK = (() => {
       if (!era) throw new Error('No such ship: ' + id);
       Object.assign(D, (built[id] = built[id] || era.deck(make)));
       return (D.era = era);
+    },
+    /* one as its file describes it, with nothing changed over to it (one there is not: today's) */
+    ship: id => eras[id] || eras[first],
+    /* m off the ship's middle line her deck ends at x, to starboard (1) or to port (-1) */
+    edge(sgn, x) {
+      const C = sgn > 0 ? D.STARBOARD : D.PORT;
+      for (let i = 1; i < C.length; i++)
+        if (x <= C[i][0]) return lerp(C[i - 1][1], C[i][1], (x - C[i - 1][0]) / (C[i][0] - C[i - 1][0]));
+      return C[C.length - 1][1];
     },
     /* … of the one a state is played on */
     of: S => D.use(S.era),

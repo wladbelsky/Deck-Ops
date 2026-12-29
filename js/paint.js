@@ -4,94 +4,47 @@
    `PAINT.wear(T, planes, H)`: T — the files read by js/deck3d.js, planes — the aircraft there are, H — the ship. What has
    not changed is not painted again. → a promise */
 const PAINT = (() => {
-  /* Where things are on a type's picture and on its body, in meters: s aft of the nose, y up from the deck (the scripts in
-     tools/blender say the same). half: the nose is so far ahead of the model's middle; k: pixels a meter along and up;
-     row, top: the row where the side view begins and the height there; fin: the fins and all that is behind them at
-     that height; band: the stripe across them; old: the marks the file has, to be painted over; code: the middle of the
-     two letters, how high they are; emblem: the crest's middle and how wide it is; low: the row where the view from below
-     begins; turn: the height where the back turns into the side; waist: where the lower color of a two-tone one begins */
-  const lead = (s0, y0, k) => y => s0 + (y - y0) * k;
-  /* (the edges of each fin, as the models have them since they were made to drawings: a station at a height) */
-  const hornet = [lead(12.6, 2.47, 0.946), lead(15.75, 2.47, 0.27)],
-    f35 = [lead(11.48, 2.02, 0.885), lead(14.01, 2.07, 0.483)],
-    e2d = [y => 15.62 + (y > 3.55 ? 0.394 * (y - 3.55) : 0.359 * (3.55 - y)), () => 17.65],
-    heli = [
-      lead(12.55, 1.58, 1.03),
-      y => (y < 2.1 ? 14.42 + (y - 1.63) * 0.75 : y < 2.5 ? 14.8 : 14.8 + (y - 2.5) * 0.77),
-    ];
-  /* what lies between them from one height to another, as [station, height] points */
-  const quad = ([le, te], y0, y1) => {
+  /* Where things are on a type's picture is said in its ship's file (`three.paint`; js/ship-now.js explains the numbers).
+     A line of a fin's edge: [[height, station], …], straight between two points and on beyond the last */
+  const along = pts => y => {
+    let i = 1;
+    while (i < pts.length - 1 && y > pts[i][0]) i++;
+    const [a, b] = [pts[i - 1], pts[i]];
+    return lerp(a[1], b[1], (y - a[0]) / (b[0] - a[0]));
+  };
+  /* what lies between them from one height to another, as [station, height] points; `d`: so much inside the edges */
+  const quad = (le, te, y0, y1, d) => {
     const out = [],
-      n = 6;
-    for (let i = 0; i <= n; i++) out.push([le(lerp(y0, y1, i / n)), lerp(y0, y1, i / n)]);
-    for (let i = n; i >= 0; i--) out.push([te(lerp(y0, y1, i / n)), lerp(y0, y1, i / n)]);
+      n = 12,
+      e = d || 0;
+    for (let i = 0; i <= n; i++) out.push([le(lerp(y0, y1, i / n)) + e, lerp(y0, y1, i / n)]);
+    for (let i = n; i >= 0; i--) out.push([te(lerp(y0, y1, i / n)) - e * 0.4, lerp(y0, y1, i / n)]);
     return out;
   };
-  const HORNET = {
-    half: 9.15,
-    k: [110, 104],
-    row: 1520,
-    top: 5,
-    fin: quad(hornet, 2.95, 4.95),
-    band: quad(hornet, 4.48, 4.7),
-    old: [14.2, 3.22, 15.3, 4.08],
-    code: [14.35, 3.25, 0.62],
-    emblem: [14.7, 3.9, 0.62],
-    spine: true,
-    low: 760,
-    turn: 2.6,
-    waist: 1.88,
-  };
-  const FIN = {
-    fa18e: HORNET,
-    fa18f: HORNET,
-    ea18g: HORNET,
-    f35c: {
-      half: 7.85,
-      k: [110, 104],
-      row: 1520,
-      top: 5,
-      fin: quad(f35, 2.5, 4.55),
-      band: quad(f35, 4.12, 4.3),
-      old: [12.95, 3.42, 14.05, 3.96],
-      code: [14.08, 3.5, 0.46],
-      emblem: [13.36, 3.5, 0.58],
-      low: 760,
-      turn: 2.4,
-      waist: 1.7,
-    },
-    e2d: {
-      half: 8.8,
-      k: [110, 91],
-      row: 1520,
-      top: 5.8,
-      fin: quad(e2d, 1.4, 4.95),
-      band: quad(e2d, 4.5, 4.72),
-      old: [16.1, 3.72, 17.25, 4.32],
-      code: [17.08, 4.0, 0.46],
-      emblem: [16.4, 4.0, 0.58],
-      low: 1370,
-      turn: 2.9,
-      waist: 1.9,
-    },
-    mh60s: {
-      half: 4.66,
-      k: [130, 130],
-      row: 620,
-      top: 4.45,
-      fin: quad(heli, 1.75, 3.75),
-      band: quad(heli, 3.1, 3.3),
-      old: [13.6, 2.1, 14.65, 2.66],
-      code: [14.1, 2.28, 0.48],
-      emblem: [14.42, 2.8, 0.46],
-      low: 310,
-      turn: 2.4,
-      waist: 1.2,
-    },
-  };
-  const FILE = { mh60s: 'mh60' };
-  /* how light the gray is that a color takes the place of: what is lighter or darker than that stays so */
-  const GRAY = { paint: 0.45, hull: 0, island: 0 };
+  const FIN = {};
+  for (const id of DECK.list) {
+    const all = DECK.ship(id).three.paint;
+    for (const type in all) {
+      const P = all[type],
+        le = along(P.edge[0]),
+        te = along(P.edge[1]),
+        [y0, y1] = P.tall;
+      FIN[type] = {
+        ...P,
+        /* its corners, from the foot of the leading edge round; a piece of it, by shares of its height */
+        corners: [
+          [le(y0), y0],
+          [le(y1), y1],
+          [te(y1), y1],
+          [te(y0), y0],
+        ],
+        piece: (a, b, d) => quad(le, te, lerp(y0, y1, a), lerp(y0, y1, b), d),
+        fin: quad(le, te, y0, y1),
+        band: quad(le, te, P.stripe[0], P.stripe[1]),
+        gray: P.gray || 0.45,
+      };
+    }
+  }
   const done = {},
     pixels = {},
     made = {};
@@ -106,8 +59,10 @@ const PAINT = (() => {
   }
   const parts = hex => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 
-  /* → a canvas: `base` with its grays in the color `tone` (null: left as they are) */
-  function tinted(base, tone, gray) {
+  /* → a canvas: `base` with its grays in the color `tone` (null: left as they are). `gray`: how light the gray is that it takes the
+     place of (0: as it is on the whole): what is lighter or darker than that stays so; `flat`: nothing gets lighter than the
+     color (the white undersides of the 1960s) */
+  function tinted(base, tone, gray, flat) {
     const cv = document.createElement('canvas'),
       x = cv.getContext('2d', { willReadFrequently: true });
     cv.width = base.width;
@@ -135,7 +90,8 @@ const PAINT = (() => {
         b = B[i + 2];
       /* (rust, and the red warnings, stay what they are) */
       if (Math.max(r, g, b) - Math.min(r, g, b) > 60) continue;
-      const k = lum(r, g, b) / mean;
+      let k = lum(r, g, b) / mean;
+      if (flat && k > 1) k = 1;
       D[i] = c[0] * k;
       D[i + 1] = c[1] * k;
       D[i + 2] = c[2] * k;
@@ -166,6 +122,18 @@ const PAINT = (() => {
     { x: 0, y: F.low, w, h: F.row - F.low, k: [F.k[0], F.k[0]], s: 0, u: 0, low: 0 },
     /* (down the side it goes on from where the back ends, a meter out) */
     { x: 0, y: F.row, w, h: h - F.row, k: F.k, s: 0, u: 1 + F.turn - F.top, low: 1 + F.turn - F.waist },
+    /* (undersides that lie in a corner of the view from above: `under`) */
+    ...(F.under ? F.under.parts : []).map(([s, u, x, y, w, h]) => ({
+      x,
+      y,
+      w,
+      h,
+      k: [F.under.k, F.under.k],
+      s,
+      u,
+      low: 0,
+      anew: true,
+    })),
   ];
   /* the ship's sides, 12 px a meter in a picture 4096 wide: starboard, port, and the two ends; the island's four walls, 20
      in one 2048 wide (tools/blender/ship_paint.py) */
@@ -188,11 +156,13 @@ const PAINT = (() => {
         u: i * 4,
       })),
   };
+  /* where the letters stand: [station, height, station, height] */
+  const spot = ({ code: [s, y, h] }) => [s - h * 0.7, y - h / 2, s + h * 0.7, y + h / 2];
   /* an aircraft's livery: its paint, its camouflage, its fins, the stripe → { cv, ink }: `ink` — what is written on the
      fins with, light on dark and dark on light unless it is the stripe's color */
   function livery(type, base, q) {
     const F = FIN[type],
-      cv = tinted(base, hexOf('paint', q.paint), GRAY.paint),
+      cv = tinted(base, hexOf('paint', q.paint), F.gray, F.flat),
       camo = q.camo && q.camo !== 'none' ? HOME.colors('camo')[q.camo] : null,
       x = cv.getContext('2d', { willReadFrequently: true }),
       at = (s, y) => [s * F.k[0], F.row + (F.top - y) * F.k[1]],
@@ -207,11 +177,12 @@ const PAINT = (() => {
       over(
         cv,
         /* (seen from below everything is lighter: there the second color is to be what it says) */
-        tinted(base, camo.only || hexOf('paint', q.second), q.camo === 'two' ? 0.56 : GRAY.paint),
+        tinted(base, camo.only || hexOf('paint', q.second), q.camo === 'two' && !F.flat ? 0.56 : F.gray, F.flat),
         CAMO.mask(q.camo, cv.width, cv.height, views(F, cv.width, cv.height))
       );
     /* what the letters stand on, taken together */
-    const p = mean(x, at(F.old[0], F.old[3]), at(F.old[2], F.old[1])),
+    const o = F.old || spot(F),
+      p = mean(x, at(o[0], o[3]), at(o[2], o[1])),
       dark = tail === null ? lum(p[0], p[1], p[2]) < 0.36 : lum(...parts(tail)) < 0.36,
       ink =
         tail === null
@@ -248,9 +219,48 @@ const PAINT = (() => {
      Both sides of a model share its picture, so what reads has a plate of its own on either side: a small grid laid on
      the fin's outer face, point by point, by a ray from the side. One shape for a type, one material */
   const codes = {};
-  function plate(type, g, [s, y, h], w, N, M) {
+  /* Some stand nose high: their picture was made with the body level. How it lies on the model as it stands is read off the
+     model itself, by the points of its fin: → (station, height) → [x, y] */
+  function stand(type, g) {
     const F = FIN[type],
-      pos = [],
+      [[s0, y0], , [s1, y1]] = F.corners,
+      v = new THREE.Vector3(),
+      /* the sums of the least squares: x and y as a plane over (s, h) */
+      M = [0, 0, 0, 0, 0, 0],
+      X = [0, 0, 0],
+      Y = [0, 0, 0];
+    g.root.traverse(o => {
+      if (!o.isMesh || !o.material.userData.coat || !o.geometry.attributes.uv) return;
+      const P = o.geometry.attributes.position,
+        U = o.geometry.attributes.uv,
+        size = o.material.userData.own.image.width;
+      for (let i = 0; i < P.count; i++) {
+        const s = (U.getX(i) * size) / F.k[0],
+          row = U.getY(i) * size,
+          h = F.top - (row - F.row) / F.k[1];
+        if (row < F.row || s < Math.min(s0, s1 - 2) || s > s1 + 0.3 || h < y0 || h > y1 + 0.1) continue;
+        v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
+        const a = [s - s1, h - y1, 1];
+        for (let k = 0; k < 3; k++) {
+          X[k] += a[k] * v.x;
+          Y[k] += a[k] * v.y;
+        }
+        M[0] += a[0] * a[0];
+        M[1] += a[0] * a[1];
+        M[2] += a[0];
+        M[3] += a[1] * a[1];
+        M[4] += a[1];
+        M[5]++;
+      }
+    });
+    if (M[5] < 6) return (s, h) => [F.half - s, h];
+    const T = new THREE.Matrix3().set(M[0], M[1], M[2], M[1], M[3], M[4], M[2], M[4], M[5]).invert(),
+      p = new THREE.Vector3(...X).applyMatrix3(T),
+      q = new THREE.Vector3(...Y).applyMatrix3(T);
+    return (s, h) => [p.x * (s - s1) + p.y * (h - y1) + p.z, q.x * (s - s1) + q.y * (h - y1) + q.z];
+  }
+  function plate(type, g, [s, y, h], w, N, M) {
+    const pos = [],
       uv = [],
       ix = [],
       ray = new THREE.Raycaster(),
@@ -258,6 +268,7 @@ const PAINT = (() => {
       dir = new THREE.Vector3(),
       skin = [];
     g.root.updateMatrixWorld(true);
+    const to = stand(type, g);
     g.root.traverse(o => {
       if (!o.isMesh) return;
       for (let q = o; q; q = q.parent) if (q === g.nodes.names || q === g.nodes.tailRotor) return;
@@ -268,8 +279,7 @@ const PAINT = (() => {
         base = pos.length / 3;
       for (let j = 0; j <= M; j++)
         for (let i = 0; i <= N; i++) {
-          const px = F.half - s + w * (i / N - 0.5),
-            py = y + h * (j / M - 0.5);
+          const [px, py] = to(s - w * (i / N - 0.5), y + h * (j / M - 0.5));
           from.set(px, py, side * 12);
           dir.set(0, 0, -side);
           ray.set(from, dir);
@@ -298,19 +308,20 @@ const PAINT = (() => {
     geo.computeVertexNormals();
     return geo;
   }
-  /* the letters, white: the material gives them their color */
-  const slate = { cv: null, tex: null, text: '' };
-  function letters(text) {
-    if (!slate.cv) {
-      slate.cv = document.createElement('canvas');
-      slate.cv.width = 384;
-      slate.cv.height = 256;
-      slate.tex = new THREE.CanvasTexture(slate.cv);
-      slate.tex.anisotropy = 8;
+  /* the letters, white: the material gives them their color; those of each kind of ship */
+  const slates = {};
+  function letters(era, text) {
+    let q = slates[era];
+    if (!q) {
+      q = slates[era] = { cv: document.createElement('canvas'), tex: null, text: '' };
+      q.cv.width = 384;
+      q.cv.height = 256;
+      q.tex = new THREE.CanvasTexture(q.cv);
+      q.tex.anisotropy = 8;
     }
-    if (slate.text === text) return slate.tex;
-    slate.text = text;
-    const x = slate.cv.getContext('2d');
+    if (q.text === text) return;
+    q.text = text;
+    const x = q.cv.getContext('2d');
     x.clearRect(0, 0, 384, 256);
     x.fillStyle = '#fff';
     x.textAlign = 'center';
@@ -324,10 +335,9 @@ const PAINT = (() => {
       x.fillText(c, 0, 0);
       x.restore();
     });
-    slate.tex.needsUpdate = true;
-    return slate.tex;
+    q.tex.needsUpdate = true;
   }
-  function coded(type, g, ink, special) {
+  function coded(era, type, g, ink, special) {
     const key = special ? type + '!' : type;
     let q = codes[key];
     if (!q) {
@@ -345,7 +355,7 @@ const PAINT = (() => {
       m.polygonOffsetFactor = m.polygonOffsetUnits = -2;
       const color = uniform(new THREE.Color());
       m.colorNode = color;
-      m.opacityNode = texture(slate.tex).a.mul(0.94);
+      m.opacityNode = texture(slates[era].tex).a.mul(0.94);
       q = codes[key] = { geo, m, color };
     }
     q.color.value.setHex(ink);
@@ -416,7 +426,7 @@ const PAINT = (() => {
   }
   /* an aircraft's own picture without the marks the file has on its fins: painted over with what is beside them */
   function bare(type, base) {
-    if (!base) return null;
+    if (!base || !FIN[type].old) return base;
     const F = FIN[type],
       [s0, y0, s1, y1] = F.old,
       px = (s, y) => [Math.round(s * F.k[0]), Math.round(F.row + (F.top - y) * F.k[1])],
@@ -439,7 +449,7 @@ const PAINT = (() => {
   /* The special livery (js/special.js) of a type: a picture and materials of its own, over those the type shares. It is worn
      by the squadron's lead, or by all of it; low graphics have it half as large */
   const fancy = {};
-  function special(type, g, base, q) {
+  function special(era, type, g, base, q) {
     const id = q.special && q.special !== 'none' ? q.special : '',
       small = PREFS.now.quality === 'low',
       f = fancy[type] || (fancy[type] = { key: '', id: '', tex: null, mats: new Map() }),
@@ -454,20 +464,32 @@ const PAINT = (() => {
     if (!id) return true;
     const F = FIN[type],
       B = SPECIAL.BASE[id];
-    let cv = tinted(base, B.tone, GRAY.paint);
+    /* (the colors the file has on its fins go: `caps`) */
+    if (F.caps) {
+      base = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+      for (const [s0, y0, s1, y1] of F.caps) {
+        const at = (s, y) => [Math.round(s * F.k[0]), Math.round(F.row + (F.top - y) * F.k[1])],
+          [ax, ay] = at(s0, y1),
+          [bx, by] = at(s1, y0);
+        for (let y = ay; y <= by; y++)
+          for (let x = ax; x <= bx; x++)
+            base.data.fill(F.gray * 255, (y * base.width + x) * 4, (y * base.width + x) * 4 + 3);
+      }
+    }
+    let cv = tinted(base, B.tone, F.gray, F.flat);
     if (B.over)
       over(
         cv,
-        tinted(base, B.over.tone, B.over.pattern === 'two' ? 0.56 : GRAY.paint),
+        tinted(base, B.over.tone, B.over.pattern === 'two' && !F.flat ? 0.56 : F.gray, F.flat),
         CAMO.mask(B.over.pattern, cv.width, cv.height, views(F, cv.width, cv.height))
       );
     const x = cv.getContext('2d', { willReadFrequently: true });
-    SPECIAL.draw(id, x, F, SPECIAL.BODY[type]);
+    SPECIAL.draw(id, x, F);
     /* (the letters: light on dark, dark on light) */
     const [s, y, h] = F.code,
       at = (s, y) => [s * F.k[0], F.row + (F.top - y) * F.k[1]],
       p = mean(x, at(s - h * 0.7, y + h / 2), at(s + h * 0.7, y - h / 2));
-    coded(type, g, lum(p[0], p[1], p[2]) < 0.42 ? 0xd6dadd : 0x23272b, true);
+    coded(era, type, g, lum(p[0], p[1], p[2]) < 0.42 ? 0xd6dadd : 0x23272b, true);
     if (small) {
       const half = document.createElement('canvas');
       half.width = cv.width / 2;
@@ -499,43 +521,47 @@ const PAINT = (() => {
     });
     return on;
   }
-  let runs = 0;
+  const runs = {};
   async function wear(T, planes, H) {
     const L = H.look,
-      run = ++runs;
-    letters(HOME.code(H));
+      era = H.era,
+      model = DECK.ship(era).three.model || {},
+      /* (what is painted anew of a ship leaves the other ones alone) */
+      run = (runs[era] = (runs[era] || 0) + 1);
+    letters(era, HOME.code(H));
     for (const type in L.sq) {
-      const g = T[FILE[type] || type],
+      const g = T[model[type] || type],
         q = L.sq[type],
         key = [q.paint, q.camo, q.camo === 'none' ? '' : q.second, q.tail, q.tail === 'none' ? '' : q.stripe].join('|');
       if (!g) continue;
       crest(type, g, q);
       const base = pixels[type] || (pixels[type] = bare(type, own(g, 'paint')));
       if (!base) continue;
-      if (special(type, g, base, q)) {
+      if (special(era, type, g, base, q)) {
         await new Promise(r => setTimeout(r, 0));
-        if (run !== runs) return;
+        if (run !== runs[era]) return;
       }
       if (done[type] === key) continue;
       done[type] = key;
       const { cv, ink } = livery(type, base, q);
       put(g, textured(cv), 'paint', type);
-      coded(type, g, ink);
+      coded(era, type, g, ink);
       /* (six pictures of four million points: the page has to breathe between them) */
       await new Promise(r => setTimeout(r, 0));
       /* (painted again meanwhile: the later one does what is left, with the later colors) */
-      if (run !== runs) return;
+      if (run !== runs[era]) return;
     }
     for (const name of ['hull', 'island']) {
       /* (two-tone is the hull's: dark below, as ships were painted once; the island stays as it is) */
       const camo = L.pattern && L.pattern !== 'none' && !(name === 'island' && L.pattern === 'two') ? L.pattern : '',
-        key = [L[name], camo, camo && L.shade].join('|');
-      if (done[name] === key) continue;
-      const first = done[name] === undefined,
+        key = [L[name], camo, camo && L.shade].join('|'),
+        me = era + name;
+      if (done[me] === key) continue;
+      const first = done[me] === undefined,
         tone = hexOf(name, L[name]);
-      done[name] = key;
+      done[me] = key;
       if (tone === null && !camo) {
-        if (!first) put(T.ship, null, name, name);
+        if (!first) put(T.ship, null, name, me);
         continue;
       }
       const base = own(T.ship, name);
@@ -548,10 +574,10 @@ const PAINT = (() => {
           tinted(base, hexOf('shade', L.shade), 0),
           CAMO.mask(camo, cv.width, cv.height, sides[name](cv.width / by.wide), by.size)
         );
-      put(T.ship, textured(cv), name, name);
+      put(T.ship, textured(cv), name, me);
     }
-    if (done.lines !== L.lines) {
-      done.lines = L.lines;
+    if (done[era + 'lines'] !== L.lines) {
+      done[era + 'lines'] = L.lines;
       lines(T.ship, hexOf('lines', L.lines));
     }
     words(T.ship, H);
@@ -574,7 +600,11 @@ const PAINT = (() => {
       if (p[key]) return void (p[key].material = m);
       p[key] = new THREE.Mesh(geo, m);
       p[key].receiveShadow = true;
-      p.g.root.add(p[key]);
+      /* (a fin that folds takes them with it) */
+      const on = FIN[p.type] && FIN[p.type].on && p.g.nodes[FIN[p.type].on];
+      if (!on) return void p.g.root.add(p[key]);
+      for (let o = on; o && o !== p.g.root; o = o.parent) p[key].position.sub(o.position);
+      on.add(p[key]);
     };
     const c = codes[clad(p, H) ? p.type + '!' : p.type],
       e = crests[p.type];

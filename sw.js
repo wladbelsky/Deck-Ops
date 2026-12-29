@@ -3,7 +3,7 @@
    there the next time it is opened, and read from what is kept when there is none. Whatever carries a version (`?v=N`)
    never changes: it is read from what is kept, and the older one of the same file goes. The rest is asked first, too.
    No list to keep: the scripts are read out of the page, the 3D models out of js/deck3d.js and
-   js/ship-now.js (another ship's are kept as they are read). */
+   js/ship-now.js (another ship's, and what is seen in port alone, are kept as they are read). */
 const KEPT = 'deck-ops',
   /* s until the network is given up for a page that is kept */
   WAIT = 4;
@@ -35,12 +35,12 @@ async function core() {
   /* (last: a page is kept only with all it wants) */
   await keep(page(), r);
 }
-/* the 3D deck, some 14 MB: only for the game that has been installed */
+/* the 3D deck, some 16 MB: only for the game that has been installed */
 async function models() {
   const kept = (await (await caches.open(KEPT)).keys()).filter(q => /\/js\/(deck3d|ship-now)\.js/.test(q.url));
   for (const q of kept) {
     const text = await (await caches.match(q)).text();
-    await fetchAll([...text.matchAll(/'(assets\/models\/[^']+)'/g)].map(m => full(m[1])));
+    await fetchAll([...text.matchAll(/'(assets\/models\/(?!\w+_near)[^']+)'/g)].map(m => full(m[1])));
   }
 }
 

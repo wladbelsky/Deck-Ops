@@ -291,12 +291,14 @@ const BOARD = (() => {
     g.fillStyle = V.landing
       ? V.foul.length
         ? 'rgba(236,95,85,0.20)'
-        : 'rgba(95,211,138,0.13)'
+        : V.leaving
+          ? 'rgba(242,182,74,0.14)'
+          : 'rgba(95,211,138,0.13)'
       : 'rgba(255,255,255,0.045)';
     g.fill();
     g.setLineDash([k * 4, k * 3]);
     g.lineWidth = 1.2;
-    g.strokeStyle = V.landing ? (V.foul.length ? COL.bad : COL.ok) : 'rgba(201,206,211,0.55)';
+    g.strokeStyle = V.landing ? (V.foul.length ? COL.bad : V.leaving ? COL.wait : COL.ok) : 'rgba(201,206,211,0.55)';
     g.stroke();
     g.setLineDash([k * 6, k * 6]);
     path([DECK.LA.x0, DECK.LA.y(DECK.LA.x0), DECK.LA.x1, DECK.LA.y(DECK.LA.x1)], true);
@@ -562,25 +564,29 @@ const BOARD = (() => {
     /* the way the chosen aircraft would take to the place under the pointer */
     const pv = V.preview;
     if (pv && pv.mv) {
-      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug ? COL.wait : COL.ok;
+      const c = !pv.ok ? COL.bad : pv.meet || pv.noTug || pv.round ? COL.wait : COL.ok;
       path(ROUTE.trace(pv.mv), true);
       g.strokeStyle = c;
       g.lineWidth = 2.5;
       g.setLineDash(pv.ok ? [] : [6, 5]);
       g.stroke();
       g.setLineDash([]);
-      for (const o of pv.meet ? [pv.meet.with] : pv.by) {
+      for (const o of pv.meet ? [pv.meet.with] : pv.round ? pv.round.by : pv.by) {
         shape(o.type, o.x, o.y, o.h, o.spread, 1.18);
         g.strokeStyle = c;
         g.lineWidth = 2.5;
         g.stroke();
       }
-      if (pv.meet || pv.noTug) {
+      if (pv.meet || pv.noTug || (pv.round && pv.round.by.length)) {
         const tr = ROUTE.trace(pv.mv),
           size = Math.max(11, k * 2.8),
           text = pv.meet
             ? `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
-            : 'no free tug: it would wait';
+            : pv.noTug
+              ? 'no free tug: it would wait'
+              : pv.round.stays
+                ? `long way round ${pv.round.by[0].modex}`
+                : `it would wait for ${pv.round.by[0].modex}`;
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
         const w = g.measureText(text).width + 12,
           x = sx(tr[tr.length - 2]),
@@ -847,7 +853,7 @@ const BOARD = (() => {
           path([m.x, m.z, R.x + s.dx, R.side * 31], true);
           g.stroke();
           g.setLineDash([]);
-          for (const [x, , z] of m.d < 1500 && !s.torp ? RAID.guns() : []) {
+          for (const [x, , z] of m.d < RAID.open && !s.torp ? RAID.guns() : []) {
             if (z * R.side < 0) continue;
             g.strokeStyle = blink ? '#ffd08a' : 'rgba(255,208,138,0.35)';
             path([x, z, m.x, m.z], true);

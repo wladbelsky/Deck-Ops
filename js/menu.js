@@ -28,7 +28,7 @@ const LOADING = (() => {
     DECK.use(era);
     cat = DECK.cats.C1;
     /* (the player's own ship; the first one has not been made yet) */
-    const H = (of === 'now' && SAVE.ship()) || DECK.era.called;
+    const H = SAVE.ship(undefined, of) || DECK.era.called;
     const pts = a => {
         let s = '';
         for (let i = 0; i < a.length; i += 2) s += (i ? 'L' : 'M') + a[i].toFixed(1) + ' ' + a[i + 1].toFixed(1);
@@ -60,7 +60,7 @@ const LOADING = (() => {
       cats +
       wires +
       `<rect class="isle" x="${I.x0}" y="${I.y0}" width="${I.x1 - I.x0}" height="${I.y1 - I.y0}"/>` +
-      `<g id="loading-jet"><path d="${pts(TYPES.outline('fa18e', true))}"/></g></svg>` +
+      `<g id="loading-jet"><path d="${pts(TYPES.outline(DECK.era.wing.plan, true))}"/></g></svg>` +
       '<div class="run"><i></i></div>' +
       '<div class="foot"><span id="loading-text"></span><span id="loading-part"></span></div>' +
       '<div class="says" id="loading-says"></div></div>';
@@ -140,7 +140,7 @@ const REEL = (() => {
     seekTo = 0;
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function deal() {
-    S = SIM.create(SCENARIO.day(1 + Math.floor(Math.random() * 500), 3, 0));
+    S = SIM.create(SCENARIO.day(1 + Math.floor(Math.random() * 500), 3, 0, SAVE.at));
     S.wx = { sea: 0, ...SKIES[cuts++ % SKIES.length] };
     /* (whoever sails with the player's ship) */
     const H = SAVE.ship();
@@ -195,8 +195,8 @@ const REEL = (() => {
           kind: 'landing',
           id: a.id,
           for: 17,
-          x: 92,
-          z: DECK.LA.y(92),
+          x: DECK.LA.wires[3] + 9,
+          z: DECK.LA.y(DECK.LA.wires[3] + 9),
           az: v[0],
           el: v[1],
           d: v[2],
@@ -232,7 +232,7 @@ const REEL = (() => {
       [-150, 24, 360],
       [115, 9, 380],
     ]);
-    return { kind: 'ship', id: null, for: 12, x: 166, z: 0, az: v[0], el: v[1], d: v[2], by: 14, follow: 0 };
+    return { kind: 'ship', id: null, for: 12, x: DECK.BOW / 2, z: 0, az: v[0], el: v[1], d: v[2], by: 14, follow: 0 };
   }
   /* the ship's own cameras: what this one is called, and what the deck does just now */
   const NAMES = { launch: 'CATAPULT', landing: 'RAMP', crew: 'FLIGHT DECK', ship: 'PLANE GUARD' };
@@ -259,25 +259,43 @@ const REEL = (() => {
       ].join('   ·   ')
     );
   }
-  /* The studio: one aircraft on the empty deck, or the ship, turning slowly — for the page where they are painted.
-     `studio(what, H)`: a type, 'ship', 'port' (the ship at the quay, with her wing), or null for the film again; H — the ship it is of */
+  /* The studio: the ship at the quay, with some of its wing on deck (the user, 2026-12-29: found it strange that it left port to be
+     painted). `studio(what, H)`: a type (one aircraft that stands by itself, looked at from near by) or 'ship' for the page where they are
+     painted, 'port' for the others, or null for the film again; H — the ship it is of */
   let still = null,
     around = 0;
   /* what the port shows of a ship: when it changes, the scene is laid anew */
-  const moor = H => (H ? H.escorts + ':' + H.wing.map(w => w.type).join() : '');
-  /* some of her wing on deck, wings folded, along the edge and in the pack; the rest is below */
-  const LAID = 'S98 S107 S116 S125 S200 S210 S221 F54 F63 F75 F87 K1 K2 K3 P108 P119'.split(' ');
-  function parked(H) {
-    const wing = ((H && H.wing) || []).slice(0, 40),
+  const moor = H => (H ? H.era + H.escorts + ':' + H.wing.map(w => w.type).join() : '');
+  /* some of the wing on deck, wings folded, along the edge and in the pack; the rest is below. `but`: the one that is painted, on K1:
+     nobody stands round it, or they would hide it */
+  function parked(H, but) {
+    const wing = ((H && H.wing) || []).filter(w => w !== but).slice(0, 40),
       /* (one of each kind first, so that whatever there is is seen) */
       seen = new Set(),
       first = wing.filter(w => !seen.has(w.type) && seen.add(w.type)),
       rest = wing.filter(w => !first.includes(w));
-    return LAID.filter(p => DECK.nodes[p])
-      .slice(0, 12)
-      .map((at, i) => [at, first.concat(rest)[i]])
-      .filter(q => q[1])
-      .map(([at, w]) => ({ modex: w.modex, type: w.type, at, event: 0, stars: CAMPAIGN.stars(w.sorties) }));
+    const free = DECK.use(H && H.era).port.laid.filter(
+        p =>
+          DECK.nodes[p] &&
+          (!but || Math.hypot(DECK.nodes[p].x - DECK.nodes.K1.x, DECK.nodes[p].y - DECK.nodes.K1.y) > 48)
+      ),
+      put = [];
+    for (const w of first.concat(rest)) {
+      if (put.length > 11) break;
+      /* (one with wide wings does not go everywhere) */
+      const foot = at => TYPES.foot(w.type, DECK.nodes[at].x, DECK.nodes[at].y, DECK.nodes[at].h, 0, 0),
+        at = free.find(p => !put.some(q => GEOM.touch(q.foot, foot(p))));
+      if (!at) continue;
+      free.splice(free.indexOf(at), 1);
+      put.push({ w, at, foot: foot(at) });
+    }
+    return put.map(({ w, at }) => ({
+      modex: w.modex,
+      type: w.type,
+      at,
+      event: 0,
+      stars: CAMPAIGN.stars(w.sorties),
+    }));
   }
   function studio(what, H, fancy) {
     if (!what) {
@@ -292,46 +310,44 @@ const REEL = (() => {
         T && H ? H.wing.filter(w => w.type === what).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex) : [],
       top = all.find(w => (fancy ? w.modex === no : w.modex !== no)),
       who = what + (T ? (top ? top.modex : fancy) : '');
-    if (still && still.who === who && (what !== 'port' || still.of === moor(H))) return;
+    if (still && still.who === who && still.S.era === SAVE.at && still.of === moor(H)) return;
     const s = SIM.create({
+      era: SAVE.at,
       seed: 1,
       open: true,
       events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
-      aircraft:
-        what === 'port'
-          ? parked(H)
-          : T
-            ? [
-                {
-                  /* (nobody but the lead: another number, so that it is not taken for it) */
-                  modex: top
-                    ? top.modex
-                    : (no && !fancy ? 1 : 0) +
-                      { fa18e: 200, fa18f: 100, ea18g: 500, f35c: 700, e2d: 600, mh60s: 620 }[what],
-                  stars: top ? CAMPAIGN.stars(top.sorties) : 0,
-                  type: what,
-                  at: 'K1',
-                },
-              ]
-            : [],
+      aircraft: T
+        ? [
+            {
+              /* (nobody but the lead: another number, so that it is not taken for it) */
+              modex: top ? top.modex : (no && !fancy ? 1 : 0) + HOME.number([], what),
+              stars: top ? CAMPAIGN.stars(top.sorties) : 0,
+              type: what,
+              at: 'K1',
+            },
+            ...parked(H, top || {}),
+          ]
+        : parked(H),
       limit: 1e9,
     });
     s.wx = { night: false, sea: 0, squalls: [] };
     /* (one that stands for the squadron, not for its lead) */
     s.bare = !!T && !fancy;
-    if (what === 'port') s.fleet.n = 0;
-    else for (const a of s.ac) a.spread = 1;
+    s.fleet.n = 0;
+    if (T) s.ac[0].spread = 1;
     still = {
       what,
       who,
       S: s,
-      d: T ? (what === 'e2d' ? 46 : 34) : 470,
-      el: T ? 13 : 15,
+      d: what === 'e2d' ? 46 : 34,
+      el: 13,
       of: moor(H),
       n: (H && H.escorts) || 0,
     };
-    around = T ? 128 : what === 'port' ? 0 : -128;
-    document.getElementById('cam-name').textContent = T ? T.name : what === 'port' ? 'IN PORT' : 'THE SHIP';
+    around = T ? 128 : 0;
+    document.getElementById('cam-name').textContent = T ? T.name : 'IN PORT';
+    /* (nothing is launched here) */
+    for (const id of ['cam-says', 'cam-time']) document.getElementById(id).textContent = '';
     told = 0;
     dark(false);
   }
@@ -348,19 +364,25 @@ const REEL = (() => {
       still.S.t += SIM.DT;
       owed -= SIM.DT;
     }
+    DECK.of(still.S);
     if (three && still.what === 'port') {
-      /* from over the harbor, along the pier and back: the quay and the hills behind her */
+      /* from over the harbor, along the pier and back: the quay and the hills behind it */
       const u = Math.sin(around * 0.0045);
       DECK3D.cam(-74 + 24 * u, 8.6 - 1.2 * u, 455 - 75 * u, 160 + 40 * u, 0);
+    } else if (three && still.what === 'ship') {
+      /* … nearer, and from the bow round to the stern: the side toward the water */
+      const u = Math.sin(around * 0.012);
+      DECK3D.cam(-74 + 52 * u, 13, TOUCH.phone ? 520 : 400, DECK.BOW / 2, 0);
     } else if (three) {
       const a = still.S.ac[0];
-      DECK3D.cam(around, still.el, still.d * (TOUCH.phone && !a ? 1.3 : 1), a ? a.x : 166, a ? a.y : 0);
+      DECK3D.cam(around, still.el, still.d, a.x, a.y);
     }
     draw(still.S, {
       part: owed / SIM.DT,
       bare: true,
       aside: TOUCH.phone ? beside() : still.what === 'port' ? 0.25 : 0.29,
-      port: still.what === 'port' ? Math.max(0.5, still.n) : 0,
+      /* (a telephone has the quay, and nobody at the pier: 2 MB each) */
+      port: TOUCH.phone ? 0.5 : Math.max(0.5, still.n),
       group: [],
       foul: [],
       sel: null,
@@ -464,8 +486,10 @@ const MENU = (() => {
     fancy = false,
     /* a livery that is not open yet, asked about */
     peek = '',
-    /* a new ship while it is being made: { name, number, perma } */
+    /* a new ship while it is being made: { era, name, number, perma }; `own`: its name was written by the player */
     draft = null,
+    /* the statistics: of which kind of ship ('': all) */
+    whose = '',
     /* the page that is seen */
     drawn = '',
     going = 0;
@@ -520,20 +544,48 @@ const MENU = (() => {
     return n ? `${n} of ${SCHOOL.LIST.length} complete` : '';
   };
 
+  /* the player's ships, one of them in hand; a new one is made from here, too */
+  const ships = () => VOYAGE.ships(api.tour.kinds(), SAVE.at);
+
+  /* how many of the achievements are done */
+  const deeds = () => {
+    const H = api.tour.ship(),
+      n = H ? Object.keys(HOME.DEEDS).filter(k => H.deeds[k]).length : 0;
+    return n ? `${n} of ${Object.keys(HOME.DEEDS).length}` : '';
+  };
+
+  /* which one this is: an app that was kept may be an older one */
+  const version = () => (document.querySelector('script[src*="menu.js"]').src.match(/v=(\d+)/) || [])[1] || '';
+
   const PAGES = {
     main() {
       const k = api.kept();
       return (
         (k
-          ? item('continue', 'Continue', `${clockText(k.t)} · ${k.points} points${k.sky ? ' · ' + k.sky : ''}`, 'first')
+          ? item(
+              'continue',
+              'Continue',
+              `${clockText(k.t)} · ${k.launched ? k.launched + ' launched' : k.points + ' points'}${k.sky ? ' · ' + k.sky : ''}`,
+              'first'
+            )
           : '') +
         item('tour', 'Deployment', api.tour.says(), k ? '' : 'first') +
-        item('new', 'Single shift') +
+        item('new', 'Single shift', SAVE.daily().days[api.today()] ? '' : 'new daily shift') +
         item('school', 'Lessons', lessons()) +
+        item('deeds', 'Achievements', deeds()) +
+        item('stats', 'Statistics') +
         item('rules', 'How to play') +
         item('settings', 'Settings')
       );
     },
+    deeds: () => VOYAGE.deeds(api.tour.home()) + back,
+    stats: () =>
+      STATS.page(SAVE.stats(), whose, era =>
+        HOME.career(
+          SAVE.ships().map(id => HOME.mend(SAVE.ship(undefined, id))),
+          era
+        )
+      ) + back,
     /* the game is opened for the first time: the first lesson is offered, once */
     hello: () =>
       '<h2>Welcome</h2><p class="hello">You run the flight deck of an aircraft carrier. Move the aircraft, launch them on time and bring them home. The first lesson takes about five minutes.</p>' +
@@ -549,10 +601,20 @@ const MENU = (() => {
       (api.G.school ? '' : item('end', 'End shift')) +
       item('leave', 'Main menu', api.G.school ? '' : 'progress will be saved'),
     commission() {
-      const H = api.tour.ship();
-      if (!draft) draft = { ...HOME.after(H || { name: '', number: 96, fleet: [] }), perma: false };
+      const T = api.tour,
+        all = T.kinds(),
+        now = all.find(q => q.era === SAVE.at);
+      /* (a second ship is of another kind: that one is offered first) */
+      if (!draft) {
+        const free = now.H && !now.H.sunk && all.find(q => !q.H);
+        draft = { ...T.after(free ? free.era : SAVE.at), perma: false };
+      }
+      const of = all.find(q => q.era === draft.era),
+        /* (a ship on a deployment is not given up) */
+        busy = !!(of.H && of.far);
       return (
-        VOYAGE.commission(H, draft, H && H.sunk ? api.tour.news : null) +
+        ships() +
+        VOYAGE.commission(all, draft, now.H && now.H.sunk ? T.news : null) +
         row(
           'Permadeath',
           'perma',
@@ -565,20 +627,20 @@ const MENU = (() => {
             ? 'At 0% condition the ship sinks for good. This cannot be changed later'
             : 'At 0% condition the ship is repaired for most of its funds'
         ) +
-        '<button id="card-go" class="go" data-do="launch">Commission the ship' +
+        `<button id="card-go" class="go" data-do="launch"${busy ? ' disabled' : ''}>Commission the ship` +
         jet() +
         '</button>' +
         back +
-        VOYAGE.fleet(H)
+        VOYAGE.fleet(T.ship() || T.others()[0])
       );
     },
     port: () =>
+      ships() +
       VOYAGE.port(api.tour.home(), api.tour.news) +
       '<button id="card-go" class="go" data-do="orders">Choose an operation' +
       jet() +
       '</button><div class="foot">' +
       back +
-      '<button class="back" data-do="commission">New ship</button>' +
       (api.tour.home().perma
         ? ''
         : `<button class="back" data-do="harden">${VOYAGE.skull()}Turn on permadeath</button>`) +
@@ -616,6 +678,7 @@ const MENU = (() => {
       const C = api.G.C,
         t = api.tour.left();
       return (
+        ships() +
         VOYAGE.brief(C, api.G.S, t) +
         `<button id="card-go" class="go" data-do="sail">${t === null ? 'Take the deck' : 'Continue'}${jet()}</button>` +
         '<button class="back" data-do="abandon">Abandon deployment</button> ' +
@@ -646,10 +709,54 @@ const MENU = (() => {
                 ? `, ${wx.snow ? 'snow' : 'rain'}`
                 : `, ${wx.snow ? 'snow' : 'rain'} from ${clockText(wx.squalls[0].from)}`
               : '');
+      const go = `<button id="card-go" class="go" data-do="go">Take the deck${jet()}</button>`,
+        modes = `<div class="pick by-mode"><div>${[
+          ['shift', 'Custom'],
+          ['daily', 'Daily'],
+          ['surge', 'Surge'],
+        ]
+          .map(
+            ([v, w]) =>
+              `<button data-mode="${v}" class="${v === (G.daily ? 'daily' : G.surge ? 'surge' : 'shift') ? 'on' : ''}">${w}</button>`
+          )
+          .join('')}</div></div>`;
+      if (G.surge) {
+        const best = STATS.surge(SAVE.stats(), G.era);
+        return (
+          '<h2>New shift</h2>' +
+          modes +
+          `<div class="daily surge"><h3>Launch as many aircraft as you can</h3><ul><li>Launches come faster and faster</li>` +
+          `<li>More and more goes wrong</li><li>Three missed launches or a wrecked ship end it</li></ul>` +
+          row(
+            'Ship',
+            'era',
+            G.era,
+            DECK.list.map(id => [id, DECK.ship(id).name])
+          ) +
+          (best ? `<p class="tries"><span>Your record <b>${best}</b></span></p>` : '') +
+          `</div>${go}` +
+          back
+        );
+      }
+      if (G.daily)
+        return (
+          '<h2>New shift</h2>' +
+          modes +
+          FIRSTS.page('daily') +
+          DAILY.page(SAVE.daily(), G.daily, { sky, min: Math.round(S.limit / 60) - 6, go }) +
+          back
+        );
       return (
         `<h2>New shift</h2>` +
+        (day ? modes : '') +
         (day
           ? row(
+              'Ship',
+              'era',
+              G.era,
+              DECK.list.map(id => [id, DECK.ship(id).name])
+            ) +
+            row(
               'Launches',
               'events',
               G.events,
@@ -682,9 +789,7 @@ const MENU = (() => {
             `<div class="pick"><label>Seed</label><div><button data-seed="-1">‹</button><output id="menu-seed">${G.seed}` +
             `</output><button data-seed="1">›</button><button data-seed="0">Any</button></div></div>`
           : `<p>${S.events.length < 2 ? 'First shift: a launch and a recovery.' : 'A whole cycle: two launches, one recovery.'}</p>`) +
-        '<button id="card-go" class="go" data-do="go">Take the deck' +
-        jet() +
-        '</button>' +
+        go +
         back
       );
     },
@@ -751,6 +856,7 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      `<p class="version">Version ${version()}</p>` +
       back,
     /* the lessons one plays: the first that is not done yet is offered */
     school: () => COACH.page() + back,
@@ -771,7 +877,7 @@ const MENU = (() => {
     $('menu').hidden = false;
     $('menu').className =
       (root === 'pause' ? 'pause' : 'main') +
-      (['port', 'offer', 'brief', 'crews', 'over', 'commission'].includes(page)
+      (['port', 'offer', 'brief', 'crews', 'over', 'commission', 'deeds', 'stats'].includes(page)
         ? ' wide'
         : page === 'looks'
           ? ' wide paint'
@@ -781,7 +887,7 @@ const MENU = (() => {
       page;
     document.body.classList.toggle('menu', root !== 'pause');
     const html = PAGES[page](),
-      first = FIRSTS.page(page);
+      first = page === 'new' && api.G.daily ? '' : FIRSTS.page(page);
     /* (a line under the title the first time a page is opened) */
     $('menu-body').innerHTML = first ? html.replace('</h2>', () => '</h2>' + first) : html;
     /* (another page begins at its top) */
@@ -832,7 +938,11 @@ const MENU = (() => {
   }
   const DO = {
     /* (dealt anew: what stands on deck may be a shift that was left) */
-    new: () => (api.tour.leave(), api.deal({}), open('new')),
+    new: () => (
+      api.tour.leave(),
+      api.G.daily ? api.mode('daily') : api.G.surge ? api.mode('surge') : api.deal({}),
+      open('new')
+    ),
     /* a deployment there is goes on; else one is chosen */
     tour: () =>
       api.tour.open()
@@ -840,7 +950,7 @@ const MENU = (() => {
         : api.tour.ashore()
           ? DO.commission()
           : open('port'),
-    commission: () => ((draft = null), open('commission')),
+    commission: () => ((draft = null), page === 'commission' ? draw() : open('commission')),
     install: () => APP.install(),
     report: () => api.report(),
     harden: () => open('harden'),
@@ -849,10 +959,13 @@ const MENU = (() => {
       api.tour.commission(draft);
       from = ['main'];
       page = 'port';
+      part = 'ship';
       draw();
     },
     orders: () => open('offer'),
     looks: () => (open('looks'), api.model()),
+    deeds: () => open('deeds'),
+    stats: () => open('stats'),
     reroll: () => (api.tour.reroll(), draw()),
     sail: () => api.tour.go(),
     abandon: () => open('abandon'),
@@ -896,11 +1009,25 @@ const MENU = (() => {
       return;
     }
     if (d.lesson !== undefined) return api.lesson(Number(d.lesson));
-    if (d.op !== undefined) {
+    /* another of the player's ships: its deployment, its port, or a new one in its place */
+    if (d.ship) {
+      if (d.ship === SAVE.at && page !== 'commission') return;
+      api.tour.board(d.ship);
+      from = ['main'];
+      page = 'main';
+      part = 'ship';
+      return DO.tour();
+    }
+    if (d.mode) api.mode(d.mode);
+    else if (d.stat !== undefined) whose = d.stat;
+    else if (d.op !== undefined) {
       api.tour.begin(level, Number(d.op));
       from = ['main'];
       page = 'brief';
     } else if (d.level) level = Number(d.level);
+    else if (d.era && page === 'commission')
+      draft = { ...api.tour.after(d.era), ...(draft.own && { name: draft.name, own: true }), perma: draft.perma };
+    else if (d.era) api.deal({ era: d.era });
     else if (d.perma) draft.perma = d.perma === 'true';
     else if (d.learn) api.tour.learn(d.learn);
     else if (d.assign) api.tour.assign(d.assign);
@@ -969,8 +1096,10 @@ const MENU = (() => {
       $('menu').addEventListener('change', e => {
         const w = e.target.dataset.write;
         if (!w) return;
-        if (page === 'commission') draft[w] = HOME.fit(w, e.target.value, draft[w]);
-        else api.tour.write(part === 'ship' ? '' : part, w, e.target.value);
+        if (page === 'commission') {
+          draft[w] = HOME.fit(w, e.target.value, draft[w]);
+          if (w === 'name') draft.own = true;
+        } else api.tour.write(part === 'ship' ? '' : part, w, e.target.value);
         draw();
       });
     },

@@ -51,9 +51,9 @@
     ea6a: { name: 'EA-6A', url: 'assets/models/ea6a.glb?v=6' },
     a4e: { name: 'A-4E', url: 'assets/models/a4e.glb?v=1' },
     e1b: { name: 'E-1B', url: 'assets/models/e1b.glb?v=1' },
-    sh3a: { name: 'SH-3A', url: 'assets/models/sh3a.glb?v=1' },
+    sh3a: { name: 'SH-3A', url: 'assets/models/sh3a.glb?v=2' },
     ka3b: { name: 'KA-3B', url: 'assets/models/ka3b.glb?v=1' },
-    ordnance60: { name: 'Weapons, 1960s', url: 'assets/models/ordnance60.glb?v=3' },
+    ordnance60: { name: 'Weapons, 1960s', url: 'assets/models/ordnance60.glb?v=4' },
     mh60s: { name: 'MH-60S', url: 'assets/models/mh60s.glb?v=5' },
     tractor: { name: 'Tug', url: 'assets/models/tractor.glb?v=4' },
     crew: { name: 'Deck crew', url: 'assets/models/crew.glb?v=2' },
@@ -69,6 +69,15 @@
     frigate_near: { name: 'Frigate (near)', url: 'assets/models/frigate_near.glb?v=1' },
     supply: { name: 'Supply ship', url: 'assets/models/supply.glb?v=1' },
     supply_near: { name: 'Supply ship (near)', url: 'assets/models/supply_near.glb?v=1' },
+    /* … and of the 1960s: two missile ships, an old gun destroyer in the frigate's place, an oiler */
+    destroyer60: { name: 'Missile destroyer, 1960s', url: 'assets/models/destroyer60.glb?v=1' },
+    destroyer60_near: { name: 'Missile destroyer, 1960s (near)', url: 'assets/models/destroyer60_near.glb?v=1' },
+    cruiser60: { name: 'Missile cruiser, 1960s', url: 'assets/models/cruiser60.glb?v=1' },
+    cruiser60_near: { name: 'Missile cruiser, 1960s (near)', url: 'assets/models/cruiser60_near.glb?v=1' },
+    frigate60: { name: 'Gun destroyer, 1960s', url: 'assets/models/frigate60.glb?v=1' },
+    frigate60_near: { name: 'Gun destroyer, 1960s (near)', url: 'assets/models/frigate60_near.glb?v=1' },
+    supply60: { name: 'Oiler, 1960s', url: 'assets/models/supply60.glb?v=1' },
+    supply60_near: { name: 'Oiler, 1960s (near)', url: 'assets/models/supply60_near.glb?v=1' },
     /* the port is shown with the ship at its quay and an escort at every berth (`&alone`: without them) */
     port: {
       name: 'Port',

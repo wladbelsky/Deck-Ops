@@ -577,6 +577,11 @@ for (const [w, h] of [
       await go('[data-do="back"]', '[data-do="new"]');
       await go('[data-do="new"]', '#card-go');
       await look('new');
+      await page.tap('[data-mode="daily"]');
+      await look('the daily shift');
+      await page.tap('[data-mode="surge"]');
+      await look('surge');
+      await page.tap('[data-mode="shift"]');
       await go('[data-do="back"]', '[data-do="rules"]');
       await go('[data-do="rules"]', '.leaf');
       for (let i = 0; i < 13; i++) {
@@ -586,6 +591,49 @@ for (const [w, h] of [
         await page.evaluate(() => (document.querySelector('#menu .side').scrollTop = 0));
       }
       await go('[data-do="back"]', '[data-do="tour"]');
+      await go('[data-do="deeds"]', '.deeds');
+      await look('achievements');
+      await go('[data-do="back"]', '[data-do="tour"]');
+      await page.evaluate(() => {
+        const o = () => ({
+            shifts: 14,
+            time: 91000,
+            points: 41000,
+            max: 60000,
+            onTime: 140,
+            late: 12,
+            missed: 7,
+            landed: 151,
+            best: 100,
+            most: 26,
+            row: 44,
+            tasks: 88,
+            done: 61,
+            types: {},
+          }),
+          T = { ships: { now: o(), 60: o() }, last: [] };
+        for (const [id, all] of [
+          ['now', DECK.ship('now')],
+          ['60', DECK.ship('60')],
+        ])
+          for (const t in all.port.wing) T.ships[id].types[t] = 12;
+        for (let i = 0; i < 20; i++)
+          T.last.push({
+            era: i % 2 ? '60' : 'now',
+            mode: i % 3 ? 'shift' : 'tour',
+            hard: i % 4,
+            points: 210 * i,
+            max: 4200,
+            off: 12,
+          });
+        SAVE.stats(T);
+      });
+      await go('[data-do="stats"]', '.stats');
+      await look('statistics');
+      await page.tap('[data-stat="60"]');
+      await look('statistics of one ship');
+      await go('[data-do="back"]', '[data-do="tour"]');
+      await look('main');
       await go('[data-do="tour"]', '[data-do="launch"]');
       await look('new ship');
       await page.locator('[data-write="name"]').fill('ALBATROSS');
@@ -605,6 +653,13 @@ for (const [w, h] of [
       await look('briefing');
       await go('[data-do="crews"]', '[data-learn]');
       await look('crews');
+      /* a second ship beside the one at sea, and the row of both */
+      await go('[data-do="back"]', '[data-do="sail"]');
+      await go('.ships [data-do="commission"]', '[data-do="launch"]');
+      await look('second ship');
+      await go('[data-do="launch"]', '.money');
+      await look('port of the second ship');
+      await go('[data-ship="now"]', '[data-do="sail"]');
       expect(errors).toEqual([]);
     });
   });

@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → sounds → sound → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → sounds → sound → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -89,7 +89,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/core.js` | `DEG`, `clamp`, `lerp`, `wrap`, `chance(o)` (the seeded stream, kept as `o.rs`), `clockText` |
 | `js/geom.js` | `GEOM`: rotated boxes, convex overlap, point in polygon |
 | `js/types.js` | `TYPES`: sizes, speeds, the room an aircraft takes (`foot`), its outline to draw |
-| `js/types-60.js` | the seven types of the 1960s, read off their models. **Pure** |
+| `js/types-60.js` | the seven types of the 1960s, read off their models; their outlines on the plan follow the models from above, trailing edges and all (the user, 2026-12-29: drawn with straight ones a KA-3B looked larger than it is, a folded E-1B a square). **Pure** |
 | `js/deck.js` | `DECK`: the deck of the ship in use — its edge, the landing area, the graph of nodes and ways, the places, the catapults, the elevators — and the list of ships; read "The ships" below |
 | `js/ship-now.js`, `js/ship-60.js` | a ship each: its deck, hangar, tractors' home, the handler's places, how a day may begin. **Pure** |
 | `js/route.js` | `ROUTE`: ways over the graph, checked when begun; `meet` — where a way would run into one under way |
@@ -107,6 +107,9 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/firsts.js` | `FIRSTS`: a line the first time something happens; read "The lessons" |
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
+| `js/stats.js` | `STATS`: the numbers of all the shifts, their records and the menu's page of them. **Pure**; read "Statistics" below |
+| `js/surge.js` | `SURGE`: a shift with no end: its next launches, incidents, replacements, and when it is over. **Pure**; read "Surge" below |
+| `js/daily.js` | `DAILY`: the shift of the day, out of the date, and what was made of it. **Pure**; read "The daily shift" below |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
@@ -131,6 +134,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
+| `js/catcrew.js` | `CATCREW`: the people at a catapult and their signals: `plan(S, id, t, bar)` → `[{ who, x, z, h, act }]` or null (**pure**), `draw(S, now, dt, T)`, `clear()`, `wands(dot)`, `few(n)`, `seen(id)` for the tests |
 | `js/raid.js` | `RAID`: the attack on the ship in 3D. `RAID.guns()` → [[x, y, z]] in the deck's frame, out of the ship's file (`three.guns`, `boxes`); the escorts have their own (`FLEET.company`); `make(scene, missile)`, `draw(S, now, dt, T)`, `clear()`, `count()` for the tests |
 | `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
 | `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in meters, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
@@ -141,7 +145,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=77` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=93` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -197,6 +201,10 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     turns to the new place from where it is (`turnTo`; `order()` → `turned`). Only when no way there can begin now
     does it go on to where it was going, with the order waiting for it there — the page says so. `reach` and
     `preview` answer for one under way as if it stood where it is (`halted`). Queueing is Shift+click only.
+  - **A way much longer than the straight one** (`K.DETOUR`) is waited out — unless those in the straight one only stand there: then an
+    order that has been given takes the long way (`round` in `js/sim.js`; the user, 2026-12-29: shown a green way, the aircraft stood
+    "blocked" for ever). `preview().round` says whom it goes round or waits for, `order.by` who shuts the way: both are shown.
+    `SIM.check` (the handler) knows the straight ways alone. (A lane from K2 to T113 was tried in its place: more wave-offs.)
   - **No order is ever left over for the place an aircraft stands at or is going to** (`order` drops it, so do the
     arrival and `attempt`). One left over on a catapult once made the aircraft back off to the hold, or — with the
     hold taken — stand "READY" for ever: an aircraft with an order does not launch. The user met both.
@@ -247,6 +255,8 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   still leads over it — or the landing is waved off: 0.8 of fuel, round again in 100 s, and under 2.0 it diverts
   ashore. 8 % of landings miss the wires (seeded). From the decision until the landing has stopped no way may begin
   that enters the landing area. It stops at `T`, folds for 6 s, and has to be taxied clear before the next.
+  **Its color, when a landing is near**: red — it would be blocked (`SIM.foul`); orange — somebody is still on it and will be off it in time
+  (`SIM.leaving`; the user, 2026-12-29: it was green with an aircraft in it); green — clear. The lesson Landings says so.
 - **Score**: launched in the window +100, late +50, never −100; trapped +100; a wave-off for a foul deck −50; a
   diversion −250; a collision −200. The shift ends when nothing is left to do, at its limit, or by "End shift".
 - **The air plan** (stage 4; `SCENARIO.day(seed, n)`, the page's default, `n` = 2…4 launches chosen on the start
@@ -445,7 +455,7 @@ The user: "make the ships and eras modular, so that more can easily be added lat
     (strikes; `dark`: at night and in the rain the others lose 20 % on the ground and at sea), EA-6A (jamming), E-1B with launches 1
     and 3, KA-3B with 2 and 4 (twice the fuel to give), two SH-3A.
   - **Submarine hunt** (`sub`): the helicopter only, armed with torpedoes first. Not met or missed: torpedoes (`shot.torp` in `S.raid`,
-    heard 26 s before; nothing stops them, 65 % hit), which put a catapult or an elevator out of order for half as long again. No radar
+    heard 26 s before; nothing stops them, 50 % hit), which put a catapult or an elevator out of order for half as long again. No radar
     sees a submarine.
   - **Operations** (`words` in the ship's file; `OPERATION.of(kind)`, `kinds()`): `blockade` and `hunt` in place of the no-fly zone and the
     pirates; whatever common ones say of today's things is said otherwise there. A test looks for words that did not exist yet.
@@ -462,9 +472,40 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   - Only here: the bridle in place of a launch bar (`bridle` of a type's points), six single guns that turn at what comes and leave
     black puffs, the funnel's smoke, a torpedo's wake and the water it throws up, the KA-3B straight across its bay with its fin
     folded below.
-  - The player's colors are today's ship's alone (`mine`, `coat.era`) until 12.5. **Not done**: torpedoes under the SH-3A (its file has no
-    hard points and the weapons' file no torpedo: the second PC's), nothing is dropped when the bridle lets go, the frame has not been
+  - **Its wing is painted as today's is** (12.5, built 2026-12-29): where the fins, the letters, the emblem and the undersides are on each
+    type's picture is the ship file's `three.paint` (`js/ship-now.js` says what each number means), its squadrons and first emblems are
+    `port.squadrons`. `js/paint.js`, `js/special.js` and `js/home.js` have no list of types any more: **a new ship brings its own**.
+    `coats` in `js/deck3d.js` has a ship of each kind, painted apart (`runs`, `done`, `slates` by the kind).
+    - A plate on the fin finds its place from the picture by the model's own points (`stand`: a plane through the fin's uv), so types that
+      stand nose high need no numbers for it. On a KA-3B and an SH-3A it hangs on the part that folds (`on`).
+    - The 1960s' models are gull gray over white: `gray` 0.655 and `flat`, so that a color covers the white too. As made, they keep the
+      cap on the fin the file has; a special livery paints it over (`caps`). A KA-3B's undersides lie in a corner of the top view (`under`).
+    - Found on the way: since the models were made to drawings, special liveries had painted only the foot of the fins
+      (they took the first four points of `fin` for its corners): `corners` and `piece` now.
+  - The SH-3A carries two torpedoes when it is armed for a submarine hunt, and nothing for a rescue (`stores` in its ship's file, 2026-12-29).
+  - **Not done**: nothing is dropped when the bridle lets go, the frame has not been
     measured with this ship.
+- **The player has a ship of each kind** (12.4, built 2026-12-29; `port` in the ship's file: whom a new one sails with, prices, whom
+  the command lends, how many find room, names, who stands on deck in port).
+  - `H.era`, `C.era`. **One of a kind at a time**; each has its own port, funds, wing, upgrades, crews, deployment and the shift of it that was
+    left. One is **in hand** (`SAVE.at`, `SAVE.board(id)`): `SAVE.ship`, `tour`, `kept(true)` are that one's; `(…, id)` asks for another's.
+    Today's are kept under the names there were (`deckops.ship`), another's with its kind after them (`deckops.ship.60`), so what was
+    kept before goes on.
+  - **What has been achieved is common** (`HOME.join`): each file has achievements, counts, earlier ships and lessons as they were when that
+    ship was last kept; none of it is ever taken back, so of several files whatever is further on holds. `H.others`: the wins of the
+    other ships. The row of landings is each ship's own. Always read a ship as `TOUR.ship()` does: `HOME.mend(SAVE.ship(), others)`.
+  - **Pages**: the ships in a row over port, briefing and "New ship" (`VOYAGE.ships`; a click takes one in hand and shows what it is doing);
+    "New ship" asks for the kind first (the one the player has none of is offered), and does not give up a ship that is on a deployment.
+    A single shift has a choice of ship (`G.era`; the one in hand to begin with). Behind the menu the film and the port are those of the ship in
+    hand (`behold` in `js/main.js` reads it in 3D; `reading` while that goes on).
+  - The port in 3D moves to the ship (`HARBOR.sink`): water to water, the quay as near to her side as to today's.
+  - Ask `DECK.ship(id)` for a kind's description without changing over to it, and `DECK.list` for their order (an object's keys put '60' first).
+  - **Measured** (12.6, 2026-12-29; the handler, which trains the crews and buys nothing; deployments won, % of the points; today's ship in
+    brackets): easy 10 of 10, 92 (7 of 7, 96), normal 10 of 10, 87 (7 of 7, 91), hard 10 of 10, 74 (6 of 6, 78), hardest 6 of 9, 67 (8 of 9, 74).
+    The hardest was 7 of 16 at first, most of it lost to hits: a small deck gets an urgent launch of two away too late, and nothing
+    stops a torpedo. So its urgent calls give a quarter more time (`wing.notice`), boats want one jet, a torpedo hits half the time,
+    and a new ship has six F-4B and three A-6A (19 aircraft).
+  - The way home with a wing bought full 44 % (today's 43). It fits 22 aircraft, not 24: with 24 three went ashore.
 - Measured with missions (12 days a cell; today's ship from 5, so only roughly):
 
   | launches | nothing | a little | a lot | everything |
@@ -493,6 +534,9 @@ The user: "make the ships and eras modular, so that more can easily be added lat
 - **An intercept that fails** → `raid`: missiles from the side the threat came from (`missile(R, i, t)` is where one
   is, a function of the time), half of them stopped; a hit puts out a catapult, an elevator, a tractor, a crew, or
   sets a parked aircraft on fire. 3D: `js/raid.js`; on the plan: `BOARD`.
+- **A spare on a catapult goes for whoever is damaged and will not make it** (`standIn`; the user, 2026-12-29), first of all for one whose mission
+  and weapons are its own; failing that with the wrong type (its odds) or the wrong weapons (`m.odd`: 30 % less). With nobody in need of it
+  it says "nobody to replace".
 - **There is always a spare** (`reserve` in `js/sim.js`; the user, twice, 2026-12-29: theirs was gone and one that had just landed
   stood idle): when there is none that could fly, the best free jet is named — by what is still to be launched (`MISSION.reserve`) —
   and armed for it if its weapons fit nothing. The button "Make spare" (`SIM.spare`) names another. Only where there are missions.
@@ -535,6 +579,9 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   (`fogMake`: `heat`, `rough`, `drag`, `quick`); `burst` in `js/raid.js` is a flash, a ball, a ring, sparks, burning bits
   with smoke, smaller explosions after it. At night it lights the ship (points), has a glare (`T.glow`) and shines on the
   water (`shine`: a disc of light, as the sea takes no lamp's light).
+- **A missile leaves with fire and smoke** (the user, 2026-12-29; `fired`, `flare` in `js/raid.js`): a second of flame out of the box or the
+  escort's cell, a white cloud that hangs there some seconds, light on the hull at night. The guns open up at `RAID.open` (2400 m, as soon
+  as a missile is seen; at 1500 they began only when it had been met already); `js/sound.js` reads the same number.
 - **A paused game stands still** (the user, the same day): the sea, radars, people and rain go by the game's clock; only
   the camera moves. A hit on the ship does not pause (it did, and nobody saw the explosion); the warning before it does.
 
@@ -579,15 +626,17 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   (`VOYAGE.crews`, `CAMPAIGN.price`, `learn`). It belongs to the deployment.
 - **Training** (`CREWS`, three steps for 1, 2, 3): `SIM.speed(S, kind)` — how much faster fuel, weapons, repair crews,
   tractor drivers, catapult and landing crews are (`S.skill`); a fourth tractor at the drivers' second step.
-- **Initiative** (`HELP`): five jobs the crews do without being told — the handler cut into jobs (`think(S, log, only)`,
+- **Initiative** (`HELP`): six jobs the crews do without being told — the handler cut into jobs (`think(S, log, only)`,
   `job`; `HANDLER.help(S)` twice a second from the page): `strike`, `park`, `bring`, `bridge`, `launch`. **Two at a time**
-  (`MOST`): all five together play exactly as the handler does, and the user does not want the game to play itself.
+  (`MOST`): the five big ones together play exactly as the handler does, and the user does not want the game to play itself.
   Switched in the menu or by the buttons beside the crews on deck. **The player's word comes first** (9.6; the user asked
   whether they get in the way — they did: with `launch` on, a player who parked aircraft made 35 % of the points instead of
   92 %, now 91 %): an aircraft the player has sent, stopped or canceled is the player's (`a.mine`) until it has landed
   again or is given back (button "Leave to crews"); only the catapult crews take it, once it is parked, fueled and armed.
   Nobody touches a selected aircraft (`HANDLER.help(S, keep)`), and the bridge does not turn back the ship the player has
   turned (`S.ship.mine`).
+- **`hold`, "Move up"** (the user, 2026-12-29; costs 1): whoever stands ready behind a catapult goes onto it as soon as it is free, whoever put
+  it there; `moveUp` in `js/handler.js`, apart from the handler's own thinking.
 - Only in a deployment: a single shift has neither. On the way home only the bridge does its job (the user, 2026-12-28).
 
 ## The player's ship (9.5, begun 2026-12-28)
@@ -608,7 +657,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
 - **9.5.2, the port, is built** (`VOYAGE.port`; `HOME.buy`, `sell`, `improve`, `hire`, `repair`; page `port` in the menu, where
   "Deployment" leads when none is under way, and every deployment ends). **Funds**: a shift brings its points / 100 (+10 %
   a difficulty), a deployment that is won 50 + 25 a difficulty (`CAMPAIGN.bonus`); one begins with 150. Prices:
-  `CAMPAIGN.PRICE` (F/A-18E 60 … F-35C 220), steps of an upgrade 80, 140, 220, a percent of condition 1.2. Sold for half.
+  `port.price` of the ship's file (F/A-18E 60 … F-35C 220), steps of an upgrade 80, 140, 220, a percent of condition 1.2. Sold for half.
   A replacement in the middle of a deployment is paid for too. Out of action: repaired to 60 % for 70 % of the money.
   - **The F-35C** (`TYPES.f35c`, `STORES.f35c`): 96 % on every jet mission, recon and SEAD too. It has no cockpit to look into.
   - **Upgrades** (`S.up`): `guns` (+7 % missiles stopped), `dam` (fires, repairs, harm), `radar` (+25 s), `cats` (breakdowns
@@ -618,7 +667,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   - **Measured** (the handler, training and buying): a deployment brings about 180 (easy), 320–550 (normal), 600–670
     (hard), up to 1850 (hardest); everything together costs some 5000–6000. All of easy, normal and the four of hard were
     won, the hardest 2 of 3.
-- **9.5.3, colors, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `SQUADRONS`,
+- **9.5.3, colors, is built** (page `looks`, `VOYAGE.looks`; `HOME.dye`, `rename`, `renumber`, `COLORS`, `squad(type)`,
   `DEEDS`): for each type its squadron's name, the paint, the fins and their stripes; for the ship name, number, hull,
   island, deck lines. Six deeds open the locked colors; nothing is sold. A single shift is flown with them too.
   - `js/paint.js`: a livery is a picture of flat colors, painted anew on a canvas (`mix`: grays keep how light they are,
@@ -628,19 +677,22 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
     squadron; the ship's are `pattern` — plain, two-tone, dazzle — and `shade`). A pattern is drawn once, in meters, and laid on
     every view of a type's picture so that it runs on from the back to the side (`views`, `sides` in `js/paint.js`; `low`,
     `turn`, `waist` in `FIN`). Winter is always white. Opened by achievements (`HOME.colors('camo')`). A new type wants its
-    three numbers in `FIN`. Painted again while it is being painted, the later colors win (`runs`).
+    three numbers in its ship's file (`three.paint`). Painted again while it is being painted, the later colors win (`runs`).
   - **Special liveries** (9.7.2 and 9.7.3, eighteen, looked at on all six types; `js/special.js`; the page behind the button "Special livery" on Colors,
-    `pictures` in `js/voyage.js`): painted on a type's picture by its shape (`BODY`), for a squadron's **lead aircraft** or all
+    `pictures` in `js/voyage.js`): painted on a type's picture by its shape (`body` there), for a squadron's **lead aircraft** or all
     of it (`special`, `all`, `lead` of a squadron: a side number, 0: whoever has flown most; `HOME.leads` says who it is now, so
     one that is shot down is followed by the next). In a single shift the first of its type leads. The lead has a picture and
     materials of its own (`fancy` in `js/paint.js`, `GLB.recoat`; about 20 MB, a quarter with low graphics); the others share
     theirs. **One wing red**: both sides share the picture, so where it is half seen through the material puts `SPECIAL.SIDE` to
     starboard alone (`across`, a number at every point of the painted parts: `GLB.across`).
+  - **The achievements have a page of their own** in the main menu (the user, 2026-12-29: a telephone has no room for them under the
+    colors; `VOYAGE.deeds`, `HOME.opens`): how far each is, what it unlocks, those that are done last. Colors has a button to it.
   - **What is counted for achievements** (`CAMPAIGN.TALLY`, `H.tally`): intercepts and SEAD that went well, night sorties,
     landings in a row with no wave-off (`S.row`; a bolter does not break it, it is chance), perfect shifts, attacks beaten off
     without a hit.  A deed is `ok(H)` or `far(H)` of `of`.
-  - Behind the page a **studio** (`REEL.studio`): one aircraft on the empty deck, or the ship, turning slowly.
-  - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `FIN` in `js/paint.js` has in
+  - Behind the page a **studio** (`REEL.studio`): the ship at its quay, or one of its aircraft on deck there, turning slowly (it was at sea, and
+    the user found it strange, 2026-12-29). A telephone has the quay with nobody at the pier.
+  - **The fins** (the user: letters in place of the chevrons, and those smaller, as an emblem): `three.paint` in the ship's file has in
     meters where each type's fins, stripe, old marks, letters and emblem are (the numbers of the scripts in
     `tools/blender`), so all six types can be painted. **The two letters are the ship's** (`HOME.code`: out of the ship's
     name, or the player's own), as a real air wing's are; they lie on plates of their own on either side (`plate`: laid on
@@ -726,6 +778,8 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
   lesson under way. `__t.lesson(i)`.
 - **It cannot be lost**: the state is packed as a step begins (`SAVE.pack`), a collision or a window that closes says so and
   the step is taken again from there. "Repeat step" does the same at any time.
+- **A step taken again brings back no wrong order** (`SCHOOL.again`; the user, 2026-12-29: aircraft drove off by themselves into the same
+  collision): whoever has an order the lesson did not ask for (`sent` of its steps) stops; if it fails twice, everybody does.
 - **The main menu ends it** (`openMenu`): it draws the page once more, as its own frames draw nothing of the shift; the panel
   once stayed beside the menu (the user, 2026-12-29).
 - **Nothing of it is kept**, and a shift or a deployment that was left stays. Lessons played: `deckops.school`.
@@ -768,6 +822,7 @@ thing has the same name everywhere:
 | engine fault; hung weapon; out of order | will not start, did not release, down |
 | hangar; bring it up | below |
 | the selected aircraft | one, it that is chosen |
+| orange (the color of what has to wait, 2026-12-29) | amber |
 | **tug** (the user; in code and in the docs it may still be the tractor) | tractor |
 | Command (no article); achievements; unlocked | the command; deeds; open |
 | turning into / away from the wind; sea room | coming off the wind |
@@ -849,8 +904,7 @@ begins on the **plan**, not in 3D.
   as loud as the blow. `fall` in build.py lets it fall again and the level is taken from the first half second; the blasts are
   charges set off in a wood, with their own roll. They go out by a bus of their own (`heavy`) and push the rest down for a
   moment (`big`, `dip`); the limiter only holds what is left. Leave quiet between the blows.
-- **The close-in guns fire nearly without a pause** while a missile is within their range (`RAID.open`, 1500 m until js/raid.js
-  says it), and are still in the moment there is none (`cease`).
+- **The close-in guns fire nearly without a pause** while a missile is within their range (`RAID.open`), and are still in the moment there is none (`cease`).
 - **Make the thing be heard, not its machine** (the user heard "metal scraping" and "one strange repeated sound"): the launcher's
   signal and the breech's clank are cut out; the close-in gun is made of the recording in which its 76 rounds a second are
   heard, over as many short reports (`phalanx`). `record.js` prints what was begun when.
@@ -879,6 +933,39 @@ begins on the **plan**, not in 3D.
 - Not done: no sound of the crews (hoses, carts) nor of a fire being put out; behind the main menu only the sea; a
   helicopter's start is its loop turned slower; aircraft of the 1960s have the engines of today's (the E-1B's radials the
   Hawkeye's turboprops), and their bridle is not heard.
+
+## Statistics (13.1, built 2026-12-29)
+- `deckops.stats` (`SAVE.stats`): `{ ships: { now: {…}, 60: {…} }, last: [20] }`, common to all the player's ships. A shift is counted once, as
+  its end card comes (`count` in `js/main.js`), a deployment's that was given up in the middle too; lessons and shifts in which
+  nothing flew are not. Counting began with this version: nothing is made up for what was before, but the longest row of landings and
+  the deployments are read from the ships' files (`HOME.career`).
+- The rules count for it `S.sorties` (launches by type) and `score.stopped` (missiles).
+- A new number is a line in `ZERO` and one on the page. A record is told on the end card once there are three shifts to compare with.
+
+## The daily shift (13.2, built 2026-12-29)
+- **A day is a number** (days since 1970-01-01; `today()` in `js/main.js`, by the player's own calendar; `?day=N`). `DAILY.of(n)` says seed, ship,
+  length, incidents and sky. Whoever changes how a day is dealt (`SCENARIO`, `DAILY.of`, a third ship) changes today's shift for whoever has
+  an older version: no harm, only their results are not of the same shift.
+- Monday nothing goes wrong, Sunday everything (`WEEK`); the ships take turns.
+- `G.daily`: the day the shift belongs to, also one that was left and is gone on with later; `G.own`: what was chosen for a shift of one's own.
+  "Single shift" has both (`data-mode`: Custom, Daily; Surge and Sandbox come beside them).
+- `deckops.daily`: for each of the last 60 days `{ first, best, tries, par, beat }`; the first try is the first shift that was *finished*. The
+  handler's score is worked out once a day, behind the end card or the menu.
+- Achievements `week` (seven days) and `beat` (more points than the handler): `H.daily`, told by `TOUR.taught` as the lessons are.
+
+## Surge (13.3, built 2026-12-29)
+- `SCENARIO.surge(seed, era)`: a day of two launches; `S.surge = { rs, hull, wave, gone, why }`, and `SURGE.step(S)` (out of `tick`, twice a second)
+  makes the rest: two launches are always seen ahead. From the third on they are 750 s apart, 25 less each time, never under 420 (`PACE`).
+- **It ends** with three aircraft that missed a launch of the plan (urgent ones do harm enough) or with the ship at 0: a hit 14, a fire 8, a
+  collision 6 (`HARM`). What counts is how many were launched; there are no points (`score.max` means nothing here).
+- An aircraft is booked for a launch while it still flies another (`MISSION.book`, `ready` guesses when it can be fit again). Who was lost or
+  diverted is replaced from shore after four minutes (`SIM.arrive`). Urgent launches have events of their own in between, so **a launch's
+  number is `SIM.no(ev)`, never `ev.n`, wherever it is told**.
+- What goes wrong grows by the launch (`level`: 0 … 3): incidents, faults, calls, from the eighth on a second threat.
+- For the handler, only in a surge: nobody waits for a later launch on the landing area or on a catapult others need, and the waist
+  catapults are used when both tracks of the bow are stood on.
+- Measured (the handler, eight seeds a ship): 12 to 64 launched, 37 in the middle, in 33 to 109 minutes of the deck's time.
+- `G.surge`; `STATS.surge(T, era)` the record; the achievement `surge` (50 launched).
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -968,9 +1055,9 @@ to last, the next build makes everything anew.
 | EA-6A | `fa18e_cockpit`, `ea6a`, `a6a`; 1.4 MB | 15 385 | 28 + 5 hard points | the A-6A sent to jam radars (`VARIANT` "E"): 16.9 × 16.15 × 5.25 m with the receivers' pod on the fin's top; the same parts, places and poses; more aerials; sets `jamming`, `escort`, `clean` of `jampod` and `tank370`; the squadron WRYNECKS, number 613, the fin's cap dark red and white |
 | A-4E | `fa18e_cockpit`, `a4e`; 1.3 MB | 12 911 | 22 + 5 hard points | 12.22 m long (13.26 m from its probe's tip to its fin as it stands), 8.38 m across, 4.59 m high: **a small delta that does not fold, standing 6.5° nose high on long legs**; a short dark radome, a bubble over one seat (`pilot`), an intake high on either side behind the cockpit with a red lip, a fueling probe along the starboard side of the nose; `wingL/R` — the whole wing from the body's side (0.62 m) out — each with `slat` (**it slides**: open on deck by its own weight, shut in flight), `flap` (a split flap under the wing), `ail`; `stabL/R`, `rud`; `brakeL/R` on the body's sides; **`canopy` opens upward about its rear**; `noseGear`, `gearL/R` (hidden in flight), `hook`; `pylons`; hard points `inL/R`, `outL/R`, `center`, each with a `pitch`; sets `strike`, `bombs`, `tanker`, `clean`; **its atlas is 150 px a meter along and 115 up** (`KX`, `KY`) |
 | E-1B | `e1b`; 1.2 MB | 11 976 | 15 | 13.56 m long along its own line (13.65 m from nose to fins as it stands), 22.04 m across (9.4 m folded), 5.05 m to the radome's top: **the eyes of the 1960s' wing, standing 3.76° nose high**; a short round nose with dark glass (nobody is seen), a radial engine in a long nacelle on either wing with `propL/R` of three blades, **`radome` — the great fixed housing over its back, an airfoil from the side and an egg from above; a part and a material (`dome`) of its own, which nothing turns** — on a long fairing, two posts and a strut over either nacelle, its tail resting on a fin in the middle; a tailplane that rises to a fin at either tip; **`wingL/R` — the outer panels from 4.2 m out, folding aft about one leaning hinge to lie beside the fuselage on their leading edges, tips by the fins** — each with `flap` and `ail`; `noseGear` (two wheels), `gearL/R` (hidden in flight), `hook`; a small wheel under the tail; `names`; no hard points and no stores; **its atlas is 120 px a meter along and 110 up, the top view taking the wing whole** |
-| SH-3A | `figure`, `sh3a`; 1.5 MB | 16 825 | 15 | **the sub hunter of the 1960s' wing, in a helicopter's frame: the mast at x = 0**, the nose 5.09 m ahead of it; 16.69 m of fuselage, a rotor of 18.9 m, 5.13 m to the top of the rotor head's dome (the tail rotor's tip is higher still: 5.5 m at rest); a boat's hull with a chine and a step, a float on a stub at either side with two wheels under it and a small wheel under the step; two engines side by side over the cockpit, the gearbox's hump behind them; `rotor` (its shaft leans 2.5° forward) with `blade1`…`blade5`, each on its own hinge — **folded, the first stays aft and the other four lie beside it over the boom** —, **`pylon` — the tail from station 14.43, folding forward to starboard about an upright hinge (150°: 14.4 m long folded)** with `tailRotor` (five blades, on its port side) and the tailplane (to starboard only) on it; **`door` — the cargo door to starboard, slides aft** (a pose gives meters); `gearL/R` swing aft and up, the wheels half sunk in the floats; `glass`, `crew` (two pilots; can be taken off), `names` (`number` 2 places, `squadron` 8); no hard points and no stores; **its atlas is 120 px a meter both ways, the side view 5.2 m high** |
+| SH-3A | `figure`, `sh3a`; 1.5 MB | 17 081 | 15 + 2 hard points | **the sub hunter of the 1960s' wing, in a helicopter's frame: the mast at x = 0**, the nose 5.09 m ahead of it; 16.69 m of fuselage, a rotor of 18.9 m, 5.13 m to the top of the rotor head's dome (the tail rotor's tip is higher still: 5.5 m at rest); a boat's hull with a chine and a step, a float on a stub at either side with two wheels under it and a small wheel under the step; two engines side by side over the cockpit, the gearbox's hump behind them; `rotor` (its shaft leans 2.5° forward) with `blade1`…`blade5`, each on its own hinge — **folded, the first stays aft and the other four lie beside it over the boom** —, **`pylon` — the tail from station 14.43, folding forward to starboard about an upright hinge (150°: 14.4 m long folded)** with `tailRotor` (five blades, on its port side) and the tailplane (to starboard only) on it; **`door` — the cargo door to starboard, slides aft** (a pose gives meters); `gearL/R` swing aft and up, the wheels half sunk in the floats; `glass`, `crew` (two pilots; can be taken off), `names` (`number` 2 places, `squadron` 8); hard points `strutL/R`, sets `torpedo`, `clean`; **its atlas is 120 px a meter both ways, the side view 5.2 m high** |
 | KA-3B | `fa18e_cockpit`, `ka3b`; 1.6 MB | 18 452 | 23 | **the tanker of the 1960s' wing, and its largest aircraft**: 23.35 m from the probe's tip to the fin as it stands, 22.1 m across (14.7 m folded), 7.0 m to the fin's top (5.4 m with wings and fin folded); **standing 4.5° nose high**, a true turn as the A-4E's; a deep slab-sided body with a black radome, a framed cabin for the two seen (`pilot`, `bn`; can be taken off) that runs into the back, a fueling probe along the port side of the nose, a wing on the body's top swept 36° with an engine in a pod under either side on a pylon that sweeps forward; **`wingL/R` — the outer panels from the joint 7.3 m out at the leading edge and 6.35 m at the flap's line, folding up and over 157° about a hinge square to the leading edge, to lie over the inner wings** — each with `slat2` and `ail`; `slatL/R` on the inner wing (**they slide**, open on deck, shut in flight), `flapL/R`; **`fin` — from 2.66 m over the fuselage's line up, folds 80° to starboard over the tailplane (pose `stowed`)** with `rud` on it; `brakeL/R` on the body's sides; `noseGear`, `gearL/R` (hidden in flight), `hook`; `glass`, `names` (`number` 3 places, `squadron` 9, `ship` 10); no hard points and no stores; **its atlas is 92 px a meter along and 118 up, with the undersides of the wing, the pods and the tailplane in blocks of their own at 40 px a meter** |
-| Weapons, 1960s | `ordnance`, `ordnance60`; 0.3 MB | 5 120 | 9 | `stand` with `sparrow`, `winder`, `mk82`, `bombs3` (three on a rack for one pylon), `tank370`, `tank600`, `jampod` (the pod that jams radars, a windmill on its nose), `buddy60` (the pod a tanker fuels others from); nothing moves |
+| Weapons, 1960s | `ordnance`, `ordnance60`; 0.4 MB | 5 968 | 10 | `stand` with `sparrow`, `winder`, `mk82`, `bombs3` (three on a rack for one pylon), `tank370`, `tank600`, `jampod` (the pod that jams radars, a windmill on its nose), `buddy60` (the pod a tanker fuels others from), `torpedo` (2.59 m, its parachute packed on its tail: 2.86 m); nothing moves |
 | MH-60S | `figure`, `mh60s`; 1.3 MB | 16 182 | 13 | **its lines are the UH-60's drawing's since 2026-12-29** ("The MH-60S against a drawing" below); the game's frame (`TYPES.mh60`: the mast at x = 0), the nose 4.66 m ahead of it; 15.44 m of fuselage, 3.76 m to the top of the rotor's head, 5.13 m to the top of the tail rotor's circle; `rotor` and `tailRotor` to spin about their shafts, `blade1`…`blade4` on the rotor, each on its own hinge (pose `folded` lays them aft along the tail), `stab`, `doorL`/`doorR` that slide (the cabin's door begins at the main leg, the gunner's window ahead of it), `glass`, `crew` (two pilots), an atlas of its own in layers, `names` |
 | Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colors and baked shadows, no atlas |
 | Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colors (`TINTS`) |
@@ -983,6 +1070,7 @@ to last, the next build makes everything anew.
 | Cruiser | `escort`, `cruiser`; 0.4 MB — near 2.1 MB | 6 950 / 19 444 | 5 (6 near) + 18 places | 173 × 21 m: a gun at either end (`gun1` forward, `gun2` aft), two fields of cells, two funnels, two masts of three legs, `radar1`…`radar3`; number 58, KELVARY |
 | Frigate | `escort`, `frigate`; 0.3 MB — near 1.7 MB | 4 986 / 14 296 | 4 (5 near) + 11 places | 135 × 17 m: one gun, one field of cells (`cell1`–`4`), one close-in gun on the hangar, one funnel, a closed mast with `radar1` turning on its head; number 74, MERROW |
 | Supply ship | `escort`, `supply`; 0.5 MB — near 2.3 MB | 7 522 / 21 684 | 4 (5 near) + 7 places | 230 × 32 m, the deck 10 m over the water: the house, the funnel and a helicopter's deck aft, three stations she fuels from (posts, a beam, arms with hoses), pipes and a walk along her deck, two cranes; **no `gun` and no `cell`**, `ciws1`–`2`, `stack1`; number 12, ORLEN |
+| Escorts, 1960s | `escort`, `escort60`, then `destroyer60`, `cruiser60`, `frigate60` or `supply60`; 0.4–0.5 MB — near 1.7–2.3 MB | 6 094–7 622 / 15 194–20 912 | 4–5 (near one more) + places | read "The escorts of the 1960s" below: a missile destroyer (133 m, 22 HOLLIN), a missile cruiser (163 m, 19 ASTREY), an old gun destroyer in the frigate's place (119 m, 84 WENDRY), an oiler (200 m, 43 BRISKA) |
 | Port | `escort`, `port`; 2.2 MB | 33 836 | 6 + 4 berths + 20 lamps | in the ship's own frame (see "The port"): `ground` (the quays, the yard, the hills), `port` (all that stands still, the woods too), `crane1`…`crane3` whose tops turn, `brows` (the stairs to her hangar; can be taken off); `berth1`…`berth4`, `lamp1`…`lamp20` |
 
 - **The ship** (7.4, built 2026-12-27: a first cut, waits for the user):
@@ -1102,6 +1190,26 @@ to last, the next build makes everything anew.
     from afar no rails and no picture on their sides; from near by the rails are as thin as the carrier's (they
     fade a ship's length away), the decks are one plain color, nobody is aboard; the supply ship rides high and
     empty, and her hoses are stiff bights.
+- **The escorts of the 1960s** (built 2026-12-29 on the second PC; the user, having heard a close-in gun on an escort of
+  that time: "make the escorts of the 1960s in Blender").
+  - The same as today's in all that the game asks: two files each, the frame, `sea`, `waterline`, `kind`, `radar1`…,
+    `names`, the lamps. Ships of our own; their proportions are from photographs and published sizes.
+  - **What they fire with differs.** No ship has a `ciws`: there was none yet. `destroyer60`: `gun1`, `gun2` and `cell1`,
+    `cell2`; `cruiser60`: `cell1`…`cell4` (two launchers) and **no `gun`**; `frigate60`: `gun1`, `gun2` (twin turrets) and
+    **no `cell`**; `supply60`: neither. A `cell` is an arm of a launcher here, in the open: a missile leaves along it,
+    not straight up. Ask the file, as ever.
+  - **In the game** (2026-12-29): whom a carrier sails with is its own file's `three.escorts` (eight names, a file for afar and one for the
+    port each; `arms`: open launchers, so many degrees up). `js/fleet.js`, `js/harbor.js` keep a fleet for each kind of carrier. A missile runs
+    along the arm first (`along` in `js/raid.js`), its flames go back along it; without close-in guns the main guns' rounds go off in black
+    puffs. The near files are not kept for offline (`sw.js`).
+  - `tools/blender/escort60.py`: `truss` (a mast of lattice), `single` and `twin` (turrets), `arms` and `magazine` (a
+    launcher and the house it is loaded from), `rockets` (the box of eight), `director` (the dish that leads a missile),
+    `sight`, `frame_radar` (an open frame of bars), `mack` (a funnel that is the mast too), `ports` (from near by).
+    `near.py` and `steel.py` run before it: `lattice` is a noise there, so the mast is a `truss`.
+  - **A hull came out inside out** (the near destroyer: its near side was not drawn and one looked into it; the first
+    thing seen was a second, mirrored number). Blender's own guess at the outside was wrong. `outside_out` in `escort.py`
+    turns it, and a test asks of every escort that its sides look outward and its deck up.
+  - Not done: the turrets and the launchers do not turn; from afar no rails; nobody aboard.
 - **The port** (7.9, built 2026-12-28 on the second PC, a first cut: waits for the user): one model, seen
   behind the port's page. **The ship is not in it.**
   - **Its frame is the ship's own** — x from her stern (0) to her bow (333), z to starboard, her flight deck on
@@ -1343,13 +1451,17 @@ to last, the next build makes everything anew.
       cargo door to starboard 4.95 to 6.65, under a hoist; the floats 3.19 to 6.42, their middle 1.96 m out,
       the main wheels at 3.71 and 1.98 m out, the tail wheel at 10.85; the hull's step 10.65 to 10.97; the fold
       14.43; the tail rotor's hub 16.29, 4.08 m up; the tailplane 15.3 to 16.4, 3.6 m up, 2.04 m out.
+    - **Its torpedoes** (2026-12-29, asked for by the game's side): one hangs under either stub, between the hull and the float, as
+      on the real one (the Navy's photographs on Wikimedia Commons, public domain): the gap is 0.45 m where the float is widest,
+      a torpedo 0.324 m thick, so 6 to 7 cm are left at its sides. `strutL/R` at x 0.69, y 0.835, z ∓1.313, on a rack that stays;
+      a torpedo's lowest point is 0.51 m over the deck. From abeam and from above the float and the stub hide most of it. Checked
+      in every pose: 14 cm and more to the cargo door, 24 to the wheels. `armory` is `ordnance60`.
     - The squadron is DIPPERS, the number 52; light gray with a white back and cowls, a yellow band round the
       boom ahead of the tail rotor, the pylon's top blue and white.
     - Not done: the blades fold on edge and end within a meter of the middle line, which is tidier than the
       real bundle, and nothing holds them; the tail rotor's blades are not gathered when the pylon folds; the
       sonar's well in the hull's bottom is lines, and nothing is lowered from it; the cabin is a dark wall
-      behind the open door; the crew's door to port does not open; no torpedoes or depth charges on the
-      floats' struts (the real one carried them there: a hard point each would do); the engines' intakes are
+      behind the open door; the crew's door to port does not open; no depth charges; the engines' intakes are
       rings with a bullet, the exhausts short pipes; no cockpit panels but a hood and a console; the rotor
       head is plates, arms and a dome, with no swashplate; the hull's chine is rounded (a real one is a hard
       edge); no rails, steps or handholds.
@@ -1781,9 +1893,13 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   - **A launch**: the stroke by the rules' own formula at the time shown, with flames in the nozzles
     (`burner`, `NOZZLE`) and steam out of the track; then `FLY.for` = 15 s of flight the rules know nothing
     of (`thrown`, `climb`) — up at 10 m/s, turning clear (the bow catapults away from each other, the waist
-    ones to port), the wheels up after 3 s. The rules' `a.t0` is kept as `p.shot` with `p.cat`. **A
-    catapult's officer** in yellow stands ahead of whoever is hooked up, an arm up, and points down the
-    track as it goes (`SHOOTER`).
+    ones to port), the wheels up after 3 s. The rules' `a.t0` is kept as `p.shot` with `p.cat`.
+  - **The people at a catapult** (12.7; `js/catcrew.js`, `plan` is pure): in yellow a director, who calls the aircraft in, crosses his
+    arms and hands it over, and the catapult's officer: a palm while they work at it, an arm that goes round, down on a knee with an arm
+    along the track; in green two who hook it up at its nose wheel, run clear and put an arm up. They follow the rules' state and time, so a
+    paused game stands still; they step aside for an aircraft that taxis through and crouch beside a launch. No rule knows of them.
+    Two of the four with low graphics (`crew` in `FINE`). **Between two launches they wait** in a row close by, off the landing area and clear
+    of every place and track (`rest`; the user, 2026-12-29: they vanished after each launch); farther than 380 m from the eye nobody is drawn.
   - **A landing**: the approach at the speed the rules' run-out begins with (`APPROACH.speed` 53 m/s: it was
     68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tire smoke,
     the run-out by the clock. **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
@@ -1811,7 +1927,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   along the deck's edge, the landing area's lines, the drop line at the stern; and what moves — full power's
   flames light the deck and the deflector, an aircraft with its pilot in wears red, green, white and a red
   beacon, one on the approach has its lamp, tractors their headlamps, a team at its work a lamp, the
-  catapult's officer green wands, a fire flickers, light comes out of the hangar where an elevator is down.
+  catapult's officer green wands, the director amber ones, a fire flickers, light comes out of the hangar where an elevator is down.
   - With WebGPU all of them are clustered (192 at most, 32 a cluster, 32 px tiles, 24 slices): they come and
     go with nothing compiled again. **Three.js sorts them as if the picture were not moved
     aside**, as the menu's is (dark squares on the deck, the user, 2026-12-28): mended in `tools/three-clustered.js`. With WebGL 2 the set is fixed for the night (the floodlights, 6 points and
@@ -2158,11 +2274,15 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     **The plan the user agreed to (2026-12-29), a stop after each part**: **12.1** the deck in the rules, ships as modules
     (built: "The ships" above); **12.2** (built 2026-12-29) wing and missions: F-4B, A-4E, A-6A, EA-6A, E-1B, KA-3B, SH-3A, a new mission,
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
-    the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** a second ship for the player: the era
+    the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** (built 2026-12-29) a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
-    **12.5** paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's
-    for now; the lessons are on the modern deck only.
-13. **Modes** — Surge, the daily plan, a sandbox, statistics.
+    **12.5** (built 2026-12-29) paint for the seven types; **12.6** (built 2026-12-29) the telephone, the words, the deployment's balance; **12.7** (built 2026-12-29; the user's idea) the people at the catapults, who signal to the pilots. The escorts of the time are in the game (2026-12-29);
+    the lessons are on the modern deck only.
+13. **Modes** (the plan agreed to 2026-12-29, a stop after each part): **13.1** statistics and records (built); **13.2** the daily shift: one a
+    day from the date, the same for everybody, harder toward Sunday; as many tries as one likes, the first one goes into the row of days, the
+    best beside it (built); **13.3** Surge: launches closer and closer, ends with three launches missed or the ship at 0, scored by sorties flown;
+    (built 2026-12-29) **13.4** a sandbox: incidents and missions at a button, no points, no end. All four in a row on the page of the single shift. No
+    funds and no experience from them; two or three achievements for the daily shift and Surge, none for the sandbox.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
     a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,
     drag and pinch on the plan and the map, targets of a finger's size, nothing that only a hover says. **On a telephone
@@ -2174,4 +2294,6 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     where they have a real pattern. The A-6A, the EA-6A, the A-4E, the E-1B and the KA-3B were made that way already; the SH-3A too, but from a drawing with
     no dimensions: a better one would be worth a second look.
 14. **The finish** — performance on both PCs, the app (PWA), the README and a trailer; then, if wanted,
-    a desktop build for a store.
+    a desktop build for a store. **Near its end every text of the game is read through once more** (the user, 2026-12-29), when nothing new is
+    to come: all the lessons played on both kinds of page, How to play, the tips of the first time, the menu, the radio, the end cards; against
+    "The words" and against what the game does by then.

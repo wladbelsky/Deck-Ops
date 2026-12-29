@@ -83,6 +83,18 @@ def paints():
 
 
 # ---------------------------------------------------------------- the hull
+def outside_out(ob):
+    """Turn a hull whose skin came out inside out: Blender guesses the outside from one face, and was wrong
+    once. A side has to look away from the middle line."""
+    me = ob.data
+    s = 0.0
+    for f in me.polygons:
+        s += -f.normal.y * -f.center.y * f.area
+    if s < 0:
+        me.flip_normals()
+    return ob
+
+
 class Hull:
     """A hull by four lines along x — half the breadth at the deck and at the waterline, the deck's height, the
     keel with the stem's rake at its forward end (it comes out of the water where the waterline ends) — and by

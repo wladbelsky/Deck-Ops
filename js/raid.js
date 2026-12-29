@@ -3,15 +3,9 @@
    ship's guns and her own missiles against them, what is stopped and what hits. For js/deck3d.js.
    The carrier's guns are where her model has them (`RAID.guns()`, in the deck's frame). The escorts that sail with her are in `FLEET.company` (js/fleet.js). */
 const RAID = (() => {
-  const edge = (sgn, x) => {
-    const C = sgn > 0 ? DECK.STARBOARD : DECK.PORT;
-    for (let i = 1; i < C.length; i++)
-      if (x <= C[i][0]) return lerp(C[i - 1][1], C[i][1], (x - C[i - 1][0]) / (C[i][0] - C[i - 1][0]));
-    return C[C.length - 1][1];
-  };
   /* (tools/blender/ship_island.py: a platform out of her side, a gun's muzzle over it, a box of missiles) */
-  const gun = (sgn, x, out) => [x + 0.3, -4.9, edge(sgn, x) + sgn * (out - 2.3)],
-    box = (sgn, x, out) => [x + 1, -4.3, edge(sgn, x) + sgn * (out - 4.3)];
+  const gun = (sgn, x, out) => [x + 0.3, -4.9, DECK.edge(sgn, x) + sgn * (out - 2.3)],
+    box = (sgn, x, out) => [x + 1, -4.3, DECK.edge(sgn, x) + sgn * (out - 4.3)];
   /* the guns and the missiles of the ship in use (`three` in its file) → { guns, boxes: [[x, y, z]], turrets }; what turns stands on
      its platform's edge and its muzzle is well out over the side */
   const mine = {};
@@ -22,13 +16,14 @@ const RAID = (() => {
       mine[id] ||
       (mine[id] = {
         turrets: !!M.turrets,
-        guns: M.guns.map(([sgn, x, out]) => (M.turrets ? [x, -4.4, edge(sgn, x) + sgn * 6] : gun(sgn, x, out))),
+        guns: M.guns.map(([sgn, x, out]) => (M.turrets ? [x, -4.4, DECK.edge(sgn, x) + sgn * 6] : gun(sgn, x, out))),
         boxes: M.boxes.map(q => box(...q)),
       })
     );
   }
-  /* tracers: at most so many, m/s, s they burn, m long, m wide, a gun's rounds a second; m at which guns open up */
-  const TR = { max: 760, v: 950, life: 1.5, long: 26, wide: 0.16, rate: 55, open: 1500 };
+  /* tracers: at most so many, m/s, s they burn, m long, m wide, a gun's rounds a second; m at which guns open up: as soon as a missile
+     is seen, not when her own has met it already (the user, 2026-12-29); js/sound.js and js/board.js read it, too */
+  const TR = { max: 760, v: 950, life: 1.5, long: 26, wide: 0.16, rate: 55, open: 2400 };
   /* how long her own missile takes to its target, s */
   const SAM = 5.5;
   const FIRE = { life: 1, hex: 0x1c1a19, a: 1, heat: 0.8, rough: 1 },
@@ -38,6 +33,9 @@ const RAID = (() => {
     SOOT = { life: 7, hex: 0x4a443f, a: 0.6, rough: 1, drag: 1.1 },
     RING = { life: 1, hex: 0xd9dcdd, a: 0.4, rough: 0.8, drag: 3.5, quick: 1 },
     SMOKE = { life: 5, hex: 0x3f3b38, a: 0.5, rough: 1 },
+    /* what a missile leaves where it was fired: flames out of the box, a white cloud over that side of the deck */
+    JET = { life: 0.4, hex: 0x8a7f78, a: 1, heat: 1, rough: 0.8, drag: 2, quick: 1 },
+    CLOUD = { life: 7, hex: 0xeceeee, a: 0.62, rough: 0.8, drag: 1.5 },
     TRAIL = { life: 2.2, hex: 0xe4e6e8, a: 0.45, rough: 0.6 };
   let mesh = null,
     /* the water, m under the flight deck */
@@ -55,7 +53,9 @@ const RAID = (() => {
     /* what is thrown out burning, with its smoke; explosions still to come; the light of those there are */
     bits = [],
     later = [],
-    lights = [];
+    lights = [],
+    /* missiles that have just left: { x, y, z, out (to which side it looks; 0: straight up), k (how large), t } */
+    shots = [];
 
   function make(scene, missile) {
     tpl = missile;
@@ -186,10 +186,88 @@ const RAID = (() => {
   function shine(x, z, r, k) {
     if (k * r <= sheen.best) return;
     sheen.best = k * r;
-    sheen.mesh.position.set(x, -18.6, z);
+    sheen.mesh.position.set(x, level + 0.9, z);
     sheen.mesh.scale.set(r, r, 1);
     sheen.k.value = k;
   }
+  /* A missile leaves its box (out: the side it looks to) or its cell in an escort's deck (0): a second of flame, a cloud that
+     stands there for some seconds after, and at night the light of it on the hull */
+  const LIT = 1.4;
+  /* (`aim`: an open launcher's arm: the flames go back along it) */
+  const fired = (key, now, at, x, y, z, out, k, aim) => {
+    if (seen[key]) return;
+    seen[key] = 1;
+    /* (come back to after a jump of the clock: it is over) */
+    if (now - at < LIT) shots.push({ x, y, z, out, k, aim, t: 0 });
+  };
+  function flare(T, dt) {
+    const R = T.rnd;
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const q = shots[i],
+        first = q.t === 0 && dt > 0,
+        k = q.k;
+      q.t += dt;
+      if (q.t > LIT) {
+        shots.splice(i, 1);
+        continue;
+      }
+      const f = 1 - q.t / LIT;
+      if (first) {
+        WHITE.life = 0.2;
+        T.puff(q.x, q.y + k, q.z + q.out * k, 0, 0, 0, 3 * k, 8 * k, WHITE);
+      }
+      /* the flame: with the missile, and back out of the box over the deck's edge */
+      for (let n = 120 * f * dt + R(); n >= 1; n--) {
+        const back = R() < 0.45 ? -1 : 1;
+        JET.life = 0.25 + 0.35 * R();
+        const v = 12 + 16 * R(),
+          a = q.aim;
+        T.puff(
+          q.x + (R() - 0.5) * k - (a ? 6 * a[0] : 0),
+          q.y + 0.5 * k - (a ? 6 * a[1] : 0),
+          q.z + q.out * back * 1.2 * k,
+          (R() - 0.5) * 6 * k - (a ? a[0] * v * k : 0),
+          (a ? 2 * R() : q.out ? 5 + 5 * R() : 12 + 12 * R()) * k,
+          (q.out * back * (12 + 16 * R()) + (R() - 0.5) * 5) * k,
+          (0.8 + 0.9 * R()) * k,
+          3.2 * k,
+          JET
+        );
+      }
+      /* the cloud: thick at once, rolls out to all sides and hangs there */
+      for (let n = (first ? 5 : 0) + 26 * (0.3 + q.t) * dt + R(); n >= 1; n--) {
+        const a = R() * TAU,
+          v = (3 + 9 * R()) * k;
+        CLOUD.life = 4.5 + 4.5 * R();
+        T.puff(
+          q.x + (R() - 0.5) * 2 * k,
+          q.y + R() * 2 * k,
+          q.z + (R() - 0.5) * 2 * k,
+          Math.cos(a) * v - 2,
+          (2 + 7 * R()) * k,
+          Math.sin(a) * v + q.out * 2 * k,
+          (1.2 + 1.2 * R()) * k,
+          2.6 * k,
+          CLOUD
+        );
+      }
+      T.point(q.x, q.y + 3 * k, q.z + q.out * 3 * k, 0xffc080, 5200 * k * f * (0.8 + 0.4 * R()), 110 * k);
+      T.glow(q.x, q.y + 2 * k, q.z + q.out * k, 16 * k, 0xffb060, 1.5 * f);
+      shine(q.x, q.z + q.out * 12 * k, 46 * k, 0.6 * f);
+    }
+  }
+  /* From an open launcher a missile runs along the arm first and turns to where it is to go after that: at = where it would be
+     from a box, u: 0 … 1 of its way */
+  function along(aim, from, u, at) {
+    if (!aim) return at;
+    const w = clamp((u - 0.07) / 0.4, 0, 1),
+      k = w * w * (3 - 2 * w),
+      run = 14 * u * 10 + 1500 * u * u;
+    return at.map((v, i) => lerp(from[i] + aim[i] * run, v, k));
+  }
+  /* … its nose the way it flies */
+  const head = (b, p, q) =>
+    stand(b, ...p, Math.atan2(q[2] - p[2], q[0] - p[0]), Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])));
   /* what explosions have left in the air */
   function after(T, now, dt) {
     for (let i = later.length - 1; i >= 0; i--) {
@@ -270,17 +348,28 @@ const RAID = (() => {
         if (!s.hit && (sam || by)) {
           const u = (now - (s.t - SAM)) / SAM;
           if (u > 0 && u < 1) {
-            const from = by ? by.cells[i % by.cells.length] : side(R, B.boxes),
+            const c = by ? i % by.cells.length : 0,
+              from = by ? by.cells[c] : side(R, B.boxes),
+              aim = by && by.aim && by.aim[c],
               to = MISSION.missile(R, i, s.t - 0.01);
+            if (to) fired('l' + i, now, s.t - SAM, ...from, by ? 0 : R.side, by ? 1.5 : 1.2, aim);
             if (to) {
-              const v = u * u * (0.35 + 0.65 * u),
-                x = lerp(from[0], to.x, v),
-                y = lerp(from[1], to.y, v) + 150 * Math.sin(Math.PI * Math.min(1, u * 1.02)) * (1 - 0.3 * u),
-                z = lerp(from[2], to.z, v);
-              stand(body(used++), x, y, z, Math.atan2(to.z - from[2], to.x - from[0]), 1.2 * Math.cos(Math.PI * u));
+              const way = u => {
+                  const v = u * u * (0.35 + 0.65 * u);
+                  return along(aim, from, u, [
+                    lerp(from[0], to.x, v),
+                    lerp(from[1], to.y, v) + 150 * Math.sin(Math.PI * Math.min(1, u * 1.02)) * (1 - 0.3 * u),
+                    lerp(from[2], to.z, v),
+                  ]);
+                },
+                [x, y, z] = way(u);
+              if (aim) head(body(used++), [x, y, z], way(Math.min(1, u + 0.01)));
+              else
+                stand(body(used++), x, y, z, Math.atan2(to.z - from[2], to.x - from[0]), 1.2 * Math.cos(Math.PI * u));
               /* its smoke, a puff every few meters since the last frame */
               const o = seen['s' + i] || from,
-                n = dt ? Math.min(12, Math.ceil(Math.hypot(x - o[0], y - o[1], z - o[2]) / 5)) : 0;
+                /* (close together while it is slow and near by) */
+                n = dt ? Math.min(14, Math.ceil(Math.hypot(x - o[0], y - o[1], z - o[2]) / (u < 0.4 ? 2 : 5))) : 0;
               for (let k = 0; k < n; k++) {
                 const f = (k + T.rnd()) / n;
                 TRAIL.life = 2 + 1.5 * T.rnd();
@@ -398,6 +487,7 @@ const RAID = (() => {
       shine(e.x, e.z, 32 * e.r, 0.4 * f);
     }
     after(T, now, dt);
+    flare(T, dt);
     sheen.mesh.visible = T.night() && sheen.best > 0;
     trace(dt, T.eye);
   }
@@ -405,7 +495,7 @@ const RAID = (() => {
   function shell(p, q, R, now, dt, T) {
     if (T.rnd() > dt / 1.3 || rounds.length >= TR.max) return;
     const o = tracer(p, q, dt, T);
-    o.life = Math.min(TR.life, Math.hypot(q.x - p[0], q.z - p[2]) / (TR.v + 270));
+    o.life = Math.min(2.2, Math.hypot(q.x - p[0], q.z - p[2]) / (TR.v + 270));
     rounds.push(o);
     WHITE.life = 0.12;
     T.puff(p[0], p[1], p[2] + R.side, 0, 0, 0, 2.6, 6, WHITE);
@@ -487,6 +577,15 @@ const RAID = (() => {
           for (let k = 0; k < 4; k++)
             T.puff(p[0], p[1], p[2], 8 * (T.rnd() - 0.5), 2, 8 * (T.rnd() - 0.5), 2.4, 2.5, SOOT);
           T.point(p[0], p[1] + 3, p[2], 0xffc070, 2600, 160);
+          /* (before there were close-in guns: their rounds go off in black puffs round it) */
+          if (!c.ciws.length)
+            later.push({
+              at: now + 1 + T.rnd(),
+              soot: true,
+              x: q.x + 60 * (T.rnd() - 0.5),
+              y: q.y + 12 * T.rnd(),
+              z: q.z + 60 * (T.rnd() - 0.5),
+            });
         }
     }
   }
@@ -517,14 +616,23 @@ const RAID = (() => {
     for (let k = 0; k < 2; k++) {
       const u = (now - at - 1.8 * k) / AWAY;
       if (u <= 0 || u >= 1) continue;
-      const from = by.cells[(k * 3) % by.cells.length],
+      const c = (k * 3) % by.cells.length,
+        from = by.cells[c],
+        aim = by.aim && by.aim[c],
         out = Math.sign(from[2] || 1),
-        far = 3800 * u * u,
-        x = from[0] + far * 0.55,
-        y = from[1] + 60 * Math.min(1, u * 5) + 620 * u * u,
-        z = from[2] + out * far * 0.8,
+        way = u => {
+          const far = 3800 * u * u;
+          return along(aim, from, u * 1.5, [
+            from[0] + far * 0.55,
+            from[1] + 60 * Math.min(1, u * 5) + 620 * u * u,
+            from[2] + out * far * 0.8,
+          ]);
+        },
+        [x, y, z] = way(u),
         n = dt ? Math.min(10, Math.ceil((40 + 900 * u) * dt * 0.6)) : 0;
-      stand(body(used++), x, y, z, Math.atan2(out * 0.8, 0.55), u < 0.12 ? 1.4 : 0.35);
+      fired('w' + at + k, now, at + 1.8 * k, ...from, 0, 1.6, aim);
+      if (aim) head(body(used++), [x, y, z], way(u + 0.01));
+      else stand(body(used++), x, y, z, Math.atan2(out * 0.8, 0.55), u < 0.12 ? 1.4 : 0.35);
       for (let i = 0; i < n; i++) {
         TRAIL.life = 4 + 3 * T.rnd();
         T.puff(x - 3 * i, y - i, z - 3 * out * i, T.rnd() - 0.5, 0, T.rnd() - 0.5, 3, 2.4, TRAIL);
@@ -590,14 +698,21 @@ const RAID = (() => {
   }
   return {
     guns: () => battery().guns,
+    /* m from the ship at which its guns open up */
+    open: TR.open,
     sink: y => (level = y),
     make,
     draw,
     /* (for the tests) */
-    count: () => ({ rounds: rounds.length, embers: embers.length, bodies: bodies.filter(b => b.visible).length }),
+    count: () => ({
+      rounds: rounds.length,
+      embers: embers.length,
+      bodies: bodies.filter(b => b.visible).length,
+      shots: shots.length,
+    }),
     /* another day: nothing of the last one flies on */
     clear() {
-      rounds.length = embers.length = bits.length = later.length = lights.length = 0;
+      rounds.length = embers.length = bits.length = later.length = lights.length = shots.length = 0;
       raid = null;
       for (const b of bodies) b.visible = false;
     },
