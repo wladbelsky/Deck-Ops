@@ -167,6 +167,8 @@ const PREFS = (() => {
       ask: [true, false],
       /* a line about what happens for the first time (js/firsts.js) */
       tips: [true, false],
+      /* how loud the deck is (js/sound.js) */
+      deck: [0.7, 0, 0.35, 1],
     },
     now = {};
   const old = SAVE.read(KEY) || {};

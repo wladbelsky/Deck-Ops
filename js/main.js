@@ -1295,6 +1295,7 @@ const GAME = (() => {
         render();
         if (!G.paused && now - kept > 10000) keep();
       }
+      SOUND.frame(G, !!MENU.main);
     };
     requestAnimationFrame(frame);
   }

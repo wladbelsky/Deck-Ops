@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → sounds → sound → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -109,6 +109,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/touch.js` | `TOUCH`: what fingers do, told as gestures (`watch(el, { tap, hold, drag, pinch })`), and what a `title` says to a finger that stays (`tips`). The mouse is not heard here; read "Fingers" below |
+| `js/sounds.js`, `js/sound.js` | the list of the recordings (written by `tools/sound/build.py`) and `SOUND`: what is heard on deck; read "The sound" below |
 | `js/app.js`, `sw.js`, `manifest.webmanifest` | `APP`: the game installed from the browser and played without a network; read "The app" below |
 | `js/map.js` | `MAP.show(S, on, sel)`: the tactical map (key M), SVG, north up |
 | `js/ui.js` | `UI`: the top bar, the time line (the air plan), the lists, the crews, the bridge, the radio's log, the cards |
@@ -138,7 +139,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=72` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=73` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -355,7 +356,9 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   recovery, nothing to service). A seed changes side numbers, fuel, faults and bolters.
 
 ## Testing
-No local Node: everything runs in the Playwright Docker image.
+No local Node on the first PC: everything runs in the Playwright Docker image. (On the second PC there is no Docker, but the
+sibling Earth Fleet has the same versions of Playwright and Prettier: `NODE_PATH` to its `node_modules`, Node and the browsers
+of `D:/projects/ace_step`; `tools/sound/record.js` is run that way.)
 - `powershell -ExecutionPolicy Bypass -File tools/test.ps1` — the suite; `… tools/test.ps1 tests/sim.spec.js` — one
   file. `tools/format.ps1` — Prettier (the suite fails on an unformatted file). `tools/build_three.ps1` —
   `lib/three.min.js` anew, after a change to `tools/three-entry.js` or of three.js's version in `package.json`.
@@ -755,6 +758,26 @@ begins on the **plan**, not in 3D.
   with a new `?v=N` is seen at the next start; **a file that changes without a new number is not** — bump it, models too.
   The models (14 MB) are kept for offline once it is installed, or as they are read.
 - Registered over https only: nothing is kept on localhost (`?sw` there, for the tests, `tests/app.spec.js`).
+
+## The sound (11.1 built 2026-12-29 on the second PC, on the branch `sound`)
+- **Real recordings only**, cut out of videos made on real carriers (DVIDS, public domain), of Wikimedia Commons (CC BY) and
+  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 22 files, 3.2 MB.
+- **Sites that ask programs to stay away are left alone**: Freesound and OpenGameArt altogether; BigSoundBank's files are
+  downloaded by the user by hand.
+- `tools/sound/build.py [names]`: which seconds of which source, how it is filtered, how loud; the sources are in
+  `review/sound/raw` on the second PC (not in git). It writes the mp3s and `js/sounds.js` (`loop`: where a loop begins and
+  ends; `at`: where in a single sound the thing itself happens).
+- `SOUND.frame(G, menu)` once a frame reads the state: `wanted` (engines, rotors, tugs, elevators: loops at a place, the few
+  heard best of each kind), `beds` (sea, ship, wind, masts, the hangar when it is looked into), `happens` (a stroke, a
+  landing, one that goes around, chains). A landing's recording begins with the approach, so it is started before `eta`.
+- In 3D the nearer the louder and the brighter, from its side; on the plan even and quieter. At 4x and 8x only the beds;
+  paused or under a card the deck is still. Nothing before the first touch or while the page is hidden.
+- **Loud at moments, not always**: the first balance had the sea as loud as a launch. `tools/sound/record.js` records scenes
+  out of the running game in real time (not while the tests run), to be measured and listened to.
+- Settings: `PREFS.now.deck` (0, 0.35, 0.7, 1). The alarms', voices' and music's volumes come with their parts.
+- Under automation it is off; `?sound=1` turns it on.
+- Not done: no sound of the crews (hoses, carts), of rain, alarms or the interface (11.2); behind the main menu only the sea; a
+  helicopter's start is its loop turned slower; aircraft of the 1960s have the engines of today's.
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -1992,7 +2015,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     before: hints from the handler. **With pictures** (the user, 2026-12-27: "now it
     is simply a great deal of text"): the start card's wall of text goes; each rule is shown — a picture or a
     short animation of the board with the thing pointed at — and tried by the player, one at a time.
-11. **Sound** — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):
+11. **Sound** (11.1 built 2026-12-29, waits for the user: "The sound" above) — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):
     - **Real recordings only**: they have liked generated sounds in none of the projects. Generated ones may be there
       only as a background, and few. The sea's sound can be taken from `../fishy`. Every recording's source and license
       is written down (the repository is public, PolyForm Noncommercial: a recording has to allow that).

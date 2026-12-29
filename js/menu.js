@@ -707,6 +707,12 @@ const MENU = (() => {
         [1.15, 'Large'],
         [1.3, 'Larger'],
       ]) +
+      row('Deck sounds', 'deck', PREFS.now.deck, [
+        [0, 'Off'],
+        [0.35, 'Quiet'],
+        [0.7, 'Normal'],
+        [1, 'Loud'],
+      ]) +
       row('Hints', 'hints', PREFS.now.hints, [
         [false, 'Off'],
         [true, 'On'],
