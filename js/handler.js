@@ -50,7 +50,7 @@ const HANDLER = (() => {
           if (L.hung.some(p => go(a, p))) continue;
         }
         /* (a wide one does not go on the bow's track, nor between two others) */
-        const list = TYPES[a.type].wide ? L.wide : L.away;
+        const list = (TYPES[a.type].wide ? L.wide : L.away).filter(p => !(air.length && DECK.nodes[p].foul));
         /* (every third goes below: the bow is reached along the landing area's edge) */
         const deep = S.ac.filter(o => o.state === 'hangar').length < S.bays && a.id % 3 === 0 && !TYPES[a.type].wide;
         if (deep && go(a, 'HANGAR')) continue;

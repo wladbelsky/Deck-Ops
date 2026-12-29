@@ -11,7 +11,8 @@
    - `wing`: who flies from it and what each is good at (js/mission.js); `words`: what the operations say otherwise than usual
      (js/operation.js);
    - `days`: how the deck of a day may stand (js/scenario.js) and what can go wrong where;
-   - `keep`: what js/campaign.js asks when it puts the wing on deck. */
+   - `keep`: what js/campaign.js asks when it puts the wing on deck;
+   - `port`: what the player has of it between two deployments (js/home.js): who it begins with, what is sold there. */
 DECK.add({
   id: 'now',
   name: 'Modern carrier',
@@ -27,9 +28,10 @@ DECK.add({
      `hangar`: an aircraft stands slantwise in its bay, its nose to port, `z` m off the middle line and turned by `h` (`long`: one that
      is too long for that); along the starboard side a lane is left, `lane` m off it; `cut`: what is taken off the ship to look inside —
      the deck over the hangar, from its walls up — and `y` how far below the deck that ends (the hangar's ceiling).
-     `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
+     `painted`: the player's colors are for it (js/paint.js); `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
      missiles leave (js/raid.js): [side, x, m out of the edge]. */
   three: {
+    painted: true,
     ship: 'assets/models/ship.glb?v=5',
     decor: 'assets/models/hangar.glb?v=1',
     craft: {
@@ -356,5 +358,42 @@ DECK.add({
     /* the way home: the helicopters, and the jets that are aboard already */
     helis: ['S128', 'S98'],
     jets: ['F45', 'F56', 'F66', 'F77', 'K1'],
+  },
+
+  /* In port (js/home.js, js/campaign.js). `says`: a line for whoever chooses a ship; `wing`: who a new one sails with — how many of
+     a type, where its side numbers begin; `price`: what can be bought, in the order it is listed; `lend`: whom the command sends for
+     nothing when there are fewer than `least` jets; `most`: so many aircraft find room (each step of the hangar two more); `full`: with
+     so many the deployment may end with the whole wing coming aboard; `names`: what the next ship may be called; `laid`: where some of
+     the wing stand while it lies at the quay */
+  port: {
+    says: '333 m, four catapults, elevators at the deck edge. Hornets, stealth jets and long range radar.',
+    wing: {
+      fa18e: [10, [200, 300, 400]],
+      fa18f: [5, [100]],
+      ea18g: [2, [500]],
+      e2d: [1, [600]],
+      mh60s: [2, [620]],
+      f35c: [0, [700]],
+    },
+    price: { fa18e: 60, fa18f: 75, mh60s: 50, ea18g: 100, e2d: 140, f35c: 220 },
+    lend: 'fa18e',
+    least: 14,
+    most: 31,
+    full: 25,
+    names: [
+      'MERIDIAN',
+      'HALCYON',
+      'ALBATROSS',
+      'SOLSTICE',
+      'NORTHSTAR',
+      'TEMPEST',
+      'LONGWATCH',
+      'AURORA',
+      'PILGRIM',
+      'CORSAIR',
+      'LODESTAR',
+      'EVENTIDE',
+    ],
+    laid: 'S98 S128 S168 S200 S210 S221 F56 F66 F77 F87 K1 K2 K3 P108 P119'.split(' '),
   },
 });

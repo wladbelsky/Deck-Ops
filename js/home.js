@@ -1,13 +1,12 @@
 'use strict';
-/* The player's own ship between two deployments (stage 9.5). Pure. Plain data H = { v, name, number, funds, hull, up, escorts, wing: [{ type,
+/* The player's own ship between two deployments (stage 9.5). Pure. The player may have one of each kind there is (js/deck.js, `era`), each
+   with its own port, wing, money and deployment; what has been achieved is common to them (`join`). Plain data H = { v, era, name, number, funds, hull, up, escorts, wing: [{ type,
    modex, shifts, sorties }], xp, skill, help, log: [{ op, kind, hard, state, cause, points, max, shifts, of }] }.
-   `create()` a new one; `take(H, C)` what a deployment that is over (or was given up) has left of her: who was lost stays
+   `create(era)` a new one; `take(H, C)` what a deployment that is over (or was given up) has left of her: who was lost stays
    lost, what the crews have learned stays learned; → what there is to say of it. */
 const HOME = (() => {
-  /* the command never leaves her with fewer jets than that: the rest it lends for nothing */
-  const LEAST = 14,
-    /* so many aircraft find room aboard; each step of the hangar two more */
-    MOST = 31;
+  /* what a ship's own file says of its port: whom the command lends, how many find room, what is sold there */
+  const yard = H => DECK.ship(H.era).port;
   /* what can be improved: three steps each (the hangar two) */
   const UP = {
       guns: { name: 'Defense', says: 'Stops 7% more missiles', most: 3 },
@@ -205,9 +204,11 @@ const HOME = (() => {
     H.code = t.length === 2 ? t : '';
     return true;
   }
-  const looks = () => {
+  /* the squadrons that are painted: those of the types there are aboard such a ship */
+  const squads = era => Object.keys(SQUADRONS).filter(t => t in DECK.ship(era).port.price);
+  const looks = era => {
     const sq = {};
-    for (const t in SQUADRONS)
+    for (const t of squads(era))
       sq[t] = {
         name: SQUADRONS[t].name,
         paint: 'gray',
@@ -245,7 +246,7 @@ const HOME = (() => {
       return !!e && !!type && (e.deed ? !!H.deeds[e.deed] : (H.merits[type] || 0) >= need(type, id));
     }
     const c = colors(part)[id];
-    if (c && c.wing && type === 'mh60s') return false;
+    if (c && c.wing && type && TYPES[type].heli) return false;
     return !!c && (!c.deed || !!H.deeds[c.deed]);
   };
   /* what has been done opens what it opens: → the names of the new ones */
@@ -280,7 +281,7 @@ const HOME = (() => {
   /* → { [type]: the side number of its lead }, out of the aircraft there are now */
   function leads(H, wing) {
     const out = {};
-    for (const t in SQUADRONS) {
+    for (const t in H.look.sq) {
       const all = wing.filter(w => w.type === t && !w.lost).sort((a, b) => b.sorties - a.sorties || a.modex - b.modex),
         w = all.find(w => w.modex === H.look.sq[t].lead) || all[0];
       if (w) out[t] = w.modex;
@@ -314,21 +315,23 @@ const HOME = (() => {
   }
 
   const blank = () => ({ fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 });
-  function create() {
+  function create(era) {
+    const E = DECK.ship(era);
     return {
       v: 1,
+      era: E.id,
       /* permadeath: chosen when the ship is made, or turned on in port, for good; `sunk`: it is gone, another has to be made; `fleet`: the ships
-         before this one, the last first: [{ name, number, perma, end: 'sunk' | 'retired', op, tours, won, shifts }] */
+         before this one, of every kind, the last first: [{ name, number, era, perma, end: 'sunk' | 'retired', op, tours, won, shifts }] */
       perma: false,
       sunk: false,
       fleet: [],
-      name: 'MERIDIAN',
-      number: 97,
+      name: E.port.names[0],
+      number: E.called.number,
       funds: 150,
       up: {},
       escorts: 2,
       hull: 100,
-      wing: CAMPAIGN.wing().map(w => ({ type: w.type, modex: w.modex, shifts: 0, sorties: 0 })),
+      wing: CAMPAIGN.wing(E.id).map(w => ({ type: w.type, modex: w.modex, shifts: 0, sorties: 0 })),
       xp: 2,
       skill: blank(),
       help: {},
@@ -337,39 +340,43 @@ const HOME = (() => {
       merits: {},
       tally: { ...CAMPAIGN.TALLY },
       code: '',
-      look: looks(),
+      look: looks(E.id),
     };
   }
   /* permadeath for a ship there is: on, and never off again */
   const harden = H => !H.perma && !H.sunk && (H.perma = true);
   const wins = H => H.log.filter(l => l.state === 'won').length;
-  /* … with all the ships there were (one that has just sunk is among them already) */
-  const victories = H => H.fleet.reduce((n, f) => n + f.won, H.sunk ? 0 : wins(H));
-  const NAMES = [
-    'MERIDIAN',
-    'HALCYON',
-    'ALBATROSS',
-    'SOLSTICE',
-    'NORTHSTAR',
-    'TEMPEST',
-    'LONGWATCH',
-    'AURORA',
-    'PILGRIM',
-    'CORSAIR',
-    'LODESTAR',
-    'EVENTIDE',
-  ];
-  /* what the next ship might be called: a name none of them has had */
-  function after(H) {
-    const had = [H, ...H.fleet].map(f => f.name);
+  /* … with all the ships there were (one that has just sunk is among them already), and with the player's others */
+  const own = H => (H.sunk ? 0 : wins(H)),
+    victories = H => H.fleet.reduce((n, f) => n + f.won, own(H) + (H.others || 0));
+  /* What the player has achieved is common to all the ships: each file has it as it was when that ship was last kept, and none of it is
+     ever taken back — so whatever is further on in any of them is how it is now. `others`: the player's other ships */
+  function join(H, others) {
+    for (const O of others || []) {
+      Object.assign(H.deeds, O.deeds);
+      for (const k in CAMPAIGN.TALLY) if (k !== 'row') H.tally[k] = Math.max(H.tally[k], (O.tally && O.tally[k]) || 0);
+      if (O.fleet && O.fleet.length > H.fleet.length) H.fleet = O.fleet.map(f => ({ ...f }));
+      if (O.lessons > (H.lessons || 0)) H.lessons = O.lessons;
+    }
+    H.others = (others || []).reduce((n, O) => n + own(O), 0);
+    return H;
+  }
+  /* what the next ship of a kind might be called: a name none has had. H: the one it takes the place of, or null */
+  function after(H, era, others) {
+    const E = DECK.ship(era || (H && H.era)),
+      all = [H, ...(others || [])].filter(Boolean),
+      had = all.concat(...all.map(o => o.fleet || [])).map(f => f.name),
+      names = E.port.names;
     return {
-      name: NAMES.find(n => !had.includes(n)) || NAMES[H.fleet.length % NAMES.length],
-      number: (H.number % 99) + 1,
+      era: E.id,
+      name: names.find(n => !had.includes(n)) || names[had.length % names.length],
+      number: H ? (H.number % 99) + 1 : E.called.number,
     };
   }
   const record = (H, end) => ({
     name: H.name,
     number: H.number,
+    era: H.era || 'now',
     perma: H.perma,
     end,
     op: H.log.length ? H.log[0].op : '',
@@ -377,15 +384,17 @@ const HOME = (() => {
     won: wins(H),
     shifts: H.log.reduce((n, l) => n + l.shifts, 0),
   });
-  /* a new ship in place of `was` (null: the very first): the deeds, what the squadrons have done and how they look go over
-     to it, nothing else. One that has never sailed leaves no trace */
-  function commission(was, { name, number, perma }) {
-    const H = create();
+  /* a new ship in place of `was`, one of its kind (null: the first of them): the deeds, what the squadrons have done and how they look
+     go over to it, nothing else. One that has never sailed leaves no trace. `others`: the ships that stay */
+  function commission(was, { name, number, perma, era }, others) {
+    const H = create(era || (was && was.era));
     if (was) {
       const { deeds, merits, look, tally } = JSON.parse(JSON.stringify(was));
       Object.assign(H, { deeds, merits, look, tally: { ...CAMPAIGN.TALLY, ...tally } });
-      H.fleet = was.sunk || !was.log.length ? was.fleet : [record(was, 'retired'), ...was.fleet];
+      H.fleet = was.fleet;
     }
+    join(H, others);
+    if (was && !was.sunk && was.log.length) H.fleet = [record(was, 'retired'), ...H.fleet];
     rename(H, '', name);
     renumber(H, number);
     H.perma = !!perma;
@@ -393,7 +402,7 @@ const HOME = (() => {
   }
   /* a side number of a type that nobody has */
   function number(wing, type) {
-    const from = { fa18e: [200, 300, 400], fa18f: [100], ea18g: [500], e2d: [600], mh60s: [620], f35c: [700] }[type];
+    const from = Object.values(DECK.eras).find(E => type in E.port.wing).port.wing[type][1];
     for (let k = 0; k < 90; k++) for (const base of from) if (!wing.some(w => w.modex === base + k)) return base + k;
     return from[0] + 99;
   }
@@ -423,11 +432,12 @@ const HOME = (() => {
     H.log.length = Math.min(H.log.length, 30);
     H.sunk = H.perma && C.cause === 'hull';
     let lent = 0;
-    while (!H.sunk && jets(H.wing) < LEAST) {
-      H.wing.push({ type: 'fa18e', modex: number(H.wing, 'fa18e'), shifts: 0, sorties: 0 });
+    const { least, lend } = yard(H);
+    while (!H.sunk && jets(H.wing) < least) {
+      H.wing.push({ type: lend, modex: number(H.wing, lend), shifts: 0, sorties: 0 });
       lent++;
     }
-    if (lent) news.push({ tone: 'ok', text: `Command sends ${lent} F/A-18E` });
+    if (lent) news.push({ tone: 'ok', text: `Command sends ${lent} ${TYPES[lend].name}` });
     /* the money: what was earned on the way, and the thanks for a deployment that was won */
     H.funds = (C.funds || 0) + CAMPAIGN.bonus(C);
     H.escorts = C.escorts || 0;
@@ -449,12 +459,13 @@ const HOME = (() => {
     for (const t in C.merits || {}) {
       const was = H.merits[t] || 0,
         now = (H.merits[t] = was + C.merits[t]);
-      for (const id in EMBLEMS)
-        if (need(t, id) > was && need(t, id) <= now)
-          news.push({
-            tone: 'ok',
-            text: `${H.look.sq[t].name}: new emblem unlocked, ${EMBLEMS[id].name.toLowerCase()}`,
-          });
+      if (H.look.sq[t])
+        for (const id in EMBLEMS)
+          if (need(t, id) > was && need(t, id) <= now)
+            news.push({
+              tone: 'ok',
+              text: `${H.look.sq[t].name}: new emblem unlocked, ${EMBLEMS[id].name.toLowerCase()}`,
+            });
     }
     if (C.tally) {
       for (const k in CAMPAIGN.TALLY) if (k !== 'row' && k !== 'best') H.tally[k] += C.tally[k];
@@ -465,8 +476,10 @@ const HOME = (() => {
     return news;
   }
   /* ---- in port: each is false when there is no money or no room for it ---- */
-  /* a ship kept from before there was a port */
-  function mend(H) {
+  /* a ship as it was kept, maybe by an earlier version; `others`: the player's other ships */
+  function mend(H, others) {
+    /* (from when there was one kind) */
+    if (H && !H.era) H.era = 'now';
     if (H && H.funds === undefined) Object.assign(H, { funds: 150, up: {}, escorts: 2 });
     if (H) for (const w of H.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
     if (H && !H.fleet) Object.assign(H, { perma: false, sunk: false, fleet: [] });
@@ -474,19 +487,20 @@ const HOME = (() => {
     if (H && H.look) {
       if (!H.merits) Object.assign(H, { merits: {}, code: '' });
       /* (a color or an emblem there is no more: the first one) */
-      const fresh = looks();
+      const fresh = looks(H.era);
       for (const k of ['hull', 'island', 'pattern', 'shade', 'lines']) if (!colors(k)[H.look[k]]) H.look[k] = fresh[k];
       for (const t in H.look.sq)
         for (const k of ['paint', 'camo', 'second', 'tail', 'stripe', 'emblem', 'special'])
           if (!colors(k)[H.look.sq[t][k]]) H.look.sq[t][k] = fresh.sq[t][k];
     }
-    if (H && !H.look) Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(), name: clean(H.name, 10) });
-    return H;
+    if (H && !H.look)
+      Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(H.era), name: clean(H.name, 10) });
+    return H && join(H, others);
   }
-  const room = H => MOST + 2 * (H.up.hangar || 0) - H.wing.length;
+  const room = H => yard(H).most + 2 * (H.up.hangar || 0) - H.wing.length;
   const spend = (H, n) => n > 0 && H.funds >= n && ((H.funds -= n), true);
   function buy(H, type) {
-    if (room(H) < 1 || !spend(H, CAMPAIGN.PRICE[type])) return false;
+    if (room(H) < 1 || !spend(H, yard(H).price[type])) return false;
     H.wing.push({ type, modex: number(H.wing, type), shifts: 0, sorties: 0 });
     return true;
   }
@@ -496,9 +510,9 @@ const HOME = (() => {
   /* for half of what it cost: the one that has flown least (the veterans stay) */
   function sell(H, type) {
     const all = H.wing.filter(w => w.type === type).sort((a, b) => a.sorties - b.sorties || b.modex - a.modex);
-    if (!all.length || (TYPES[type].jet && jets(H.wing) <= LEAST)) return false;
+    if (!all.length || (TYPES[type].jet && jets(H.wing) <= yard(H).least)) return false;
     H.wing.splice(H.wing.indexOf(all[0]), 1);
-    H.funds += Math.round(CAMPAIGN.PRICE[type] / 2);
+    H.funds += Math.round(yard(H).price[type] / 2);
     return true;
   }
   /* what the next one costs: 0 — there is no next one */
@@ -543,8 +557,9 @@ const HOME = (() => {
     best,
     code,
     need,
-    LEAST,
-    MOST,
+    squads,
+    least: H => yard(H).least,
+    most: H => yard(H).most,
     UP,
     ESCORTS,
     mend,

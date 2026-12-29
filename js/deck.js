@@ -188,11 +188,13 @@ const DECK = (() => {
     built = {};
   let first = null;
   const D = {
-    /* the ships there are, by their ids; the one in use, as its file describes it */
+    /* the ships there are, by their ids; their ids in the order they came; the one in use, as its file describes it */
     eras,
+    list: [],
     era: null,
     add(era) {
       eras[era.id] = era;
+      D.list.push(era.id);
       first = first || era.id;
       if (!D.era) D.use(era.id);
     },
@@ -205,6 +207,8 @@ const DECK = (() => {
       Object.assign(D, (built[id] = built[id] || era.deck(make)));
       return (D.era = era);
     },
+    /* one as its file describes it, with nothing changed over to it (one there is not: today's) */
+    ship: id => eras[id] || eras[first],
     /* … of the one a state is played on */
     of: S => D.use(S.era),
     /* the functions of a module: each that is given a state looks at that state's deck */

@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=76` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=77` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -459,9 +459,26 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   - Only here: the bridle in place of a launch bar (`bridle` of a type's points), six single guns that turn at what comes and leave
     black puffs, the funnel's smoke, a torpedo's wake and the water it throws up, the KA-3B straight across its bay with its fin
     folded below.
-  - The player's colors are today's ship's alone (`mine`, `coat.era`) until 12.5. **Not done**: torpedoes under the SH-3A (its file has no
+  - The player's colors are today's ship's alone (`painted` in the ship's `three`; `coats` by the kind) until 12.5. **Not done**: torpedoes under the SH-3A (its file has no
     hard points and the weapons' file no torpedo: the second PC's), nothing is dropped when the bridle lets go, the frame has not been
     measured with this ship.
+- **The player has a ship of each kind** (12.4, built 2026-12-29; `port` in the ship's file: whom a new one sails with, prices, whom
+  the command lends, how many find room, names, who stands on deck in port).
+  - `H.era`, `C.era`. **One of a kind at a time**; each has its own port, funds, wing, upgrades, crews, deployment and the shift of it that was
+    left. One is **in hand** (`SAVE.at`, `SAVE.board(id)`): `SAVE.ship`, `tour`, `kept(true)` are that one's; `(…, id)` asks for another's.
+    Today's are kept under the names there were (`deckops.ship`), another's with its kind after them (`deckops.ship.60`), so what was
+    kept before goes on.
+  - **What has been achieved is common** (`HOME.join`): each file has achievements, counts, earlier ships and lessons as they were when that
+    ship was last kept; none of it is ever taken back, so of several files whatever is further on holds. `H.others`: the wins of the
+    other ships. The row of landings is each ship's own. Always read a ship as `TOUR.ship()` does: `HOME.mend(SAVE.ship(), others)`.
+  - **Pages**: the ships in a row over port, briefing and "New ship" (`VOYAGE.ships`; a click takes one in hand and shows what it is doing);
+    "New ship" asks for the kind first (the one the player has none of is offered), and does not give up a ship that is on a deployment.
+    A single shift has a choice of ship (`G.era`; the one in hand to begin with). Behind the menu the film and the port are those of the ship in
+    hand (`behold` in `js/main.js` reads it in 3D; `reading` while that goes on).
+  - The port in 3D moves to the ship (`HARBOR.sink`): water to water, the quay as near to her side as to today's.
+  - Ask `DECK.ship(id)` for a kind's description without changing over to it, and `DECK.list` for their order (an object's keys put '60' first).
+  - Measured (the handler, no training): easy 4 of 4 won with 90 % of the points, normal 4 of 4 with 83, hard 4 of 4 with 69, hardest 2 of 3 with 63;
+    the way home with a wing bought full 44 % (today's 43). It fits 22 aircraft, not 24: with 24 three went ashore.
 - Measured with missions (12 days a cell; today's ship from 5, so only roughly):
 
   | launches | nothing | a little | a lot | everything |
@@ -605,7 +622,7 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
 - **9.5.2, the port, is built** (`VOYAGE.port`; `HOME.buy`, `sell`, `improve`, `hire`, `repair`; page `port` in the menu, where
   "Deployment" leads when none is under way, and every deployment ends). **Funds**: a shift brings its points / 100 (+10 %
   a difficulty), a deployment that is won 50 + 25 a difficulty (`CAMPAIGN.bonus`); one begins with 150. Prices:
-  `CAMPAIGN.PRICE` (F/A-18E 60 … F-35C 220), steps of an upgrade 80, 140, 220, a percent of condition 1.2. Sold for half.
+  `port.price` of the ship's file (F/A-18E 60 … F-35C 220), steps of an upgrade 80, 140, 220, a percent of condition 1.2. Sold for half.
   A replacement in the middle of a deployment is paid for too. Out of action: repaired to 60 % for 70 % of the money.
   - **The F-35C** (`TYPES.f35c`, `STORES.f35c`): 96 % on every jet mission, recon and SEAD too. It has no cockpit to look into.
   - **Upgrades** (`S.up`): `guns` (+7 % missiles stopped), `dam` (fires, repairs, harm), `radar` (+25 s), `cats` (breakdowns
@@ -2095,8 +2112,11 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     **The plan the user agreed to (2026-12-29), a stop after each part**: **12.1** the deck in the rules, ships as modules
     (built: "The ships" above); **12.2** (built 2026-12-29) wing and missions: F-4B, A-4E, A-6A, EA-6A, E-1B, KA-3B, SH-3A, a new mission,
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
-    the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** a second ship for the player: the era
+    the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** (built 2026-12-29) a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
+    before 12.5, two wishes of the user about the attack in 3D (2026-12-29, told by the second PC's session): fire, a white cloud and
+    light on the hull where a missile leaves its box, an escort's too; the close-in guns open earlier than the missile is
+    launched (about 2300 m, `RAID.open`, which `js/sound.js` will read);
     **12.5** paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's
     for now; the lessons are on the modern deck only.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.

@@ -605,6 +605,13 @@ for (const [w, h] of [
       await look('briefing');
       await go('[data-do="crews"]', '[data-learn]');
       await look('crews');
+      /* a second ship beside the one at sea, and the row of both */
+      await go('[data-do="back"]', '[data-do="sail"]');
+      await go('.ships [data-do="commission"]', '[data-do="launch"]');
+      await look('second ship');
+      await go('[data-do="launch"]', '.money');
+      await look('port of the second ship');
+      await go('[data-ship="now"]', '[data-do="sail"]');
       expect(errors).toEqual([]);
     });
   });

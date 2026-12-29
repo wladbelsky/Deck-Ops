@@ -29,8 +29,7 @@ const CAMPAIGN = (() => {
     GRAVE = 12,
     /* the chance that a lost aircraft is replaced between two shifts, and how many of the badly damaged are mended */
     AGAIN = [0.7, 0.5, 0.4, 0.3],
-    MEND = [3, 2, 2, 1],
-    WING = { fa18e: [10, [200, 300, 400]], fa18f: [5, [100]], ea18g: [2, [500]], e2d: [1, [600]], mh60s: [2, [620]] };
+    MEND = [3, 2, 2, 1];
 
   /* Experience: what the crews learn from shift to shift, and what is left to them. A crew has three steps, each
      dearer than the one before; an initiative is bought once and can be switched off on deck. */
@@ -66,10 +65,11 @@ const CAMPAIGN = (() => {
   }
 
   /* the air wing a ship begins with: not a full one */
-  function wing() {
-    const list = [];
-    for (const type in WING) {
-      const [n, from] = WING[type];
+  function wing(era) {
+    const list = [],
+      W = DECK.ship(era).port.wing;
+    for (const type in W) {
+      const [n, from] = W[type];
       for (let i = 0; i < n; i++)
         list.push({
           tail: list.length,
@@ -85,13 +85,13 @@ const CAMPAIGN = (() => {
     return list;
   }
   /* what an aircraft costs; what a shift and a deployment that is won bring in */
-  const PRICE = { fa18e: 60, fa18f: 75, mh60s: 50, ea18g: 100, e2d: 140, f35c: 220 };
+  const prices = era => DECK.ship(era).port.price;
   const pay = (C, S) => Math.max(0, Math.round((S.score.points / 100) * (1 + 0.1 * C.hard)));
   const bonus = C => (C.state === 'won' ? 50 + 25 * C.hard : 0);
   /* intercepts and SEAD missions that went well, sorties flown at night, landings in a row with no wave-off (now, the most),
      shifts with every point made, attacks beaten off without a hit */
   const TALLY = { intercept: 0, sead: 0, night: 0, row: 0, best: 0, full: 0, saved: 0 };
-  /* H: the player's ship (js/home.js) as she sails; without her: a new one */
+  /* H: the player's ship (js/home.js) as she sails; without her: a new one of today */
   function begin(op, seed, hard, H) {
     const o = { rs: ((seed | 0) * 4099 + hard * 7 + 3) | 0 },
       r = n => Math.floor(chance(o) * n),
@@ -112,6 +112,8 @@ const CAMPAIGN = (() => {
     for (const s of shifts) if (s.special) s.n = clamp(s.n, 2, 3);
     const own = H || { hull: 100, wing: wing(), xp: 2, skill: null, help: {} };
     return {
+      /* whose deployment it is (js/deck.js) */
+      era: own.era || 'now',
       op,
       seed: seed | 0,
       hard,
@@ -204,6 +206,7 @@ const CAMPAIGN = (() => {
   function man(C, sc) {
     const free = C.wing.filter(w => !w.lost && !C.ferry.includes(w.tail)),
       list = sc.aircraft,
+      all = DECK.era.wing.all || {},
       flies = d => (d.plan || []).length > 0,
       /* (those who are still in the air when a shift begins come before those who only stand about) */
       rank = d => (flies(d) ? d.plan[0] : d.spare ? 20 : d.group === 'recover' && C.deck ? 25 : d.below ? 40 : 30),
@@ -234,7 +237,8 @@ const CAMPAIGN = (() => {
           return (
             near(w) +
             (nurse && !hurt(w) ? 50 : 0) +
-            (w.type === 'f35c' ? (need.length ? -5 : 40) : w.type !== d.type ? 20 : 0) +
+            /* (one that flies every mission is not left to stand about) */
+            (all[w.type] ? (need.length ? -5 : 40) : w.type !== d.type ? 20 : 0) +
             w.shifts +
             w.tail / 100
           );
@@ -522,12 +526,13 @@ const CAMPAIGN = (() => {
   }
   /* Does a deployment end with the whole wing coming aboard? Only when there are enough of them to be a puzzle, and not every
      time then (the user: with a small wing it was rather dull) */
-  const FULL = { of: 25, chance: 0.6 };
+  const FULL = 0.6;
   const full = C =>
-    C.wing.filter(w => !w.lost).length >= FULL.of && chance({ rs: (C.seed * 6421 + 77) | 0 }) < FULL.chance;
+    C.wing.filter(w => !w.lost).length >= DECK.ship(C.era).port.full && chance({ rs: (C.seed * 6421 + 77) | 0 }) < FULL;
   /* between two shifts: the hangar mends some, and now and then a new aircraft is sent for a lost one */
   function between(C, harm) {
     const o = { rs: (C.shifts[C.at].seed * 577 + 41) | 0 },
+      PRICE = prices(C.era),
       news = [];
     C.ferry = [];
     /* badly hit: a crew may be gone, and those who take its place have to learn it anew */
@@ -593,6 +598,7 @@ const CAMPAIGN = (() => {
   });
   /* a deployment that was begun before there was anything to learn goes on with what it has earned since */
   function mend(C) {
+    if (C) DECK.use((C.era = C.era || 'now'));
     if (C && !C.skill)
       Object.assign(C, { xp: 2 + 2 * C.at, skill: { fuel: 0, arm: 0, fix: 0, tug: 0, cat: 0, land: 0 }, help: {} });
     /* (from when there was one scale) */
@@ -624,7 +630,7 @@ const CAMPAIGN = (() => {
     begin,
     shift,
     close,
-    PRICE,
+    prices,
     RANKS,
     stars,
     bonus,

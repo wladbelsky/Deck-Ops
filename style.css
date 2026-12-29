@@ -4955,3 +4955,98 @@ body {
   padding: 8px 14px;
   white-space: nowrap;
 }
+
+/* ---- several ships (12.4): which one is in hand, and what kind a new one is ---- */
+#menu .ships {
+  margin-bottom: 8px;
+}
+#menu.p-port h2,
+#menu.p-brief h2,
+#menu.p-commission h2 {
+  margin-bottom: 8px;
+}
+#menu:is(.p-port, .p-brief, .p-commission) .side {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+#menu.p-port .state + .crews .crew {
+  min-height: 48px;
+}
+#cam-says:empty {
+  display: none;
+}
+#menu .ships button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+}
+#menu .ships b {
+  color: var(--text);
+  font-size: 17px;
+  font-stretch: 85%;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#menu .ships .ic {
+  width: 11px;
+  height: 11px;
+}
+#menu .kinds {
+  grid-template-columns: 1fr 1fr;
+  margin: 2px 0 6px;
+}
+#menu .kinds button {
+  padding: 8px 14px 10px;
+  border-top: 1px solid #33424e;
+}
+#menu .kinds button.on {
+  border-color: var(--launch);
+  background: #182531;
+  color: var(--text);
+}
+#menu .kinds b {
+  font-size: 20px;
+}
+#menu .kinds p {
+  margin: 0;
+}
+#menu .kinds .hull {
+  display: block;
+  position: static;
+  width: 100%;
+  height: 74px;
+  fill: none;
+  stroke: #6f8494;
+  stroke-width: 1.4;
+}
+#menu .kinds .on .hull {
+  stroke: #dbe5ec;
+}
+#menu .kinds .hull .area {
+  stroke: #57697680;
+  stroke-width: 24;
+  stroke-opacity: 0.35;
+}
+#menu .kinds .hull .cat {
+  stroke: var(--launch);
+  stroke-width: 2.4;
+}
+#menu .kinds .hull .isle {
+  fill: currentcolor;
+  fill-opacity: 0.35;
+}
+#menu .aim.bad {
+  color: #ff8a7d;
+}
+/* (a telephone has the page's title in the bar above: the ships come under it) */
+.phone #menu:is(.p-port, .p-brief, .p-commission) #menu-body {
+  display: flex;
+  flex-direction: column;
+}
+.phone #menu:is(.p-port, .p-brief, .p-commission) h2 {
+  order: -1;
+}
+.phone #menu .kinds .hull {
+  height: 62px;
+}

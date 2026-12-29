@@ -2449,7 +2449,7 @@ test('the ship between deployments: the lost stay lost, the learned stays learne
   expect(H.wing.some(w => w.type === 'fa18f')).toBe(false);
   expect([H.xp, H.skill.arm, H.help.park, H.log.length]).toEqual([7, 2, true, 1]);
   expect(H.log[0]).toMatchObject({ kind: 'nofly', state: 'lost', cause: 'trust' });
-  expect(HOME.jets(H.wing)).toBe(HOME.LEAST);
+  expect(HOME.jets(H.wing)).toBe(HOME.least(H));
   expect(news.length).toBe(1);
   expect(new Set(H.wing.map(w => w.modex)).size).toBe(H.wing.length);
   /* and off again with what there is */
@@ -2488,7 +2488,7 @@ test('the port: aircraft are bought and sold, the ship is improved, repaired and
   expect([H.funds, H.wing.length, new Set(H.wing.map(w => w.modex)).size]).toEqual([75, 21, 21]);
   H.funds = 5000;
   while (HOME.buy(H, 'f35c'));
-  expect([H.wing.length, HOME.room(H)]).toEqual([HOME.MOST, 0]);
+  expect([H.wing.length, HOME.room(H)]).toEqual([HOME.most(H), 0]);
   /* a bigger hangar: room for two more */
   expect(HOME.improve(H, 'hangar')).toBe(true);
   expect(HOME.room(H)).toBe(2);
@@ -2507,15 +2507,16 @@ test('the port: aircraft are bought and sold, the ship is improved, repaired and
   /* sold for half; never below what can fly a deployment */
   const jets = HOME.jets(H.wing);
   while (HOME.sell(H, 'f35c') || HOME.sell(H, 'fa18e') || HOME.sell(H, 'fa18f') || HOME.sell(H, 'ea18g'));
-  expect(jets).toBeGreaterThan(HOME.LEAST);
-  expect(HOME.jets(H.wing)).toBe(HOME.LEAST);
+  expect(jets).toBeGreaterThan(HOME.least(H));
+  expect(HOME.jets(H.wing)).toBe(HOME.least(H));
   /* repaired as far as the money goes */
   H.hull = 40;
   H.funds = 30;
   expect(HOME.repair(H)).toBe(true);
   expect([H.hull, H.funds]).toEqual([65, 0]);
   expect(HOME.repair(H)).toBe(false);
-  expect(CAMPAIGN.PRICE.f35c).toBeGreaterThan(2 * CAMPAIGN.PRICE.ea18g);
+  const price = CAMPAIGN.prices();
+  expect(price.f35c).toBeGreaterThan(2 * price.ea18g);
 });
 test('a ship out of action comes home for most of her money; a deployment that was won pays', () => {
   const { OPERATION, CAMPAIGN, HOME } = FAST,
@@ -2727,7 +2728,7 @@ test('permadeath: at 0% the ship is gone with all it had; what it has done stays
   expect(H.deeds.three).toBeUndefined();
   /* the next one */
   const to = HOME.after(H);
-  expect(to).toEqual({ name: 'MERIDIAN', number: 8 });
+  expect(to).toEqual({ era: 'now', name: 'MERIDIAN', number: 8 });
   const N = HOME.commission(H, { ...to, perma: false });
   expect([N.funds, N.up, N.xp, N.wing.length, N.log.length, N.hull]).toEqual([150, {}, 2, 20, 0, 100]);
   expect([N.deeds, N.merits, N.look]).toEqual([H.deeds, H.merits, H.look]);
@@ -4005,4 +4006,87 @@ test('every ship says how it is drawn: its files are there, and every type it ha
     expect(era.hangar.first + (era.hangar.bays - 1) * era.hangar.step).toBeLessThan(C.x1);
   }
   D.use();
+});
+
+/* ------------------------------------------------------------------ a ship of each kind for the player (stage 12.4) */
+for (const id of FAST.DECK.list)
+  test(`ship ${id}: its port has a wing to begin with, prices and names, and a whole deployment of it can be dealt`, () => {
+    const { DECK, HOME, CAMPAIGN, OPERATION, SIM: R, GEOM, TYPES } = FAST,
+      P = DECK.ship(id).port,
+      H = HOME.create(id);
+    expect([H.era, H.name]).toEqual([id, DECK.ship(id).called.name.toUpperCase()]);
+    expect(Object.keys(P.wing).sort()).toEqual(Object.keys(P.price).sort());
+    for (const t in P.price) expect(TYPES[t], t).toBeTruthy();
+    expect(P.price[P.lend]).toBeGreaterThan(0);
+    expect(HOME.jets(H.wing)).toBeGreaterThan(HOME.least(H));
+    expect(HOME.room(H)).toBeGreaterThan(2);
+    expect(new Set(P.names).size).toBe(P.names.length);
+    for (const n of P.names) expect(n).toMatch(/^[A-Z]{3,10}$/);
+    for (const at of P.laid) expect(DECK.use(id) && DECK.nodes[at], at).toBeTruthy();
+    /* bought full: no two have a number, and nobody is bought who does not belong there */
+    H.funds = 1e5;
+    for (let i = 0; HOME.room(H); i++)
+      expect(HOME.buy(H, Object.keys(P.price)[i % Object.keys(P.price).length])).toBe(true);
+    expect(new Set(H.wing.map(w => w.modex)).size).toBe(H.wing.length);
+    DECK.use(id);
+    const C = CAMPAIGN.begin(OPERATION.offer(4, 1)[0], 4, 1, H);
+    expect(C.era).toBe(id);
+    /* (`all`: before the first shift the hangar has no room for the whole of a full wing: the rest comes with the second) */
+    const whole = (S, all) => {
+      const on = S.ac.filter(a => a.at && a.state !== 'lost' && a.tail >= 0),
+        foot = a => TYPES.foot(a.type, a.x, a.y, a.h, 0, 0);
+      expect(S.era).toBe(id);
+      const n = new Set(S.ac.filter(a => a.tail >= 0).map(a => a.tail)).size;
+      expect(n).toBeGreaterThanOrEqual(H.wing.length - (all ? 0 : 4));
+      for (const a of on)
+        for (const b of on)
+          if (a.id < b.id) expect([a.at, b.at, GEOM.touch(foot(a), foot(b))]).toEqual([a.at, b.at, false]);
+    };
+    for (C.at = 0; C.at < C.shifts.length; C.at++) whole(R.create(CAMPAIGN.shift(C)));
+    /* the way home: everybody is there, whoever is aboard already stands apart */
+    C.state = 'transit';
+    whole(R.create(CAMPAIGN.shift(C)), true);
+  });
+test('a ship of each kind: what has been achieved is common to them, all else is each one’s own', () => {
+  const { HOME, CAMPAIGN, OPERATION, DECK } = FAST,
+    A = HOME.create('now'),
+    B = HOME.commission(null, HOME.after(null, '60', [A]), [A]),
+    win = (H, more) => {
+      DECK.use(H.era);
+      const C = CAMPAIGN.begin(OPERATION.offer(1, 1)[0], 1, 1, H);
+      Object.assign(C, { state: 'won' }, more);
+      return HOME.take(H, C);
+    };
+  expect([B.era, B.name, B.number]).toEqual(['60', 'HALVARD', 54]);
+  win(A, { hull: 50, tally: { ...CAMPAIGN.TALLY, sead: 6, row: 9, best: 9 } });
+  expect(A.deeds.win).toBe(true);
+  expect(B.deeds.win).toBeUndefined();
+  /* as it is read: with the others beside it */
+  HOME.mend(B, [A]);
+  expect([B.deeds.win, B.tally.sead, B.tally.best, B.tally.row]).toEqual([true, 6, 9, 0]);
+  expect([B.funds, B.hull, B.log.length, B.wing.length]).toEqual([150, 100, 0, 18]);
+  /* the wins of both count, each once, whichever is looked at */
+  win(B, { tally: { ...CAMPAIGN.TALLY, sead: 4 } });
+  expect(B.deeds.weasel).toBe(true);
+  HOME.mend(A, [B]);
+  expect([A.tally.sead, A.deeds.three]).toEqual([10, undefined]);
+  win(A);
+  expect(A.deeds.three).toBe(true);
+  /* one that sinks is on the list of both, and counts no more than before */
+  HOME.mend(B, [A]);
+  B.perma = true;
+  win(B, { state: 'lost', cause: 'hull' });
+  expect([B.sunk, B.fleet.length, B.fleet[0].era]).toEqual([true, 1, '60']);
+  HOME.mend(A, [B]);
+  expect(A.fleet.map(f => f.name)).toEqual(['HALVARD']);
+  expect(HOME.DEEDS.five.far(A)).toBe(3);
+  /* the next of its kind has another name, and does not touch the other one */
+  const N = HOME.commission(B, HOME.after(B, '60', [A]), [A]);
+  expect([N.era, N.name, N.sunk, N.fleet.length]).toEqual(['60', 'KESTREL', false, 1]);
+  expect(HOME.DEEDS.five.far(N)).toBe(3);
+  /* a ship from when there was one kind */
+  const old = HOME.create();
+  delete old.era;
+  expect(HOME.mend(old).era).toBe('now');
+  expect(CAMPAIGN.mend({ op: OPERATION.make('convoy', { rs: 1 }), wing: [] }).era).toBe('now');
 });

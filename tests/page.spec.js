@@ -2572,3 +2572,107 @@ test('a torpedo in 3D: a wake on the water, a column of it where it hits, and no
   expect(hit).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('two ships: a second one is made while the first is at sea, each has its own deployment, port and shift that was left', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const spare = () =>
+      page.evaluate(() => {
+        const s = document.querySelector('#menu .side');
+        return s.scrollHeight - s.clientHeight;
+      }),
+    title = page.locator('#menu h2'),
+    ship = id => page.locator(`#menu .ships [data-ship="${id}"]`);
+  await page.goto('/index.html?view=board&seed=5');
+  /* the first one: today's, or the other kind */
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .ships')).toHaveCount(0);
+  await expect(page.locator('#menu [data-era]')).toHaveCount(2);
+  await page.click('[data-era="60"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('HALVARD');
+  await page.click('[data-era="now"]');
+  await expect(page.locator('[data-write="name"]')).toHaveValue('MERIDIAN');
+  await page.click('[data-do="launch"]');
+  await expect(title).toContainText('MERIDIAN');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="orders"]');
+  await page.click('[data-op="0"]');
+  await expect(ship('now')).toContainText('shift 1 of');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.evaluate(() => (__t.step(200), __t.keep()));
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  /* the second: the other kind is offered. The one at sea cannot be given up */
+  await page.click('[data-do="commission"]');
+  await expect(page.locator('#menu [data-era="60"]')).toHaveClass(/on/);
+  await expect(page.locator('#menu .aim')).toContainText('MERIDIAN stays yours');
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-era="now"]');
+  await expect(page.locator('#menu .aim')).toContainText('is on a deployment');
+  await expect(page.locator('#card-go')).toBeDisabled();
+  await page.click('[data-era="60"]');
+  await page.locator('[data-write="name"]').fill('osprey');
+  await page.locator('[data-write="name"]').press('Enter');
+  await page.click('[data-do="launch"]');
+  await expect(title).toContainText('OSPREY');
+  await expect(page.locator('#menu .crew', { hasText: 'KA-3B' })).toHaveCount(1);
+  await expect(page.locator('#menu .crew', { hasText: 'F/A-18' })).toHaveCount(0);
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await expect(page.locator('#menu > .deck .hull, #menu .hull').first()).toHaveText('54');
+  await page.click('[data-port="buy"][data-id="a4e"]');
+  await page.click('[data-do="orders"]');
+  await page.click('[data-op="0"]');
+  expect(await page.evaluate(() => [__t.G.C.era, __t.G.S.era, SAVE.tour(undefined, 'now').era])).toEqual([
+    '60',
+    '60',
+    'now',
+  ]);
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.evaluate(() => (__t.step(60), __t.keep()));
+  /* the page is opened again: the ship in hand is the last one, the other is a click away, with its own shift */
+  await page.goto('/index.html?view=board&seed=5');
+  await expect(page.locator('[data-do="tour"]')).toContainText('OSPREY');
+  await page.click('[data-do="tour"]');
+  await expect(page.locator('#menu .left')).toContainText('1:00');
+  await ship('now').click();
+  await expect(page.locator('#menu .left')).toContainText('3:20');
+  await page.click('[data-do="sail"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S.era, __t.G.S.t >= 200, DECK.of(__t.G.S).id])).toEqual(['now', true, 'now']);
+  await page.goto('/index.html?view=board&seed=5');
+  await page.click('[data-do="tour"]');
+  await ship('60').click();
+  /* one comes home, the other stays where it is */
+  await page.click('[data-do="abandon"]');
+  await page.click('[data-do="scuttle"]');
+  await expect(title).toContainText('OSPREY');
+  await expect(ship('60')).toContainText('in port');
+  await expect(ship('now')).toContainText('shift 1 of');
+  expect(await page.evaluate(() => SAVE.ship().wing.filter(w => w.type === 'a4e').length)).toBe(7);
+  /* what one has achieved, the other has too */
+  await page.evaluate(() => {
+    const H = SAVE.ship();
+    H.deeds.hard = true;
+    SAVE.ship(H);
+  });
+  await ship('now').click();
+  expect(await page.evaluate(() => HOME.mend(SAVE.ship(), [SAVE.ship(undefined, '60')]).deeds.hard)).toBe(true);
+  /* a single shift is played on either */
+  await page.click('[data-do="back"]');
+  await page.click('[data-do="new"]');
+  for (const id of ['60', 'now', '60']) {
+    await page.click(`#menu [data-era="${id}"]`);
+    expect(await page.evaluate(() => __t.G.S.era)).toBe(id);
+  }
+  expect(await spare()).toBeLessThanOrEqual(1);
+  await page.click('[data-do="go"]');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S.era, __t.G.C])).toEqual(['60', null]);
+  expect(errors).toEqual([]);
+});

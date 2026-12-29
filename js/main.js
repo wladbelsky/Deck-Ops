@@ -4,19 +4,19 @@
    ?seed=N picks the day, ?events=2…4 its length, ?hard=0…3 how much goes wrong (?night: a night shift whatever
    the day has dealt); ?shift=cycle is stage 2's shift and ?shift=first the short one of
    stage 1; ?noloop leaves the clock to the tests (window.__t); ?view=3d opens the deck in 3D (key V; ?gl=webgl2
-   draws it with WebGL 2); ?ship=60 plays a single shift on the ship of the 1960s. */
+   draws it with WebGL 2); ?ship=60 begins with a single shift on the ship of the 1960s. */
 const GAME = (() => {
   const query = new URLSearchParams(location.search),
     NOLOOP = query.has('noloop'),
     KIND = ['first', 'cycle'].includes(query.get('shift')) ? query.get('shift') : 'day',
-    /* another ship than today's (js/ship-60.js) */
-    ERA = DECK.eras[query.get('ship')] ? query.get('ship') : 'now',
     SPEEDS = [1, 2, 4, 8];
   const G = {
     S: null,
     /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
     C: null,
     seed: 1,
+    /* the ship a single shift is played on (js/deck.js): the one the player has in hand, unless another is chosen */
+    era: DECK.eras[query.get('ship')] ? query.get('ship') : SAVE.at,
     /* launches in a day */
     events: Math.max(2, Math.min(4, Number(query.get('events')) || 2)),
     /* how much goes wrong: 0 nothing … 3 everything */
@@ -84,7 +84,7 @@ const GAME = (() => {
   function deal(seed, era) {
     /* (a deployment deals its own) */
     if (G.C) return CAMPAIGN.shift(G.C);
-    let sc = SCENARIO[KIND](seed, G.events, G.hard, era || ERA);
+    let sc = SCENARIO[KIND](seed, G.events, G.hard, era || G.era);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
     if (!sc.wind || (G.sky === 'dealt' && G.rain === 'dealt' && !query.has('north'))) return sc;
@@ -284,11 +284,15 @@ const GAME = (() => {
     if (!three) BOARD.fit();
   }
   /* are the models read of the ship that is to be seen: this shift's, behind the main menu today's (js/menu.js, `REEL`) */
-  const there = () => DECK3D.has(MENU.main ? 'now' : G.S.era);
+  const there = () => DECK3D.has(MENU.main ? SAVE.at : G.S.era);
   /* is there a model of the ship this shift is on */
-  const has3d = () => !!DECK.of(G.S).three;
-  function view3d(on) {
-    if (on && !has3d()) {
+  const has3d = era => !!DECK.ship(era || G.S.era).three;
+  /* so many are being read just now */
+  let reading = 0;
+  /* `era`: the ship to be read (none: the one the shift is played on) */
+  function view3d(on, era) {
+    era = era || G.S.era;
+    if (on && !has3d(era)) {
       UI.flash('This ship has no 3D view yet');
       on = false;
     }
@@ -296,19 +300,21 @@ const GAME = (() => {
     G.hover = null;
     shown();
     if (!G.three) LOADING.hide(true);
-    else if (!DECK3D.has(G.S.era)) LOADING.show(G.S.era);
+    else if (!DECK3D.has(era)) LOADING.show(era);
     if (!MENU.main) render();
     if (!G.three) return Promise.resolve(false);
     const first = !DECK3D.ready;
     const opt = {
-      era: G.S.era,
+      era,
       webgl: query.get('gl') === 'webgl2',
       still: NOLOOP,
       progress: LOADING.step,
       tags: document.getElementById('tags'),
     };
+    reading++;
     return DECK3D.start(canvas3, opt).then(
       () => {
+        reading--;
         shown();
         if (!MENU.main) {
           render();
@@ -323,6 +329,7 @@ const GAME = (() => {
         return G.three;
       },
       e => {
+        reading--;
         G.three = false;
         shown();
         LOADING.hide(true);
@@ -700,9 +707,20 @@ const GAME = (() => {
     if (name !== 'pause') G.school = null;
     UI.card(null);
     MENU.open(name);
+    if (name !== 'pause' && G.three) behold();
     shown();
     /* (behind the main menu nothing of the shift is drawn any more: what the menu does not cover has to go now) */
     render();
+  }
+
+  /* the ship in hand is seen behind the menu: in 3D it is read for that, and what the shifts are played in stays as it was */
+  function behold() {
+    if (NOLOOP || DECK3D.has(SAVE.at)) return;
+    const was = G.three;
+    view3d(true, SAVE.at).then(() => {
+      G.three = was;
+      shown();
+    });
   }
 
   /* ---- the shift that is kept (js/save.js): one, written every few seconds and whenever it is left ---- */
@@ -740,7 +758,7 @@ const GAME = (() => {
       return MENU.draw();
     }
     const { events, hard, sky, rain, seed, played } = k.about;
-    Object.assign(G, { events, hard, sky, rain });
+    Object.assign(G, { events, hard, sky, rain, era: S.era || 'now' });
     shift(seed);
     G.S = S;
     /* (what was learned or switched since it was left) */
@@ -784,26 +802,64 @@ const GAME = (() => {
   /* ---- the deployment (js/campaign.js): what its pages in the menu ask for ---- */
   const TOUR = {
     seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 99999),
-    /* what the main menu says of the one there is */
-    says() {
-      const C = CAMPAIGN.mend(SAVE.tour());
-      return !C
+    /* how far a ship's deployment is: '' — there is none */
+    far: C =>
+      !C
         ? ''
-        : C.op.name.replace('Operation ', '') +
-            (C.state === 'running'
-              ? ` · shift ${C.at + 1} of ${C.shifts.length}`
-              : C.state === 'transit'
-                ? ' · the way home'
-                : '');
+        : C.state === 'running'
+          ? `shift ${C.at + 1} of ${C.shifts.length}`
+          : C.state === 'transit'
+            ? 'the way home'
+            : 'deployment over',
+    /* what the main menu says of the ship in hand (which one it is: once there are several) */
+    says() {
+      const C = CAMPAIGN.mend(SAVE.tour()),
+        H = SAVE.ship();
+      return [
+        H && SAVE.ships().length > 1 ? H.name : C ? C.op.name.replace('Operation ', '') : '',
+        TOUR.far(C) || (H && SAVE.ships().length > 1 ? (H.sunk ? 'lost' : 'in port') : ''),
+      ]
+        .filter(Boolean)
+        .join(' · ');
     },
     /* the ship that sails: the one that is kept, or a new one */
-    home: () => TOUR.ship() || HOME.create(),
+    home: () => TOUR.ship() || HOME.create(SAVE.at),
+    /* the player's other ships */
+    others: () =>
+      SAVE.ships()
+        .filter(id => id !== SAVE.at)
+        .map(id => SAVE.ship(undefined, id)),
     /* … or null; `ashore`: there is none, or it has sunk, and one has to be made */
-    ship: () => HOME.mend(SAVE.ship()),
+    ship: () => HOME.mend(SAVE.ship(), TOUR.others()),
     ashore: () => (H => !H || H.sunk)(TOUR.ship()),
-    commission(draft) {
+    /* every kind of ship there is: { era, H: the player's own or null, far: how far its deployment is } */
+    kinds: () =>
+      DECK.list.map(era => ({
+        era,
+        H: SAVE.ship(undefined, era),
+        far: TOUR.far(SAVE.tour(undefined, era)),
+      })),
+    /* another of the player's ships is taken in hand */
+    board(era) {
+      G.C = null;
       TOUR.news = [];
-      TOUR.dress(HOME.commission(TOUR.ship(), draft));
+      SAVE.board(era);
+      G.era = era;
+      REEL.stop();
+      if (G.three || DECK3D.ready) behold();
+    },
+    /* a name for the next ship of a kind */
+    after(era) {
+      const all = SAVE.ships().map(id => SAVE.ship(undefined, id));
+      return HOME.after(
+        SAVE.ship(undefined, era),
+        era,
+        all.filter(H => H.era !== era)
+      );
+    },
+    commission(draft) {
+      TOUR.board(draft.era);
+      TOUR.dress(HOME.commission(TOUR.ship(), draft, TOUR.others()));
       TOUR.taught();
     },
     /* the lessons that were done count for an achievement: of the ship there is, or of the next one */
@@ -817,7 +873,7 @@ const GAME = (() => {
     },
     /* the 3D scene in the ship's colors; who leads each squadron is asked of the aircraft there are now */
     clothe(H) {
-      const C = SAVE.tour(),
+      const C = SAVE.tour(undefined, H.era),
         wing = C && C.state !== 'won' && C.state !== 'lost' ? C.wing : H.wing;
       return DECK3D.dress({ ...H, leads: HOME.leads(H, wing) });
     },
@@ -852,7 +908,7 @@ const GAME = (() => {
       /* (the last upgrade is an achievement) */
       TOUR.news = (done || []).map(d => ({ tone: 'ok', text: `${d}: new colors unlocked` }));
     },
-    offers: hard => OPERATION.offer(TOUR.seed, hard),
+    offers: hard => (DECK.use(SAVE.at), OPERATION.offer(TOUR.seed, hard)),
     reroll: () => (TOUR.seed = 1 + Math.floor(Math.random() * 99999)),
     begin(hard, i) {
       G.C = CAMPAIGN.begin(TOUR.offers(hard)[i], TOUR.seed, hard, TOUR.home());
@@ -1217,14 +1273,7 @@ const GAME = (() => {
         return document.fullscreenElement ? document.exitFullscreen() : (meant = false);
       },
       /* what is painted has to be seen: the 3D deck is read for it, whatever the shifts are played in */
-      model() {
-        if (NOLOOP || DECK3D.has('now')) return;
-        const was = G.three;
-        view3d(true).then(() => {
-          G.three = was;
-          shown();
-        });
-      },
+      model: behold,
     });
     /* (a page that is left may never be heard of again) */
     const off = () => {
@@ -1236,10 +1285,10 @@ const GAME = (() => {
     document.addEventListener('visibilitychange', () => document.hidden && off());
   }
 
-  /* behind the main menu a shift plays by itself — in 3D once that is there, else on the board */
+  /* behind the main menu a shift plays by itself on the ship in hand — in 3D once that is there, else on the board */
   function behind(dt) {
-    const three = DECK3D.has('now');
-    if (G.three && !DECK3D.ready) return;
+    const three = DECK3D.has(SAVE.at);
+    if (reading && !three) return;
     REEL.frame(dt, three, (S, v) => {
       if (three) DECK3D.draw(S, v);
       else
@@ -1266,7 +1315,7 @@ const GAME = (() => {
     shift(Number(query.get('seed')) || 1);
     wire();
     apply();
-    TOUR.clothe(TOUR.home());
+    for (const { era, H } of TOUR.kinds()) TOUR.clothe(H ? HOME.mend(H) : HOME.create(era));
     COACH.told = TOUR.taught;
     TOUR.taught();
     openMenu(NOLOOP ? 'new' : SAVE.fresh() ? 'hello' : 'main');
@@ -1279,7 +1328,7 @@ const GAME = (() => {
       if (query.get('view') === '3d') view3d(true);
       return;
     }
-    if ((query.get('view') || PREFS.now.view) === '3d' && has3d()) view3d(true);
+    if ((query.get('view') || PREFS.now.view) === '3d' && has3d(SAVE.at)) view3d(true, SAVE.at);
     let last = performance.now(),
       due = 0,
       owed = 0;

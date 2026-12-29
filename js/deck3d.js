@@ -344,6 +344,7 @@ const DECK3D = (() => {
     FLEET.sink(level);
     NORTH.sink(level);
     RAID.sink(level);
+    HARBOR.sink(level, Math.max(...K.file.scene.waterline.outline.map(p => p[1])));
     LAMPS.rig(M.lamps);
     cable = null;
     helm.h = undefined;
@@ -773,24 +774,24 @@ const DECK3D = (() => {
     return at;
   }
 
-  /* the player's ship as she is to look (js/home.js, js/paint.js): kept until there is something to paint */
-  let coat = null;
-  /* … which is hers alone: on another ship nobody wears it (`era` of the player's ship, js/home.js; none: today's) */
-  const mine = K => !!coat && !!K && (coat.era || 'now') === K.id;
+  /* the player's ships as they are to look (js/home.js, js/paint.js), by their kinds: kept until there is something to paint */
+  const coats = {};
+  /* … each one's alone. (`painted` in the ship's file: there is paint for it, js/paint.js) */
+  const mine = K => !!K && !!K.M.painted && !!coats[K.id];
   /* who leads its squadron: the one with the lead's number; where nobody has it (a single shift), the first of its type */
   function lead(a) {
-    const no = mine(kit) && coat.leads && coat.leads[a.type],
+    const no = mine(kit) && coats[kit.id].leads && coats[kit.id].leads[a.type],
       all = state ? state.ac.filter(o => o.type === a.type && !o.helo && o.state !== 'lost') : [];
     return all.some(o => o.modex === no) ? a.modex === no : !!all[0] && all[0].id === a.id && !state.bare;
   }
   function dress(H) {
-    coat = H;
+    coats[H.era] = H;
     for (const [id, p] of planes) if (state && state.ac[id]) p.lead = lead(state.ac[id]);
-    const K = kits[H.era || 'now'];
-    return K && K.ready ? painted(K) : Promise.resolve();
+    const K = kits[H.era];
+    return K && K.ready && mine(K) ? painted(K) : Promise.resolve();
   }
 
-  const painted = K => PAINT.wear({ ...T, ship: K.file }, K === kit ? planes : new Map(), coat);
+  const painted = K => PAINT.wear({ ...T, ship: K.file }, K === kit ? planes : new Map(), coats[K.id]);
 
   /* ---- the aircraft ---- */
   function plane(a) {
@@ -817,7 +818,7 @@ const DECK3D = (() => {
     p.type = a.type;
     p.stars = a.stars;
     p.lead = lead(a);
-    if (mine(kit)) PAINT.name(p, coat);
+    if (mine(kit)) PAINT.name(p, coats[kit.id]);
     planes.set(a.id, p);
     return p;
   }

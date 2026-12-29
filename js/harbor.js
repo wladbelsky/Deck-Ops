@@ -2,6 +2,7 @@
 /* The port in 3D (stage 7.9), seen behind the menu's pages about it: the quay the ship lies at, her escorts at their berths,
    the hills. The model's frame is the ship's own (x from her stern, the flight deck on y = 0), so she is simply there.
    `HARBOR.draw(on, n, now, dt)` every frame — on: is it seen; n: how many escorts sail with her; `HARBOR.ready`.
+   `HARBOR.sink(sea, half)`: another ship lies there — where the water is in her frame, half her breadth.
    Nothing is read before it is wanted (port.glb, 2.2 MB, and a near model of 2 MB for each kind of escort). */
 const HARBOR = (() => {
   const PORT = 'assets/models/port.glb?v=3',
@@ -11,9 +12,11 @@ const HARBOR = (() => {
       frigate: 'assets/models/frigate_near.glb?v=1',
       supply: 'assets/models/supply_near.glb?v=1',
     };
+  /* m between her side and the quay, for the rafts */
+  const GAP = 2.6;
   /* the harbor's water: how high its waves are, of the open sea's */
   const CALM = 0.35;
-  /* her lines to the quay: from a point of her side to a bollard, [x, y, z] each */
+  /* her lines to the quay: from a point of her side (its share of her length, how high) to a bollard, [x, y, z] */
   const LINES = [
     [12, 60],
     [30, -14],
@@ -22,7 +25,7 @@ const HARBOR = (() => {
     [292, 338],
     [312, 262],
   ].map(([x, to]) => [
-    [x, -9, 19.5],
+    [x / 333, -9],
     [to, -16, 24.2],
   ]);
   let scene = null,
@@ -31,7 +34,10 @@ const HARBOR = (() => {
     was = false,
     asked = false,
     way = 0,
-    open = 1;
+    open = 1,
+    ropes = null,
+    level = null,
+    half = 0;
   const near = {},
     berthed = [];
 
@@ -46,18 +52,39 @@ const HARBOR = (() => {
         group = new THREE.Group();
         group.add(g.root);
         for (const k in g.materials) for (const m of g.materials[k]) FLEET.haze(m);
-        const pts = [];
-        for (const [a, b] of LINES)
-          for (let i = 0; i < 8; i++)
-            for (const u of [i / 8, (i + 1) / 8])
-              pts.push(lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 1.6 * Math.sin(Math.PI * u), lerp(a[2], b[2], u));
-        const lines = new THREE.BufferGeometry();
-        lines.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-        group.add(new THREE.LineSegments(lines, new THREE.LineBasicNodeMaterial({ color: 0xc9bfa4 })));
+        ropes = new THREE.LineSegments(
+          new THREE.BufferGeometry(),
+          new THREE.LineBasicNodeMaterial({ color: 0xc9bfa4 })
+        );
+        group.add(ropes);
+        settle();
         scene.add(group);
       },
       e => console.warn('no port', e)
     );
+  }
+  /* the port is moved to the ship, not she to it: its water to hers, its quay as near to her side as it is to today's */
+  function settle() {
+    if (!group) return;
+    const up = level === null ? 0 : level - port.scene.sea,
+      pts = [];
+    const near = half ? half + GAP - port.scene.face : 0;
+    group.position.set(0, up, near);
+    /* (her side is where it is, the quay has moved) */
+    for (const [a, b] of LINES)
+      for (let i = 0; i < 8; i++)
+        for (const u of [i / 8, (i + 1) / 8])
+          pts.push(
+            lerp(a[0] * DECK.BOW, b[0], u),
+            lerp(a[1] - up, b[1], u) - 1.6 * Math.sin(Math.PI * u),
+            lerp(half - 0.9 - near, b[2], u)
+          );
+    ropes.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  }
+  function sink(sea, breadth) {
+    level = sea;
+    half = breadth;
+    settle();
   }
   /* who lies at the i-th berth: the i-th that sails with her */
   function moor(i) {
@@ -116,6 +143,7 @@ const HARBOR = (() => {
   return {
     make,
     draw,
+    sink,
     get ready() {
       return !!port;
     },
