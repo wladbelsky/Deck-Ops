@@ -85,7 +85,7 @@ test('a day played: every launch and every landing is heard, and little sounds a
   await begin(page);
   const r = await page.evaluate(async () => {
     const G = __t.G,
-      n = { launched: 0, landed: 0, most: 0 },
+      n = { launched: 0, landed: 0, most: 0, props: [0, 0] },
       kinds = new Set(),
       was = new Map(),
       single = Object.keys(SOUNDS).filter(k => !SOUNDS[k].loop);
@@ -101,6 +101,8 @@ test('a day played: every launch and every landing is heard, and little sounds a
         if (a.type !== 'mh60s' && o !== a.state) {
           if (a.state === 'stroke') n.launched++;
           if (a.state === 'rollout') n.landed++;
+          if (a.type === 'e2d' && a.state === 'stroke') n.props[0]++;
+          if (a.type === 'e2d' && a.state === 'rollout') n.props[1]++;
         }
         was.set(a.id, a.state);
       }
@@ -124,10 +126,14 @@ test('a day played: every launch and every landing is heard, and little sounds a
   expect(r.bad).toEqual([]);
   /* once for each, no more and no less (one that misses the wires has a landing's sound as well) */
   const O = r.once;
-  expect(O.stroke).toBe(r.n.launched);
+  expect(O.stroke + O.strokeProps).toBe(r.n.launched);
   expect(O.steam).toBe(r.n.launched);
-  expect((O.trap || 0) + (O.trap35 || 0)).toBe(r.n.landed + r.bolters);
-  expect(O.flyby || 0).toBe(r.bolters);
+  expect((O.trap || 0) + (O.trap35 || 0) + (O.trapProps || 0)).toBe(r.n.landed + r.bolters);
+  expect((O.flyby || 0) + (O.flybyProps || 0)).toBe(r.bolters);
+  /* the one with propellers does not sound like a jet, neither off the catapult nor in the wires */
+  expect(O.strokeProps).toBe(r.n.props[0]);
+  expect(O.trapProps || 0).toBe(r.n.props[1]);
+  expect(r.n.props[0]).toBeGreaterThan(0);
   expect(O.chain).toBeGreaterThan(5);
   for (const k of ['idle', 'power', 'tug', 'sea', 'wind', 'way']) expect(r.kinds, k).toContain(k);
   /* (16 of the deck's and four beds; what is replaced is still fading) */

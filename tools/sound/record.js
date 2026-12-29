@@ -22,6 +22,12 @@ const SCENES = {
     sec: 26,
     cam: [-115, 10, 60, 95, 0],
   },
+  /* the one with propellers */
+  hawkeye: {
+    wait: S => S.ac.find(a => a.state === 'inbound' && a.eta - S.t < 12 && a.type === 'e2d'),
+    sec: 21,
+    cam: [-115, 10, 60, 95, 0],
+  },
   deck: { wait: S => S.t > 150 && S.ac.some(a => a.tug), sec: 24, cam: [-140, 22, 150, 190, 0] },
   /* nobody moves: the sea, the wind and the ship alone, from where a shift begins */
   sea: { wait: () => true, still: true, sec: 20, cam: [-132, 23, 330, 170, 0] },

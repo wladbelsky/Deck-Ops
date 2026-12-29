@@ -822,7 +822,7 @@ begins on the **plan**, not in 3D.
 
 ## The sound (11.1 and 11.2 built 2026-12-29 on the second PC, on the branch `sound`)
 - **Real recordings only**, cut out of videos made on real carriers (DVIDS, public domain), of Wikimedia Commons (CC BY) and
-  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 55 files, 5.8 MB.
+  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 58 files, 6.0 MB.
 - **Sites that ask programs to stay away are left alone**: Freesound and OpenGameArt altogether; BigSoundBank's files are
   downloaded by the user by hand.
 - `tools/sound/build.py [names]`: which seconds of which source, how it is filtered, how loud; the sources are in
@@ -865,6 +865,8 @@ begins on the **plan**, not in 3D.
 - **Chosen by the user out of several, 2026-12-29**: the menu's press (`click2`: a small switch, 0.09 s; an industrial switch that hummed
   for a quarter of a second was "strange") and a collision (`crash`: a container set down and a fork lift's metal, 0.8 s, short and
   dull; steel bars that fall rang). What is sent to listen to must not repeat or go on in silence: they took it for the sound itself.
+- **What has propellers has a stroke, a landing and a pass of its own** (`…Props` in `ONCE`: all three out of an E-2D's launch,
+  which the user chose for its landing too: the video's own landing was mostly wind in the microphone).
 - **A helicopter's blades** (`blades` in build.py; the user: "no sound of blades at all"): the camera had evened the beat out under the
   turbine's whine and the rotor was as quiet as the sea; its own beat is brought out again and it carries 190 m.
 - **What happens once is read ahead** (`ONCE`, as the deck begins to be heard; the guns when an attack is dealt): the first

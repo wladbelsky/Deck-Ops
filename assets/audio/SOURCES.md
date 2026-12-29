@@ -15,7 +15,7 @@ endorsement of this game.
 | `idle`, `power`, the roar in `fire`, `sam1` and `sam2` | 300482 | USS Nimitz Launches Aircraft | Petty Officer 3rd Class Samuel Souvannason |
 | `idle35`, `stroke1`, `trap3` | 824121 | F-35C flight operations | Petty Officer 3rd Class Michael Singley |
 | `stroke2` | 948607 | F/A-18E Super Hornets B-roll Package | Petty Officer 2nd Class Caden Richmond |
-| `props` | 948606 | E-2D Advanced Hawkeyes B-roll package | Petty Officer 2nd Class Caden Richmond |
+| `props`, `stroke3`, `trap4`, `flyby2` | 948606 | E-2D Advanced Hawkeyes B-roll package | Petty Officer 2nd Class Caden Richmond |
 | `rotor` | 792432 | MH-60S Seahawk Flight Operations Aboard USNS Mercy | U.S. Navy |
 | `trap1`, `trap2` | 360100 | F/A-18 Hornets Land on the Flight Deck of the Aircraft Carrier USS George H.W. Bush (CVN 77) | Damon Moritz |
 | `flyby` | 769435 | BROLL: Strike Fighter Squadron (VFA) 106 4k Un-colored | Matthew Callahan |

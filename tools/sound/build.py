@@ -60,6 +60,11 @@ SHOTS = {
     "trap2": ("dvids_360100", 40.9, 48.6, dict(a=0.8, r=2.4, at=1.85, hp=45, db=-16)),
     "trap3": ("dvids_824121", 28.45, 34.7, dict(a=0.4, r=2.0, at=1.7, hp=45, db=-16)),
     "flyby": ("dvids_769435", 140.1, 152.5, dict(a=0.5, r=3.0, at=0.5, hp=40, db=-18)),
+    # a Hawkeye with its two propellers. All three are its launch: its landing in the same video is mostly wind in the
+    # microphone (the user), so what comes into the wires is the launch with a rise before it, what goes around its end
+    "stroke3": ("dvids_948606", 40.7, 48.7, dict(a=0.3, r=3.0, at=0.5, hp=50, db=-16)),
+    "trap4": ("dvids_948606", 38.2, 46.2, dict(a=2.6, r=2.8, at=3, hp=50, db=-17)),
+    "flyby2": ("dvids_948606", 42.6, 48.9, dict(a=0.6, r=2.6, at=0.3, hp=50, db=-18)),
     "steam": ("WWS_SteamlocomotiveS06-018Steamrelease", 47.0, 53.6, dict(a=0.05, r=2.5, at=0, hp=200, db=-22)),
     # a wave against her: out of fishy's sheet of twelve, the middling and the hard
     "wave1": ("fishy:bow", 13.13, 16.4, dict(a=0.02, r=1.6, at=0.4, hp=28, slow=0.55, db=-20)),

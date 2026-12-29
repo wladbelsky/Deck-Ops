@@ -43,6 +43,10 @@ const SOUND = (() => {
       trap: { of: ['trap1', 'trap2'], half: 140, vol: 1.35 },
       trap35: { of: ['trap3'], half: 140, vol: 1.35 },
       flyby: { of: ['flyby'], half: 200, vol: 1.4 },
+      /* (the same of the one with propellers) */
+      strokeProps: { of: ['stroke3'], half: 150, vol: 1.3, big: 0.8 },
+      trapProps: { of: ['trap4'], half: 140, vol: 1.3 },
+      flybyProps: { of: ['flyby2'], half: 200, vol: 1.1 },
       steam: { of: ['steam'], half: 40, vol: 0.5 },
       chain: { of: ['chain1', 'chain2', 'chain3'], half: 14, vol: 0.5 },
       ignite: { of: ['ignite'], half: 60, vol: 1.2 },
@@ -498,12 +502,12 @@ const SOUND = (() => {
         now = a.state;
       if (now === 'final' && !heli(a) && was.trap.get(a.id) !== a.eta) {
         /* (the recording begins with the approach) */
-        const kind = SINGLE[a.type] ? 'trap35' : 'trap',
+        const kind = props(a) ? 'trapProps' : SINGLE[a.type] ? 'trap35' : 'trap',
           left = (a.eta - S.t) / speed,
           lead = SOUNDS[ONCE[kind].of[0]].at;
         if (left <= lead) {
           was.trap.set(a.id, a.eta);
-          once(kind, { x: DECK.LA.touch + 25, y: 1, z: DECK.LA.y(DECK.LA.touch + 25) }, -left, props(a) ? 0.7 : 1);
+          once(kind, { x: DECK.LA.touch + 25, y: 1, z: DECK.LA.y(DECK.LA.touch + 25) }, -left);
         }
       }
       if (old === now) continue;
@@ -511,11 +515,11 @@ const SOUND = (() => {
       if (now === 'stroke') {
         const c = DECK.cats[a.at],
           at = { x: lerp(c.x, c.ex, 0.4), y: 1, z: lerp(c.y, c.ey, 0.4) };
-        once('stroke', at, -0.1, props(a) ? 0.6 : 1);
+        once(props(a) ? 'strokeProps' : 'stroke', at, -0.1);
         once('steam', { x: c.x, y: 1, z: c.y }, -SIM.K.STROKE / speed);
       } else if (now === 'rollout' && a.tire) once('skid', { x: a.x + 40, y: 1, z: a.y }, -0.7);
       else if (old === 'final' && now === 'inbound')
-        once('flyby', { x: DECK.BOW * 0.7, y: 25, z: DECK.LA.y(DECK.BOW * 0.7) }, 0);
+        once(props(a) ? 'flybyProps' : 'flyby', { x: DECK.BOW * 0.7, y: 25, z: DECK.LA.y(DECK.BOW * 0.7) }, 0);
       else if (now === 'parked' && (old === 'moving' || old === 'settle'))
         once('chain', { x: a.x, y: 1, z: a.y }, -1.2);
     }
