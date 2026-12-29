@@ -3449,3 +3449,15 @@ test('the north: one operation in five, told with its own names; snow for rain a
     expect([wx.north, wx.squalls.length]).toEqual([true, 0]);
   }
 });
+
+test('the supply helicopter is moved by nobody: no way is looked for, for it, that would never end', () => {
+  const S = deck(['S168'], null, { open: true, troubles: [{ kind: 'helo', t: 1, place: 'B2', for: 60 }] });
+  run(S, 400, () => S.ac.some(a => a.helo && a.state === 'parked'));
+  const h = S.ac.find(a => a.helo);
+  expect(h).toBeTruthy();
+  Object.assign(h, { state: 'parked', at: 'B2', x: DECK.nodes.B2.x, y: DECK.nodes.B2.y, h: 0 });
+  for (const P of DECK.places) {
+    expect(ROUTE.plan(S, h, P.id, { free: true })).toBe(null);
+    expect(SIM.preview(S, h.id, P.id)).toBe(null);
+  }
+});

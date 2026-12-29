@@ -10,7 +10,10 @@ const SAVE = (() => {
     TOUR = 'deckops.deployment',
     TOUR_RULES = 1,
     /* the player's ship (js/home.js) */
-    SHIP = 'deckops.ship';
+    SHIP = 'deckops.ship',
+    /* the deck as it was before the last press, until that has gone well; what is left of one that has not */
+    BOX = 'deckops.box',
+    REPORT = 'deckops.report';
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -106,6 +109,23 @@ const SAVE = (() => {
     },
     drop(tour) {
       write(tour ? KEY + '.tour' : KEY, null);
+    },
+    /* The black box: a page that hangs cannot say so itself. `box(about, S)` before a press is answered, `box(null)` when all
+       has gone well; one that is found as the page opens is a report. → is there a report */
+    box(about, S) {
+      write(BOX, about && { rules: RULES, about, state: pack(S) });
+    },
+    boxed() {
+      const b = read(BOX);
+      if (b) {
+        write(REPORT, b);
+        write(BOX, null);
+      }
+      return !!read(REPORT);
+    },
+    /* a report: read, or kept (an error was caught) */
+    report(about, S) {
+      return about ? write(REPORT, { rules: RULES, about, state: pack(S) }) : read(REPORT);
     },
     /* the player's ship: read (null: there is none yet), or kept */
     ship(H) {

@@ -657,10 +657,13 @@ const GAME = (() => {
   function openMenu(name) {
     G.card = name === 'pause' ? 'pause' : 'menu';
     G.below = false;
+    /* (a lesson that is left for the main menu is over) */
+    if (name !== 'pause') G.school = null;
     UI.card(null);
     MENU.open(name);
     shown();
-    if (NOLOOP) render();
+    /* (behind the main menu nothing of the shift is drawn any more: what the menu does not cover has to go now) */
+    render();
   }
 
   /* ---- the shift that is kept (js/save.js): one, written every few seconds and whenever it is left ---- */
@@ -711,6 +714,33 @@ const GAME = (() => {
     alarms = S.alarm;
     see(k.about.three);
     closeCard();
+  }
+  /* ---- the black box (js/save.js): the deck before each press, forgotten when the game still runs after it ---- */
+  let pressed = 0;
+  const box = more => ({
+    v: (document.querySelector('script[src*="main.js"]').src.match(/v=(\d+)/) || [])[1],
+    t: G.S.t,
+    ...{ sel: G.sel, group: G.group, aim: G.aim, hover: G.hover, hint: G.hint, speed: G.speed, three: G.three },
+    ...{ school: G.school && G.school.i, seed: G.seed, size: [innerWidth, innerHeight], agent: navigator.userAgent },
+    ...more,
+  });
+  function press(e) {
+    if (NOLOOP || G.card || !G.S) return;
+    const on = e.target.closest('[data-id], button, canvas') || e.target;
+    SAVE.box(box({ at: [e.clientX, e.clientY], on: on.id || on.outerHTML.slice(0, 120) }), G.S);
+    pressed = performance.now();
+  }
+  function wasWell() {
+    if (pressed) SAVE.box(null);
+    pressed = 0;
+  }
+  /* a file the player can send */
+  function report() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(SAVE.report())], { type: 'text/plain' }));
+    a.download = 'deck-ops-report.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   /* ---- the deployment (js/campaign.js): what its pages in the menu ask for ---- */
   const TOUR = {
@@ -1113,6 +1143,7 @@ const GAME = (() => {
       resume: () => closeCard(),
       restart: () => (G.school ? lesson(G.school.i) : closeCard(G.seed)),
       lesson,
+      report,
       end() {
         closeCard();
         SIM.end(G.S);
@@ -1145,7 +1176,11 @@ const GAME = (() => {
       },
     });
     /* (a page that is left may never be heard of again) */
-    const off = () => !NOLOOP && !MENU.main && keep();
+    const off = () => {
+      wasWell();
+      if (!NOLOOP && !MENU.main) keep();
+    };
+    document.addEventListener('pointerdown', press, true);
     window.addEventListener('pagehide', off);
     document.addEventListener('visibilitychange', () => document.hidden && off());
   }
@@ -1176,6 +1211,7 @@ const GAME = (() => {
     canvas = document.getElementById('board');
     canvas3 = document.getElementById('deck3d');
     BOARD.init(canvas);
+    SAVE.boxed();
     shift(Number(query.get('seed')) || 1);
     wire();
     apply();
@@ -1194,10 +1230,27 @@ const GAME = (() => {
     let last = performance.now(),
       due = 0,
       owed = 0;
+    /* (an error must not be the last frame there is: the game goes on with nothing selected, and says what it was) */
+    let said = '';
     const frame = now => {
+      requestAnimationFrame(frame);
+      try {
+        draw(now);
+        if (pressed && now - pressed > 1500) wasWell();
+      } catch (e) {
+        none();
+        owed = 0;
+        if (said !== e.message) {
+          console.error(e);
+          SAVE.report(box({ error: String(e.stack) }), G.S);
+        }
+        UI.flash(`Error: ${(said = e.message)}`);
+      }
+    };
+    const draw = now => {
       /* the limit of the frame rate: a frame that comes too soon is let go by */
       const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
-      if (now < due - 1.5) return requestAnimationFrame(frame);
+      if (now < due - 1.5) return;
       due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -1221,7 +1274,6 @@ const GAME = (() => {
         render();
         if (!G.paused && now - kept > 10000) keep();
       }
-      requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   }

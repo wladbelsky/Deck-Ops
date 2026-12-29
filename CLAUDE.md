@@ -137,7 +137,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=61` (`models.html` has its own: `v=37`).
+change the user will look at. Current: `v=63` (`models.html` has its own: `v=37`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -612,6 +612,11 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   The lessons one plays are stage 10.
 - **A shift is kept** every 10 s, when the page is hidden and when it is left for the menu; one only, dropped when
   it ends or another is begun.
+- **The page must not hang** (the user's telephone did, 2026-12-29): an error in a frame is caught, said and reported, and the
+  frames go on. Before each press the deck is written down (`SAVE.box`) and forgotten 1.5 s later if the game still runs; one
+  found at the start is a report (`SAVE.report`), which Settings then offers as a file. A report: `{ about, state }`,
+  `SAVE.unpack(state)`. `ROUTE.plan` never gives a way of endless length (the supply helicopter has no speed: a tap on it and
+  then on a spot hung the page). **The hang the user met had no supply helicopter on deck and has not been found.**
 - **Settings** (`PREFS`): graphics (`DECK3D.quality`: low 0.7 of the pixels, shadows 1024², a third of the rain;
   medium 1, 2048²; high up to 2, 4096²), **the frame limit** (30 / 60 / 120 / none; 60 to begin with), the view a
   shift opens in, the text's size (`--zoom`), the handler's hints, full screen.
@@ -642,18 +647,23 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
 
-## The lessons (10.1, pushed 2026-12-29)
+## The lessons (10.1 and 10.2 pushed 2026-12-29)
 - **A lesson is a real, small shift** with one thing to do at a time; a step is over when it is done, there is no "next".
   `js/school.js` (`SCHOOL`, pure): what stands on deck (`deal`) and the steps (`says`, `note`, `mark`, `done`, `fail`, `begin`,
   `stop`, `look`, `show`); `js/coach.js` (`COACH`): the panel, the ring round a control, the menu's page. `G.school` is the
   lesson under way. `__t.lesson(i)`.
 - **It cannot be lost**: the state is packed as a step begins (`SAVE.pack`), a collision or a window that closes says so and
   the step is taken again from there. "Repeat step" does the same at any time.
+- **The main menu ends it** (`openMenu`): it draws the page once more, as its own frames draw nothing of the shift; the panel
+  once stayed beside the menu (the user, 2026-12-29).
 - **Nothing of it is kept**, and a shift or a deployment that was left stays. Lessons played: `deckops.school`.
 - Only the panels a lesson has come to are seen (`show` → `data-school` on the body). The plan leaves room for the panel
   (`BOARD.fit`): over the deck, on a telephone beside it.
 - **What is pointed at must be safe to obey**: `tests/school.spec.js` has a pupil who does only that, in every lesson, without a
   collision. It found that 203 and 204 were sent into each other. A new lesson goes into `LIST` and is tested by the same.
+- **Landings** (`lands`: a wave-off takes the step again; an aircraft's `miss` in a scenario says whether its hook misses the wires,
+  so a bolter is no chance there) and **Turnaround** (Shift+click or Queue, Serve first, the hangar both ways). One that is not seen on deck is
+  pointed at by its line in a list. Port 1 to 3 lie on the landing area: no lesson parks one there that has landed.
 - Words: `SCHOOL.words(touch, twice, phone)` — "Click" or "Tap", a key or a button; a telephone has buttons in place of the
   panels, so a step that speaks of a panel has to say something else there.
 

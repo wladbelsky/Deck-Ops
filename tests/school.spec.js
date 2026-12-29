@@ -18,17 +18,20 @@ function pupil(i, slip) {
   next();
   for (let t = 0; t < LONG * 2 && !R.over; t++) {
     const s = SCHOOL.step(R),
-      m = (s.mark && s.mark(S, { sel, speed: 1 })) || {},
+      m = (s.mark && s.mark(S, { sel, speed: 1, touch: false, queue: false })) || {},
       a = S.ac.find(x => x.modex === sel);
     if (t % 2 === 0 && !(slip && slip(R, S))) {
       if (m.ac) sel = m.ac;
       else if (m.to && a) {
-        SIM.order(S, a.id, m.to);
+        SIM.order(S, a.id, m.to, m.then ? { then: true } : undefined);
         sel = 0;
       } else if (m.ui === 'hold') {
         SIM.hold(S, a.id);
         sel = 0;
       } else if (m.ui === 'wind') SIM.steer(S, true);
+      else if (m.ui === 'delta') SIM.marshal(S, !S.marshal);
+      else if (m.ui === 'first') SIM.prefer(S, a.id);
+      else if (m.ui === 'below') SIM.order(S, a.id, 'HANGAR');
     }
     for (let k = 0; k < 5; k++) SIM.tick(S);
     const r = SCHOOL.check(R, S, { sel, speed: 1 });
@@ -51,7 +54,7 @@ test('every lesson can be played by doing what it points at, with no collision',
     expect([L.id, r.over, r.n, r.seen]).toEqual([L.id, true, L.steps.length, []]);
     expect(r.S.score.crunches).toBe(0);
     /* (short: a few minutes of the deck's time) */
-    expect(r.t).toBeLessThan(600);
+    expect(r.t).toBeLessThan(720);
   });
 });
 
@@ -199,6 +202,92 @@ test('a lesson that is played to its end is ticked in the menu', async ({ page }
   expect(errors).toEqual([]);
 });
 
+/* (with the page's own frames: behind the main menu they draw nothing of the shift, and the panel once stayed there) */
+test('a lesson that is left leaves nothing on the main menu', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/index.html?seed=3&view=board');
+  await page.waitForFunction(() => window.__t && !document.getElementById('menu').hidden);
+  for (const how of ['complete', 'paused']) {
+    await page.evaluate(done => {
+      __t.lesson(0);
+      if (!done) return;
+      __t.G.school.n = SCHOOL.LIST[0].steps.length - 1;
+      for (const a of __t.G.S.ac) if (a.event) a.state = 'airborne';
+    }, how === 'complete');
+    await expect(page.locator('#coach')).toBeVisible();
+    if (how === 'complete') await page.locator('#coach [data-coach="leave"]').click();
+    else {
+      await page.locator('#open-menu').click();
+      await page.locator('#menu [data-do="leave"]').click();
+    }
+    await expect(page.locator('body')).toHaveClass(/menu/);
+    await expect(page.locator('#coach')).toBeHidden();
+    await expect(page.locator('#coach-ring')).toBeHidden();
+    expect(await page.evaluate(() => [__t.G.school, document.body.dataset.school])).toEqual([null, '']);
+  }
+  expect(errors).toEqual([]);
+});
+
+/* The same pupil on the page: what is to be pressed is pressed where the ring is, and nowhere else */
+for (const [name, q, width, height] of [
+  ['a mouse', 'view=board', 1280, 720],
+  ['a telephone', 'view=board&touch', 794, 357],
+])
+  test.describe(name, () => {
+    test.use({ viewport: { width, height }, hasTouch: name !== 'a mouse' });
+    test(`every lesson on the page with ${name}: the ring is round what has to be pressed`, async ({ page }) => {
+      const errors = await open(page, q);
+      const seen = await page.evaluate(async touch => {
+        const out = [];
+        for (let i = 0; i < SCHOOL.LIST.length; i++) {
+          __t.lesson(i);
+          TOUCH.used = touch;
+          const { G } = __t,
+            pressed = new Set();
+          for (let k = 0; k < 1500; k++) {
+            const R = G.school;
+            if (R.over || R.fail) break;
+            const a = G.sel === null ? null : G.S.ac[G.sel],
+              u = { sel: a ? a.modex : 0, speed: G.speed, touch, queue: G.queue },
+              s = SCHOOL.step(R),
+              m = (s.mark && s.mark(G.S, u)) || {},
+              who = m.ac && G.S.ac.find(x => x.modex === m.ac);
+            if (m.ui || (who && who.state === 'inbound' && G.sel !== who.id)) {
+              __t.render();
+              __t.render();
+              const r = document.getElementById('coach-ring');
+              if (r.hidden) return `${i}/${R.n}: nothing is ringed for ${m.ui || m.ac}`;
+              const c = r.getBoundingClientRect(),
+                b = document
+                  .elementsFromPoint(c.left + c.width / 2, c.top + c.height / 2)
+                  .map(e => e.closest('button, [data-id]'))
+                  .find(Boolean);
+              if (!b) return `${i}/${R.n}: nothing to press in the ring`;
+              b.click();
+              pressed.add(m.ui || 'line');
+              G.drawer = b.dataset.drawer || '';
+            } else if (m.ac && G.sel !== who.id) Object.assign(G, { sel: who.id, group: [who.id] });
+            else if (m.to && a) {
+              SIM.order(G.S, a.id, m.to, m.then ? { then: true } : undefined);
+              Object.assign(G, { sel: null, group: [], queue: false });
+            } else __t.step(1);
+            G.rev++;
+            COACH.update(G);
+          }
+          out.push([G.school.n === SCHOOL.LIST[i].steps.length, G.school.fail, [...pressed].join(' ')]);
+        }
+        return out;
+      }, name !== 'a mouse');
+      expect(seen).toEqual([
+        [true, '', 'speed hold wind'],
+        [true, '', 'line delta'],
+        [true, '', name === 'a mouse' ? 'first below' : 'queue first below'],
+      ]);
+      expect(errors).toEqual([]);
+    });
+  });
+
 for (const [width, height] of [
   [794, 357],
   [760, 260],
@@ -232,8 +321,8 @@ for (const [width, height] of [
               if (!document.getElementById(id).hidden && over(c, box(document.getElementById(id))))
                 out.push(`${where} on ${id}`);
             const [x, y] = __t.at(333, -20);
-            if (x > c.left && y < c.bottom) out.push(where + ' on the deck');
-            for (const p of document.querySelectorAll('#coach p, #coach small, #coach button'))
+            if (!R.over && x > c.left && y < c.bottom) out.push(where + ' on the deck');
+            for (const p of document.querySelectorAll('#coach p, #coach small, #coach button, #coach footer'))
               if (p.scrollWidth > p.clientWidth + 1) out.push(where + ' runs out');
           }
         });

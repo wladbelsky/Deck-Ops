@@ -2309,3 +2309,53 @@ test('an operation in the north has a flake on its card', async ({ page }) => {
   await expect(page.locator('#menu .ops .cold')).toHaveCount(1);
   await expect(page.locator(`#menu [data-op="${at[1]}"] .cold`)).toHaveAttribute('title', /In the north/);
 });
+
+/* (the user's telephone hung, and nobody could say where: the way of the supply helicopter, which has no speed, never ended) */
+test('nothing the game meets stops it for good, and what happened can be sent', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('/index.html?seed=1&view=board');
+  await page.waitForFunction(() => window.__t && !document.getElementById('menu').hidden);
+  await page.evaluate(() => {
+    __t.menu('new');
+    document.getElementById('card-go').click();
+  });
+  await page.waitForFunction(() => __t.G.card === null);
+  const press = async () =>
+    page.mouse.click(...(await page.evaluate(() => __t.ac(__t.G.S.ac.find(a => a.state === 'parked').id))));
+  const kept = k => page.evaluate(k => localStorage.getItem('deckops.' + k) !== null, k);
+  /* a press is remembered, and forgotten when all is well */
+  await press();
+  expect(await kept('box')).toBe(true);
+  await expect.poll(() => kept('box')).toBe(false);
+  expect(await kept('report')).toBe(false);
+  /* an error: said, the frames go on, nothing is selected */
+  await page.evaluate(() => {
+    __t.G.paused = false;
+    const was = SIM.reach;
+    SIM.reach = () => {
+      SIM.reach = was;
+      throw new Error('a test');
+    };
+    __t.G.sel = 0;
+    __t.G.rev++;
+  });
+  await expect(page.locator('#flash')).toContainText('Error: a test');
+  const t = await page.evaluate(() => [__t.G.sel, __t.G.S.t]);
+  expect(t[0]).toBe(null);
+  await expect.poll(() => page.evaluate(() => __t.G.S.t)).toBeGreaterThan(t[1]);
+  expect(await page.evaluate(() => SAVE.report().about.error)).toContain('a test');
+  /* a page that hung: what it was about to do is there when it is opened again, and can be saved as a file */
+  await page.evaluate(() => {
+    localStorage.removeItem('deckops.report');
+    addEventListener('pagehide', () => SAVE.box({ sel: 3 }, __t.G.S));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__t && !document.getElementById('menu').hidden);
+  expect(await kept('box')).toBe(false);
+  await page.evaluate(() => __t.menu('settings'));
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-do="report"]')]);
+  expect(file.suggestedFilename()).toBe('deck-ops-report.txt');
+  expect(await page.evaluate(() => SAVE.unpack(SAVE.report().state).ac.length)).toBeGreaterThan(5);
+  expect(errors).toEqual([]);
+});

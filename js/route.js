@@ -302,7 +302,8 @@ const ROUTE = (() => {
       total += s.dur;
       if (s.rev) tug = true;
     }
-    return { segs, total, to, t0, tug };
+    /* (the supply helicopter is moved by nobody: it has no speed, and its way would never end) */
+    return isFinite(total) ? { segs, total, to, t0, tug } : null;
   }
 
   /* s a move from one place to another takes on an empty deck (from half way between two: no saying) */

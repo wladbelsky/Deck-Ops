@@ -372,6 +372,8 @@ const SIM = (() => {
         until: 0,
         lock: 0,
         bolted: 0,
+        /* does its hook miss the wires: null: the dice say (a lesson knows it beforehand) */
+        miss: d.miss === undefined ? null : !!d.miss,
         why: '',
       };
       if (d.at && !d.gone) put(a, d.at);
@@ -597,7 +599,7 @@ const SIM = (() => {
       for (let t = Math.min(end, from); !hit; t = Math.min(end, Math.floor(t) + 1)) {
         ROUTE.poseAt(o.move, t, p);
         hit = on(o);
-        if (t >= end) break;
+        if (!(t < end)) break;
       }
       if (hit) by.push(o);
     }
@@ -1610,7 +1612,7 @@ const SIM = (() => {
         a.fuel -= K.BURN * DT;
         if (S.t < a.eta) break;
         /* (once an aircraft at most: a diversion is never the dice's doing alone) */
-        if (!a.bolted && chance(S) < weather(S).bolter) {
+        if (!a.bolted && (typeof a.miss === 'boolean' ? a.miss : chance(S) < weather(S).bolter)) {
           a.bolted = 1;
           S.score.bolters++;
           recOf(S, a).bolters++;

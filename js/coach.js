@@ -11,6 +11,10 @@ const COACH = (() => {
     hold: { at: '#hand [data-act="hold"], #info [data-act="hold"]' },
     speed: { at: '#speeds [data-speed="4"], #pace' },
     wind: { at: '#steer', dock: 'wind' },
+    delta: { at: '#delta', dock: 'wind' },
+    first: { at: '#hand [data-act="first"], #info [data-act="first"]' },
+    below: { at: '#hand [data-act="below"], #info [data-act="below"], #strike' },
+    queue: { at: '#hand [data-hand="queue"]' },
   };
   let R = null,
     back = '';
@@ -55,7 +59,8 @@ const COACH = (() => {
   }
 
   /* where a control is on the page, if it can be seen */
-  function find(name) {
+  /* `ac`: one that is not seen on deck — its line in a list */
+  function find(name, id, dock) {
     const seen = q =>
       [...document.querySelectorAll(q)].find(b => {
         const r = b.getBoundingClientRect(),
@@ -70,12 +75,13 @@ const COACH = (() => {
           getComputedStyle(b).visibility !== 'hidden'
         );
       });
-    const o = UI_AT[name];
+    const o =
+      name === 'ac' ? { at: `#stack [data-id="${id}"], #panels [data-id="${id}"]`, dock: dock || '' } : UI_AT[name];
     return o && (seen(o.at) || (o.dock && seen(`#dock [data-drawer="${o.dock}"]`)));
   }
-  function ring(name) {
+  function ring(name, id, dock) {
     const el = $('coach-ring'),
-      b = name ? find(name) : null;
+      b = name ? find(name, id, dock) : null;
     if (el.hidden === !!b) el.hidden = !b;
     if (!b) return;
     const r = b.getBoundingClientRect(),
@@ -112,15 +118,18 @@ const COACH = (() => {
       return null;
     }
     const a = G.sel === null ? null : G.S.ac[G.sel],
-      u = { sel: a ? a.modex : 0, speed: G.speed },
+      u = { sel: a ? a.modex : 0, speed: G.speed, touch: words().touch, queue: G.queue },
       r = SCHOOL.check(R, G.S, u);
     if (r === 'fail') G.paused = true;
     else if (r) next(G);
     panel();
     const s = SCHOOL.step(R),
       m = R.over || R.fail || !s.mark ? {} : s.mark(G.S, u);
-    ring(m.ui);
-    const who = m.ac && G.S.ac.find(x => x.modex === m.ac);
+    const who = m.ac && G.S.ac.find(x => x.modex === m.ac),
+      far = who && who.state === 'inbound',
+      under = who && who.state === 'hangar' && G.three;
+    if (far || under) ring('ac', who.id, far ? 'land' : 'launch');
+    else ring(m.ui);
     return who || m.to ? { ac: who ? who.id : null, place: m.to || null } : null;
   }
   /* the lessons' page of the menu: the first that is not done yet is offered */

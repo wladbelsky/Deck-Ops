@@ -678,6 +678,10 @@ const MENU = (() => {
       (APP.can
         ? '<div class="pick by-app"><label>App</label><div><button data-do="install">Install</button></div><em>Opens on the whole screen, plays offline</em></div>'
         : '') +
+      /* (only when there is one: the game has hung or met an error) */
+      (SAVE.report()
+        ? '<div class="pick by-app"><label>Problem report</label><div><button data-do="report">Save file</button></div><em>The game froze or had an error</em></div>'
+        : '') +
       row('Graphics', 'quality', PREFS.now.quality, [
         ['low', 'Low'],
         ['medium', 'Medium'],
@@ -807,6 +811,7 @@ const MENU = (() => {
           : open('port'),
     commission: () => ((draft = null), open('commission')),
     install: () => APP.install(),
+    report: () => api.report(),
     harden: () => open('harden'),
     hardened: () => (api.tour.port('harden'), goBack()),
     launch: () => {

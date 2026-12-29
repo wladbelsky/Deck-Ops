@@ -4641,6 +4641,12 @@ body {
 #coach small .bad {
   color: var(--bad);
 }
+#coach small .c-fuel {
+  color: var(--fuel);
+}
+#coach small .c-arm {
+  color: var(--arm);
+}
 #coach h3 {
   display: flex;
   gap: 10px;
@@ -4700,11 +4706,11 @@ body {
 [data-school~='lesson'] #score,
 [data-school~='lesson'] #hint,
 [data-school~='lesson'] #open-map,
-[data-school~='lesson'] #crew,
+[data-school~='lesson']:not([data-school~='crews']) #crew,
 [data-school~='lesson'] #radio,
 [data-school~='lesson'] #paused,
 [data-school~='lesson'] #alarm,
-[data-school~='lesson'] #panels .panel:nth-child(2),
+[data-school~='lesson']:not([data-school~='land']) #panels .panel:nth-child(2),
 [data-school~='lesson']:not([data-school~='launch']) #timeline,
 [data-school~='lesson']:not([data-school~='launch']) #panels .panel:nth-child(1),
 [data-school~='lesson']:not([data-school~='wind']) #side {
@@ -4713,7 +4719,10 @@ body {
 [data-school~='lesson'] #panels {
   background: var(--panel);
 }
-[data-school~='lesson'] #dock button:not([data-drawer='launch'], [data-drawer='wind']),
+[data-school~='lesson'] #dock [data-drawer='radio'],
+[data-school~='lesson'] #dock [data-drawer='hints'],
+[data-school~='lesson']:not([data-school~='land']) #dock [data-drawer='land'],
+[data-school~='lesson']:not([data-school~='crews']) #dock [data-drawer='crews'],
 [data-school~='lesson']:not([data-school~='launch']) #dock [data-drawer='launch'],
 [data-school~='lesson']:not([data-school~='wind']) #dock [data-drawer='wind'] {
   display: none;
@@ -4753,8 +4762,30 @@ body {
   margin: 0 0 2px;
   font-size: 18px;
 }
+/* (it is over: the deck is not needed any more) */
+.phone #coach.ok {
+  width: 320px;
+}
 .phone #coach footer {
+  flex-wrap: wrap;
   margin-top: 6px;
+}
+.phone #coach footer button {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+/* (it has the place of what is wrong; a lesson says that itself) */
+.phone[data-school~='lesson'] #trouble {
+  display: none;
+}
+/* (a telephone with the browser's bars: there is room for the line alone) */
+@media (max-height: 300px) {
+  .phone #coach small {
+    display: none;
+  }
 }
 /* the lessons' page of the menu */
 #menu .school {

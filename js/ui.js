@@ -779,7 +779,11 @@ const UI = (() => {
     if (a.state === 'ready' && a.why) return [cap(a.why), 'warn'];
     if (still && (need || a.down) && !SIM.served(a)) return ['Move it: crews work at filled spots', 'warn'];
     if (a.down) return ['Waiting for the repair crew', 'warn'];
-    if (need) return ['Being fueled and armed', ''];
+    /* (a crew has it, or all of them are busy with others) */
+    if (need)
+      return ['fuel', 'arm'].some(k => S.crew[k].some(t => t.ac === a.id))
+        ? ['Being fueled and armed', '']
+        : ['Waiting for a crew', ''];
     if (flies && !a.pilot && a.event) {
       const t = S.events[a.event - 1].open - SIM.K.MANUP - S.t;
       return t > 0 ? [`Pilot boards in ${left(t)}`, ''] : ['Pilot is boarding', ''];
