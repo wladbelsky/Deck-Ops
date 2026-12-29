@@ -446,7 +446,7 @@ const MISSION = (() => {
       /* (a threat nobody met is `step`'s: it comes on) */
       if (KINDS[m.kind].threat && !m.gone.length) continue;
       if (m.gone.length) off(S, m);
-      else done(S, m, 'failed', 'not launched');
+      else done(S, m, 'failed', grounded(S, m));
     }
   }
   /* did its support go in time: before it, or a little after */
@@ -495,6 +495,22 @@ const MISSION = (() => {
     }
     bad.sort((a, b) => b[0] - a[0]);
     return { p: clamp(p, 0, 1), risk, why: bad.length ? bad[0][1] : '' };
+  }
+  /* why nobody has gone (the user, 2026-12-29: "not launched" was said of a mission there was no aircraft for, too) */
+  function grounded(S, m) {
+    const mine = m.ac.map(i => S.ac[i]).filter(a => !['lost', 'diverted'].includes(a.state));
+    if (!mine.length)
+      return S.ac.some(
+        a =>
+          can(S, a) &&
+          !a.event &&
+          suits(m.kind, a.type) >= 0.5 &&
+          (SIM.onDeck(a) || a.state === 'hangar') &&
+          !(a.down && a.down.kind === 'major')
+      )
+        ? 'no aircraft assigned'
+        : 'no suitable aircraft available';
+    return mine.every(a => a.down) ? `the aircraft ${mine.length > 1 ? 'were' : 'was'} in repair` : 'not launched';
   }
   function done(S, m, result, why) {
     const k = KINDS[m.kind];
@@ -1000,7 +1016,12 @@ const MISSION = (() => {
         if (m.gone.length) resolve(S, m);
         else {
           const saved = escorts(S, m);
-          done(S, m, saved ? 'partial' : 'failed', saved ? 'not launched, the escorts dealt with it' : 'not launched');
+          done(
+            S,
+            m,
+            saved ? 'partial' : 'failed',
+            saved ? `${grounded(S, m)}, the escorts dealt with it` : grounded(S, m)
+          );
           if (!saved && KINDS[m.kind].deep) raid(S, m.hit, 2, m, true);
           else if (!saved) raid(S, m.hit, m.kind === 'boats' ? 2 : 3 + Math.floor(roll(S) * 2), m);
           /* (whoever was listed for it has nothing to meet any more) */
