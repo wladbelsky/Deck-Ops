@@ -32,6 +32,7 @@ test('the rules know nothing of the page', () => {
     'mission',
     'operation',
     'surge',
+    'sandbox',
     'scenario',
     'school',
     'campaign',

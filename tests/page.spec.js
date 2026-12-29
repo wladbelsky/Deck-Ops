@@ -2938,3 +2938,51 @@ test('surge: chosen beside the other shifts, played, left and gone on with, and 
   expect(await page.evaluate(() => [!!__t.G.S.surge, __t.G.seed])).toEqual([false, 6]);
   expect(errors).toEqual([]);
 });
+
+test('the sandbox: its aircraft are chosen, its buttons work, and nothing of it is counted', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=6&view=board');
+  await page.evaluate(() => MENU.open('main'));
+  await page.click('[data-do="new"]');
+  await page.click('[data-mode="box"]');
+  await expect(page.locator('.by-wing small')).toHaveText('20 of 24');
+  await page.click('[data-less="fa18f"]');
+  await page.click('[data-more="f35c"]');
+  await page.click('[data-more="f35c"]');
+  await expect(page.locator('.by-wing small')).toHaveText('21 of 24');
+  await page.click('#card-go');
+  expect(await page.evaluate(() => __t.G.S.ac.filter(a => a.type === 'f35c').length)).toBe(2);
+  await expect(page.locator('#score')).toContainText('Sandbox');
+  const names = await page.locator('#launch-list.box button').count();
+  expect(names).toBe(await page.evaluate(() => Object.keys(SANDBOX.ACTS).length));
+  /* (no name is cut) */
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('#launch-list.box button')]
+        .filter(b => b.scrollWidth > b.clientWidth + 1)
+        .map(b => b.textContent)
+    )
+  ).toEqual([]);
+  await page.evaluate(() => (__t.step(2), __t.render()));
+  await page.click('[data-box="fire"]');
+  expect(await page.evaluate(() => [!!__t.G.S.fire, !!__t.G.why])).toEqual([true, false]);
+  await page.click('[data-box="clear"]');
+  expect(await page.evaluate(() => !!__t.G.S.fire)).toBe(false);
+  /* a planned launch has a tab beside the buttons */
+  await page.click('[data-box="plan"]');
+  await page.click('#launch-head [data-ev]:nth-of-type(2)');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#launch-list .flight').first()).toBeVisible();
+  await page.click('#launch-head [data-ev="0"]');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#launch-list.box')).toBeVisible();
+  await page.evaluate(() => (__t.keep(), __t.menu('main')));
+  await expect(page.locator('[data-do="continue"]')).toContainText('sandbox');
+  await page.click('[data-do="continue"]');
+  expect(await page.evaluate(() => [!!__t.G.S.box, __t.G.box])).toEqual([true, true]);
+  await page.evaluate(() => {
+    SIM.end(__t.G.S);
+    __t.render();
+  });
+  expect(await page.evaluate(() => SAVE.stats())).toEqual({ ships: {}, last: [] });
+  expect(errors).toEqual([]);
+});

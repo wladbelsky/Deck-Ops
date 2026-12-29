@@ -301,8 +301,17 @@ const UI = (() => {
     return now >= 0 ? now : due >= 0 ? due : last;
   }
 
+  /* the sandbox: its buttons, in place of a launch (js/sandbox.js); what cannot be done now says why */
+  const box = (S, sel) =>
+    Object.entries(SANDBOX.ACTS)
+      .map(([id, A]) => {
+        const why = SANDBOX.can(S, id, sel);
+        return `<li class="act${why ? ' off' : ''}" title="${A.name}${why ? ': ' + why : ''}"><button data-box="${id}">${ICON(A.icon)}<span>${A.name}</span></button></li>`;
+      })
+      .join('');
   function lists(G) {
     const S = G.S,
+      desk = !!S.box && !G.tab,
       sel = G.sel,
       ev = S.events[(G.tab || S.plan.n) - 1],
       flown = SIM.flown,
@@ -326,10 +335,10 @@ const UI = (() => {
       tabs =
         S.events.length > 1
           ? S.events
-              .filter(e => !e.over && !(e.alert && S.missions && S.t > e.end))
+              .filter(e => !e.over && !e.box && !(e.alert && S.missions && S.t > e.end))
               .map(e => {
                 const m = e.alert && S.missions && S.missions.list.find(x => x.ev === e.n);
-                return `<button data-ev="${e.n}" class="${e.n === ev.n ? 'on' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''}>${m ? ICON(m.kind) : e.alert ? 'A' : SIM.no(e)}</button>`;
+                return `<button data-ev="${e.n}" class="${e.n === ev.n && !desk ? 'on' : ''}"${m ? ` title="${MISSION.name(m)}"` : ''}>${m ? ICON(m.kind) : e.alert ? 'A' : SIM.no(e)}</button>`;
               })
               .join('')
           : '',
@@ -342,38 +351,45 @@ const UI = (() => {
       `${ev.alert && !S.missions ? 'Alert' : 'Launch'} ${tabs}<em>${away} / ${total}<span class="${S.t < ev.open ? '' : S.t <= ev.close ? 'ok' : 'bad'}">${open || close}</span></em>`
     );
     if (S.transit) set($('launch-head'), 'The way home');
-    const flights = S.missions ? S.missions.list.filter(m => m.ev === ev.n) : [];
+    if (S.box) {
+      const all = `Sandbox <button data-ev="0" class="${desk ? 'on' : ''}" title="Incidents and orders">${ICON('star')}</button>${tabs}`;
+      set($('launch-head'), desk ? all : `${all}<em>${away} / ${total}<span>${open || close}</span></em>`);
+    }
+    $('launch-list').classList.toggle('box', desk);
+    const flights = S.missions && !desk ? S.missions.list.filter(m => m.ev === ev.n) : [];
     $('launch-list').classList.toggle('flights', flights.length > 0);
     set(
       $('launch-list'),
-      S.transit
-        ? SIM.packed(S)
-            .map(
-              g => `<li class="goal ${g.ok ? 'ok' : ''}">${ICON(g.ok ? 'check' : 'hold')}<span>${g.name}</span></li>`
-            )
-            .join('')
-        : flights.length
-          ? columns(flights)
-              .map(c =>
-                c.length > 1
-                  ? `<div class="pair">${c.map(m => flight(S, m, sel)).join('')}</div>`
-                  : flight(S, c[0], sel)
-              )
-              .join('') + loose(S, launch, flights, sel)
-          : launch
-              .map(a =>
-                row(
-                  S,
-                  a,
-                  sel,
-                  (isTanker(S, a) ? ICON('tanker') : '') + (flown(a) || a.state === 'stroke' ? '' : gauges(a))
-                )
+      desk
+        ? box(S, sel)
+        : S.transit
+          ? SIM.packed(S)
+              .map(
+                g => `<li class="goal ${g.ok ? 'ok' : ''}">${ICON(g.ok ? 'check' : 'hold')}<span>${g.name}</span></li>`
               )
               .join('')
+          : flights.length
+            ? columns(flights)
+                .map(c =>
+                  c.length > 1
+                    ? `<div class="pair">${c.map(m => flight(S, m, sel)).join('')}</div>`
+                    : flight(S, c[0], sel)
+                )
+                .join('') + loose(S, launch, flights, sel)
+            : launch
+                .map(a =>
+                  row(
+                    S,
+                    a,
+                    sel,
+                    (isTanker(S, a) ? ICON('tanker') : '') + (flown(a) || a.state === 'stroke' ? '' : gauges(a))
+                  )
+                )
+                .join('')
     );
     set(
       $('recover-head'),
-      `${S.ashore && n === 0 ? 'From shore' : 'Recovery' + (S.ship && n >= 0 ? ' ' + n : '')} <em>${aboard} / ${back.length}${tanker}</em>`
+      `${S.ashore && n === 0 ? 'From shore' : 'Recovery' + (S.ship && n >= 0 && !S.box ? ' ' + (n ? SIM.no(S.events[n - 1]) : 0) : '')} <em>${aboard} / ${back.length}${tanker}</em>`
     );
     set(
       $('recover-list'),
@@ -505,16 +521,16 @@ const UI = (() => {
   function timeline(S) {
     let end = 0;
     /* (a shift with no end: only what is near) */
-    const from = S.surge ? Math.max(0, S.t - 240) : 0;
-    for (const ev of S.events) if (!ev.hold) end = Math.max(end, ev.close + 60);
-    for (const ev of S.events) if (ev.back !== null) end = Math.max(end, ev.back + 7 * 60);
+    const from = S.surge || S.box ? Math.max(0, S.t - 240) : 0;
+    for (const ev of S.events) if (!ev.hold && !ev.box) end = Math.max(end, ev.close + 60);
+    for (const ev of S.events) if (ev.back !== null && !ev.box) end = Math.max(end, ev.back + 7 * 60);
     for (const a of S.ac) if (a.state === 'inbound' || a.state === 'final') end = Math.max(end, a.eta + 45);
-    end = Math.max(end, S.t + 30);
+    end = Math.max(end, S.t + (S.box ? 900 : 30));
     const wide = t => ((100 * t) / (end - from)).toFixed(2) + '%',
       at = t => wide(t - from);
     let html = '';
     for (const ev of S.events) {
-      if (ev.hold || (S.surge && Math.max(ev.close, ev.called ? 0 : ev.back || 0) < from + 30)) continue;
+      if (ev.hold || ev.box || (S.surge && Math.max(ev.close, ev.called ? 0 : ev.back || 0) < from + 30)) continue;
       /* a launch that is over says how it went */
       const c = ev.score,
         done = S.t > ev.close && !S.ac.some(a => a.event === ev.n && !SIM.flown(a)),
@@ -1088,13 +1104,15 @@ const UI = (() => {
       set($('clock'), clockText(S.t));
       set(
         $('score'),
-        S.surge
-          ? `${SURGE.launched(S)} <em>launched</em><span class="strikes" title="${SURGE.missed(S)} of ${SURGE.MOST} aircraft missed their launch">` +
+        S.box
+          ? `Sandbox <em>${SURGE.launched(S)} launched, ${S.score.traps} landed</em>`
+          : S.surge
+            ? `${SURGE.launched(S)} <em>launched</em><span class="strikes" title="${SURGE.missed(S)} of ${SURGE.MOST} aircraft missed their launch">` +
               Array.from({ length: SURGE.MOST }, (_, i) => `<i class="${i < SURGE.missed(S) ? 'on' : ''}"></i>`).join(
                 ''
               ) +
               `</span><em class="${S.surge.hull < 50 ? 'bad' : ''}" title="Ship condition">${ICON('ship')}${S.surge.hull}%</em>`
-          : `${S.score.points} <em>of ${S.score.max}</em>`
+            : `${S.score.points} <em>of ${S.score.max}</em>`
       );
       $('pause').classList.toggle('on', G.paused);
       for (const b of document.querySelectorAll('#speeds [data-speed]'))

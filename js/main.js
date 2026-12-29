@@ -22,6 +22,9 @@ const GAME = (() => {
     own: null,
     /* a shift with no end (js/surge.js) */
     surge: false,
+    /* a sandbox (js/sandbox.js), and the aircraft that were chosen for it: { [kind of ship]: { type: how many } } */
+    box: false,
+    wing: {},
     /* what of the shift that is over was better than ever (js/stats.js) */
     records: [],
     /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
@@ -99,6 +102,12 @@ const GAME = (() => {
     /* (a deployment deals its own) */
     if (G.C) return CAMPAIGN.shift(G.C);
     if (G.surge) return SCENARIO.surge(seed, era || G.era);
+    if (G.box)
+      return SCENARIO.sandbox(seed, era || G.era, {
+        wing: G.wing[era || G.era],
+        night: G.sky === 'night',
+        rain: G.rain === 'rain' || G.rain === 'snow' ? G.rain : '',
+      });
     let sc = SCENARIO[KIND](seed, G.events, G.hard, era || G.era);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
@@ -113,7 +122,7 @@ const GAME = (() => {
   }
   /* a shift that is over is counted (js/stats.js); C: the deployment it belongs to */
   function count(S, C) {
-    if (G.school) return;
+    if (G.school || S.box) return;
     const T = SAVE.stats();
     C = C || G.C;
     G.records = STATS.add(T, S, {
@@ -141,7 +150,9 @@ const GAME = (() => {
       if (!G.own) G.own = mine(G);
       G.daily = null;
       G.surge = what === 'surge';
-      if (G.surge) G.seed = Number(query.get('seed')) || 1 + Math.floor(Math.random() * 9999);
+      G.box = what === 'box';
+      if (G.box) Object.assign(G, { sky: 'day', rain: 'clear' });
+      else if (G.surge) G.seed = Number(query.get('seed')) || 1 + Math.floor(Math.random() * 9999);
       else {
         const q = DAILY.of(today());
         Object.assign(G, mine(q), { daily: q.n });
@@ -152,7 +163,7 @@ const GAME = (() => {
   const alone = () => {
     Object.assign(G, G.own);
     G.daily = G.own = null;
-    G.surge = false;
+    G.surge = G.box = false;
   };
   function shift(seed) {
     if (G.C && G.own) alone();
@@ -262,7 +273,8 @@ const GAME = (() => {
       G.why[0].head = 'COLLISION ON DECK';
     }
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
-    if (S.alarm > alarms && G.school) alarms = S.alarm;
+    /* (in a sandbox the player has asked for it) */
+    if (S.alarm > alarms && (G.school || S.box)) alarms = S.alarm;
     else if (S.alarm > alarms) {
       const n = S.alarm - alarms;
       alarms = S.alarm;
@@ -284,7 +296,7 @@ const GAME = (() => {
         CAMPAIGN.close(G.C, S);
         SAVE.tour(G.C);
       }
-      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school && !S.surge)
+      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school && !S.surge && !S.box)
         G.par = { S: SIM.create(deal(G.seed, S.era)), done: false };
       if (!NOLOOP || G.C) SAVE.drop(!!G.C);
       UI.card('end', S, G);
@@ -597,7 +609,7 @@ const GAME = (() => {
     if (document.body.dataset.drawer !== open) document.body.dataset.drawer = open;
     if (!on) return;
     const S = G.S,
-      ev = S.events[S.plan.n - 1],
+      ev = S.plan.box || (S.box && S.plan.hold) ? null : S.events[S.plan.n - 1],
       wait = ev && S.t < ev.open ? ev.open - S.t : 0,
       wod = S.ship ? SIM.wod(S) : null,
       b = (id, icon, text, tone, title) =>
@@ -813,7 +825,16 @@ const GAME = (() => {
       points: S.score.points,
       launched: S.surge ? SURGE.launched(S) : 0,
       three: G.three,
-      says: G.surge && !G.C ? 'Surge' : daily && !G.C ? 'daily shift' : S.wx && S.wx.night ? 'night' : '',
+      says:
+        G.box && !G.C
+          ? 'sandbox'
+          : G.surge && !G.C
+            ? 'Surge'
+            : daily && !G.C
+              ? 'daily shift'
+              : S.wx && S.wx.night
+                ? 'night'
+                : '',
     });
   }
   function resumeKept(tour) {
@@ -831,7 +852,7 @@ const GAME = (() => {
     }
     const { events, hard, sky, rain, seed, played } = k.about;
     Object.assign(G, { events, hard, sky, rain, era: S.era || 'now' });
-    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null, surge: !!S.surge });
+    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null, surge: !!S.surge, box: !!S.box });
     shift(seed);
     G.S = S;
     /* (what was learned or switched since it was left) */
@@ -1287,7 +1308,15 @@ const GAME = (() => {
     document.getElementById('log-list').addEventListener('click', e => e.currentTarget.classList.toggle('all'));
     document.getElementById('launch-head').addEventListener('click', e => {
       const b = e.target.closest('[data-ev]');
-      if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n ? 0 : Number(b.dataset.ev);
+      if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n && !G.S.box ? 0 : Number(b.dataset.ev);
+    });
+    document.getElementById('launch-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-box]');
+      if (!b) return;
+      const text = SANDBOX.act(G.S, b.dataset.box, G.sel);
+      if (text) UI.flash(text);
+      G.rev++;
+      render();
     });
     /* a mission, with an aircraft chosen: it is put on that mission */
     document.getElementById('launch-list').addEventListener('click', e => {

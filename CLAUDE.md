@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -109,6 +109,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/stats.js` | `STATS`: the numbers of all the shifts, their records and the menu's page of them. **Pure**; read "Statistics" below |
 | `js/surge.js` | `SURGE`: a shift with no end: its next launches, incidents, replacements, and when it is over. **Pure**; read "Surge" below |
+| `js/sandbox.js` | `SANDBOX`: a shift with no plan, points or end, and its buttons. **Pure**; read "The sandbox" below |
 | `js/daily.js` | `DAILY`: the shift of the day, out of the date, and what was made of it. **Pure**; read "The daily shift" below |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
@@ -144,7 +145,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=92` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=93` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -790,7 +791,9 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **Incidents** (10.3): a fire (`SIM.burn`), a burst tire, a hung weapon, a catapult out of order. **Full cycle**: its steps are `free`:
   nothing is pointed at until no order was given for 30 s of the deck's time or of the player's (`watch`), then what the
   handler would do (`HANDLER.hints`), sooner the next time. **Ask `SCHOOL.points(R, S, u)` what is pointed at**, not a step's `mark`.
-- **All five**: the achievement `school` (`H.lessons`, told by `TOUR.taught`, also to a ship that is made later), which opens the
+- **Changing the plan** (the user asked for it, 2026-12-29): another aircraft for a mission (select it, click the mission), the spare on a
+  catapult, "Make spare". The only lesson with missions; `UI_AT.strike` points at the first of them.
+- **All six** (`HOME.DEEDS.school.of` follows `SCHOOL.LIST`): the achievement `school` (`H.lessons`, told by `TOUR.taught`, also to a ship that is made later), which opens the
   emblem Deck boss — the only one an achievement opens (`deed` in `EMBLEMS`).
 - **The first start** (`SAVE.fresh`: nothing of `deckops.` is stored): the menu opens at `hello`, which offers the first lesson, once.
   The tests begin as somebody who has been here (`storageState` in `playwright.config.js`).
@@ -904,6 +907,16 @@ begins on the **plan**, not in 3D.
   catapults are used when both tracks of the bow are stood on.
 - Measured (the handler, eight seeds a ship): 12 to 64 launched, 37 in the middle, in 33 to 109 minutes of the deck's time.
 - `G.surge`; `STATS.surge(T, era)` the record; the achievement `surge` (50 launched).
+
+## The sandbox (13.4, built 2026-12-29)
+- `SCENARIO.sandbox(seed, era, { wing, night, rain })`, `S.box = { rs }`. The aircraft are chosen by type (`G.wing`), as many as find room
+  (`SANDBOX.most`): on deck, in the hangar, then in the pack and on the bow.
+- **Free flights** are events that are always open (`ev.box`): everybody aboard is listed for one (`step`), so whoever is put on a catapult goes, comes
+  home after ten minutes (`STAY`) or when called (`a.home`), and is listed for the next. A helicopter waits for "Take off". Such events have
+  no tab and no place on the time line. Urgent calls and planned launches (`SURGE.make`) may take whoever is only listed for a free one.
+- `ACTS`: the buttons, in the launch panel (`data-box`; tab 0). `can` says why one does not work now, `act` does it. With nothing selected
+  that will do, one is picked. A new incident of the game wants a button here.
+- The clock does not stop for what the player has asked for; nothing is counted (`count` in `js/main.js`), nobody is named the spare.
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -2219,7 +2232,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
 13. **Modes** (the plan agreed to 2026-12-29, a stop after each part): **13.1** statistics and records (built); **13.2** the daily shift: one a
     day from the date, the same for everybody, harder toward Sunday; as many tries as one likes, the first one goes into the row of days, the
     best beside it (built); **13.3** Surge: launches closer and closer, ends with three launches missed or the ship at 0, scored by sorties flown;
-    (built 2026-12-29) **13.4** a sandbox: incidents and missions at a button, no points, no end. All four in a row on the page of the single shift. No
+    (built 2026-12-29) **13.4** (built 2026-12-29) a sandbox: incidents and missions at a button, no points, no end. All four in a row on the page of the single shift. No
     funds and no experience from them; two or three achievements for the daily shift and Surge, none for the sandbox.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
     a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,

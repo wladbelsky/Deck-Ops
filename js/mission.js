@@ -410,6 +410,7 @@ const MISSION = (() => {
   function book(S, a, m) {
     const busy =
       a.event &&
+      !S.events[a.event - 1].box &&
       (!SIM.flown(a) ||
         ['stroke', 'spool', 'airborne', 'inbound', 'hover', 'final', 'rollout', 'trapped', 'settle'].includes(a.state));
     a.plan = (a.plan || (a.event ? [a.event] : [])).concat(m.ev);
@@ -592,6 +593,8 @@ const MISSION = (() => {
 
   /* ---- urgent missions: a launch of their own ---- */
   /* the aircraft that could go soonest: on alert, else fit and on deck, else whoever is nearest to it */
+  /* listed for nothing (a free flight of the sandbox can wait) */
+  const idle = (S, a) => !a.event || (!!S.events[a.event - 1].box && !SIM.flown(a));
   function pick(S, kind, n) {
     const want = KINDS[kind].load,
       sees = dark(S, kind),
@@ -609,7 +612,7 @@ const MISSION = (() => {
         a =>
           can(S, a) &&
           suits(kind, a.type) > 0 &&
-          !a.event &&
+          idle(S, a) &&
           a.state !== 'inbound' &&
           a.state !== 'hover' &&
           a.state !== 'final' &&

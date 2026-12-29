@@ -417,6 +417,86 @@ const SCENARIO = {
     return sc;
   },
 
+  /* A sandbox (js/sandbox.js). o: { wing: { type: how many }, night, rain: '' | 'rain' | 'snow' }. Everybody stands ready: on the places the
+     ship has for its wing in port, then along the edge, the rest below */
+  sandbox(seed, era, o) {
+    const E = DECK.use(era),
+      have = o.wing || SANDBOX.wing(E.id),
+      list = [],
+      put = [],
+      foot = (type, at) => TYPES.foot(type, DECK.nodes[at].x, DECK.nodes[at].y, DECK.nodes[at].h, 0, 0),
+      places = E.port.laid.concat(DECK.places.filter(P => P.kind === 'spot').map(P => P.id)).filter((p, i, all) => {
+        const P = DECK.nodes[p];
+        return (
+          !!P &&
+          all.indexOf(p) === i &&
+          P.kind !== 'cat' &&
+          P.kind !== 'bow' &&
+          P.kind !== 'lift' &&
+          P.kind !== 'trap' &&
+          P.kind !== 'hold' &&
+          !P.foul &&
+          !DECK.onLA(foot(DECK.era.wing.plan, p))
+        );
+      });
+    /* with all of that taken: in the pack, then on the tracks of the bow, one of them after another (the last stays open) */
+    const kind = k => DECK.places.filter(P => P.kind === k),
+      rest = kind('pack')
+        .concat(kind('bow').sort((a, b) => DECK.bow.indexOf(a.track) - DECK.bow.indexOf(b.track)))
+        .map(P => P.id);
+    let below = 0;
+    /* (the large ones and a helicopter find room first) */
+    const W = DECK.era.wing,
+      size = t => (t === W.eyes || t === W.heli ? 2 : TYPES[t].wide ? 1 : 0);
+    for (const type of Object.keys(E.port.wing).sort((a, b) => size(b) - size(a))) {
+      const [, base] = E.port.wing[type];
+      for (let i = 0; i < (have[type] || 0) && list.length < SANDBOX.most(E.id); i++) {
+        const d = {
+            modex: base[0] + i,
+            type,
+            group: 'stay',
+            load: TYPES[type].jet ? 'strike' : 'none',
+            pilot: true,
+          },
+          room = (all, clear) =>
+            all.find(p => !put.some(q => GEOM.touch(q, foot(type, p))) && (!clear || !DECK.onLA(foot(type, p)))),
+          first = !(i && type === W.heli) && list.length - below < 15 ? room(places, true) : null,
+          at = first || (below < E.hangar.bays ? null : room(places, true) || room(rest));
+        if (at) {
+          put.push(foot(type, at));
+          d.at = at;
+        } else if (below < E.hangar.bays) {
+          d.below = true;
+          below++;
+        } else continue;
+        list.push(d);
+      }
+    }
+    const from = 40;
+    return {
+      era: E.id,
+      seed: seed | 0,
+      hard: 1,
+      box: true,
+      open: true,
+      limit: 1e7,
+      /* (an event there has to be, for the rules) */
+      events: [{ open: 1e8, close: 1e8, end: 1e8, back: null, hold: true, over: true }],
+      missions: [],
+      calls: [],
+      troubles: [],
+      wind: { from, kt: 14, base: (from + 110) % 360, room: 3600 },
+      wx: {
+        night: !!o.night,
+        sea: 0,
+        squalls: o.rain ? [{ from: -100, to: 1e7 }] : [],
+        snow: o.rain === 'snow',
+        north: o.rain === 'snow',
+      },
+      aircraft: list,
+    };
+  },
+
   /* the beginning of a shift with no end (js/surge.js): a day of two launches on which nothing goes wrong by itself */
   surge(seed, era) {
     const sc = SCENARIO.tasks(SCENARIO.day(seed, 2, 0, era)),

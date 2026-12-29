@@ -4515,3 +4515,58 @@ test('a mission nobody has flown says why: no such aircraft, nobody assigned, in
   expect(why([jet('fa18f', { event: 1, down })], [0])).toBe('the aircraft was in repair');
   expect(why([jet('fa18f', { event: 1 })], [0])).toBe('not launched');
 });
+
+test('the sandbox: everybody finds room, whoever is on a catapult goes and comes back, every button does what it says', () => {
+  const { SIM, SCENARIO, SANDBOX, DECK, SAVE } = load({ fast: true });
+  const run = (S, sec) => {
+    for (let i = 0; i < sec * 10; i++) SIM.tick(S);
+    return S;
+  };
+  for (const era of DECK.list) {
+    const W = DECK.ship(era).port.wing,
+      S = SIM.create(SCENARIO.sandbox(3, era, {}));
+    expect(S.ac.length).toBe(Object.values(SANDBOX.wing(era)).reduce((n, k) => n + k, 0));
+    expect(new Set(S.ac.map(a => a.type)).size).toBe(Object.values(W).filter(w => w[0]).length);
+    expect(S.ac.filter(a => a.at && ['pack', 'bow'].includes(DECK.nodes[a.at].kind))).toEqual([]);
+    /* nobody stands in anybody, on the landing area or on a catapult's track, to begin with */
+    expect(S.ac.filter(a => a.state === 'hangar').length).toBeLessThanOrEqual(DECK.ship(era).hangar.bays);
+    run(S, 2);
+    expect(S.score.crunches).toBe(0);
+    /* a full one of a single type */
+    const first = Object.keys(W)[0],
+      full = SIM.create(SCENARIO.sandbox(3, era, { wing: { [first]: 99 } }));
+    expect(full.ac.length).toBe(SANDBOX.most(era));
+    SIM.steer(S, true);
+    run(S, 60);
+    const a = S.ac.find(
+      o => SIM.onDeck(o) && TYPES[o.type].jet && !o.modex.toString().startsWith('6') && SIM.check(S, o.id, 'C2').ok
+    );
+    SIM.order(S, a.id, 'C2');
+    for (let i = 0; i < 400 && a.state !== 'airborne'; i++) run(S, 1);
+    expect(a.state).toBe('airborne');
+    /* called home, with a tire that bursts */
+    expect(SANDBOX.can(S, 'tire', null)).toBe('');
+    SANDBOX.act(S, 'tire', a.id);
+    SANDBOX.act(S, 'home', null);
+    for (let i = 0; i < 700 && !a.dead; i++) run(S, 1);
+    expect([a.dead, a.at]).toEqual([true, 'T']);
+    SANDBOX.act(S, 'clear', null);
+    expect(a.dead).toBe(false);
+    /* it can fly again: it is listed for the next free flight */
+    run(S, 2);
+    expect([a.event > 0, SIM.flown(a)]).toEqual([true, false]);
+    /* each of them, one after another, with nothing selected; asking changes nothing */
+    for (const id in SANDBOX.ACTS) {
+      const was = SAVE.pack(S);
+      SANDBOX.can(S, id, null);
+      expect(SAVE.pack(S)).toBe(was);
+      expect(typeof SANDBOX.act(S, id, null)).toBe('string');
+      run(S, 3);
+    }
+    expect(S.fire || S.ac.some(o => o.down)).toBeTruthy();
+    expect(Object.keys(S.catDown).length).toBe(1);
+    /* it goes on for ever, also after it was kept */
+    const Q = run(SAVE.unpack(SAVE.pack(run(S, 1500))), 60);
+    expect(Q.over).toBe(false);
+  }
+});

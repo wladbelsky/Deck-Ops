@@ -581,6 +581,8 @@ for (const [w, h] of [
       await look('the daily shift');
       await page.tap('[data-mode="surge"]');
       await look('surge');
+      await page.tap('[data-mode="box"]');
+      await look('the sandbox');
       await page.tap('[data-mode="shift"]');
       await go('[data-do="back"]', '[data-do="rules"]');
       await go('[data-do="rules"]', '.leaf');
