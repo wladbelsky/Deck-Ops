@@ -4,7 +4,8 @@ Every store is a part of its own that lies along x through its own origin, nose 
 held (`hang`, as in ordnance.py): `sparrow` (the long missile, carried half sunk in a well under the body),
 `winder` (the short one, on a rail), `mk82` (a plain bomb of 500 lb), `bombs3` (three of them on a rack that
 hangs from one pylon), `tank370` (a wing's drop tank), `tank600` (the great one on the center line), `jampod`
-(the pod that jams radars, with a windmill on its nose) and `buddy60` (the pod a tanker fuels others from).
+(the pod that jams radars, with a windmill on its nose), `buddy60` (the pod a tanker fuels others from) and
+`torpedo` (what a helicopter drops on a submarine, with its parachute packed on its tail).
 They lie in cradles on one `stand`. An aircraft whose stores these are says so: its scene's `armory` is this file's
 name."""
 
@@ -12,8 +13,9 @@ COLL = "ordnance60"
 L = 0.0
 STAGES = ["stand", "finish"]
 POSES = {"rest": {}}
-SHOW = ("sparrow", "winder", "mk82", "bombs3", "tank370", "tank600", "jampod", "buddy60")
+SHOW = ("sparrow", "winder", "mk82", "bombs3", "tank370", "tank600", "jampod", "buddy60", "torpedo")
 R82 = 0.1365
+R_TORP = 0.162
 
 
 def mk82(m):
@@ -85,6 +87,31 @@ def buddy60(m):
     prop(m, (2.16, 0, 0), 0.13)
 
 
+def torpedo(m):
+    """A light torpedo of the time, 2.59 m and 0.324 m thick: a blunt nose, a body the color of old brass, a bare
+    tail with four fins; on the tail the parachute it comes down by, in a canvas pack 0.36 m long."""
+    r = R_TORP
+    m.use(mat("nose60", 0x33373A, 0.6))
+    m.spin((1.295, 0, 0), (-1, 0, 0), [(0, 0.001), (0.004, 0.07), (0.03, 0.118), (0.09, 0.148), (0.18, 0.16), (0.26, r)], 18, capB=False)
+    m.use(mat("brass60", 0x8C7A3A, 0.5))
+    m.spin((1.035, 0, 0), (-1, 0, 0), [(0, r), (1.6, r)], 18, capA=False, capB=False)
+    # the joints between its lengths, the band that says it is live
+    m.use(mat("trim"))
+    for x in (0.52, -0.18):
+        m.spin((x, 0, 0), (-1, 0, 0), [(0, r * 1.012), (0.02, r * 1.012)], 18, capA=False, capB=False)
+    m.use(mat("band", 0xD9B23A, 0.6))
+    m.spin((0.98, 0, 0), (-1, 0, 0), [(0, r * 1.01), (0.06, r * 1.01)], 18, capA=False, capB=False)
+    m.use(mat("steel"))
+    m.spin((-0.565, 0, 0), (-1, 0, 0), [(0, r), (0.18, 0.156), (0.42, 0.122), (0.64, 0.075), (0.7, 0.07)], 18, capA=False)
+    # (the fins reach out no further than a body's width and a little: they hang between the hull and the float)
+    fins(m, -0.84, -1.13, 0.085, 0.13, sweep=0.12, t=0.008)
+    m.use(mat("canvas60", 0xC9C4B2, 0.9))
+    m.spin((-1.2, 0, 0), (-1, 0, 0), [(0, 0.1), (0.03, 0.142), (0.32, 0.142), (0.36, 0.11)], 16)
+    m.use(mat("strap60", 0xA8322A, 0.8))
+    for x in (-1.27, -1.45):
+        m.spin((x, 0, 0), (-1, 0, 0), [(0, 0.145), (0.035, 0.145)], 16, capA=False, capB=False)
+
+
 def sparrow(m):
     """The long missile, 3.66 m: wings at its middle, fins at its tail."""
     missile(m, 3.66, 0.1015, (0.3, -0.42, 0.3), (-1.38, -1.8, 0.2))
@@ -112,6 +139,7 @@ def build_stand():
         ("tank600", tank600, -2.15, 0.4, 0.54, 0.0, 1.1, (0.0, 0.4)),
         ("jampod", jampod, -3.3, 0.25, 0.4, 0.0, 0.8, (0.1, 0.25)),
         ("buddy60", buddy60, -4.3, 0.28, 0.43, 0.0, 0.8, (0.2, 0.28)),
+        ("torpedo", torpedo, -5.15, R_TORP, 0.34, 0.0, 0.5, (0.05, R_TORP)),
     )
     m = Mesh()
     for name, fn, z, r, y, drop, dx, hang in rows:
