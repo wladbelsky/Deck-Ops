@@ -513,6 +513,16 @@ const MISSION = (() => {
           boats: 'the boats got through',
           sub: 'the submarine got away',
           recon: 'no clear pictures',
+          patrol: 'an aircraft got past',
+          station: 'an aircraft got past',
+          escort: 'a fighter got through',
+          csar: 'enemy troops came close',
+          rescue: 'the pilot was not found',
+          aew: 'the radar failed',
+          tanker: 'the fuel hose failed',
+          medevac: 'engine trouble on the way',
+          evac: 'engine trouble on the way',
+          airlift: 'engine trouble on the way',
         }[m.kind] ||
         'target missed'
     );
@@ -777,7 +787,7 @@ const MISSION = (() => {
      guns stop one */
   const FLY = { v: 270, from: 2500, sam: 1250, gun: 420 },
     /* … and a torpedo: nothing stops it, but it may miss; `y`: m, how deep it runs under the deck; `warn`: s it is heard before */
-    TORP = { v: 24, from: 700, y: -17, warn: 26, hits: 0.65 };
+    TORP = { v: 24, from: 700, y: -17, warn: 26, hits: 0.5 };
   /* where the i-th missile of an attack is at the time t, in the deck's frame (y up, z to starboard):
      { x, y, z, h, d: m to go } or null — not to be seen yet, or gone */
   function missile(R, i, t) {

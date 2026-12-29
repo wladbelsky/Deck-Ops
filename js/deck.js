@@ -209,6 +209,13 @@ const DECK = (() => {
     },
     /* one as its file describes it, with nothing changed over to it (one there is not: today's) */
     ship: id => eras[id] || eras[first],
+    /* m off the ship's middle line her deck ends at x, to starboard (1) or to port (-1) */
+    edge(sgn, x) {
+      const C = sgn > 0 ? D.STARBOARD : D.PORT;
+      for (let i = 1; i < C.length; i++)
+        if (x <= C[i][0]) return lerp(C[i - 1][1], C[i][1], (x - C[i - 1][0]) / (C[i][0] - C[i - 1][0]));
+      return C[C.length - 1][1];
+    },
     /* … of the one a state is played on */
     of: S => D.use(S.era),
     /* the functions of a module: each that is given a state looks at that state's deck */

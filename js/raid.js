@@ -3,15 +3,9 @@
    ship's guns and her own missiles against them, what is stopped and what hits. For js/deck3d.js.
    The carrier's guns are where her model has them (`RAID.guns()`, in the deck's frame). The escorts that sail with her are in `FLEET.company` (js/fleet.js). */
 const RAID = (() => {
-  const edge = (sgn, x) => {
-    const C = sgn > 0 ? DECK.STARBOARD : DECK.PORT;
-    for (let i = 1; i < C.length; i++)
-      if (x <= C[i][0]) return lerp(C[i - 1][1], C[i][1], (x - C[i - 1][0]) / (C[i][0] - C[i - 1][0]));
-    return C[C.length - 1][1];
-  };
   /* (tools/blender/ship_island.py: a platform out of her side, a gun's muzzle over it, a box of missiles) */
-  const gun = (sgn, x, out) => [x + 0.3, -4.9, edge(sgn, x) + sgn * (out - 2.3)],
-    box = (sgn, x, out) => [x + 1, -4.3, edge(sgn, x) + sgn * (out - 4.3)];
+  const gun = (sgn, x, out) => [x + 0.3, -4.9, DECK.edge(sgn, x) + sgn * (out - 2.3)],
+    box = (sgn, x, out) => [x + 1, -4.3, DECK.edge(sgn, x) + sgn * (out - 4.3)];
   /* the guns and the missiles of the ship in use (`three` in its file) → { guns, boxes: [[x, y, z]], turrets }; what turns stands on
      its platform's edge and its muzzle is well out over the side */
   const mine = {};
@@ -22,7 +16,7 @@ const RAID = (() => {
       mine[id] ||
       (mine[id] = {
         turrets: !!M.turrets,
-        guns: M.guns.map(([sgn, x, out]) => (M.turrets ? [x, -4.4, edge(sgn, x) + sgn * 6] : gun(sgn, x, out))),
+        guns: M.guns.map(([sgn, x, out]) => (M.turrets ? [x, -4.4, DECK.edge(sgn, x) + sgn * 6] : gun(sgn, x, out))),
         boxes: M.boxes.map(q => box(...q)),
       })
     );

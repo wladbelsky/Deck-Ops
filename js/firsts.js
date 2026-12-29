@@ -10,6 +10,12 @@ const FIRSTS = (() => {
     onDeck = (S, f) => S.ac.some(a => SIM.onDeck(a) && f(a));
   const LIST = [
     {
+      id: 'tight',
+      when: S => !!DECK.of(S).handler.tight && S.t > 3,
+      says: () =>
+        'This deck is small. The way to the spots at the stern crosses the landing area, so move aircraft there between landings.',
+    },
+    {
       id: 'sub',
       when: S => !!S.missions && S.missions.list.some(m => m.state === 'planned' && m.kind === 'sub'),
       says: () =>

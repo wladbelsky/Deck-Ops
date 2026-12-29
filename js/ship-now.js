@@ -438,7 +438,8 @@ DECK.add({
      whoever stands by at the start of a day; `jam`: the one for air defenses; `heli`, `eyes`: the helicopter, the radar aircraft; `supply`:
      the helicopter that brings supplies.
      `all`: does every jet's mission, so well; `only`: a mission nothing else can fly; `does`: how well each does it (1 where
-     nothing is said); `extra`: who is aboard besides the launches' own, `kind` — flies that with every second launch, `from`
+     nothing is said); `notice`: a small deck needs longer for an urgent launch: so many
+     times as long is it given; `extra`: who is aboard besides the launches' own, `kind` — flies that with every second launch, `from`
      which on */
   wing: {
     jets: ['fa18e', 'fa18f', 'ea18g'],

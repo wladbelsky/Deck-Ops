@@ -579,6 +579,7 @@ DECK.add({
     /* what its helicopters are called for in place of boats, and what its jets are besides */
     turns: { boats: 'sub' },
     also: 'boats',
+    notice: 1.25,
     extra: [
       { type: 'e1b', modex: 710, at: 'H2', kind: 'aew', from: 1 },
       { type: 'ka3b', modex: 610, below: true, fuel: 2, kind: 'tanker', from: 2 },
@@ -750,9 +751,9 @@ DECK.add({
   port: {
     says: '295 m, three catapults, an elevator in the middle of the deck. Phantoms, Skyhawks and submarine hunts.',
     wing: {
-      a4e: [6, [300]],
-      f4b: [5, [200]],
-      a6a: [2, [500]],
+      a4e: [5, [300]],
+      f4b: [6, [200]],
+      a6a: [3, [500]],
       ea6a: [1, [600]],
       e1b: [1, [710]],
       ka3b: [1, [610]],

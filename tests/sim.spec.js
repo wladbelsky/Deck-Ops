@@ -4064,7 +4064,7 @@ test('a ship of each kind: what has been achieved is common to them, all else is
   /* as it is read: with the others beside it */
   HOME.mend(B, [A]);
   expect([B.deeds.win, B.tally.sead, B.tally.best, B.tally.row]).toEqual([true, 6, 9, 0]);
-  expect([B.funds, B.hull, B.log.length, B.wing.length]).toEqual([150, 100, 0, 18]);
+  expect([B.funds, B.hull, B.log.length, B.wing.length]).toEqual([150, 100, 0, 19]);
   /* the wins of both count, each once, whichever is looked at */
   win(B, { tally: { ...CAMPAIGN.TALLY, sead: 4 } });
   expect(B.deeds.weasel).toBe(true);
@@ -4219,4 +4219,39 @@ test('the landing area is not clear while somebody is still on it, though it wil
   run(S, L.until - S.t + 0.6);
   expect(SIM.leaving(S)).toBeNull();
   expect(SIM.foul(S)).toEqual([]);
+});
+
+test('the people at a catapult: called in, hooked up, thrown off, and nobody stands in the way of an aircraft', () => {
+  const { DECK, SIM, SCENARIO, HANDLER, CATCREW, TYPES } = load({ fast: true });
+  for (const era of DECK.list) {
+    const S = SIM.create(SCENARIO.day(9, 2, 0, era)),
+      seen = {},
+      way = {};
+    for (let n = 0; !S.over && S.t < 1500; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      for (const id in DECK.cats) {
+        const L = CATCREW.plan(S, id, S.t, null),
+          on = S.ac.find(a => a.at === id && a.state === 'stroke');
+        if (on && L.find(q => q.who === 'officer').act !== 'launch') way[`${id} thrown off with no signal`] = 1;
+        if (!L) continue;
+        if (L.length !== 4) way[`${id}: ${L.length} of them`] = 1;
+        for (const q of L) {
+          (seen[q.who] = seen[q.who] || new Set()).add(q.act);
+          /* on deck, and never under one that taxis by */
+          if (Math.abs(q.z) > Math.abs(DECK.edge(q.z > 0 ? 1 : -1, q.x))) way[`${id} ${q.who} overboard`] = 1;
+          for (const a of S.ac) {
+            if (a.state !== 'moving' || a.move.to === id) continue;
+            const u = (q.x - a.x) * Math.cos(a.h) + (q.z - a.y) * Math.sin(a.h),
+              v = (q.z - a.y) * Math.cos(a.h) - (q.x - a.x) * Math.sin(a.h);
+            if (Math.abs(u) < TYPES[a.type].len / 2 && Math.abs(v) < 1.5) way[`${era} ${id} ${q.who} ${a.modex}`] = 1;
+          }
+        }
+      }
+    }
+    expect(way).toEqual({});
+    expect([...seen.director]).toEqual(expect.arrayContaining(['come', 'slow', 'stop', 'pass', 'stand']));
+    expect([...seen.officer]).toEqual(expect.arrayContaining(['palm', 'wind', 'launch']));
+    expect([...seen.near]).toEqual(expect.arrayContaining(['hook', 'ok']));
+  }
 });

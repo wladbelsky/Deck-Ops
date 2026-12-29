@@ -172,9 +172,6 @@ const DECK3D = (() => {
   const JOB = { fuel: ['work', 'work', 'stand'], arm: ['work', 'work', 'point'], fix: ['work', 'work', 'work'] };
   /* the weapons' cart beside the aircraft, how far behind its team it is pulled */
   const CART = { at: [5.9, -4.7], behind: 2.4 };
-  /* the catapult's officer in yellow: m ahead of where the aircraft is hooked up and to the side of the track,
-     and how long he stays after it has gone (s) */
-  const SHOOTER = { ahead: 14, side: 8, stay: 2.5, shirt: 0xe5b92a };
   /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its color, how thick
      it is, for how long it lasts (s; set anew for each), and whether it gives light itself */
   const PUFF = { max: 1500 },
@@ -333,7 +330,7 @@ const DECK3D = (() => {
     for (const q of Object.values(kits)) {
       if (!q.ready) continue;
       q.thing.g.root.visible = q === K;
-      for (const m of [...Object.values(q.shooters), ...Object.values(q.sprayers).flat()]) m.g.root.visible = false;
+      for (const m of Object.values(q.sprayers).flat()) m.g.root.visible = false;
       for (const r of [...(q.arrest.run || []), ...Object.values(q.bridles).flat()]) r.visible = false;
     }
     kit = K;
@@ -1752,9 +1749,19 @@ const DECK3D = (() => {
       puff(x + rnd() - 0.5, y, z + rnd() - 0.5, -8 - 2 * rnd(), 2 + rnd(), rnd() - 0.5, 1.1, 1.1, HAZE);
     }
   }
+  /* what js/catcrew.js wants of here */
+  const GANG = {
+    make(shirt) {
+      const f = thing(T.crew, { mats: ['shirt'] });
+      GLB.tint(f.g, 'shirt', shirt);
+      return f;
+    },
+    gait,
+    cut: overCut,
+    bar: type => M.points[type].bar,
+  };
   function vessel(S, dt) {
-    const poses = ship.g.scene.poses,
-      shooters = kit.shooters;
+    const poses = ship.g.scene.poses;
     for (const id in S.lift) if (ship.g.nodes['lift' + id]) ease(ship, 'lift' + id, down(S.lift[id], now) * deep);
     for (const id in DECK.cats) {
       const cat = DECK.cats[id],
@@ -1773,27 +1780,7 @@ const DECK3D = (() => {
     }
     if (M.turrets) turrets(S, dt);
     if (M.smoke && gdt) funnel();
-    /* the catapult's officer in yellow, ahead of the aircraft and clear of its wing: an arm up while they hook
-       it up and it waits, down the track when it goes */
-    for (const id in DECK.cats) {
-      const cat = DECK.cats[id],
-        on = S.ac.find(a => a.at === id && (a.state === 'hookup' || a.state === 'ready' || a.state === 'stroke'));
-      let m = shooters[id];
-      if (!m) {
-        if (!on) continue;
-        const side = cat.y > 0 || cat.waist ? 1 : -1,
-          x = cat.x + Math.cos(cat.h) * SHOOTER.ahead - Math.sin(cat.h) * side * SHOOTER.side,
-          z = cat.y + Math.sin(cat.h) * SHOOTER.ahead + Math.cos(cat.h) * side * SHOOTER.side;
-        m = shooters[id] = thing(T.crew, { mats: ['shirt'] });
-        GLB.tint(m.g, 'shirt', SHOOTER.shirt);
-        put(m, x, 0, z, Math.atan2(cat.y - z, cat.x - x));
-        m.until = -1;
-      }
-      if (on) m.until = now + SHOOTER.stay;
-      m.g.root.visible = !!on || (now < m.until && now > m.until - SHOOTER.stay);
-      const P = m.g.scene.poses;
-      if (m.g.root.visible) pose(m, on && on.state !== 'stroke' ? P.signal : P.point, RATE.limb, dt);
-    }
+    CATCREW.draw(S, now, dt, GANG);
     deice(S, dt);
     turned += dt;
     ease(ship, 'radar', (turned * 36) % 360);
@@ -2335,7 +2322,7 @@ const DECK3D = (() => {
       t.on = false;
       t.go = 0;
     }
-    for (const id in kit.shooters) kit.shooters[id].until = -1;
+    CATCREW.clear();
     puffs.length = 0;
     RAID.clear();
     hitAt = -9;
@@ -2444,9 +2431,9 @@ const DECK3D = (() => {
   /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops, how many
      escorts are seen */
   const FINE = {
-    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35 },
-    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7 },
-    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8, ice: 1 },
+    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35, crew: 2 },
+    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7, crew: 4 },
+    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8, ice: 1, crew: 4 },
   };
   let level3 = 'high';
   const ratio = () => Math.min(FINE[level3].ratio, (window.devicePixelRatio || 1) * Math.min(1, FINE[level3].ratio));
@@ -2459,6 +2446,7 @@ const DECK3D = (() => {
     if (ready) {
       RAIN.share(FINE[name].drops);
       FLEET.few(FINE[name].ships);
+      CATCREW.few(FINE[name].crew);
       NORTH.share(FINE[name].ice);
     }
   }
@@ -2499,7 +2487,6 @@ const DECK3D = (() => {
         id,
         M: Q,
         ready: false,
-        shooters: {},
         sprayers: {},
         bridles: {},
         arrest: {},
@@ -2556,6 +2543,7 @@ const DECK3D = (() => {
           NORTH.share(FINE[level3].ice);
           HARBOR.make(scene);
           FLEET.few(FINE[level3].ships);
+          CATCREW.few(FINE[level3].crew);
           fight.eye = camera.position;
           mood(false, 0);
           mouse();
@@ -2657,17 +2645,7 @@ const DECK3D = (() => {
       LAMPS.dot(x, 2.1, z, 0.35, 0xeaf2ff, 1.3);
       LAMPS.point(x, 2.2, z, 0xeaf2ff, 9 * trio.w, 11);
     }
-    /* the catapult's officer: a green wand in each hand */
-    for (const id in kit.shooters) {
-      const m = kit.shooters[id];
-      if (!m.g.root.visible) continue;
-      m.g.root.updateMatrixWorld(true);
-      for (const k of ['foreL', 'foreR']) {
-        if (!m.g.nodes[k]) continue;
-        m.g.nodes[k].localToWorld(spot.set(0, -0.42, 0));
-        LAMPS.dot(spot.x, spot.y, spot.z, 0.28, H.green, 1.8);
-      }
-    }
+    CATCREW.wands(LAMPS.dot);
     /* light out of the hangar where an elevator is down */
     for (const id in S.lift) {
       const f = down(S.lift[id], now),

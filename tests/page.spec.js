@@ -536,18 +536,25 @@ test('V shows the deck in 3D — the same state and the same clicks — and V ag
       a = S.ac.find(a => a.state === 'stroke');
     }
     if (!a) return null;
-    const seen = [];
+    const seen = [],
+      cat = a.at;
+    let crew = [];
     for (let i = 0; i < 60; i++) {
       SIM.tick(S);
       if (i % 5 === 4) {
         __t.render();
         seen.push(DECK3D.at(a.id));
+        if (i === 9) crew = CATCREW.seen(cat);
       }
     }
-    return { state: a.state, seen };
+    return { state: a.state, seen, crew };
   });
   expect(off.state).toBe('airborne');
   expect(off.seen[off.seen.length - 1].y).toBeGreaterThan(3);
+  /* and its catapult's officer has given the signal, down on a knee with an arm along the track */
+  const officer = off.crew.find(q => q.who === 'officer');
+  expect(officer.armR).toBeGreaterThan(80);
+  expect(officer.y).toBeLessThan(-0.15);
   await page.keyboard.press('v');
   await expect(page.locator('#board')).toBeVisible();
   await expect(page.locator('#deck3d')).toBeHidden();
@@ -2668,7 +2675,7 @@ test('two ships: a second one is made while the first is at sea, each has its ow
   await expect(title).toContainText('OSPREY');
   await expect(ship('60')).toContainText('in port');
   await expect(ship('now')).toContainText('shift 1 of');
-  expect(await page.evaluate(() => SAVE.ship().wing.filter(w => w.type === 'a4e').length)).toBe(7);
+  expect(await page.evaluate(() => SAVE.ship().wing.filter(w => w.type === 'a4e').length)).toBe(6);
   /* what one has achieved, the other has too */
   await page.evaluate(() => {
     const H = SAVE.ship();

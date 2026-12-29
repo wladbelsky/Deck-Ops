@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -130,6 +130,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
+| `js/catcrew.js` | `CATCREW`: the people at a catapult and their signals: `plan(S, id, t, bar)` → `[{ who, x, z, h, act }]` or null (**pure**), `draw(S, now, dt, T)`, `clear()`, `wands(dot)`, `few(n)`, `seen(id)` for the tests |
 | `js/raid.js` | `RAID`: the attack on the ship in 3D. `RAID.guns()` → [[x, y, z]] in the deck's frame, out of the ship's file (`three.guns`, `boxes`); the escorts have their own (`FLEET.company`); `make(scene, missile)`, `draw(S, now, dt, T)`, `clear()`, `count()` for the tests |
 | `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
 | `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in meters, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
@@ -140,7 +141,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=85` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=86` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -448,7 +449,7 @@ The user: "make the ships and eras modular, so that more can easily be added lat
     (strikes; `dark`: at night and in the rain the others lose 20 % on the ground and at sea), EA-6A (jamming), E-1B with launches 1
     and 3, KA-3B with 2 and 4 (twice the fuel to give), two SH-3A.
   - **Submarine hunt** (`sub`): the helicopter only, armed with torpedoes first. Not met or missed: torpedoes (`shot.torp` in `S.raid`,
-    heard 26 s before; nothing stops them, 65 % hit), which put a catapult or an elevator out of order for half as long again. No radar
+    heard 26 s before; nothing stops them, 50 % hit), which put a catapult or an elevator out of order for half as long again. No radar
     sees a submarine.
   - **Operations** (`words` in the ship's file; `OPERATION.of(kind)`, `kinds()`): `blockade` and `hunt` in place of the no-fly zone and the
     pirates; whatever common ones say of today's things is said otherwise there. A test looks for words that did not exist yet.
@@ -493,8 +494,12 @@ The user: "make the ships and eras modular, so that more can easily be added lat
     hand (`behold` in `js/main.js` reads it in 3D; `reading` while that goes on).
   - The port in 3D moves to the ship (`HARBOR.sink`): water to water, the quay as near to her side as to today's.
   - Ask `DECK.ship(id)` for a kind's description without changing over to it, and `DECK.list` for their order (an object's keys put '60' first).
-  - Measured (the handler, no training): easy 4 of 4 won with 90 % of the points, normal 4 of 4 with 83, hard 4 of 4 with 69, hardest 2 of 3 with 63;
-    the way home with a wing bought full 44 % (today's 43). It fits 22 aircraft, not 24: with 24 three went ashore.
+  - **Measured** (12.6, 2026-12-29; the handler, which trains the crews and buys nothing; deployments won, % of the points; today's ship in
+    brackets): easy 10 of 10, 92 (7 of 7, 96), normal 10 of 10, 87 (7 of 7, 91), hard 10 of 10, 74 (6 of 6, 78), hardest 6 of 9, 67 (8 of 9, 74).
+    The hardest was 7 of 16 at first, most of it lost to hits: a small deck gets an urgent launch of two away too late, and nothing
+    stops a torpedo. So its urgent calls give a quarter more time (`wing.notice`), boats want one jet, a torpedo hits half the time,
+    and a new ship has six F-4B and three A-6A (19 aircraft).
+  - The way home with a wing bought full 44 % (today's 43). It fits 22 aircraft, not 24: with 24 three went ashore.
 - Measured with missions (12 days a cell; today's ship from 5, so only roughly):
 
   | launches | nothing | a little | a lot | everything |
@@ -1779,9 +1784,12 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   - **A launch**: the stroke by the rules' own formula at the time shown, with flames in the nozzles
     (`burner`, `NOZZLE`) and steam out of the track; then `FLY.for` = 15 s of flight the rules know nothing
     of (`thrown`, `climb`) — up at 10 m/s, turning clear (the bow catapults away from each other, the waist
-    ones to port), the wheels up after 3 s. The rules' `a.t0` is kept as `p.shot` with `p.cat`. **A
-    catapult's officer** in yellow stands ahead of whoever is hooked up, an arm up, and points down the
-    track as it goes (`SHOOTER`).
+    ones to port), the wheels up after 3 s. The rules' `a.t0` is kept as `p.shot` with `p.cat`.
+  - **The people at a catapult** (12.7; `js/catcrew.js`, `plan` is pure): in yellow a director, who calls the aircraft in, crosses his
+    arms and hands it over, and the catapult's officer: a palm while they work at it, an arm that goes round, down on a knee with an arm
+    along the track; in green two who hook it up at its nose wheel, run clear and put an arm up. They follow the rules' state and time, so a
+    paused game stands still; they step aside for an aircraft that taxis through and crouch beside a launch. No rule knows of them.
+    Two of the four with low graphics (`crew` in `FINE`).
   - **A landing**: the approach at the speed the rules' run-out begins with (`APPROACH.speed` 53 m/s: it was
     68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tire smoke,
     the run-out by the clock. **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
@@ -1809,7 +1817,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   along the deck's edge, the landing area's lines, the drop line at the stern; and what moves — full power's
   flames light the deck and the deflector, an aircraft with its pilot in wears red, green, white and a red
   beacon, one on the approach has its lamp, tractors their headlamps, a team at its work a lamp, the
-  catapult's officer green wands, a fire flickers, light comes out of the hangar where an elevator is down.
+  catapult's officer green wands, the director amber ones, a fire flickers, light comes out of the hangar where an elevator is down.
   - With WebGPU all of them are clustered (192 at most, 32 a cluster, 32 px tiles, 24 slices): they come and
     go with nothing compiled again. **Three.js sorts them as if the picture were not moved
     aside**, as the menu's is (dark squares on the deck, the user, 2026-12-28): mended in `tools/three-clustered.js`. With WebGL 2 the set is fixed for the night (the floodlights, 6 points and
@@ -2158,7 +2166,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
     the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** (built 2026-12-29) a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
-    **12.5** (built 2026-12-29) paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts of the time are in the game (2026-12-29);
+    **12.5** (built 2026-12-29) paint for the seven types; **12.6** (built 2026-12-29) the telephone, the words, the deployment's balance; **12.7** (built 2026-12-29; the user's idea) the people at the catapults, who signal to the pilots. The escorts of the time are in the game (2026-12-29);
     the lessons are on the modern deck only.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
