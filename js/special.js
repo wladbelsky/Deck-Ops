@@ -10,14 +10,14 @@
 const SPECIAL = (() => {
   /* a type's shape in meters: the wing from station a to b, out from `root` to `tip`; the tailplane the same; `nose`: how
      long it is; `line`: the height of a stripe along the side; `end`: where that stops */
-  const HORNET = { wing: [7.2, 13.9, 1.75, 6.8], tail: [14.2, 18.3, 1.4, 3.45], nose: 1.55, line: 2.2, end: 14 },
+  const HORNET = { wing: [8.2, 13.9, 1.85, 6.6], tail: [14.2, 18.3, 1.4, 3.56], nose: 1.55, line: 2.3, end: 14 },
     BODY = {
       fa18e: HORNET,
       fa18f: HORNET,
       ea18g: HORNET,
-      f35c: { wing: [5.5, 12.2, 2.1, 6.55], tail: [12.2, 15.7, 1.6, 3.6], nose: 1.35, line: 2, end: 12 },
-      e2d: { wing: [5.4, 10.4, 1.5, 12.3], tail: [14.8, 17.7, 0.6, 4.1], nose: 1, line: 2.25, end: 15 },
-      mh60s: { wing: null, tail: [13.6, 15.4, 0.4, 2.3], nose: 1.1, line: 1.75, end: 12.4 },
+      f35c: { wing: [7, 13.1, 1.9, 6.55], tail: [12.6, 15.7, 1.6, 4.3], nose: 1.35, line: 2, end: 12 },
+      e2d: { wing: [6.6, 10.7, 1.3, 12.3], tail: [15.3, 17.5, 0.6, 4.4], nose: 1, line: 1.85, end: 15 },
+      mh60s: { wing: null, tail: [13.4, 14.7, 0.4, 2.2], nose: 1.1, line: 1.4, end: 11.8 },
     };
   const RED = '#9c1c1a',
     BLUE = '#1c4a9b',

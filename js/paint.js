@@ -11,24 +11,32 @@ const PAINT = (() => {
      two letters, how high they are; emblem: the crest's middle and how wide it is; low: the row where the view from below
      begins; turn: the height where the back turns into the side; waist: where the lower color of a two-tone one begins */
   const lead = (s0, y0, k) => y => s0 + (y - y0) * k;
-  const hornet = lead(11.3, 2.42, 0.951),
-    f35 = lead(10.7, 2.12, 0.905);
-  const quad = (le, y0, y1, aft) => [
-    [le(y0), y0],
-    [le(y1), y1],
-    [aft, y1],
-    [aft, y0],
-  ];
+  /* (the edges of each fin, as the models have them since they were made to drawings: a station at a height) */
+  const hornet = [lead(12.6, 2.47, 0.946), lead(15.75, 2.47, 0.27)],
+    f35 = [lead(11.48, 2.02, 0.885), lead(14.01, 2.07, 0.483)],
+    e2d = [y => 15.62 + (y > 3.55 ? 0.394 * (y - 3.55) : 0.359 * (3.55 - y)), () => 17.65],
+    heli = [
+      lead(12.55, 1.58, 1.03),
+      y => (y < 2.1 ? 14.42 + (y - 1.63) * 0.75 : y < 2.5 ? 14.8 : 14.8 + (y - 2.5) * 0.77),
+    ];
+  /* what lies between them from one height to another, as [station, height] points */
+  const quad = ([le, te], y0, y1) => {
+    const out = [],
+      n = 6;
+    for (let i = 0; i <= n; i++) out.push([le(lerp(y0, y1, i / n)), lerp(y0, y1, i / n)]);
+    for (let i = n; i >= 0; i--) out.push([te(lerp(y0, y1, i / n)), lerp(y0, y1, i / n)]);
+    return out;
+  };
   const HORNET = {
     half: 9.15,
     k: [110, 104],
     row: 1520,
     top: 5,
-    fin: quad(hornet, 2.95, 4.95, 14.95),
-    band: quad(hornet, 4.48, 4.7, 14.95),
-    old: [13.05, 3.22, 14.15, 4.08],
-    code: [13.1, 3.25, 0.62],
-    emblem: [13.42, 3.88, 0.62],
+    fin: quad(hornet, 2.95, 4.95),
+    band: quad(hornet, 4.48, 4.7),
+    old: [14.2, 3.22, 15.3, 4.08],
+    code: [14.35, 3.25, 0.62],
+    emblem: [14.7, 3.9, 0.62],
     spine: true,
     low: 760,
     turn: 2.6,
@@ -43,11 +51,11 @@ const PAINT = (() => {
       k: [110, 104],
       row: 1520,
       top: 5,
-      fin: quad(f35, 2.5, 4.6, 14.4),
-      band: quad(f35, 4.12, 4.3, 14.3),
-      old: [12.4, 3.42, 13.4, 3.92],
-      code: [13.36, 3.5, 0.5],
-      emblem: [12.62, 3.52, 0.62],
+      fin: quad(f35, 2.5, 4.55),
+      band: quad(f35, 4.12, 4.3),
+      old: [12.95, 3.42, 14.05, 3.96],
+      code: [14.08, 3.5, 0.46],
+      emblem: [13.36, 3.5, 0.58],
       low: 760,
       turn: 2.4,
       waist: 1.7,
@@ -57,28 +65,28 @@ const PAINT = (() => {
       k: [110, 91],
       row: 1520,
       top: 5.8,
-      fin: quad(lead(15.56, 3.45, 0.522), 3.35, 5.12, 17.7),
-      band: quad(lead(15.56, 3.45, 0.522), 4.52, 4.74, 17.7),
-      old: [16.15, 3.76, 17.25, 4.32],
-      code: [17.14, 3.98, 0.46],
-      emblem: [16.46, 4.0, 0.58],
+      fin: quad(e2d, 1.4, 4.95),
+      band: quad(e2d, 4.5, 4.72),
+      old: [16.1, 3.72, 17.25, 4.32],
+      code: [17.08, 4.0, 0.46],
+      emblem: [16.4, 4.0, 0.58],
       low: 1370,
       turn: 2.9,
       waist: 1.9,
     },
     mh60s: {
-      half: 4.7,
+      half: 4.66,
       k: [130, 130],
       row: 620,
       top: 4.45,
-      fin: quad(lead(13.05, 2.3, 0.56), 2.3, 3.95, 15.2),
-      band: quad(lead(13.05, 2.3, 0.56), 3.55, 3.78, 15.2),
-      old: [13.45, 2.56, 14.45, 3.12],
-      code: [14.02, 2.72, 0.5],
-      emblem: [14.18, 3.26, 0.48],
+      fin: quad(heli, 1.75, 3.75),
+      band: quad(heli, 3.1, 3.3),
+      old: [13.6, 2.1, 14.65, 2.66],
+      code: [14.1, 2.28, 0.48],
+      emblem: [14.42, 2.8, 0.46],
       low: 310,
-      turn: 2.6,
-      waist: 1.35,
+      turn: 2.4,
+      waist: 1.2,
     },
   };
   const FILE = { mh60s: 'mh60' };

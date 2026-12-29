@@ -2,8 +2,8 @@
 /* TOW: how a tractor drives. Pure: the rules know where a tractor is and when it is needed (js/sim.js); this says
    what way it goes there and how it stands before the aircraft it tows, for whoever draws it (js/deck3d.js).
 
-   TOW.track(mv) → { dt, bar, tug }: along a move (js/route.js), every `dt` s, the angle of the tow bar and of the
-     tractor to the aircraft's own heading, rad. The rules say where the nose wheel is at every moment. A wheel goes
+   TOW.track(mv, wheel) → { dt, bar, tug }: along a move (js/route.js), every `dt` s, the angle of the tow bar and of the
+     tractor to the aircraft's own heading, rad (`wheel`: m its nose wheel is ahead of its middle). The rules say where the nose wheel is at every moment. A wheel goes
      where its bar points, so the bar lies along the nose wheel's path; the bar's other end is the tractor's hook,
      and a tractor goes where it looks, so its heading lies along the hook's path. Seen ahead and behind (`WIDE`),
      so that it swings out before a turn and not after it.
@@ -14,7 +14,7 @@
      and — unless o.ahead — the last of it astern, to put its bar on a nose wheel. at(f): where it is with the share
      f of its time gone, { x, y, h, run } (`run`: m driven, less those astern: how its wheels have turned) */
 const TOW = (() => {
-  /* the nose wheel ahead of the aircraft's middle; the bar; the hook behind the tractor's middle, m */
+  /* the nose wheel ahead of the aircraft's middle, if nobody says (`TYPES[…].wheel`); the bar; the hook behind the tractor's middle, m */
   const NOSE = 4.4,
     BAR = 4.5,
     HOOK = 1.74,
@@ -58,14 +58,15 @@ const TOW = (() => {
     }
     return v;
   }
-  function track(mv) {
-    const n = Math.ceil(mv.total / DT) + 1,
+  function track(mv, nose) {
+    const wheel = nose === undefined ? NOSE : nose,
+      n = Math.ceil(mv.total / DT) + 1,
       P = [],
       N = [];
     for (let i = 0; i < n; i++) {
       const p = ROUTE.poseAt(mv, Math.min(mv.total, i * DT), {});
       P.push(p);
-      N.push([p.x + Math.cos(p.h) * NOSE, p.y + Math.sin(p.h) * NOSE]);
+      N.push([p.x + Math.cos(p.h) * wheel, p.y + Math.sin(p.h) * wheel]);
     }
     const way = (A, i) => {
       const a = A[Math.max(0, i - 1)],
@@ -94,20 +95,21 @@ const TOW = (() => {
         return (was = clamp(v, -BEND, BEND));
       });
     tug = soft(fill(tug), WIDE2).map((v, i) => v + bar[i]);
-    return { dt: DT, bar, tug };
+    return { dt: DT, bar, tug, wheel };
   }
   function pose(tr, tau, x, y, h, out) {
     const f = clamp(tau / tr.dt, 0, tr.bar.length - 1),
       i = Math.min(tr.bar.length - 2, Math.floor(f)),
       u = tr.bar.length > 1 ? f - i : 0,
       get = v => (v.length > 1 ? lerp(v[i], v[i + 1], u) : v[0]);
-    return stand(get(tr.bar), get(tr.tug), x, y, h, out);
+    return stand(get(tr.bar), get(tr.tug), x, y, h, out, tr.wheel);
   }
   /* with the bar and the tractor at these angles to the aircraft */
-  function stand(bar, tug, x, y, h, out) {
+  function stand(bar, tug, x, y, h, out, nose) {
+    const wheel = nose === undefined ? NOSE : nose;
     out = out || {};
-    out.x = x + Math.cos(h) * NOSE + Math.cos(h + bar) * BAR + Math.cos(h + tug) * HOOK;
-    out.y = y + Math.sin(h) * NOSE + Math.sin(h + bar) * BAR + Math.sin(h + tug) * HOOK;
+    out.x = x + Math.cos(h) * wheel + Math.cos(h + bar) * BAR + Math.cos(h + tug) * HOOK;
+    out.y = y + Math.sin(h) * wheel + Math.sin(h + bar) * BAR + Math.sin(h + tug) * HOOK;
     out.h = h + tug;
     out.bar = tug - bar;
     return out;

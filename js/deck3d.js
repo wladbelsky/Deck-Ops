@@ -54,12 +54,12 @@ const DECK3D = (() => {
   /* the models' files (the showroom, js/show.js, names the same ones) */
   const FILES = {
     ship: 'assets/models/ship.glb?v=5',
-    fa18e: 'assets/models/fa18e.glb?v=8',
-    fa18f: 'assets/models/fa18f.glb?v=5',
-    ea18g: 'assets/models/ea18g.glb?v=5',
-    f35c: 'assets/models/f35c.glb?v=4',
-    e2d: 'assets/models/e2d.glb?v=2',
-    mh60: 'assets/models/mh60s.glb?v=4',
+    fa18e: 'assets/models/fa18e.glb?v=9',
+    fa18f: 'assets/models/fa18f.glb?v=6',
+    ea18g: 'assets/models/ea18g.glb?v=6',
+    f35c: 'assets/models/f35c.glb?v=5',
+    e2d: 'assets/models/e2d.glb?v=3',
+    mh60: 'assets/models/mh60s.glb?v=5',
     tractor: 'assets/models/tractor.glb?v=4',
     crew: 'assets/models/crew.glb?v=2',
     ordnance: 'assets/models/ordnance.glb?v=3',
@@ -130,13 +130,52 @@ const DECK3D = (() => {
      s before the rules have it down; it comes down `sink` m/s, gathers way `acc` m/s² and rises `rise` m a meter
      flown; the courses it comes on and leaves on (rad), and for how long it is seen leaving */
   const HELO = { in: 26, over: 4, hover: 12, sink: 2.5, acc: 2.5, rise: 0.06, from: 0.45, to: -0.5, for: 24 };
-  /* the engines' nozzles on the F/A-18 (aft, up, to a side): where the flames of full power stand */
-  const NOZZLE = [-8.45, 1.9, 0.62],
-    /* (the F-35C has one) */
-    NOZZLE1 = [-7.6, 1.75, 0];
-  /* the wires: how far behind the aircraft's middle its hook takes one, how high it lies, how fast one that was
+  /* Points of each type, m ahead of its middle, up, to a side (the models as they are since they were made to drawings):
+     `nozzle`: where the flames of full power stand; `hook`: how far behind its middle its hook takes a wire; `bar`: where its
+     launch bar takes the shuttle; `tip`, `fin`, `tail`: its lamps on a wing's tip, the red beacon, the white one astern; `lamp`: the
+     landing light on its nose leg; `hose`: where a fuel hose is put on */
+  /* m from where a catapult has an aircraft to where its shuttle waits in the ship's file (tools/blender/ship.py) */
+  const SHUTTLE = 6.5;
+  const HORNET = {
+      nozzle: [-8.32, 1.98, 0.55],
+      hook: 6.7,
+      bar: 4.35,
+      tip: [-2.7, 2.34, 6.6],
+      fin: [-6.4, 4.95, -2],
+      tail: [-6.8, 3.4, 1.5],
+      lamp: 3.7,
+      hose: [-0.3, 1.5, 1.39],
+    },
+    POINT = {
+      fa18e: HORNET,
+      fa18f: HORNET,
+      ea18g: HORNET,
+      f35c: {
+        /* (it has one engine) */
+        nozzle: [-6.15, 1.8, 0],
+        hook: 5,
+        bar: 4.95,
+        tip: [-3.2, 1.95, 6.6],
+        fin: [-6.5, 4.55, -2.35],
+        tail: [-6.9, 3.3, 1.9],
+        lamp: 4.4,
+        hose: [2.4, 1.4, 1.61],
+      },
+      e2d: {
+        hook: 7.35,
+        bar: 7.97,
+        tip: [-0.2, 3.2, 12.3],
+        fin: [-1.45, 5.65, 0],
+        tail: [-8.75, 3.6, 3.9],
+        lamp: 7.4,
+        hose: [5.2, 1.4, 0.96],
+      },
+      /* (from where the rules have it: its mast is ahead of that) */
+      mh60s: { hose: [3.6, 1, 1.22] },
+    };
+  /* the wires: how high one lies, how fast one that was
      let go runs back (m/s), and the first of the three a hook can reach from where the rules put it down */
-  const WIRE = { hook: 6.9, y: 0.1, back: 34, first: 2, thick: 0.09 };
+  const WIRE = { y: 0.1, back: 34, first: 2, thick: 0.09 };
   /* flaps, wheels and hook down */
   const LANDING = { flap: 38, ail: 30, slat: 16, slat2: 16, stab: -6, hook: 52 };
   /* The hangar (its bays along the ship are the rules': SIM.K.BAY). An aircraft stands slantwise in its bay, its
@@ -205,10 +244,8 @@ const DECK3D = (() => {
     ],
   };
   const JOB = { fuel: ['work', 'work', 'stand'], arm: ['work', 'work', 'point'], fix: ['work', 'work', 'work'] };
-  /* the weapons' cart beside the aircraft, how far behind its team it is pulled; where the fuel hose is put on
-     (ahead, up, to starboard) */
-  const CART = { at: [5.9, -4.7], behind: 2.4 },
-    HOSE = [3.2, 1.15, 1.72];
+  /* the weapons' cart beside the aircraft, how far behind its team it is pulled */
+  const CART = { at: [5.9, -4.7], behind: 2.4 };
   /* the catapult's officer in yellow: m ahead of where the aircraft is hooked up and to the side of the track,
      and how long he stays after it has gone (s) */
   const SHOOTER = { ahead: 14, side: 8, stay: 2.5, shirt: 0xe5b92a };
@@ -798,7 +835,7 @@ const DECK3D = (() => {
     p.helo = a.type === 'mh60';
     /* (the player's own: js/sim.js has it take off and land) */
     p.heli = SIM.heli(a);
-    p.single = a.type === 'f35c';
+    p.single = !POINT[a.type] || !POINT[a.type].nozzle || !POINT[a.type].nozzle[2];
     p.rev = 0;
     /* (it rolls about its own length, then lifts its nose, then is turned to its heading) */
     p.g.root.rotation.order = 'YZX';
@@ -850,7 +887,7 @@ const DECK3D = (() => {
       }
       p.flame = [-1, 1].map(side => {
         const f = new THREE.Mesh(flame.g, flame.m);
-        const at = p.single ? NOZZLE1 : NOZZLE;
+        const at = POINT[p.type].nozzle;
         f.position.set(at[0], at[1], side * at[2]);
         f.renderOrder = 3;
         p.g.root.add(f);
@@ -1208,8 +1245,8 @@ const DECK3D = (() => {
     if (p && p.seen) {
       const n = WIRE.first + ((a.id + a.passes) % 3),
         w = arrest[n],
-        hx = p.at.x - Math.cos(p.at.h) * WIRE.hook,
-        hz = p.at.z - Math.sin(p.at.h) * WIRE.hook;
+        hx = p.at.x - Math.cos(p.at.h) * POINT[a.type].hook,
+        hz = p.at.z - Math.sin(p.at.h) * POINT[a.type].hook;
       /* (the hook has it once it is past where the wire lies) */
       if (w && (hx - w.cx) * Math.cos(DECK.LA.h) + (hz - w.cz) * Math.sin(DECK.LA.h) > 0) {
         cable = { n, x: hx, z: hz };
@@ -1357,7 +1394,7 @@ const DECK3D = (() => {
           tau = now - mv.t0,
           q = planes.get(a.id).at;
         if (t.mv !== mv) {
-          const tr = (t.track = TOW.track(mv)),
+          const tr = (t.track = TOW.track(mv, TYPES[a.type].wheel)),
             goal = TOW.pose(tr, wait, a.x, a.y, a.h);
           t.way = null;
           /* told to go elsewhere with its tractor on: it stays on, and comes round to the new way */
@@ -1382,7 +1419,7 @@ const DECK3D = (() => {
           if (t.was && e < 1) {
             const bar = at.h - at.bar - q.h,
               tug = at.h - q.h;
-            TOW.stand(lerp(t.was.bar, bar, e), lerp(t.was.tug, tug, e), q.x, q.z, q.h, at);
+            TOW.stand(lerp(t.was.bar, bar, e), lerp(t.was.tug, tug, e), q.x, q.z, q.h, at, t.track.wheel);
           } else if (t.way) at.bar *= clamp((tau - wait + K.hook) / (K.hook * 0.7), 0, 1);
           y = q.y;
         }
@@ -1452,7 +1489,8 @@ const DECK3D = (() => {
     return out;
   }
   /* a fuel hose: from the deck's edge over the deck to the aircraft's side, and up to where it is put on */
-  function hoseTo(at, turn) {
+  function hoseTo(at, turn, type) {
+    const HOSE = (POINT[type] || HORNET).hose;
     const c = Math.cos(at.h),
       s = Math.sin(at.h),
       fx = at.x + HOSE[0] * c - HOSE[2] * s,
@@ -1618,7 +1656,7 @@ const DECK3D = (() => {
               trio.hose.geometry.dispose();
               trio.hose = null;
             }
-            if (tied) trio.hose = hoseTo(on, i & 1 ? -1 : 1);
+            if (tied) trio.hose = hoseTo(on, i & 1 ? -1 : 1, a.type);
           }
           if (trio.hose) trio.hose.visible = trio.w > 0.7 && !hid;
         }
@@ -1697,9 +1735,11 @@ const DECK3D = (() => {
       if (!ship.g.nodes['shuttle' + id]) continue;
       /* the shuttle goes down the track with the aircraft it throws, and comes back for the next */
       const at = on && on.state === 'stroke' && planes.has(on.id) ? planes.get(on.id).at : null,
-        run = at ? Math.hypot(at.x - cat.x, at.z - cat.y) : -1;
-      if (run >= 0) ease(ship, 'shuttle' + id, Math.min(far, run));
-      else ease(ship, 'shuttle' + id, 0, RATE.shuttle, dt);
+        run = at ? Math.hypot(at.x - cat.x, at.z - cat.y) : -1,
+        /* (it comes back as far as the launch bar of whoever stands there) */
+        rest = on && POINT[on.type].bar ? POINT[on.type].bar - SHUTTLE : 0;
+      if (run >= 0) ease(ship, 'shuttle' + id, Math.min(far, run + rest));
+      else ease(ship, 'shuttle' + id, rest, RATE.shuttle, dt);
     }
     /* the catapult's officer in yellow, ahead of the aircraft and clear of its wing: an arm up while they hook
        it up and it waits, down the track when it goes */
@@ -2488,24 +2528,27 @@ const DECK3D = (() => {
       if (p.helo || p.heli) {
         LAMPS.dot(X(1.3, -1.25), Y(1.3, 1.2), Z(1.3, -1.25), 0.4, 0xff2a1a);
         LAMPS.dot(X(1.3, 1.25), Y(1.3, 1.2), Z(1.3, 1.25), 0.4, H.green);
-        if (blink) LAMPS.dot(X(-9.8, 0), Y(-9.8, 4.3), Z(-9.8, 0), 0.9, 0xff2a1a, 2.4);
+        if (blink) LAMPS.dot(X(-10.6, 0), Y(-10.6, 3.8), Z(-10.6, 0), 0.9, 0xff2a1a, 2.4);
         LAMPS.beam(X(3.3, 0), Y(3.3, 0.4), Z(3.3, 0), X(9, 0), Y(9, -9), Z(9, 0), 0xf4f0e4, 500, 45, 0.5);
         continue;
       }
-      const flames = p.flame && p.flame[0].visible;
+      const flames = p.flame && p.flame[0].visible,
+        Q = POINT[a.type];
       if (flames) LAMPS.point(X(-11, 0), Y(-11, 2.2), Z(-11, 0), 0xff8a3c, 650 + 120 * Math.sin(now * 47), 60);
       /* its own lamps burn once somebody sits in it: red to port, green to starboard, white astern */
       if (!a.pilot && !coming) continue;
       if (a.spread || coming || flames) {
-        LAMPS.dot(X(-1.8, -6.6), Y(-1.8, 2.1), Z(-1.8, -6.6), 0.4, 0xff2a1a);
-        LAMPS.dot(X(-1.8, 6.6), Y(-1.8, 2.1), Z(-1.8, 6.6), 0.4, H.green);
+        const [f, h, r] = Q.tip;
+        LAMPS.dot(X(f, -r), Y(f, h), Z(f, -r), 0.4, 0xff2a1a);
+        LAMPS.dot(X(f, r), Y(f, h), Z(f, r), 0.4, H.green);
       }
-      LAMPS.dot(X(-7.6, 0), Y(-7.6, 3.4), Z(-7.6, 0), 0.3, 0xfff4dc, 1.1);
-      if (blink) LAMPS.dot(X(-4.5, 0), Y(-4.5, 4.4), Z(-4.5, 0), 0.8, 0xff2a1a, 2.4);
+      const own = ([f, h, r], ...more) => LAMPS.dot(X(f, r), Y(f, h), Z(f, r), ...more);
+      own(Q.tail, 0.3, 0xfff4dc, 1.1);
+      if (blink) own(Q.fin, 0.8, 0xff2a1a, 2.4);
       if (coming) {
         /* on the approach its lamp is what is seen of it from afar */
-        LAMPS.dot(X(4.3, 0), Y(4.3, 1), Z(4.3, 0), 2.6, 0xfff4dc, 4);
-        LAMPS.beam(X(4.4, 0), Y(4.4, 1), Z(4.4, 0), X(30, 0), Y(30, -2), Z(30, 0), 0xfff4dc, 900, 70, 0.3);
+        LAMPS.dot(X(Q.lamp, 0), Y(Q.lamp, 1), Z(Q.lamp, 0), 2.6, 0xfff4dc, 4);
+        LAMPS.beam(X(Q.lamp, 0), Y(Q.lamp, 1), Z(Q.lamp, 0), X(30, 0), Y(30, -2), Z(30, 0), 0xfff4dc, 900, 70, 0.3);
       }
     }
     for (const t of tugs) {

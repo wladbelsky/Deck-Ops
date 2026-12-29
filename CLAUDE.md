@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=71` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=72` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1376,6 +1376,11 @@ to last, the next build makes everything anew.
 - **One set of scripts makes the three F/A-18s**: `VARIANT` ("E", "F", "G"), set by `fa18f.py` / `ea18g.py`, which
   run before `fa18e_finish.py`; the other scripts read it (`TWO` for the two-seaters). The user asked for "a
   couple more versions, within realism" — read as the real sister aircraft, not as paint schemes.
+- **The game's side is fitted to these models** (2026-12-29, measured off the files, not read off the lists below): the outlines in
+  `js/types.js` (laid over each model from above, folded and spread), `wheel` (where a tug has the nose wheel), `POINT` in
+  `js/deck3d.js` (nozzle, hook, launch bar, lamps, the fuel hose, by type), the fins, letters and emblems in `js/paint.js`, `BODY`
+  in `js/special.js`. The shuttle comes back to the launch bar of whoever stands on the catapult. The F/A-18's boxes stayed: the new
+  shape lies within them to a hand's breadth, and with truer ones two that had collided could not be pulled apart (a test).
 - **The F/A-18s against a drawing** (2026-12-29; the user: compare the models made before drawings were laid over
   them, and correct them). Their numbers had been `js/airframes.js`'s, written by eye: the forward fuselage and the
   cockpit were 0.35–0.45 m too low, the wing 0.3–0.45 m too far forward, the fins 1.2–1.5 m and the wheels 0.5–0.64 m
@@ -1405,7 +1410,7 @@ to last, the next build makes everything anew.
     squadron's word from station 13.2 to 14.72 at height 2.72 (0.22 m letters: it has to end ahead of the rudder),
     the number at 2.72, 1.92, the ship's name at 9.95, 1.6. The atlas is as it was (`KX` 110, `KY` 104, rows 0, 760,
     1520, `Y_TOP` 5.0).
-  - **What the game's side has to move** (the first PC's; said to it when this was built): `HORNET` in `js/paint.js`
+  - **What the game's side has moved** (done 2026-12-29) (the first PC's; said to it when this was built): `HORNET` in `js/paint.js`
     (the fin's edges — its `quad` supposes an upright trailing edge —, `old`, `code`, `emblem`) and in
     `js/special.js` (`wing`, `tail`), `NOZZLE` in `js/deck3d.js` (now −8.32, 1.98, 0.55), the nose wheel in
     `js/tow.js`, the outline and the boxes of `TYPES.fa18e`, and a new `?v=` for the three files.
@@ -1438,7 +1443,7 @@ to last, the next build makes everything anew.
     from station 12.56 at height 2.9 (0.15 m letters), the ship's from 12.3 at 2.72, the fins' band at heights 4.12
     to 4.3, the chevron about station 13.5 (heights 3.5 to 3.88), the wing's ring at station 10.3, 3.5 m out.
   - The wheels are hidden in flight now (`HIDDEN`): they stood out of the body's sides.
-  - **What the game's side has to move**: `f35` in `js/paint.js` (the fin's edges: both lean now), `f35c` in
+  - **What the game's side has moved** (done 2026-12-29): `f35` in `js/paint.js` (the fin's edges: both lean now), `f35c` in
     `js/special.js` (`wing`, `tail`, `end`), the nozzle's place in `js/deck3d.js` (now x −6.15, y 1.8 on the middle
     line), and a new `?v=` for the file.
   - Not done: the wheels' places are not from a drawing (this one has none); the doors of the wheels' bays are
@@ -1476,7 +1481,7 @@ to last, the next build makes everything anew.
   - Marks: the number at station 1.15, height 1.6 (0.32 m letters), the squadron's word from 12.6 at 2.2, the
     ship's from 12.7 at 1.92, the ring and diamond at 11.95, 1.4; the fins' band at heights 4.5 to 4.72, the
     chevron as it was. The atlas is as it was (`KX` 110, `KY` 91, rows 0, 1370, 1520, `Y_TOP` 5.8).
-  - **What the game's side has to move**: `TYPES.e2d` (its outline, its boxes and what `marks` draws: the
+  - **What the game's side has moved** (done 2026-12-29): `TYPES.e2d` (its outline, its boxes and what `marks` draws: the
     propellers are 1.3 m further aft, the wing 0.65–1.0 m), the E-2D's numbers in `js/paint.js` (`FIN`: the fins
     are lower and reach from 1.47 to 4.82) and in `js/special.js` (`BODY`: wing, tail, nose), the nose wheel for
     `js/tow.js`, and a new `?v=` for the file.
@@ -1524,7 +1529,7 @@ to last, the next build makes everything anew.
   - **The user asked once for the door behind the main leg** (the leg stood in the door's middle): the real leg
     stands at the door's front edge — the wheel under the door's first step, the strut's top under the gunner's
     window just ahead of it — and so it is now. The test says so.
-  - **What the game's side has to move**: `mh60s` in `js/paint.js` (`half` 4.66, the pylon's edges, `band`, `old`,
+  - **What the game's side has moved** (done 2026-12-29): `mh60s` in `js/paint.js` (`half` 4.66, the pylon's edges, `band`, `old`,
     `code`, `emblem`, `waist`) and in `js/special.js` (`tail`, `nose`, `line`, `end`), the outline of `TYPES.mh60s`
     and `TYPES.mh60` (and whether `mast` 4.2 still puts the tail wheel on the deck), and a new `?v=` for the file
     in `js/deck3d.js`.
@@ -1999,6 +2004,23 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
       (the user, 2026-12-29), for them to choose from; two more to be inspired by: the soundtrack of the film Top Gun (synthesizers
       and an electric guitar of the 1980s) and those of the Ace Combat games (an orchestra with a choir, rock, electronics). The
       same holds: the spirit only.
+    - **Agreed with the user (2026-12-29); the whole stage is handed to the second PC's session**, on a branch `sound`, in parts with a
+      stop after each: **11.1** the deck (engines at idle and at full power, the catapult, the hook in the wires, helicopters, tugs,
+      elevators, the sea and the wind over the deck); **11.2** incidents, weather, the ship's alarms, quiet clicks of the interface;
+      **11.3** music; **11.4** voices; **11.5** the balance of it all, the size of the files, the telephone.
+      - **Music in a shift: always there, calm, almost ambient; at events it goes over into active music** (an attack, an incident, a
+        busy recovery) and back. First three variants of a main theme to choose from (Yamato, Top Gun, Ace Combat), the rest after the
+        choice.
+      - **Voices: only what matters** (landed, bolter, wave-off, launch, the alarms), put together of pieces: a number, then what is said.
+      - Every sound has its cause in the picture: the nearer the camera, the louder; on the plan all of it is even and quieter. At 1× and
+        2× everything, at 4× and 8× the background, the alarms and the music. Paused, the deck is still.
+      - Four volumes in Settings: deck, alarms, voices, music. Nothing sounds before the first touch, nor while the page is hidden; files are
+        asked for when they are to be heard, music a track at a time.
+      - Freesound (CC0 or CC BY, looked at one by one) and DVIDS (public domain, live sound only, never the music of a video). **A list with
+        licenses and sizes goes to the user before anything is downloaded.** `assets/audio/SOURCES.md` names each: author, link, license.
+      - **Whose is what**: the second PC — `js/sound.js`, `js/music.js`, `assets/audio/`, `tools/sound/`, `tests/sound.spec.js`; they read
+        `G` and `S` once a frame and change nothing. In the shared files only a line or two: `js/main.js` (the call), `js/save.js` (`PREFS`),
+        `js/menu.js` (Settings), `index.html`. The first PC goes on with 12 meanwhile and runs the suite on the branch before it goes to `main`.
 12. **More to play** — what stage 9 leaves of helicopters and of more types in the air wing; surge days,
     a second ship with another puzzle. **The user (2026-12-28): a ship of another era, the sixties for example** — a smaller
     ship and other aircraft (the F-4E was their example; the carrier's own Phantoms were the F-4B and F-4J), and the rest
@@ -2015,7 +2037,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     drag and pinch on the plan and the map, targets of a finger's size, nothing that only a hover says. **On a telephone
     landscape only**: held upright it asks to be turned. The old lines "a tablet's layout" (8) and "a telephone" (14) are
     this. **When: right after stage 9** (the user, 2026-12-28), before the lessons, which have to teach both.
-    **Done 2026-12-29 and pushed the same day to the branch `models-to-drawings` (the user: "compare all the other aircraft with drawings and correct them"): the F/A-18E, F and G, the F-35C, the E-2D, the F-4B and the MH-60S are corrected, their files written anew. The game draws five of them from the same files: what its side has to move for each is under "What the game's side has to move" in the models' section — the first PC's, on that branch, before it goes to main.** Later (the user, 2026-12-28): the models made before drawings were laid over them are to be compared with
+    **Done 2026-12-29 and pushed the same day to the branch `models-to-drawings` (the user: "compare all the other aircraft with drawings and correct them"): the F/A-18E, F and G, the F-35C, the E-2D, the F-4B and the MH-60S are corrected, their files written anew. The game draws five of them from the same files: what its side moved for each is under "What the game's side has moved" in the models' section — done on that branch by the first PC the same day.** Later (the user, 2026-12-28): the models made before drawings were laid over them are to be compared with
     drawings the same way** ("How a model of something real is made" in the models' section) and corrected where
     they differ: the F/A-18E, F and G, the F-35C, the E-2D, the MH-60S, the F-4B; the tractor and the ships
     where they have a real pattern. The A-6A, the EA-6A, the A-4E, the E-1B and the KA-3B were made that way already; the SH-3A too, but from a drawing with

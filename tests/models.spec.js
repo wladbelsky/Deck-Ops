@@ -1774,3 +1774,33 @@ test('the port: the ship’s own frame, a quay clear of her side, a berth for ev
     expect(N[k].at[1], k).toBeGreaterThan(S.quay + 6);
   });
 });
+
+test('the game’s own numbers for the types are the models’: how long they are, where a tug has them, their outlines', () => {
+  const { TYPES } = require('./support/pure')();
+  for (const [name, t, wheel] of [
+    ['fa18e', 'fa18e', true],
+    ['fa18f', 'fa18f', true],
+    ['ea18g', 'ea18g', true],
+    ['f35c', 'f35c', true],
+    ['e2d', 'e2d', true],
+    ['mh60s', 'mh60s', false],
+  ]) {
+    const F = file(name + '.glb'),
+      T = TYPES[t],
+      off = T.mast || 0,
+      xs = T.plan.map(p => p[0] - off),
+      along = n => {
+        const all = n.prims.map(p => F.J.accessors[p.attributes.POSITION]);
+        return [Math.min(...all.map(a => a.min[0])) + n.at[0], Math.max(...all.map(a => a.max[0])) + n.at[0]];
+      },
+      /* (without a helicopter's rotor) */
+      [aft, fore] = wheel ? [F.lo[0], F.hi[0]] : along(F.nodes.body);
+    expect(Math.abs(Math.max(...xs) - fore), t).toBeLessThan(0.15);
+    expect(Math.abs(Math.min(...xs) - aft), t).toBeLessThan(0.6);
+    if (!wheel) continue;
+    const [lo, hi] = along(F.nodes.noseGear);
+    expect(T.wheel, t).toBeGreaterThan(lo);
+    expect(T.wheel, t).toBeLessThan(hi);
+    expect(Math.abs(T.wheel - (lo + hi) / 2), t).toBeLessThan(0.35);
+  }
+});

@@ -65,7 +65,7 @@ const SIM = (() => {
     /* a tractor drives to its aircraft, which waits for it: m/s, how much longer its way is than the straight one,
        s to put the bar on, and to be `off` an elevator before that goes down; let go, it stands there for a while and then drives home, m/s. Where the first of
        them stands at home, the others `row` m from one another, along the island */
-    TUG: { fast: 11, round: 1.15, hook: 1.2, stay: 6, slow: 5, ahead: 10.6, off: 4, home: [159, 19.9], row: -7.7 },
+    TUG: { fast: 11, round: 1.15, hook: 1.2, stay: 6, slow: 5, ahead: 6.2, off: 4, home: [159, 19.9], row: -7.7 },
     /* the hangar's bays along the ship: where the first is, and how far apart they are, m */
     BAY: { first: 84, step: 17 },
     /* the most orders an aircraft keeps for later */
@@ -472,8 +472,9 @@ const SIM = (() => {
      wheel, where it was let go, or on its way home. They are drawn from this and are in nobody's way: a tractor is
      low and goes round. S.pool[i] = { x, y, t }: where the i-th was let go, and when. */
   const nose = (a, out) => {
-    out.x = a.x + Math.cos(a.h) * K.TUG.ahead;
-    out.y = a.y + Math.sin(a.h) * K.TUG.ahead;
+    const ahead = (TYPES[a.type].wheel || 4.4) + K.TUG.ahead;
+    out.x = a.x + Math.cos(a.h) * ahead;
+    out.y = a.y + Math.sin(a.h) * ahead;
     return out;
   };
   /* s until the tractor `a` waits for is on its nose wheel; 0: it is there, or none is coming */
