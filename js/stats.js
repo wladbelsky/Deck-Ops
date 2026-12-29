@@ -47,7 +47,10 @@ const STATS = (() => {
     }
     return out;
   }
-  /* about: { mode: 'shift' | 'tour', hard } */
+  /* the most aircraft launched in one surge (js/surge.js): on one kind of ship, or on any */
+  const surge = (T, era) =>
+    Math.max(0, ...Object.keys(T.surge || {}).map(id => (era && id !== era ? 0 : T.surge[id].most)));
+  /* about: { mode: 'shift' | 'daily' | 'surge' | 'tour', hard } */
   function add(T, S, about) {
     const c = S.score,
       off = c.onTime + c.late;
@@ -64,8 +67,12 @@ const STATS = (() => {
       };
     o.shifts++;
     o.time += Math.round(S.t);
-    o.points += c.points;
-    o.max += c.max;
+    /* (a surge has no points: it is counted by itself) */
+    const plain = about.mode !== 'surge';
+    if (plain) {
+      o.points += c.points;
+      o.max += c.max;
+    }
     for (const k of ['onTime', 'late', 'missed', 'bolters', 'waveoffs', 'diverts', 'hits', 'down', 'crunches', 'fires'])
       o[k] += c[k] || 0;
     o.landed += c.traps;
@@ -73,9 +80,18 @@ const STATS = (() => {
     if (S.wx && S.wx.night) o.night += off;
     o.tasks += tasks.length;
     o.done += tasks.filter(m => m.result === 'success').length;
-    if (c.max > 0 && c.points >= c.max) o.full++;
+    if (plain && c.max > 0 && c.points >= c.max) o.full++;
+    if (!plain) is.best = is.most = 0;
     for (const k of BEST) o[k] = Math.max(o[k], is[k]);
     for (const t in S.sorties) o.types[t] = (o.types[t] || 0) + S.sorties[t];
+    if (!plain) {
+      T.surge = T.surge || {};
+      const q = T.surge[era] || (T.surge[era] = { most: 0, played: 0 }),
+        old = q.most;
+      q.played++;
+      q.most = Math.max(old, off);
+      return off > old && old ? [{ name: 'aircraft launched in a Surge', value: String(off) }] : [];
+    }
     T.last.push({ era, mode: about.mode, hard: about.hard, points: c.points, max: c.max, off });
     if (T.last.length > LAST) T.last.splice(0, T.last.length - LAST);
     if (was.shifts < SOON) return [];
@@ -187,6 +203,7 @@ const STATS = (() => {
         ['Collisions', N.crunches],
         ['Fires', N.fires],
       ]) +
+      (surge(T, era) ? block('Surge', [['Most aircraft launched', surge(T, era)]]) : '') +
       (W.tours
         ? block('Deployments', [
             ['Won', `${W.won} of ${W.tours}`],
@@ -196,5 +213,5 @@ const STATS = (() => {
       '</div>'
     );
   }
-  return { create, add, sum, page };
+  return { create, add, sum, page, surge };
 })();

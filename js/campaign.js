@@ -42,11 +42,12 @@ const CAMPAIGN = (() => {
       land: { name: 'Landing crew', says: 'clear the wires 15% faster, fewer bolters' },
     },
     HELP = {
-      strike: { name: 'Clear the deck', cost: 2, says: 'Aircraft that are done flying go to the hangar' },
-      park: { name: 'Park after landing', cost: 2, says: 'Landed aircraft go to a spot with fuel and weapons' },
-      bring: { name: 'Empty the hangar', cost: 2, says: 'Aircraft for the next launch come up on deck' },
-      bridge: { name: 'Handle the wind', cost: 2, says: 'The ship turns for every launch and landing' },
-      launch: { name: 'Fill the catapults', cost: 4, says: 'Fueled and armed aircraft go to a free catapult' },
+      strike: { name: 'Clear the deck', cost: 2, says: 'Aircraft done flying go to the hangar' },
+      park: { name: 'Park after landing', cost: 2, says: 'Landed aircraft go where crews work' },
+      bring: { name: 'Empty the hangar', cost: 2, says: 'Aircraft for the next launch come up' },
+      bridge: { name: 'Handle the wind', cost: 2, says: 'Turns the ship when you need wind' },
+      launch: { name: 'Fill the catapults', cost: 4, says: 'Ready aircraft go to a free catapult' },
+      hold: { name: 'Move up', cost: 1, says: 'From behind a catapult onto it' },
     },
     STEPS = [1, 2, 3],
     /* so many initiatives at once: all of them together would play the game by themselves */

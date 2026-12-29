@@ -405,7 +405,10 @@ const MISSION = (() => {
   }
   /* it is to fly the mission `m` too, after what it is listed for already (a launch that is made as the shift goes) */
   function book(S, a, m) {
-    const busy = a.event && (!SIM.flown(a) || ['stroke', 'spool', 'airborne', 'inbound', 'hover', 'final', 'rollout', 'trapped', 'settle'].includes(a.state));
+    const busy =
+      a.event &&
+      (!SIM.flown(a) ||
+        ['stroke', 'spool', 'airborne', 'inbound', 'hover', 'final', 'rollout', 'trapped', 'settle'].includes(a.state));
     a.plan = (a.plan || (a.event ? [a.event] : [])).concat(m.ev);
     if (busy) return;
     a.event = m.ev;

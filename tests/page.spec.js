@@ -1255,7 +1255,7 @@ test('the crews: experience is spent in the menu, and what they do by themselves
   await page.click('[data-op="0"]');
   await expect(page.locator('#menu .learn b')).toHaveText('2');
   await page.click('[data-do="crews"]');
-  await expect(page.locator('#menu .crew')).toHaveCount(11);
+  await expect(page.locator('#menu .crew')).toHaveCount(12);
   await page.click('[data-learn="strike"]');
   await expect(page.locator('[data-assign="strike"]')).toHaveText('On');
   await expect(page.locator('#menu .buy:not(:disabled)')).toHaveCount(0);
@@ -2105,7 +2105,7 @@ test('the page of special liveries: what is open can be worn, what is not says h
       return s.scrollHeight - s.clientHeight;
     });
   await page.evaluate(() => (MENU.open('main'), MENU.open('deeds')));
-  await expect(page.locator('.deeds li')).toHaveCount(24);
+  await expect(page.locator('.deeds li')).toHaveCount(25);
   expect(await over()).toBeLessThanOrEqual(1);
   expect(
     await page.evaluate(() =>

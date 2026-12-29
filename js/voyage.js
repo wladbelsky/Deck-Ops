@@ -22,7 +22,7 @@ const VOYAGE = (() => {
   };
   /* the signs of the crews, and of what they do by themselves */
   const CREW = { fuel: 'fuel', arm: 'arm', fix: 'fix', tug: 'tug', cat: 'cat', land: 'down' },
-    JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat' };
+    JOB = { strike: 'hangar', park: 'park', bring: 'up', bridge: 'wind', launch: 'cat', hold: 'go' };
   /* … of the ship's parts */
   const PART = { guns: 'escort', dam: 'fix', radar: 'aew', cats: 'cat', lift: 'lift', hangar: 'hangar' };
   const cap = s => s[0].toUpperCase() + s.slice(1);

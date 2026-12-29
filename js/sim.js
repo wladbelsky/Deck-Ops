@@ -125,6 +125,8 @@ const SIM = (() => {
   const GONE = { airborne: 1, diverted: 1, stroke: 1, lost: 1 };
   const onDeck = ROUTE.onDeck;
   /* has it flown the launch it is listed for (once it is back aboard it is listed for its next one, or for none) */
+  /* a launch's number as it is told: in a surge urgent ones lie between the others (js/surge.js) */
+  const no = ev => ev.no || ev.n;
   const flown = a => a.event > 0 && a.flew === a.event;
   /* what an aircraft is to the plan right now: 'recover' (coming back), 'launch' (listed for a launch), 'spare',
      'stay' */
@@ -1292,7 +1294,7 @@ const SIM = (() => {
       if (S.manned[ev.n]) continue;
       S.manned[ev.n] = 1;
       if (S.t > 0 && !ev.alert && S.ac.some(a => a.event === ev.n && !a.pilot && !GONE[a.state]))
-        say(S, `Pilots are boarding for launch ${ev.n}`);
+        say(S, `Pilots are boarding for launch ${no(ev)}`);
     }
     /* (a spare that was taken for an urgent flight is the spare again when that is over) */
     for (const a of S.ac)
@@ -1796,7 +1798,11 @@ const SIM = (() => {
   function brief(S) {
     const below = S.ac.filter(a => a.event === S.plan.n && a.state === 'hangar' && !fit(a) && !a.down);
     if (below.length)
-      say(S, `Launch ${S.plan.n} is next. Bring up ${below.map(a => a.modex).join(', ')} for fuel and weapons`, 'warn');
+      say(
+        S,
+        `Launch ${no(S.plan)} is next. Bring up ${below.map(a => a.modex).join(', ')} for fuel and weapons`,
+        'warn'
+      );
   }
 
   /* The transit: is everybody aboard, and is the deck as it has to be for the way home → [{ name, ok }] */
@@ -1918,7 +1924,7 @@ const SIM = (() => {
     MISSION.wait(S, ev, was);
     if (ev.told === undefined || to - ev.told >= 60) {
       ev.told = to;
-      say(S, `Landings are late, launch ${ev.n} now closes at ${clockText(to)}`, 'warn');
+      say(S, `Landings are late, launch ${no(ev)} now closes at ${clockText(to)}`, 'warn');
     }
   }
   /* Another aircraft of that type flies in from shore in place of one that is gone (a surge); one that was diverted comes back itself */
@@ -1976,7 +1982,7 @@ const SIM = (() => {
           S.score.scrub++;
           ev.score.missed++;
           a.event = listed(a, ev.n);
-          say(S, `${a.modex} missed ${ev.alert ? 'the alert launch' : 'launch ' + ev.n}`, 'bad');
+          say(S, `${a.modex} missed ${ev.alert ? 'the alert launch' : 'launch ' + no(ev)}`, 'bad');
         }
       if (S.t > ev.end && !ev.shut) {
         ev.shut = true;
@@ -2014,7 +2020,7 @@ const SIM = (() => {
       recOf(S, stack[0]).size += stack.length;
       say(
         S,
-        `Recovery ${ev.n}: ${stack.length} aircraft returning, ${stack[0].modex} lands at ${clockText(stack[0].eta)}`,
+        `Recovery ${no(ev)}: ${stack.length} aircraft returning, ${stack[0].modex} lands at ${clockText(stack[0].eta)}`,
         'warn'
       );
       if (!tanker(S)) say(S, 'No tanker in the air for this recovery', 'warn');
@@ -2543,5 +2549,6 @@ const SIM = (() => {
     /* the next aircraft due at the ramp, or null */
     next: due,
     arrive,
+    no,
   });
 })();

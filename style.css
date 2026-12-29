@@ -2994,7 +2994,7 @@ body.menu #map {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 58px;
+  min-height: 53px;
   border-bottom: 1px solid #2a3742;
 }
 #menu .crew > i .ic {
@@ -5453,4 +5453,57 @@ body {
 .phone #menu .daily .tries {
   gap: 2px 16px;
   margin: 8px 0 0;
+}
+
+/* ---- surge (13.3) ---- */
+#score .strikes {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 10px 0 12px;
+}
+#score .strikes i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #6d7c88;
+  border-radius: 50%;
+}
+#score .strikes i.on {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+#score .ic {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+#score em.bad {
+  color: var(--bad);
+}
+#menu .surge .pick {
+  margin-top: 14px;
+}
+.phone #menu .surge h3,
+.phone #menu .surge ul {
+  grid-column: 1;
+}
+.phone #menu .surge .pick {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: start;
+  margin: 0;
+}
+/* (a low screen: twenty-five of them on one page) */
+@media (max-height: 760px) {
+  body:not(.phone) #menu .deeds li {
+    padding: 1px 0;
+  }
+  body:not(.phone) #menu .deeds b {
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+  body:not(.phone) #menu .deeds span {
+    font-size: 12px;
+    line-height: 1.2;
+  }
 }

@@ -556,7 +556,12 @@ const MENU = (() => {
       const k = api.kept();
       return (
         (k
-          ? item('continue', 'Continue', `${clockText(k.t)} · ${k.points} points${k.sky ? ' · ' + k.sky : ''}`, 'first')
+          ? item(
+              'continue',
+              'Continue',
+              `${clockText(k.t)} · ${k.launched ? k.launched + ' launched' : k.points + ' points'}${k.sky ? ' · ' + k.sky : ''}`,
+              'first'
+            )
           : '') +
         item('tour', 'Deployment', api.tour.says(), k ? '' : 'first') +
         item('new', 'Single shift', SAVE.daily().days[api.today()] ? '' : 'new daily shift') +
@@ -702,11 +707,31 @@ const MENU = (() => {
         modes = `<div class="pick by-mode"><div>${[
           ['shift', 'Custom'],
           ['daily', 'Daily'],
+          ['surge', 'Surge'],
         ]
           .map(
-            ([v, w]) => `<button data-mode="${v}" class="${(v === 'daily') === !!G.daily ? 'on' : ''}">${w}</button>`
+            ([v, w]) =>
+              `<button data-mode="${v}" class="${v === (G.daily ? 'daily' : G.surge ? 'surge' : 'shift') ? 'on' : ''}">${w}</button>`
           )
           .join('')}</div></div>`;
+      if (G.surge) {
+        const best = STATS.surge(SAVE.stats(), G.era);
+        return (
+          '<h2>New shift</h2>' +
+          modes +
+          `<div class="daily surge"><h3>Launch as many aircraft as you can</h3><ul><li>The launches never stop, and they come faster and faster</li>` +
+          `<li>More and more goes wrong</li><li>It is over when three aircraft miss their launch or the ship is wrecked</li></ul>` +
+          row(
+            'Ship',
+            'era',
+            G.era,
+            DECK.list.map(id => [id, DECK.ship(id).name])
+          ) +
+          (best ? `<p class="tries"><span>Your record <b>${best}</b></span></p>` : '') +
+          `</div>${go}` +
+          back
+        );
+      }
       if (G.daily)
         return (
           '<h2>New shift</h2>' +
@@ -905,7 +930,11 @@ const MENU = (() => {
   }
   const DO = {
     /* (dealt anew: what stands on deck may be a shift that was left) */
-    new: () => (api.tour.leave(), api.G.daily ? api.mode('daily') : api.deal({}), open('new')),
+    new: () => (
+      api.tour.leave(),
+      api.G.daily ? api.mode('daily') : api.G.surge ? api.mode('surge') : api.deal({}),
+      open('new')
+    ),
     /* a deployment there is goes on; else one is chosen */
     tour: () =>
       api.tour.open()

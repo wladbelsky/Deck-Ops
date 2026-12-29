@@ -62,10 +62,11 @@ const HOME = (() => {
       school: { name: 'Complete all lessons', of: 5, far: H => H.lessons || 0 },
       week: { name: 'Finish seven daily shifts', of: 7, far: H => (H.daily ? H.daily.done : 0) },
       beat: { name: 'Beat the handler on a daily shift', ok: H => !!H.daily && H.daily.beat > 0 },
+      surge: { name: 'Launch 50 aircraft in a Surge', of: 50, far: H => H.surge || 0 },
       /* (the last of them: it asks for all the others) */
       all: {
         name: 'Unlock every other achievement',
-        of: 23,
+        of: 24,
         far: H => Object.keys(DEEDS).filter(k => k !== 'all' && H.deeds[k]).length,
       },
     },
@@ -149,6 +150,7 @@ const HOME = (() => {
         white: { name: 'White', hex: 0xc9ced0, deed: 'whole' },
         black: { name: 'Black', hex: 0x24282c, deed: 'hardest' },
         rust: { name: 'Rust red', hex: 0x6b3a30, deed: 'perma' },
+        green: { name: 'Deep green', hex: 0x3f5247, deed: 'surge' },
       },
       lines: {
         yellow: { name: 'Yellow', hex: null },
@@ -373,6 +375,7 @@ const HOME = (() => {
       for (const k in CAMPAIGN.TALLY) if (k !== 'row') H.tally[k] = Math.max(H.tally[k], (O.tally && O.tally[k]) || 0);
       if (O.fleet && O.fleet.length > H.fleet.length) H.fleet = O.fleet.map(f => ({ ...f }));
       if (O.lessons > (H.lessons || 0)) H.lessons = O.lessons;
+      if (O.surge > (H.surge || 0)) H.surge = O.surge;
       if (O.daily && O.daily.done > (H.daily ? H.daily.done : -1)) H.daily = { ...O.daily };
     }
     H.others = (others || []).reduce((n, O) => n + own(O), 0);

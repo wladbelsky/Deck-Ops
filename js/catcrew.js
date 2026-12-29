@@ -1,7 +1,7 @@
 'use strict';
 /* The people at a catapult (stage 12.7): what each of them does while an aircraft comes up, is hooked up and goes — by hand
    signals, as it is done on a real deck, a little plainer. **The first half is pure**: `CATCREW.plan(S, id, t, bar)` → what is
-   to be seen at the catapult `id` at the time t: [{ who, x, z, h, act }] or null when there is nothing to do there (bar: how far
+   to be seen at the catapult `id` at the time t: [{ who, x, z, h, act }], `off`: between two launches they wait by the deck's edge (bar: how far
    ahead of its middle an aircraft of a type is hooked up). The second half draws it, for js/deck3d.js:
    `CATCREW.draw(S, now, dt, T)`, `clear()`, `wands(dot)` at night, `few(n)`: at most so many at one catapult.
    Nobody here is in the way of anything: they are drawn, no rule knows of them. */
@@ -32,6 +32,54 @@ const CATCREW = (() => {
         });
     return (sides[key] = ok(first) || !ok(-first) ? first : -first);
   }
+  /* Where they wait between two launches (the user, 2026-12-29: they vanished after each): four in a row by the nearest edge of the deck, or
+     beside the landing area, off it: nobody parks there, nobody lands there, no track runs by. Worked out once for a deck */
+  const rests = {};
+  function rest(id) {
+    const key = DECK.era.id + id;
+    if (rests[key]) return rests[key];
+    const c = DECK.cats[id],
+      from = place(c, AT.officer[0], side(id) * AT.officer[1]),
+      P = {},
+      /* (each catapult's people by themselves) */
+      before = Object.keys(DECK.cats)
+        .filter(k => k < id)
+        .map(rest),
+      taken = [];
+    /* (any type that finds room on a place may stand there) */
+    for (const k in DECK.nodes) {
+      const n = DECK.nodes[k];
+      if (n.kind && n.kind !== 'lane') taken.push([n, Math.cos(n.h || 0), Math.sin(n.h || 0)]);
+    }
+    const free = (x, z) =>
+      Math.abs(z) + 1.6 < Math.abs(DECK.edge(z > 0 ? 1 : -1, x)) &&
+      !DECK.onLA([[x - 3, z - 3, x + 3, z - 3, x + 3, z + 3, x - 3, z + 3]]) &&
+      Object.values(DECK.cats).every(o => {
+        const u = (x - o.x) * Math.cos(o.h) + (z - o.y) * Math.sin(o.h),
+          v = (z - o.y) * Math.cos(o.h) - (x - o.x) * Math.sin(o.h);
+        return Math.abs(v) > 8 || u < -14;
+      }) &&
+      Object.values(DECK.lifts).every(L => x < L.x0 - 1 || x > L.x1 + 1 || z < L.y0 - 1 || z > L.y1 + 1) &&
+      !(x > DECK.island.x0 - 2 && x < DECK.island.x1 + 2 && z > DECK.island.y0 - 2 && z < DECK.island.y1 + 2) &&
+      taken.every(([n, h, s]) => {
+        const u = (x - n.x) * h + (z - n.y) * s,
+          v = (z - n.y) * h - (x - n.x) * s;
+        return Math.abs(u) > 11 || Math.abs(v) > (u > 2 ? 3 : 6);
+      });
+    P.d = Infinity;
+    for (let x = c.x - 60; x <= c.x + 80; x += 2)
+      for (let z = -44; z <= 44; z += 1) {
+        const d = Math.hypot(x - from.x, z - from.z);
+        if (
+          d >= P.d ||
+          before.some(q => Math.abs(q.x - x) < 9 && Math.abs(q.z - z) < 4) ||
+          ![0, 1.2, 2.4, 3.6].every(k => free(x + k, z))
+        )
+          continue;
+        Object.assign(P, { x, z, d });
+      }
+    return (rests[key] = P);
+  }
   const place = (c, u, v) => ({
     x: c.x + Math.cos(c.h) * u - Math.sin(c.h) * v,
     z: c.y + Math.sin(c.h) * u + Math.cos(c.h) * v,
@@ -61,7 +109,17 @@ const CATCREW = (() => {
       /* (when the last one left: the rules know only when the catapult is ready again) */
       since = S.cat[id] ? t - (S.cat[id] - SIM.K.RESET / pace) : Infinity,
       after = since >= -0.5 && since < SEC.stay;
-    if (!on && !after && !(due < SEC.call)) return null;
+    const wait = rest(id);
+    /* (they come back in time for the next one) */
+    if (!on && !after && !(due < SEC.call + 2 + wait.d / 4)) {
+      const to = place(c, 0, 0);
+      return ['officer', 'director', 'near', 'far'].map((who, i) => {
+        const q = { who, x: wait.x + 1.2 * i, z: wait.z, act: i ? 'stand' : 'look', off: true };
+        q.h = Math.atan2(to.z - q.z, to.x - q.x);
+        dodge(S, id, q);
+        return q;
+      });
+    }
     const face = (p, q) => Math.atan2(q.z - p.z, q.x - p.x),
       nose = place(c, 9, 0),
       out = [],
@@ -79,7 +137,7 @@ const CATCREW = (() => {
       stroke = !!on && on.state === 'stroke',
       officer = place(c, ...mine(AT.officer));
     /* in yellow: calls it in, stops it, hands it over to the officer and gets out of the way */
-    if (next && !after) put('director', mine(AT.call), due < SEC.slow ? 'slow' : 'come');
+    if (next && !after) put('director', mine(AT.call), due < SEC.slow ? 'slow' : due < SEC.call ? 'come' : 'stand');
     else if (hook && gone < SEC.stop) put('director', mine(AT.call), 'stop');
     else if (hook && gone < SEC.stop + SEC.pass)
       put('director', mine(AT.call), 'pass', face(place(c, ...mine(AT.call)), officer));
@@ -195,6 +253,8 @@ const CATCREW = (() => {
     SHIRT = { director: 0xe5b92a, officer: 0xe5b92a, near: 0x3c8c4c, far: 0x3c8c4c },
     ORDER = ['officer', 'director', 'near', 'far'],
     /* m/s they run; degrees a second a limb follows; rad a second they turn */
+    /* m from the eye: a man is some four pixels high there */
+    FAR = 380,
     RATE = { run: 4.6, limb: 520, turn: 7 };
   const gangs = {};
   let most = 4,
@@ -247,6 +307,7 @@ const CATCREW = (() => {
     }
   }
   function one(f, q, now, dt, T) {
+    f.off = !!q.off;
     const r = f.g.root,
       far = f.now ? Math.hypot(q.x - f.now.x, q.z - f.now.z) : Infinity,
       /* (just come, the clock has jumped, or the page stands still: they are there at once) */
@@ -277,7 +338,7 @@ const CATCREW = (() => {
         : to(at.pose[k], P[k], step);
     }
     const p = at.pose;
-    r.visible = !T.cut({ x: at.x, y: 0, z: at.z });
+    r.visible = !T.cut({ x: at.x, y: 0, z: at.z }) && Math.hypot(at.x - T.eye.x, at.z - T.eye.z, T.eye.y) < FAR;
     r.position.set(at.x, stands(f, p), at.z);
     r.rotation.set(0, -at.h, -p.lean * DEG);
     for (const k of ['armL', 'armR']) limb(f, k, ...p[k]);
@@ -311,7 +372,7 @@ const CATCREW = (() => {
     for (const id in shown || {})
       for (const w in shown[id]) {
         const f = shown[id][w];
-        if (!f.g.root.visible) continue;
+        if (!f.g.root.visible || f.off) continue;
         f.g.root.updateMatrixWorld(true);
         const lead = w === 'director' || w === 'officer';
         for (const k of lead ? ['foreL', 'foreR'] : ['foreR']) {

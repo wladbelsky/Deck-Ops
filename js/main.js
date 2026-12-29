@@ -20,6 +20,8 @@ const GAME = (() => {
     /* the day whose daily shift this is (js/daily.js), or null; what was chosen for a shift of the player's own meanwhile */
     daily: null,
     own: null,
+    /* a shift with no end (js/surge.js) */
+    surge: false,
     /* what of the shift that is over was better than ever (js/stats.js) */
     records: [],
     /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
@@ -96,6 +98,7 @@ const GAME = (() => {
   function deal(seed, era) {
     /* (a deployment deals its own) */
     if (G.C) return CAMPAIGN.shift(G.C);
+    if (G.surge) return SCENARIO.surge(seed, era || G.era);
     let sc = SCENARIO[KIND](seed, G.events, G.hard, era || G.era);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
@@ -113,8 +116,12 @@ const GAME = (() => {
     if (G.school) return;
     const T = SAVE.stats();
     C = C || G.C;
-    G.records = STATS.add(T, S, { mode: C ? 'tour' : G.daily ? 'daily' : 'shift', hard: C ? C.hard : G.hard });
+    G.records = STATS.add(T, S, {
+      mode: C ? 'tour' : G.daily ? 'daily' : S.surge ? 'surge' : 'shift',
+      hard: C ? C.hard : G.hard,
+    });
     SAVE.stats(T);
+    if (S.surge) TOUR.taught();
     if (C || !G.daily || !(S.score.onTime + S.score.late + S.score.traps)) return;
     const D = SAVE.daily(),
       r = DAILY.put(D, G.daily, S.score);
@@ -129,21 +136,26 @@ const GAME = (() => {
   /* 'daily': today's; else the player's own choices again */
   function mode(what) {
     const mine = ({ events, hard, sky, rain, era, seed }) => ({ events, hard, sky, rain, era, seed });
-    if (what === 'daily') {
-      if (!G.daily) G.own = mine(G);
-      const q = DAILY.of(today());
-      Object.assign(G, mine(q), { daily: q.n });
-    } else {
-      if (G.daily && G.own) Object.assign(G, G.own);
-      G.daily = G.own = null;
+    if (what === 'shift') alone();
+    else {
+      if (!G.own) G.own = mine(G);
+      G.daily = null;
+      G.surge = what === 'surge';
+      if (G.surge) G.seed = Number(query.get('seed')) || 1 + Math.floor(Math.random() * 9999);
+      else {
+        const q = DAILY.of(today());
+        Object.assign(G, mine(q), { daily: q.n });
+      }
     }
     shift(G.seed);
   }
+  const alone = () => {
+    Object.assign(G, G.own);
+    G.daily = G.own = null;
+    G.surge = false;
+  };
   function shift(seed) {
-    if (G.C && G.daily) {
-      Object.assign(G, G.own);
-      G.daily = G.own = null;
-    }
+    if (G.C && G.own) alone();
     G.school = null;
     G.seed = seed;
     G.S = SIM.create(deal(seed));
@@ -272,7 +284,7 @@ const GAME = (() => {
         CAMPAIGN.close(G.C, S);
         SAVE.tour(G.C);
       }
-      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school)
+      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school && !S.surge)
         G.par = { S: SIM.create(deal(G.seed, S.era)), done: false };
       if (!NOLOOP || G.C) SAVE.drop(!!G.C);
       UI.card('end', S, G);
@@ -799,8 +811,9 @@ const GAME = (() => {
       tour: !!G.C,
       t: S.t,
       points: S.score.points,
+      launched: S.surge ? SURGE.launched(S) : 0,
       three: G.three,
-      says: daily && !G.C ? 'daily shift' : S.wx && S.wx.night ? 'night' : '',
+      says: G.surge && !G.C ? 'Surge' : daily && !G.C ? 'daily shift' : S.wx && S.wx.night ? 'night' : '',
     });
   }
   function resumeKept(tour) {
@@ -818,7 +831,7 @@ const GAME = (() => {
     }
     const { events, hard, sky, rain, seed, played } = k.about;
     Object.assign(G, { events, hard, sky, rain, era: S.era || 'now' });
-    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null });
+    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null, surge: !!S.surge });
     shift(seed);
     G.S = S;
     /* (what was learned or switched since it was left) */
@@ -927,8 +940,11 @@ const GAME = (() => {
     taught() {
       const H = TOUR.ship(),
         n = COACH.passed().length,
-        { done, beat } = SAVE.daily();
-      if (!H || (H.lessons === n && H.daily && H.daily.done === done && H.daily.beat === beat)) return;
+        { done, beat } = SAVE.daily(),
+        surge = STATS.surge(SAVE.stats());
+      if (!H || (H.lessons === n && H.surge === surge && H.daily && H.daily.done === done && H.daily.beat === beat))
+        return;
+      H.surge = surge;
       H.lessons = n;
       H.daily = { done, beat };
       const news = HOME.deeds(H);
@@ -1317,7 +1333,7 @@ const GAME = (() => {
       },
       kept() {
         const k = SAVE.kept();
-        return k && { t: k.about.t, points: k.about.points, sky: k.about.says };
+        return k && { t: k.about.t, points: k.about.points, sky: k.about.says, launched: k.about.launched };
       },
       resumeKept: () => resumeKept(false),
       tour: TOUR,

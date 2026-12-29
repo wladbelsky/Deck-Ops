@@ -68,7 +68,8 @@ const SURGE = (() => {
     /* who can be ready for it, the best for each mission first */
     const pool = S.ac.filter(a => !a.helo && !SIM.heli(a) && !['lost', 'diverted'].includes(a.state) && !a.spare);
     const take = kind => {
-      const cost = a => Math.max(0, ready(S, a) - open - 60) * 1.5 + (1 - MISSION.suits(kind, a.type)) * 400 + (a.arm < 1 ? 20 : 0),
+      const cost = a =>
+          Math.max(0, ready(S, a) - open - 60) * 1.5 + (1 - MISSION.suits(kind, a.type)) * 400 + (a.arm < 1 ? 20 : 0),
         a = pool.filter(a => MISSION.suits(kind, a.type) > 0).sort((x, y) => cost(x) - cost(y) || x.id - y.id)[0];
       if (!a || cost(a) > 900) return null;
       pool.splice(pool.indexOf(a), 1);
@@ -81,7 +82,14 @@ const SURGE = (() => {
         if (a) all.push(a);
       }
       if (!all.length) return null;
-      const m = MISSION.add(S, { kind, ev: n, need: all.length, ac: all.map(a => a.id), what: OPERATION.target(kind, U), ...more });
+      const m = MISSION.add(S, {
+        kind,
+        ev: n,
+        need: all.length,
+        ac: all.map(a => a.id),
+        what: OPERATION.target(kind, U),
+        ...more,
+      });
       for (const a of all) {
         MISSION.book(S, a, m);
         (a.sorties = a.sorties || {})[n] = {
@@ -105,7 +113,9 @@ const SURGE = (() => {
       all = [];
     let with_ = null;
     /* (the target first, so that its support knows what it goes with) */
-    for (const [kind, need, ...over] of way.slice().sort((a, b) => ['sead', 'escort'].includes(a[0]) - ['sead', 'escort'].includes(b[0]))) {
+    for (const [kind, need, ...over] of way
+      .slice()
+      .sort((a, b) => ['sead', 'escort'].includes(a[0]) - ['sead', 'escort'].includes(b[0]))) {
       const back = ['sead', 'escort'].includes(kind),
         got = fly(kind, Math.min(Number(need), DECK.era.days.wave - 1), {
           with: back && with_ ? with_ : 0,
@@ -120,7 +130,8 @@ const SURGE = (() => {
     const hit = f => all[r(all.length)] && f(all[r(all.length)].sorties[n]);
     if (all.length) {
       hit(s => (s.gripe = { kind: 'minor', what: SCENARIO.MINOR[r(SCENARIO.MINOR.length)] }));
-      if (chance(U) < 0.25 + 0.1 * level(k)) hit(s => (s.gripe = { kind: 'major', what: SCENARIO.MAJOR[r(SCENARIO.MAJOR.length)] }));
+      if (chance(U) < 0.25 + 0.1 * level(k))
+        hit(s => (s.gripe = { kind: 'major', what: SCENARIO.MAJOR[r(SCENARIO.MAJOR.length)] }));
       if (chance(U) < 0.12 * level(k)) hit(s => (s.tire = true));
       if (chance(U) < 0.15 * level(k)) hit(s => (s.hung = 1));
     }
@@ -139,8 +150,21 @@ const SURGE = (() => {
     S.troubles = S.troubles.filter(T => !T.done || T.kind === 'helo');
     /* the calls: a threat, or help for those on the ground; the helicopters' turn now and then */
     const call = (kind, t, for_, m) =>
-      S.missions.calls.push({ kind, t, n: m || 1, for: Math.round((for_ * (W.notice || 1)) / 10) * 10, what: OPERATION.target(kind, U), done: false });
-    if (k > 3) call(W.also && k % 3 === 0 ? W.also : k % 2 ? 'cas' : 'intercept', open + r(Math.floor(cycle / 10)) * 10, k % 2 ? 420 : 260, 1);
+      S.missions.calls.push({
+        kind,
+        t,
+        n: m || 1,
+        for: Math.round((for_ * (W.notice || 1)) / 10) * 10,
+        what: OPERATION.target(kind, U),
+        done: false,
+      });
+    if (k > 3)
+      call(
+        W.also && k % 3 === 0 ? W.also : k % 2 ? 'cas' : 'intercept',
+        open + r(Math.floor(cycle / 10)) * 10,
+        k % 2 ? 420 : 260,
+        1
+      );
     if (k > 7) call('intercept', open + r(Math.floor(cycle / 10)) * 10, 250, 1 + r(2));
     if (k % 3 === 1) call((W.turns && W.turns.medevac) || 'medevac', open + 60 + r(12) * 10, 360);
     if (k > 3 && S.wx && chance(U) < 0.2) {

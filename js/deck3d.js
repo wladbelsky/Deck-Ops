@@ -1764,6 +1764,9 @@ const DECK3D = (() => {
     },
     gait,
     cut: overCut,
+    get eye() {
+      return camera.position;
+    },
     bar: type => M.points[type].bar,
   };
   function vessel(S, dt) {

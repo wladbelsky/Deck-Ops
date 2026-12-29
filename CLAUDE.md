@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -143,7 +143,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=88` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=91` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -619,15 +619,17 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   (`VOYAGE.crews`, `CAMPAIGN.price`, `learn`). It belongs to the deployment.
 - **Training** (`CREWS`, three steps for 1, 2, 3): `SIM.speed(S, kind)` — how much faster fuel, weapons, repair crews,
   tractor drivers, catapult and landing crews are (`S.skill`); a fourth tractor at the drivers' second step.
-- **Initiative** (`HELP`): five jobs the crews do without being told — the handler cut into jobs (`think(S, log, only)`,
+- **Initiative** (`HELP`): six jobs the crews do without being told — the handler cut into jobs (`think(S, log, only)`,
   `job`; `HANDLER.help(S)` twice a second from the page): `strike`, `park`, `bring`, `bridge`, `launch`. **Two at a time**
-  (`MOST`): all five together play exactly as the handler does, and the user does not want the game to play itself.
+  (`MOST`): the five big ones together play exactly as the handler does, and the user does not want the game to play itself.
   Switched in the menu or by the buttons beside the crews on deck. **The player's word comes first** (9.6; the user asked
   whether they get in the way — they did: with `launch` on, a player who parked aircraft made 35 % of the points instead of
   92 %, now 91 %): an aircraft the player has sent, stopped or canceled is the player's (`a.mine`) until it has landed
   again or is given back (button "Leave to crews"); only the catapult crews take it, once it is parked, fueled and armed.
   Nobody touches a selected aircraft (`HANDLER.help(S, keep)`), and the bridge does not turn back the ship the player has
   turned (`S.ship.mine`).
+- **`hold`, "Move up"** (the user, 2026-12-29; costs 1): whoever stands ready behind a catapult goes onto it as soon as it is free, whoever put
+  it there; `moveUp` in `js/handler.js`, apart from the handler's own thinking.
 - Only in a deployment: a single shift has neither. On the way home only the bridge does its job (the user, 2026-12-28).
 
 ## The player's ship (9.5, begun 2026-12-28)
@@ -1816,7 +1818,8 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     arms and hands it over, and the catapult's officer: a palm while they work at it, an arm that goes round, down on a knee with an arm
     along the track; in green two who hook it up at its nose wheel, run clear and put an arm up. They follow the rules' state and time, so a
     paused game stands still; they step aside for an aircraft that taxis through and crouch beside a launch. No rule knows of them.
-    Two of the four with low graphics (`crew` in `FINE`).
+    Two of the four with low graphics (`crew` in `FINE`). **Between two launches they wait** in a row close by, off the landing area and clear
+    of every place and track (`rest`; the user, 2026-12-29: they vanished after each launch); farther than 380 m from the eye nobody is drawn.
   - **A landing**: the approach at the speed the rules' run-out begins with (`APPROACH.speed` 53 m/s: it was
     68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tire smoke,
     the run-out by the clock. **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
