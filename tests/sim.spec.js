@@ -3899,8 +3899,10 @@ test('at night the A-6A finds what others miss, on the ship of the 1960s only', 
   expect(FAST.DECK.use().wing.dark).toBe(undefined);
 });
 test('the operations of the 1960s: two of their own, nothing said in them that was not there yet', () => {
-  const { OPERATION: O, DECK: D, MISSION: K, SCENARIO: C, SIM: R } = FAST,
-    today = O.kinds();
+  const { OPERATION: O, DECK: D, MISSION: K, SCENARIO: C, SIM: R } = FAST;
+  /* (another test may have left another ship's deck) */
+  D.use('now');
+  const today = O.kinds();
   D.use('60');
   const kinds = O.kinds();
   expect(kinds.filter(k => !today.includes(k)).sort()).toEqual(['blockade', 'hunt']);
