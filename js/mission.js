@@ -327,6 +327,49 @@ const MISSION = (() => {
     if (S.events[m.ev - 1].tanker !== null && m.kind === 'tanker') S.events[m.ev - 1].tanker = a.id;
     if (S.events[m.ev - 1].hold) S.manned[m.ev] = 1;
   }
+  /* Who could be the spare: a jet that is aboard, listed for nothing and not badly damaged */
+  const free = (S, a) =>
+    can(S, a) &&
+    !!TYPES[a.type].jet &&
+    !a.event &&
+    (SIM.onDeck(a) || a.state === 'hangar') &&
+    a.state !== 'rollout' &&
+    !(a.down && a.down.kind === 'major') &&
+    !(a.hung > 0 || a.hang);
+  /* the kinds of missions still to be launched, each as often as an aircraft is listed for it; those of the next launch twice */
+  function ahead(S) {
+    const out = [];
+    for (const m of S.missions.list) {
+      const ev = S.events[m.ev - 1];
+      if (m.state !== 'planned' || ev.alert || ev.hold || S.t > ev.close) continue;
+      for (const i of m.ac) if (!m.gone.some(g => g[0] === i)) out.push(m.kind, ...(ev.n === S.plan.n ? [m.kind] : []));
+    }
+    return out;
+  }
+  /* the best of them for what is still to be launched, or null */
+  function reserve(S) {
+    const want = ahead(S),
+      good = a => want.filter(k => suits(k, a.type) >= 0.9).length,
+      cost = a =>
+        (SIM.onDeck(a) ? 0 : 70) +
+        (1 - a.arm) * 40 +
+        Math.max(0, SIM.K.FULL - a.fuel) * 5 +
+        (a.down ? 60 : 0) +
+        (want.some(k => KINDS[k].load === a.load) ? 0 : 30) -
+        (60 * good(a)) / want.length;
+    if (!want.length) return null;
+    return S.ac.filter(a => free(S, a) && good(a) > 0).sort((a, b) => cost(a) - cost(b) || a.id - b.id)[0] || null;
+  }
+  /* The spare stands in only for one with the same weapons: one that has others than anybody is to fly with is armed for what is
+     flown most, of what it flies well. One that is ready as it is stays so: an urgent flight may want it */
+  function fitOut(S, a) {
+    const n = {},
+      want = ahead(S).filter(k => suits(k, a.type) >= 0.9);
+    if (a.arm >= 1 || want.some(k => KINDS[k].load === a.load)) return;
+    for (const k of want) n[k] = (n[k] || 0) + 1;
+    const kind = Object.keys(n).sort((x, y) => n[y] - n[x])[0];
+    if (kind) load(a, kind);
+  }
   /* a spare stands in for another: in its mission too */
   function swap(S, a, b) {
     if (!S.missions) return;
@@ -909,6 +952,9 @@ const MISSION = (() => {
 
   return {
     wait,
+    free,
+    reserve,
+    fitOut,
     STATIONS,
     fleet,
     KINDS,

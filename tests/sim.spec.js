@@ -3482,3 +3482,119 @@ test('a shift kept by an earlier version is played on to its end', () => {
     was = SAVE.pack(now);
   expect(SAVE.pack(SIM.mend(now))).toBe(was);
 });
+
+/* (the user, twice: "again I have no spare", though one that had just landed was free) */
+test('there is always a spare while somebody is free: named by itself, or by the player', () => {
+  const { SIM, MISSION } = FAST,
+    make = (list, more) =>
+      SIM.create({
+        seed: 3,
+        open: true,
+        limit: 9000,
+        events: [{ open: 900, close: 1200, end: 1300, back: null }],
+        aircraft: list.map((d, i) => ({ modex: 200 + i, group: 'stay', pilot: true, ...d })),
+        missions: [{ kind: 'patrol', ev: 1, need: 2, ac: [0, 1] }],
+        ...more,
+      }),
+    spares = S => S.ac.filter(a => a.spare).map(a => a.modex),
+    two = [
+      { at: 'S98', event: 1, group: 'launch' },
+      { at: 'S128', event: 1, group: 'launch' },
+    ];
+  /* none from the start: the one on deck, not the one below, nor the helicopter */
+  let S = make([
+    ...two,
+    { below: true },
+    { at: 'S200', type: 'mh60s' },
+    { at: 'S221', fuel: 12, arm: 1, load: 'fighter' },
+  ]);
+  run(S, 2);
+  expect(spares(S)).toEqual([204]);
+  expect(S.log.some(l => l.text === '204 is the spare aircraft now')).toBe(true);
+  /* it is badly damaged: somebody else, and it is no spare any more */
+  S.ac[4].down = { kind: 'major', left: 200, what: 'fire damage' };
+  run(S, 2);
+  expect(spares(S)).toEqual([202]);
+  /* the player wants another; one that flies, or a helicopter, cannot be it */
+  S.ac[4].down = null;
+  expect(SIM.maySpare(S, S.ac[4])).toBe(true);
+  expect(SIM.spare(S, 4).ok).toBe(true);
+  expect(spares(S)).toEqual([204]);
+  expect([0, 3, 4].map(i => SIM.maySpare(S, S.ac[i]))).toEqual([false, false, false]);
+  /* one that has just landed */
+  S = make([...two, { group: 'recover', at: undefined, eta: 40, fuel: 5, arm: 0.4 }]);
+  run(S, 30);
+  expect(spares(S)).toEqual([]);
+  run(S, 60);
+  expect(spares(S)).toEqual([202]);
+  /* nothing left to launch, or a deck without missions: nobody */
+  S = make([...two, { at: 'S221' }], { events: [{ open: -30, close: -20, end: -10, back: null }] });
+  run(S, 5);
+  expect(spares(S)).toEqual([]);
+  expect(MISSION.reserve(S)).toBe(null);
+  S = make([...two, { at: 'S221' }], { missions: undefined });
+  run(S, 5);
+  expect(spares(S)).toEqual([]);
+});
+
+/* (the user: "an order to one that is landing is not always carried out") */
+test('an order given to one that is landing holds: the crews do not undo it, and it says why it has to wait', () => {
+  const { SIM, HANDLER } = FAST,
+    land = (to, at, jobs, more, o) => {
+      const S = SIM.create({
+          seed: 1,
+          open: true,
+          limit: 90000,
+          events: [
+            { open: -500, close: -400, end: -300, back: null },
+            { open: 1500, close: 1800, end: 1900, back: null },
+          ],
+          aircraft: [
+            { modex: 301, group: 'recover', eta: 60, fuel: 6, arm: 0.5, miss: false, event: 2, ...o },
+            ...(more || []),
+          ],
+        }),
+        a = S.ac[0];
+      S.help = { strike: false, park: false, bring: false, bridge: false, launch: false, ...jobs };
+      let told = false,
+        came = 0,
+        left = false;
+      for (let i = 0; i < 4000; i++) {
+        if (i % 5 === 0) HANDLER.help(S, []);
+        SIM.tick(S);
+        if (!told && S.t >= 60 + at) {
+          told = true;
+          a.mine = SIM.order(S, 0, to).ok;
+        }
+        const there = to === 'HANGAR' ? a.state === 'hangar' : a.at === to && a.state === 'parked';
+        if (there) came = came || S.t;
+        else if (came) left = true;
+      }
+      return { S, a, came: came > 0, left };
+    };
+  for (const at of [-50, -4, 1, 5])
+    for (const [to, jobs, o] of [
+      ['HANGAR', { bring: true }, {}],
+      ['E1', { strike: true }, { event: 0 }],
+      ['F87', { park: true }, {}],
+      ['S200', { park: true, strike: true }, { event: 0 }],
+    ]) {
+      const r = land(to, at, jobs, null, o);
+      expect([to, at, r.came, r.left]).toEqual([to, at, true, false]);
+    }
+  /* the spot is taken: it waits, and says so once */
+  const w = land('S200', -20, {}, [{ modex: 120, group: 'stay', at: 'S200', pilot: true }]);
+  expect(w.a.at).toBe('T');
+  expect(w.S.log.filter(l => l.text === '301 waits on the landing area: Corral 1 is taken by 120').length).toBe(1);
+  /* a hung weapon: not below, but the spot it was given before is not forgotten */
+  const S = SIM.create({
+    seed: 1,
+    open: true,
+    limit: 9000,
+    events: [{ open: 1500, close: 1800, end: 1900, back: null }],
+    aircraft: [{ modex: 301, group: 'recover', eta: 60, fuel: 6, arm: 0.5, hung: true }],
+  });
+  expect(SIM.order(S, 0, 'S200').ok).toBe(true);
+  expect(SIM.order(S, 0, 'HANGAR').ok).toBe(false);
+  expect(S.ac[0].after).toBe('S200');
+});

@@ -16,6 +16,12 @@ const FIRSTS = (() => {
         `An urgent mission has a launch of its own. To change who flies it, select an aircraft and ${touch ? 'tap' : 'click'} the mission in the launch list.`,
     },
     {
+      id: 'spare',
+      when: S => !!S.named,
+      says: () =>
+        'A free aircraft was made the spare. It flies in place of one that is not ready: send it to a catapult. You can choose another.',
+    },
+    {
       id: 'hung',
       when: S => onDeck(S, a => a.hung > 0 && a.state === 'parked'),
       says: () =>

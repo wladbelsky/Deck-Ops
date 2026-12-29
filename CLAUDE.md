@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=68` (`models.html` has its own: `v=39`).
+change the user will look at. Current: `v=69` (`models.html` has its own: `v=39`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -429,6 +429,9 @@ No local Node: everything runs in the Playwright Docker image.
 - **An intercept that fails** → `raid`: missiles from the side the threat came from (`missile(R, i, t)` is where one
   is, a function of the time), half of them stopped; a hit puts out a catapult, an elevator, a tractor, a crew, or
   sets a parked aircraft on fire. 3D: `js/raid.js`; on the plan: `BOARD`.
+- **There is always a spare** (`reserve` in `js/sim.js`; the user, twice, 2026-12-29: theirs was gone and one that had just landed
+  stood idle): when there is none that could fly, the best free jet is named — by what is still to be launched (`MISSION.reserve`) —
+  and armed for it if its weapons fit nothing. The button "Make spare" (`SIM.spare`) names another. Only where there are missions.
 - **Shot down** (state `lost`): never at `hard` 0. −200, a hit −300; a mission's points in `KINDS`.
 - **The page**: the launch list has a column for each mission (red line: urgent; a red sign: it still wants SEAD or an
   escort); with an aircraft chosen the missions it can fly are green, and a click assigns it. The end card says how

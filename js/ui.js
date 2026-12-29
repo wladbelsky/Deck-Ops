@@ -815,6 +815,7 @@ const UI = (() => {
           (SIM.onDeck(a) && a.state !== 'moving' && !(a.hung > 0)
             ? act('below', '', 'hangar', 'To hangar').replace('<kbd></kbd>', '')
             : '') +
+          (SIM.maySpare(S, a) ? act('spare', '', 'spare', 'Make spare').replace('<kbd></kbd>', '') : '') +
           (a.mine && Object.values(S.help || {}).some(Boolean)
             ? act('crews', '', 'tug', 'Leave to crews').replace('<kbd></kbd>', '')
             : '');

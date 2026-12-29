@@ -596,6 +596,12 @@ const GAME = (() => {
       none();
     },
     first: () => each(SIM.prefer),
+    spare() {
+      const a = G.S.ac[G.sel],
+        r = SIM.spare(G.S, G.sel);
+      G.rev++;
+      UI.flash(r.ok ? `${a.modex} is the spare aircraft now` : `${a.modex}: ${r.why}`);
+    },
     below: () => send('HANGAR'),
     tank: () => tank(),
   };

@@ -918,8 +918,8 @@ const SIM = (() => {
   function strike(S, a) {
     if (a.state === 'hangar') return { ok: false, why: 'already in the hangar' };
     if (a.hung > 0 || a.hang) {
-      /* (asked while it was still in the air: it stays where it lands) */
-      a.after = null;
+      /* (asked while it was still in the air: it stays where it lands, or goes to the spot it was given before) */
+      if (a.after === 'HANGAR') a.after = null;
       return { ok: false, why: 'hung weapon, park it at the deck edge first' };
     }
     if (!room(S)) return { ok: false, why: 'the hangar is full' };
@@ -1264,10 +1264,53 @@ const SIM = (() => {
     for (const a of S.ac)
       if (a.lent && !a.event && !GONE[a.state] && a.state !== 'rollout') {
         a.lent = false;
-        a.spare = true;
+        if (!S.ac.some(isSpare)) a.spare = true;
       }
     for (const a of S.ac)
       if (!a.pilot && !GONE[a.state] && ((a.event && S.manned[a.event]) || (a.spare && any))) a.pilot = true;
+  }
+  /* One that has landed and cannot go yet where it was told stands on the landing area: it says why, or the order seems lost */
+  function slow(S) {
+    for (const a of S.ac) {
+      if (!a.asked) continue;
+      if (!a.order || a.state !== 'parked') a.asked = 0;
+      else if (S.t - a.asked >= 6) {
+        a.asked = 0;
+        const to = a.order.to,
+          o = S.ac.find(o => o !== a && (o.at === to || (o.move && o.move.to === to))),
+          why =
+            a.order.why === 'occupied' && o
+              ? `${DECK.nodes[to].name} is taken by ${o.modex}`
+              : a.order.why === 'tractor'
+                ? 'no free tug'
+                : `the path to ${DECK.nodes[to].name} is blocked`;
+        say(S, `${a.modex} waits on the landing area: ${why}`, 'warn');
+      }
+    }
+  }
+  /* There is always a spare while there is somebody to be one and something left to launch (the user, twice: theirs was gone — on
+     an urgent flight, badly damaged, or there was none from the start — and one that had just landed stood idle) */
+  const isSpare = a => a.spare && !GONE[a.state] && !(a.down && a.down.kind === 'major');
+  function reserve(S) {
+    if (!S.missions || S.transit || S.ac.some(isSpare)) return;
+    const a = MISSION.reserve(S);
+    if (!a) return;
+    makeSpare(S, a);
+    S.named = true;
+    say(S, `${a.modex} is the spare aircraft now`, 'ok');
+  }
+  function makeSpare(S, a) {
+    for (const o of S.ac) o.spare = o.lent = false;
+    a.spare = true;
+    MISSION.fitOut(S, a);
+  }
+  /* the player says which one it is to be */
+  const maySpare = (S, a) => !!S.missions && !S.transit && !a.spare && !a.helo && MISSION.free(S, a);
+  function spare(S, id) {
+    const a = S.ac[id];
+    if (!a || !maySpare(S, a)) return { ok: false, why: 'it cannot be the spare' };
+    makeSpare(S, a);
+    return { ok: true };
   }
   /* the orders kept for later: the next one is given when the aircraft has come to rest — one to a catapult only
      once the aircraft is fit to fly */
@@ -1415,6 +1458,7 @@ const SIM = (() => {
       late = S.t > ev.close;
     a.state = 'airborne';
     a.at = null;
+    a.mine = false;
     a.flew = a.event;
     a.t0 = S.t;
     if (ev.back !== null) a.rec = ev.n;
@@ -1576,6 +1620,8 @@ const SIM = (() => {
           a.emerg = false;
           a.state = 'airborne';
           a.at = null;
+          /* (whatever was asked of it before it flew is done with; what is asked while it comes in is not: the crews once undid it) */
+          a.mine = false;
           MISSION.launched(S, a);
         }
         break;
@@ -1636,8 +1682,6 @@ const SIM = (() => {
           put(a, 'T');
           a.state = 'trapped';
           a.until = S.t + K.FOLD / speed(S, 'land');
-          /* (whatever was asked of it before it flew is done with) */
-          a.mine = false;
           S.score.traps++;
           S.row.now++;
           S.row.best = Math.max(S.row.best, S.row.now);
@@ -1675,7 +1719,10 @@ const SIM = (() => {
         if (a.after) {
           const to = a.after;
           a.after = null;
-          order(S, a.id, to, { keep: true });
+          const r = order(S, a.id, to, { keep: true });
+          if (!r.ok)
+            say(S, `${a.modex} cannot go to ${to === 'HANGAR' ? 'the hangar' : DECK.nodes[to].name}: ${r.why}`, 'warn');
+          else a.asked = S.t;
         }
         break;
     }
@@ -2200,6 +2247,7 @@ const SIM = (() => {
       frost(S);
       MISSION.step(S);
       airPlan(S);
+      reserve(S);
       manUp(S);
       rotors(S);
       queued(S);
@@ -2207,6 +2255,7 @@ const SIM = (() => {
         .filter(a => a.order && !a.order.hold && a.state !== 'moving' && a.state !== 'lift')
         .sort((a, b) => a.order.n - b.order.n);
       for (const a of waiting) attempt(S, a);
+      slow(S);
       S.warn = conflicts(S);
     }
     const plan = current(S);
@@ -2329,6 +2378,8 @@ const SIM = (() => {
 
   return {
     mend,
+    maySpare,
+    spare,
     iced,
     quiet,
     /* a fire at an aircraft (js/school.js) */

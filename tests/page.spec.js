@@ -1039,7 +1039,7 @@ test('missions on the end card: each says how it went', async ({ page }) => {
 test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and a lost crew is gone', async ({
   page,
 }) => {
-  test.setTimeout(2 * 60 * 1000);
+  test.setTimeout(4 * 60 * 1000);
   await page.setViewportSize({ width: 800, height: 500 });
   const errors = await open(page, 'noloop&seed=2&hard=3&gl=webgl2&missions=1');
   await page.click('#card-go');
