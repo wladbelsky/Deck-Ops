@@ -17,12 +17,19 @@ const COACH = (() => {
     queue: { at: '#hand [data-hand="queue"]' },
   };
   let R = null,
-    back = '';
+    back = '',
+    /* the last of them has just been done */
+    all5 = false;
 
-  const passed = () => (Array.isArray(SAVE.read(KEY)) ? SAVE.read(KEY) : []);
+  const passed = () =>
+    (Array.isArray(SAVE.read(KEY)) ? SAVE.read(KEY) : []).filter(id => SCHOOL.LIST.some(L => L.id === id));
+  /* (`me.told`: the ship hears of it) */
   function pass(id) {
     const all = passed();
-    if (!all.includes(id)) SAVE.write(KEY, [...all, id]);
+    if (all.includes(id)) return;
+    SAVE.write(KEY, [...all, id]);
+    if (me.told) me.told();
+    all5 = all.length === SCHOOL.LIST.length - 1;
   }
   const words = () => SCHOOL.words(TOUCH.used || TOUCH.phone, PREFS.now.taps === 2, TOUCH.phone);
 
@@ -44,6 +51,7 @@ const COACH = (() => {
   }
   function begin(i, G) {
     R = SCHOOL.run(i);
+    all5 = false;
     next(G);
     return R;
   }
@@ -93,14 +101,22 @@ const COACH = (() => {
       s = SCHOOL.step(R),
       w = words(),
       b = (what, text, cls) => `<button data-coach="${what}" class="${cls || ''}">${text}</button>`,
-      more = R.i < SCHOOL.LIST.length - 1;
+      more = R.i < SCHOOL.LIST.length - 1,
+      /* (nothing was pointed at until now) */
+      note = !s
+        ? ''
+        : s.free && R.tip && R.tip.say
+          ? 'Need a hand? Do what is marked in blue.'
+          : s.note
+            ? s.note(w)
+            : '';
     const html = R.over
-      ? `<h3>${ICON('check')}Lesson complete</h3><p>${L.end}</p><footer>${b('leave', 'Lessons', more ? '' : 'go')}${b('again', 'Play again')}` +
+      ? `<h3>${ICON('check')}Lesson complete</h3><p>${L.end}</p>${all5 ? `<small>${ICON('star')}Achievement unlocked: all lessons complete. Your squadrons can wear the Deck boss emblem.</small>` : ''}<footer>${b('leave', 'Lessons', more ? '' : 'go')}${b('again', 'Play again')}` +
         `${more ? b('next', 'Next lesson', 'go') : ''}</footer>`
       : R.fail
         ? `<h3>${ICON('warn')}${R.fail}</h3><footer>${b('retry', 'Try again', 'go')}</footer>`
         : `<h4><b>${L.name}</b><span>${R.n + 1} / ${L.steps.length}</span>${b('retry', 'Repeat step')}</h4>` +
-          `<p>${s.says(w)}</p>${s.note ? `<small>${s.note(w)}</small>` : ''}`;
+          `<p>${s.says(w)}</p>${note ? `<small>${note}</small>` : ''}`;
     UI.set($('coach'), html);
     const cls = R.over ? 'ok' : R.fail ? 'bad' : '';
     if ($('coach').className !== cls) $('coach').className = cls;
@@ -118,13 +134,18 @@ const COACH = (() => {
       return null;
     }
     const a = G.sel === null ? null : G.S.ac[G.sel],
-      u = { sel: a ? a.modex : 0, speed: G.speed, touch: words().touch, queue: G.queue },
+      u = {
+        sel: a ? a.modex : 0,
+        speed: G.speed,
+        touch: words().touch,
+        queue: G.queue,
+        now: performance.now() / 1000,
+      },
       r = SCHOOL.check(R, G.S, u);
     if (r === 'fail') G.paused = true;
     else if (r) next(G);
     panel();
-    const s = SCHOOL.step(R),
-      m = R.over || R.fail || !s.mark ? {} : s.mark(G.S, u);
+    const m = SCHOOL.points(R, G.S, u);
     const who = m.ac && G.S.ac.find(x => x.modex === m.ac),
       far = who && who.state === 'inbound',
       under = who && who.state === 'hangar' && G.three;
@@ -148,5 +169,6 @@ const COACH = (() => {
       };
     return `<h2>Lessons</h2><div class="school">${SCHOOL.LIST.map(one).join('')}</div>`;
   }
-  return { begin, update, retry, passed, find, page };
+  const me = { told: null, begin, update, retry, passed, find, page };
+  return me;
 })();

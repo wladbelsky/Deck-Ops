@@ -255,7 +255,7 @@ const VOYAGE = (() => {
           `<div class="dye"><label>Emblem</label><div>${Object.entries(HOME.colors('emblem'))
             .map(([id, e]) => {
               const can = HOME.open(H, 'emblem', id, what);
-              return `<button data-dye="emblem" data-color="${id}" class="badge${id === 'none' ? ' none' : ''}${L.emblem === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${e.name}${can ? '' : `. Unlocks after ${HOME.need(what, id)} successful missions by the squadron, ${H.merits[what] || 0} so far`}">${id === 'none' ? '' : `<img src="${CREST.url(L, id, 96)}" alt="${e.name}">`}</button>`;
+              return `<button data-dye="emblem" data-color="${id}" class="badge${id === 'none' ? ' none' : ''}${L.emblem === id ? ' on' : ''}"${can ? '' : ' disabled'} title="${e.name}${can ? '' : e.deed ? '. ' + locked(H, e.deed) : `. Unlocks after ${HOME.need(what, id)} successful missions by the squadron, ${H.merits[what] || 0} so far`}">${id === 'none' ? '' : `<img src="${CREST.url(L, id, 96)}" alt="${e.name}">`}</button>`;
             })
             .join('')}</div></div>`,
         /* the squadron itself: its crest as large as the page has room for, and how far the next one is */

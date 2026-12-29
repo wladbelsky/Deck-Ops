@@ -185,6 +185,7 @@ const GAME = (() => {
   }
   function render() {
     V.mark = COACH.update(G);
+    if (!NOLOOP || query.has('firsts')) FIRSTS.update(G);
     const S = G.S;
     if (!G.paused || G.card) G.why = null;
     const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
@@ -198,7 +199,8 @@ const GAME = (() => {
       G.why[0].head = 'COLLISION ON DECK';
     }
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
-    if (S.alarm > alarms) {
+    if (S.alarm > alarms && G.school) alarms = S.alarm;
+    else if (S.alarm > alarms) {
       const n = S.alarm - alarms;
       alarms = S.alarm;
       /* (an urgent flight is what the list shows now) */
@@ -765,6 +767,16 @@ const GAME = (() => {
     commission(draft) {
       TOUR.news = [];
       TOUR.dress(HOME.commission(TOUR.ship(), draft));
+      TOUR.taught();
+    },
+    /* the lessons that were done count for an achievement: of the ship there is, or of the next one */
+    taught() {
+      const H = TOUR.ship(),
+        n = COACH.passed().length;
+      if (!H || H.lessons === n) return;
+      H.lessons = n;
+      HOME.deeds(H);
+      SAVE.ship(H);
     },
     /* the 3D scene in the ship's colors; who leads each squadron is asked of the aircraft there are now */
     clothe(H) {
@@ -1092,6 +1104,7 @@ const GAME = (() => {
       if (a && SIM.onDeck(a) && G.three && DECK3D.ready) DECK3D.look(a.x, a.y);
       G.why = null;
     });
+    document.getElementById('first').addEventListener('click', e => e.target.closest('button') && FIRSTS.close());
     /* the radio: its last words, or a longer list of them */
     document.getElementById('log-list').addEventListener('click', e => e.currentTarget.classList.toggle('all'));
     document.getElementById('launch-head').addEventListener('click', e => {
@@ -1216,7 +1229,9 @@ const GAME = (() => {
     wire();
     apply();
     TOUR.clothe(TOUR.home());
-    openMenu(NOLOOP ? 'new' : 'main');
+    COACH.told = TOUR.taught;
+    TOUR.taught();
+    openMenu(NOLOOP ? 'new' : SAVE.fresh() ? 'hello' : 'main');
     APP.changed = () => {
       MENU.told();
       offer();

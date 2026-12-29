@@ -2029,6 +2029,12 @@ const SIM = (() => {
     S.fire = { ac: a.id, t0: S.t, left: K.FIRE * (1 - 0.2 * ((S.up && S.up.dam) || 0)), spread: false };
     for (const m of S.crew.fix) send(S, 'fix', m, null);
   }
+  function burn(S, id) {
+    const a = S.ac[id];
+    ignite(S, a);
+    S.alarm++;
+    say(S, `FIRE ON DECK: ${a.modex} at ${DECK.nodes[a.at].name}. Move nearby aircraft away`, 'bad');
+  }
   /* one crew of a kind is gone: one that is idle, if there is one */
   function dismiss(S, kind) {
     const T = S.crew[kind],
@@ -2079,10 +2085,7 @@ const SIM = (() => {
         const team = S.crew.fuel.find(m => m.ac !== null && S.t >= m.until && S.ac[m.ac].state === 'parked');
         if (!team || S.fire) continue;
         T.done = true;
-        const a = S.ac[team.ac];
-        ignite(S, a);
-        S.alarm++;
-        say(S, `FIRE ON DECK: ${a.modex} at ${DECK.nodes[a.at].name}. Move nearby aircraft away`, 'bad');
+        burn(S, team.ac);
       } else if (T.kind === 'alert') {
         /* an alert launch: aircraft that were not on the plan are to go at once */
         T.done = true;
@@ -2328,6 +2331,8 @@ const SIM = (() => {
     mend,
     iced,
     quiet,
+    /* a fire at an aircraft (js/school.js) */
+    burn,
     DT,
     K,
     create,

@@ -689,6 +689,7 @@ test('the settings hold: the text, the limit of the frame rate, the view the gam
     text: 1.3,
     hints: false,
     taps: 2,
+    tips: true,
     ask: true,
   });
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--zoom'))).toBe('1.3');
@@ -1408,10 +1409,10 @@ test('every emblem has its picture, and none is like another', async ({ page }) 
       urls: new Set(ids.map(id => CREST.url(q, id, 96))).size,
     };
   });
-  expect(seen.ids.length).toBe(16);
+  expect(seen.ids.length).toBe(17);
   expect(seen.art).toEqual(seen.ids);
   expect(seen.spare).toEqual([]);
-  expect(seen.urls).toBe(16);
+  expect(seen.urls).toBe(17);
 });
 
 test('permadeath: a ship that sinks is gone, a new one is made, and its colors and deeds stay', async ({ page }) => {
@@ -2075,7 +2076,7 @@ test('the page of special liveries: what is open can be worn, what is not says h
       const s = document.querySelector('#menu .side');
       return s.scrollHeight - s.clientHeight;
     });
-  await expect(page.locator('.deeds li')).toHaveCount(21);
+  await expect(page.locator('.deeds li')).toHaveCount(22);
   expect(await over()).toBeLessThanOrEqual(1);
   expect(
     await page.evaluate(() =>

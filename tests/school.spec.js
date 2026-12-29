@@ -17,8 +17,7 @@ function pupil(i, slip) {
   };
   next();
   for (let t = 0; t < LONG * 2 && !R.over; t++) {
-    const s = SCHOOL.step(R),
-      m = (s.mark && s.mark(S, { sel, speed: 1, touch: false, queue: false })) || {},
+    const m = SCHOOL.points(R, S, { sel, speed: 1, touch: false, queue: false }),
       a = S.ac.find(x => x.modex === sel);
     if (t % 2 === 0 && !(slip && slip(R, S))) {
       if (m.ac) sel = m.ac;
@@ -54,7 +53,7 @@ test('every lesson can be played by doing what it points at, with no collision',
     expect([L.id, r.over, r.n, r.seen]).toEqual([L.id, true, L.steps.length, []]);
     expect(r.S.score.crunches).toBe(0);
     /* (short: a few minutes of the deck's time) */
-    expect(r.t).toBeLessThan(720);
+    expect(r.t).toBeLessThan(L.id === 'cycle' ? 1500 : 720);
   });
 });
 
@@ -229,6 +228,147 @@ test('a lesson that is left leaves nothing on the main menu', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test('all lessons done: an achievement of the ship, also of one made later, and an emblem', async ({ page }) => {
+  const errors = await open(page, 'view=board');
+  const got = await page.evaluate(() => {
+    const end = i => {
+      __t.lesson(i);
+      __t.G.school.n = SCHOOL.LIST[i].steps.length;
+      __t.G.school.n--;
+      const s = SCHOOL.LIST[i].steps[__t.G.school.n],
+        was = s.done;
+      s.done = () => true;
+      __t.render();
+      s.done = was;
+      return document.getElementById('coach').textContent.includes('Achievement');
+    };
+    SAVE.ship(HOME.create());
+    const said = SCHOOL.LIST.map((_, i) => end(i)),
+      H = HOME.mend(SAVE.ship());
+    return [said, H.deeds.school, HOME.open(H, 'emblem', 'boss', 'fa18e'), end(4)];
+  });
+  expect(got).toEqual([[false, false, false, false, true], true, true, false]);
+  /* there was no ship yet: the first one has it */
+  await page.evaluate(() => localStorage.removeItem('deckops.ship'));
+  await page.evaluate(() => __t.menu('commission'));
+  await page.locator('#card-go').click();
+  expect(await page.evaluate(() => HOME.mend(SAVE.ship()).deeds.school)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('the last lesson points at nothing until the player is stuck', async ({ page }) => {
+  await open(page, 'view=board');
+  const seen = await page.evaluate(() => {
+    __t.lesson(4);
+    const { G } = __t,
+      ring = () => (__t.render(), __t.render(), document.getElementById('coach-ring').hidden),
+      out = [ring()];
+    G.paused = false;
+    for (let t = 0; t < 20; t++) (__t.step(1), COACH.update(G));
+    out.push(ring());
+    for (let t = 0; t < 14; t++) (__t.step(1), COACH.update(G));
+    out.push(ring(), document.getElementById('coach').textContent.includes('Need a hand?'));
+    /* it does what it is shown: the help goes */
+    SIM.steer(G.S, true);
+    out.push(ring());
+    return out;
+  });
+  expect(seen).toEqual([true, true, false, true, true]);
+});
+
+/* ---- the first time ---- */
+test.describe('somebody new', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test('the first lesson is offered once', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/index.html?view=board');
+    await expect(page.locator('#menu')).toContainText('Welcome');
+    await page.locator('#menu [data-do="home"]').click();
+    await expect(page.locator('#menu [data-do="tour"]')).toBeVisible();
+    await page.goto('/index.html?view=board');
+    await expect(page.locator('#menu [data-do="tour"]')).toBeVisible();
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/index.html?view=board');
+    await page.locator('#menu [data-do="hello"]').click();
+    await expect(page.locator('#coach')).toContainText('201');
+    expect(errors).toEqual([]);
+  });
+});
+
+test('what happens for the first time is explained once, and not over an alarm; it can be turned off', async ({
+  page,
+}) => {
+  const errors = await open(page, 'view=board&firsts');
+  const first = page.locator('#first');
+  await page.evaluate(() => {
+    MENU.close();
+    __t.G.card = null;
+    __t.render();
+  });
+  await expect(first).toBeHidden();
+  const wait = () => page.waitForTimeout(600).then(() => page.evaluate(() => __t.render()));
+  await page.evaluate(() => (__t.G.S.catDown.C1 = __t.G.S.t + 500));
+  await wait();
+  await expect(first).toContainText('A catapult is out of order');
+  await page.evaluate(() => {
+    __t.G.why = [{ head: 'FIRE', text: 'x', ac: null }];
+    COACH.update(__t.G);
+    FIRSTS.update(__t.G);
+  });
+  await expect(first).toBeHidden();
+  await page.evaluate(() => ((__t.G.why = null), __t.render()));
+  await first.locator('button').click();
+  await wait();
+  await expect(first).toBeHidden();
+  /* another thing: off, then on */
+  await page.evaluate(() => (PREFS.set('tips', false), (__t.G.S.score.bolters = 1)));
+  await wait();
+  await expect(first).toBeHidden();
+  await page.evaluate(() => PREFS.set('tips', true));
+  await wait();
+  await expect(first).toContainText('Bolter');
+  /* a page of the menu: under its title, until another is opened */
+  await page.evaluate(() => (SAVE.ship(HOME.create()), __t.menu('port')));
+  await expect(page.locator('.first-time')).toContainText('funds');
+  await page.evaluate(() => MENU.draw());
+  await expect(page.locator('.first-time')).toHaveCount(1);
+  await page.evaluate(() => (__t.menu('settings'), __t.menu('port')));
+  await expect(page.locator('.first-time')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+/* every line can come up, reads shortly and carries no dash */
+test('the tips are short, and each one comes up for what it is about', async ({ page }) => {
+  await open(page, 'view=board');
+  const all = await page.evaluate(() => [
+    FIRSTS.LIST.map(q => [q.id, q.when(__t.G.S)]).filter(q => q[1]),
+    [...FIRSTS.LIST.flatMap(q => [q.says(true), q.says(false)]), ...Object.values(FIRSTS.PAGES)],
+  ]);
+  expect(all[0]).toEqual([]);
+  for (const t of all[1]) {
+    expect(t).not.toMatch(/—|–|undefined/);
+    expect(t.split(' ').length, t).toBeLessThan(32);
+  }
+  /* a day with everything: which of them come */
+  const met = await page.evaluate(() => {
+    const seen = new Set();
+    for (const seed of [3, 5, 8]) {
+      const sc = SCENARIO.tasks(SCENARIO.day(seed, 3, 3));
+      if (seed === 5) sc.wx = { night: false, sea: 0, snow: true, squalls: [{ from: 0, to: 2000 }] };
+      const S = SIM.create(sc);
+      for (let i = 0; !S.over; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+        if (i % 10 === 0) for (const q of FIRSTS.LIST) if (!seen.has(q.id) && q.when(S)) seen.add(q.id);
+      }
+    }
+    return [...seen].sort();
+  });
+  expect(met.length).toBeGreaterThan(6);
+  console.log(met.join(' '));
+});
+
 /* The same pupil on the page: what is to be pressed is pressed where the ring is, and nowhere else */
 for (const [name, q, width, height] of [
   ['a mouse', 'view=board', 1280, 720],
@@ -251,7 +391,7 @@ for (const [name, q, width, height] of [
             const a = G.sel === null ? null : G.S.ac[G.sel],
               u = { sel: a ? a.modex : 0, speed: G.speed, touch, queue: G.queue },
               s = SCHOOL.step(R),
-              m = (s.mark && s.mark(G.S, u)) || {},
+              m = SCHOOL.points(R, G.S, u),
               who = m.ac && G.S.ac.find(x => x.modex === m.ac);
             if (m.ui || (who && who.state === 'inbound' && G.sel !== who.id)) {
               __t.render();
@@ -283,6 +423,8 @@ for (const [name, q, width, height] of [
         [true, '', 'speed hold wind'],
         [true, '', 'line delta'],
         [true, '', name === 'a mouse' ? 'first below' : 'queue first below'],
+        [true, '', 'line delta'],
+        [true, '', 'wind below'],
       ]);
       expect(errors).toEqual([]);
     });

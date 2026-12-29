@@ -123,6 +123,15 @@ const SAVE = (() => {
       }
       return !!read(REPORT);
     },
+    /* has nobody ever played here: asked once */
+    fresh() {
+      try {
+        if (Object.keys(localStorage).some(k => k.startsWith('deckops.'))) return false;
+      } catch (e) {
+        return false;
+      }
+      return write('deckops.hello', true);
+    },
     /* a report: read, or kept (an error was caught) */
     report(about, S) {
       return about ? write(REPORT, { rules: RULES, about, state: pack(S) }) : read(REPORT);
@@ -156,6 +165,8 @@ const PREFS = (() => {
       taps: [2, 1],
       /* … and whether the full screen is offered whenever it is lost */
       ask: [true, false],
+      /* a line about what happens for the first time (js/firsts.js) */
+      tips: [true, false],
     },
     now = {};
   const old = SAVE.read(KEY) || {};

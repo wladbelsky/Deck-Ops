@@ -6,6 +6,7 @@
      stop: the clock stands still as the step begins; look: [x, y], where the 3D camera goes; show: panels that are seen from
      now on ('launch', 'wind', 'land', 'crews'); begin(S): what the lesson itself does then;
      mark(S, u) → { ac, to, ui }: what is pointed at — a side number, a place, a control (js/coach.js);
+     free: nothing is pointed at until the player is stuck (`points`);
      done(S, u), fail(S) → a line, or ''. u: { sel: the side number selected or 0, speed, touch, queue: the next
        orders are queued (fingers) }.
    `run(i)` → R, plain data: { i, n, fail, over }; `enter(R, S)`, `check(R, S, u)` → 'next' | 'fail' | 'over' | ''. */
@@ -42,8 +43,8 @@ const SCHOOL = (() => {
   /* one to be fueled and armed for the launch */
   const hungry = (modex, at, fuel, arm, more) => ({ ...flies(modex, at), fuel, arm, ...more });
   /* the launch's window, from now on */
-  const openFor = (S, wait, long) => {
-    const ev = S.events[0];
+  const openFor = (S, wait, long, i) => {
+    const ev = S.events[i || 0];
     ev.open = S.t + wait;
     ev.close = ev.open + long;
     ev.end = ev.close + 60;
@@ -367,9 +368,170 @@ const SCHOOL = (() => {
       ],
       end: 'You can refuel, rearm and repair aircraft, and send them up again.',
     },
+    {
+      id: 'incidents',
+      name: 'Incidents',
+      about: 'Fire, a burst tire, a hung weapon, a broken catapult',
+      sign: 'fire',
+      deal: () => ({
+        seed: 17,
+        open: true,
+        limit: FAR,
+        events: [{ open: FAR - 600, close: FAR - 300, end: FAR - 200, back: null }],
+        wind: { from: 40, kt: 14, base: 40, room: 3600 },
+        aircraft: [
+          jet(201, 'S200'),
+          jet(202, 'S210'),
+          flies(203, 'C1'),
+          jet(104, 'F45', { pilot: false }),
+          jet(105, 'F56', { pilot: false }),
+          { ...back(301, 900, false), tire: true },
+          { ...back(302, 1200, false), hung: true },
+        ],
+      }),
+      lands: true,
+      steps: [
+        {
+          says: () => '<b>201</b> is on fire, and <b>202</b> is next to it. Send <b>202</b> to <b>Street 2</b>.',
+          note: () => 'After a while the fire damages everything close to it.',
+          stop: true,
+          look: [205, 20],
+          show: ['wind', 'land'],
+          begin(S) {
+            S.ship.fox = true;
+            SIM.burn(S, by(S, 201).id);
+          },
+          mark: send(202, 'S128'),
+          done: S => goal(by(S, 202)) === 'S128',
+        },
+        {
+          says: () => 'The repair crew puts the fire out by itself.',
+          note: () => 'Nobody refuels, arms or repairs near a fire.',
+          mark: () => ({ ac: 201 }),
+          done: S => !S.fire,
+        },
+        {
+          says: () => '<b>301</b> lands now. Watch its tires.',
+          look: [120, -5],
+          begin: S => (by(S, 301).eta = S.t + 25),
+          mark: () => ({ ac: 301 }),
+          done: S => by(S, 301).dead,
+        },
+        {
+          says: w =>
+            `A tire burst. <b>301</b> blocks the landing area, and <b>302</b> is close. ${w.touch ? 'Tap <b>Hold landings</b>' : 'Press <kbd>D</kbd> to hold landings'}.`,
+          stop: true,
+          begin: S => (by(S, 302).eta = S.t + 60),
+          mark: () => ({ ui: 'delta' }),
+          done: S => S.marshal,
+        },
+        {
+          says: () => '<b>301</b> cannot taxi. Send it to <b>Street 3</b>, and a tug tows it there.',
+          note: () => 'The tug has to wait until the tire is secured.',
+          stop: true,
+          mark: send(301, 'S168'),
+          done: S => goal(by(S, 301)) === 'S168',
+        },
+        {
+          says: w =>
+            `${w.touch ? 'Tap <b>Resume landings</b>' : 'Press <kbd>D</kbd> again'} when <b>301</b> is off the landing area.`,
+          note: () => 'The repair crew changes the tire on deck.',
+          mark: S => (SIM.foul(S).length ? { ac: 301 } : { ui: 'delta' }),
+          done: S => !S.marshal && !SIM.foul(S).length,
+        },
+        {
+          says: () =>
+            '<b>302</b> brings back a weapon that did not release. Give it a spot at the edge: <b>Corral 2</b>.',
+          note: () => 'It may not go to the hangar until the weapon is safe.',
+          stop: true,
+          mark: send(302, 'S210'),
+          done: S => goal(by(S, 302)) === 'S210',
+        },
+        {
+          says: () => 'The weapons crew makes it safe at the deck edge.',
+          mark: () => ({ ac: 302 }),
+          done: S => by(S, 302).state === 'parked' && !by(S, 302).hang && !(by(S, 302).hung > 0),
+        },
+        {
+          says: () => '<b>Cat 1</b> is out of order, and <b>203</b> has to launch. Send it to <b>Cat 2</b>.',
+          note: () => 'A broken elevator is the same: use another one.',
+          stop: true,
+          look: [215, 0],
+          show: ['launch'],
+          begin(S) {
+            S.catDown.C1 = S.t + 1200;
+            openFor(S, 0, 300);
+          },
+          mark: send(203, 'C2'),
+          done: S => up(by(S, 203)),
+          fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
+        },
+      ],
+      end: 'You can deal with a fire, a burst tire, a hung weapon and a broken catapult.',
+    },
+    {
+      id: 'cycle',
+      name: 'Full cycle',
+      about: 'Launch, land and launch again, on your own',
+      sign: 'station',
+      deal: () => ({
+        seed: 19,
+        open: true,
+        limit: FAR,
+        events: [
+          { open: FAR - 600, close: FAR - 300, end: FAR - 200, back: null },
+          { open: FAR - 600, close: FAR - 300, end: FAR - 200, back: null },
+        ],
+        wind: { from: 40, kt: 14, base: 110, room: 3600 },
+        aircraft: [
+          flies(201, 'S128'),
+          flies(202, 'S168'),
+          flies(203, 'S210'),
+          jet(101, 'K2'),
+          jet(104, 'F45', { pilot: false }),
+          jet(105, 'F56', { pilot: false }),
+          ...[301, 302, 303].map((n, i) => ({ ...back(n, 900 + i * 75, false), event: 2 })),
+        ],
+      }),
+      lands: true,
+      steps: [
+        {
+          says: () => 'Launch <b>201</b>, <b>202</b> and <b>203</b>.',
+          note: () => 'You are on your own now. If you get stuck, the game shows you what to do.',
+          free: true,
+          stop: true,
+          show: ['launch', 'wind', 'land', 'crews'],
+          begin: S => openFor(S, 60, 720),
+          done: S => [201, 202, 203].every(n => up(by(S, n))),
+          fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
+        },
+        {
+          says: () => 'Bring <b>301</b>, <b>302</b> and <b>303</b> home and clear the landing area after each one.',
+          note: () => 'They fly again soon: park them where the crews work.',
+          free: true,
+          begin(S) {
+            [301, 302, 303].forEach((n, i) => (by(S, n).eta = S.t + 150 + i * 75));
+            openFor(S, 600, 900, 1);
+          },
+          /* (one may be on its way up again before the last is down) */
+          done: S => [301, 302, 303].every(n => !air(by(S, n)) && by(S, n).at !== 'T' && goal(by(S, n)) !== 'T'),
+        },
+        {
+          says: () => 'Refuel and rearm all three, then launch them.',
+          free: true,
+          begin(S) {
+            const ev = S.events[1];
+            ev.open = Math.min(ev.open, S.t + 120);
+          },
+          done: S => [301, 302, 303].every(n => up(by(S, n))),
+          fail: S => (S.t > S.events[1].close ? 'The launch window has closed.' : ''),
+        },
+      ],
+      end: 'That was a full cycle. This is what every shift is made of. You are ready for a deployment.',
+    },
   ];
 
-  const run = i => ({ i, n: -1, crashes: 0, waves: 0, fail: '', over: false }),
+  const run = i => ({ i, n: -1, crashes: 0, waves: 0, fail: '', over: false, idle: null, tip: null }),
     step = R => LIST[R.i].steps[R.n];
   /* on to the next step */
   function enter(R, S) {
@@ -377,10 +539,39 @@ const SCHOOL = (() => {
     R.fail = '';
     R.crashes = S.score.crunches;
     R.waves = S.score.waveoffs;
+    R.idle = R.tip = null;
     const s = step(R);
     if (!s) R.over = true;
     else if (s.begin) s.begin(S);
     return s;
+  }
+  /* A step with nothing pointed at (`free`): the player is on their own, and is helped when nothing has been ordered for a
+     while — by the clock of the deck or by their own (`u.now`: s) — with what the handler would do; sooner the next time */
+  const STUCK = 30;
+  function watch(R, S, u) {
+    const now = u.now || 0,
+      sig =
+        S.ac.map(a => goal(a) + (held(a) ? 'h' : a.below ? 'b' : '') + a.queue.length).join() + S.ship.fox + S.marshal;
+    if (!R.idle || R.idle.sig !== sig) {
+      R.idle = { sig, t: S.t, now, wait: R.tip ? STUCK / 2 : STUCK };
+      R.tip = R.tip && { at: -1, say: null };
+    }
+    if (Math.max(S.t - R.idle.t, now - R.idle.now) < R.idle.wait) return;
+    if (!R.tip || R.tip.at < 0 || S.t - R.tip.at >= 1) R.tip = { at: S.t, say: HANDLER.hints(S)[0] || null };
+  }
+  /* what is pointed at now → { ac, to, ui } */
+  function points(R, S, u) {
+    const s = step(R);
+    if (!s || R.fail) return {};
+    if (!s.free) return s.mark ? s.mark(S, u) : {};
+    const h = R.tip && R.tip.say;
+    if (!h) return {};
+    if (h.kind === 'steer') return { ui: 'wind' };
+    if (h.kind === 'delta') return { ui: 'delta' };
+    const { modex, state } = S.ac[h.id];
+    /* (it is on its way below already) */
+    if (state === 'lift') return {};
+    return u.sel !== modex ? { ac: modex } : h.to === 'HANGAR' ? { ui: 'below' } : { to: h.to };
   }
   function check(R, S, u) {
     if (R.over || R.fail) return '';
@@ -390,6 +581,7 @@ const SCHOOL = (() => {
       R.fail = 'The landing area was blocked. The aircraft had to go around.';
     else if (s.done(S, u)) return R.n === LIST[R.i].steps.length - 1 ? 'over' : 'next';
     else if (s.fail) R.fail = s.fail(S);
+    if (s.free && !R.fail) watch(R, S, u);
     return R.fail ? 'fail' : '';
   }
   /* the panels that are seen by now */
@@ -398,5 +590,5 @@ const SCHOOL = (() => {
       .slice(0, R.n + 1)
       .flatMap(s => s.show || [])
       .join(' ');
-  return { LIST, words, run, step, enter, check, shows };
+  return { LIST, words, run, step, enter, check, points, shows };
 })();

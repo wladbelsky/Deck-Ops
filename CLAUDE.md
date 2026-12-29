@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → main`
+`core → geom → types → deck → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -102,6 +102,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/scenario.js` | `SCENARIO.tasks(sc)` turns a dealt day into missions (the page does it for `day`; `?missions=0` does not); `SCENARIO.day(seed, n, hard)`: the air plan of a day with 2–4 launches (the page's default), `hard` 0…3 is how much goes wrong; `deal(sc, lists, before, hard)` deals it; `cycle(seed)`: the shift of stage 2; `first(seed)`: the short one of stage 1 |
 | `js/school.js` | `SCHOOL`: the lessons one plays, their decks and steps. **Pure**; read "The lessons" below |
 | `js/coach.js` | `COACH`: a lesson on the page |
+| `js/firsts.js` | `FIRSTS`: a line the first time something happens; read "The lessons" |
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
@@ -137,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=64` (`models.html` has its own: `v=37`).
+change the user will look at. Current: `v=65` (`models.html` has its own: `v=37`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -649,7 +650,7 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **No word may be cut**: tests look at three screens with everything wrong at once, and at 1280 px through four
   whole days at `hard` 3, whoever is chosen. Words come in short game English (8.4).
 
-## The lessons (10.1 and 10.2 pushed 2026-12-29)
+## The lessons (10.1 to 10.3 pushed 2026-12-29)
 - **A lesson is a real, small shift** with one thing to do at a time; a step is over when it is done, there is no "next".
   `js/school.js` (`SCHOOL`, pure): what stands on deck (`deal`) and the steps (`says`, `note`, `mark`, `done`, `fail`, `begin`,
   `stop`, `look`, `show`); `js/coach.js` (`COACH`): the panel, the ring round a control, the menu's page. `G.school` is the
@@ -666,6 +667,16 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **Landings** (`lands`: a wave-off takes the step again; an aircraft's `miss` in a scenario says whether its hook misses the wires,
   so a bolter is no chance there) and **Turnaround** (Shift+click or Queue, Serve first, the hangar both ways). One that is not seen on deck is
   pointed at by its line in a list. Port 1 to 3 lie on the landing area: no lesson parks one there that has landed.
+- **Incidents** (10.3): a fire (`SIM.burn`), a burst tire, a hung weapon, a catapult out of order. **Full cycle**: its steps are `free`:
+  nothing is pointed at until no order was given for 30 s of the deck's time or of the player's (`watch`), then what the
+  handler would do (`HANDLER.hints`), sooner the next time. **Ask `SCHOOL.points(R, S, u)` what is pointed at**, not a step's `mark`.
+- **All five**: the achievement `school` (`H.lessons`, told by `TOUR.taught`, also to a ship that is made later), which opens the
+  emblem Deck boss — the only one an achievement opens (`deed` in `EMBLEMS`).
+- **The first start** (`SAVE.fresh`: nothing of `deckops.` is stored): the menu opens at `hello`, which offers the first lesson, once.
+  The tests begin as somebody who has been here (`storageState` in `playwright.config.js`).
+- **The first time** something happens in a usual shift, or the port or the crews' page is opened, a line says what it is
+  (`js/firsts.js`: `LIST`, `PAGES`; kept in `deckops.firsts`; `PREFS.now.tips`): one at a time, never over what has stopped the
+  game. Under `?noloop` only with `?firsts`. A new thing in the game wants a line there.
 - Words: `SCHOOL.words(touch, twice, phone)` — "Click" or "Tap", a key or a button; a telephone has buttons in place of the
   panels, so a step that speaks of a panel has to say something else there.
 

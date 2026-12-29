@@ -18,6 +18,11 @@ module.exports = defineConfig({
     locale: 'en-GB',
     trace: 'off',
     browserName: 'chromium',
+    // (somebody has played here before: the welcome is for the first time only, and has a test of its own)
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://127.0.0.1:8787', localStorage: [{ name: 'deckops.hello', value: 'true' }] }],
+    },
   },
   webServer: {
     command: 'node tests/support/serve.js 8787',

@@ -59,10 +59,12 @@ const HOME = (() => {
         of: Object.values(UP).reduce((n, u) => n + u.most, 0),
         far: H => Object.keys(UP).reduce((n, k) => n + (H.up[k] || 0), 0),
       },
+      /* (told by the page: js/main.js, `taught`) */
+      school: { name: 'Complete all lessons', of: 5, far: H => H.lessons || 0 },
       /* (the last of them: it asks for all the others) */
       all: {
         name: 'Unlock every other achievement',
-        of: 20,
+        of: 21,
         far: H => Object.keys(DEEDS).filter(k => k !== 'all' && H.deeds[k]).length,
       },
     },
@@ -182,6 +184,8 @@ const HOME = (() => {
       skull: { name: 'Skull', need: 145 },
       phoenix: { name: 'Phoenix', need: 170 },
       ace: { name: 'Ace of spades', need: 200 },
+      /* (this one by an achievement) */
+      boss: { name: 'Deck boss', need: 0, deed: 'school' },
     },
     FIRST = { fa18e: 'falcon', fa18f: 'shark', ea18g: 'serpent', f35c: 'falcon', e2d: 'serpent', mh60s: 'anchor' },
     SHARE = { fa18e: 1, fa18f: 1, ea18g: 0.4, f35c: 0.5, e2d: 0.25, mh60s: 0.35 };
@@ -236,7 +240,10 @@ const HOME = (() => {
   };
   const colors = part => (part === 'emblem' ? EMBLEMS : COLORS[LIST[part]]);
   const open = (H, part, id, type) => {
-    if (part === 'emblem') return !!EMBLEMS[id] && !!type && (H.merits[type] || 0) >= need(type, id);
+    if (part === 'emblem') {
+      const e = EMBLEMS[id];
+      return !!e && !!type && (e.deed ? !!H.deeds[e.deed] : (H.merits[type] || 0) >= need(type, id));
+    }
     const c = colors(part)[id];
     if (c && c.wing && type === 'mh60s') return false;
     return !!c && (!c.deed || !!H.deeds[c.deed]);

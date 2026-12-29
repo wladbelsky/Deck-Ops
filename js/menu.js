@@ -523,6 +523,11 @@ const MENU = (() => {
         item('settings', 'Settings')
       );
     },
+    /* the game is opened for the first time: the first lesson is offered, once */
+    hello: () =>
+      '<h2>Welcome</h2><p class="hello">You run the flight deck of an aircraft carrier. Move the aircraft, launch them on time and bring them home. The first lesson takes about five minutes.</p>' +
+      item('hello', 'Start the first lesson', '', 'first') +
+      item('home', 'Main menu'),
     pause: () =>
       '<h2>Paused</h2>' +
       item('resume', 'Resume', '', 'first') +
@@ -706,6 +711,16 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      row(
+        'Tips',
+        'tips',
+        PREFS.now.tips,
+        [
+          [false, 'Off'],
+          [true, 'On'],
+        ],
+        'Explain new things once'
+      ) +
       /* (only where there are fingers) */
       (TOUCH.able || TOUCH.used
         ? row(
@@ -732,7 +747,7 @@ const MENU = (() => {
         `<h2>${L.name}</h2><div class="leaf">${L.draw()}${L.says.map(t => `<p>${t}</p>`).join('')}</div>` +
         `<div class="leaves"><button data-leaf="-1"${leaf ? '' : ' disabled'}>‹</button>` +
         LEAVES.map((r, i) => `<i class="${i === leaf ? 'on' : ''}"></i>`).join('') +
-        `<button data-leaf="1"${leaf < LEAVES.length - 1 ? '' : ' disabled'}>›</button></div>` +
+        `<button data-leaf="1"${leaf < LEAVES.length - 1 ? '' : ' disabled'}>›</button><button class="learn" data-do="school">Play the lessons</button></div>` +
         back
       );
     },
@@ -752,7 +767,10 @@ const MENU = (() => {
       ' p-' +
       page;
     document.body.classList.toggle('menu', root !== 'pause');
-    $('menu-body').innerHTML = PAGES[page]();
+    const html = PAGES[page](),
+      first = FIRSTS.page(page);
+    /* (a line under the title the first time a page is opened) */
+    $('menu-body').innerHTML = first ? html.replace('</h2>', () => '</h2>' + first) : html;
     /* (another page begins at its top) */
     if (drawn !== page) $('menu').querySelector('.side').scrollTop = 0;
     drawn = page;
@@ -837,6 +855,8 @@ const MENU = (() => {
     },
     rules: () => ((leaf = 0), open('rules')),
     school: () => open('school'),
+    hello: () => api.lesson(0),
+    home: goBack,
     settings: () => open('settings'),
     back: goBack,
     go: () => api.go(),

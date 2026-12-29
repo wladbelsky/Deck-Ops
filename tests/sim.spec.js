@@ -3174,7 +3174,7 @@ test('special liveries: opened by achievements that are counted, worn by the lea
   }
   for (const k in HOME.DEEDS) expect([k, HOME.done(H, k)]).toEqual([k, false]);
   /* every achievement opens something, and the last asks for all the others */
-  const opened = ['paint', 'camo', 'tail', 'hull', 'lines', 'pattern', 'special'].flatMap(p =>
+  const opened = ['paint', 'camo', 'tail', 'hull', 'lines', 'pattern', 'special', 'emblem'].flatMap(p =>
     Object.values(HOME.colors(p)).map(c => c.deed)
   );
   for (const k in HOME.DEEDS) expect(opened, k).toContain(k);
