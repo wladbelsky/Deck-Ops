@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=77` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=78` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -549,6 +549,9 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   (`fogMake`: `heat`, `rough`, `drag`, `quick`); `burst` in `js/raid.js` is a flash, a ball, a ring, sparks, burning bits
   with smoke, smaller explosions after it. At night it lights the ship (points), has a glare (`T.glow`) and shines on the
   water (`shine`: a disc of light, as the sea takes no lamp's light).
+- **A missile leaves with fire and smoke** (the user, 2026-12-29; `fired`, `flare` in `js/raid.js`): a second of flame out of the box or the
+  escort's cell, a white cloud that hangs there some seconds, light on the hull at night. The guns open up at `RAID.open` (2400 m, as soon
+  as a missile is seen; at 1500 they began only when it had been met already); `js/sound.js` reads the same number.
 - **A paused game stands still** (the user, the same day): the sea, radars, people and rain go by the game's clock; only
   the camera moves. A hit on the ship does not pause (it did, and nobody saw the explosion); the warning before it does.
 
@@ -2114,9 +2117,6 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
     the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** (built 2026-12-29) a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
-    before 12.5, two wishes of the user about the attack in 3D (2026-12-29, told by the second PC's session): fire, a white cloud and
-    light on the hull where a missile leaves its box, an escort's too; the close-in guns open earlier than the missile is
-    launched (about 2300 m, `RAID.open`, which `js/sound.js` will read);
     **12.5** paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's
     for now; the lessons are on the modern deck only.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.

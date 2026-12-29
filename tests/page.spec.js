@@ -1051,6 +1051,8 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
     MISSION.raid(S, S.t + 16, 2);
     S.raid.side = -1;
     S.raid.shots.forEach(s => Object.assign(s, { hit: true, sam: false, t: s.at }));
+    /* (the second one is met by a missile of the ship's own) */
+    Object.assign(S.raid.shots[1], { hit: false, sam: true, t: S.raid.shots[1].at - 1250 / 270 });
     window.R0 = S.raid;
   });
   await page.evaluate(() => __t.view(true));
@@ -1068,6 +1070,13 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
       },
       [s, n]
     );
+  /* the guns open up as soon as they see something, before it has met anything; the ship's own missile leaves its box with
+     fire and smoke */
+  expect(await page.evaluate(() => RAID.open)).toBeGreaterThan(2000);
+  const first = await page.evaluate(() => R0.shots[0].at - R0.t - RAID.open / 270);
+  expect((await at(first + 0.6, 5)).rounds).toBeGreaterThan(5);
+  const up = await page.evaluate(() => R0.shots[1].t - 5.5 - R0.t);
+  expect((await at(up + 0.4, 3)).shots).toBe(1);
   const near = await at(-1.5, 8);
   expect(near.rounds).toBeGreaterThan(20);
   expect(near.bodies).toBeGreaterThan(0);

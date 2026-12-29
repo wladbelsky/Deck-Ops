@@ -847,7 +847,7 @@ const BOARD = (() => {
           path([m.x, m.z, R.x + s.dx, R.side * 31], true);
           g.stroke();
           g.setLineDash([]);
-          for (const [x, , z] of m.d < 1500 && !s.torp ? RAID.guns() : []) {
+          for (const [x, , z] of m.d < RAID.open && !s.torp ? RAID.guns() : []) {
             if (z * R.side < 0) continue;
             g.strokeStyle = blink ? '#ffd08a' : 'rgba(255,208,138,0.35)';
             path([x, z, m.x, m.z], true);
