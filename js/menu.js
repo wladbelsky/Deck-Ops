@@ -559,7 +559,7 @@ const MENU = (() => {
           ? item('continue', 'Continue', `${clockText(k.t)} · ${k.points} points${k.sky ? ' · ' + k.sky : ''}`, 'first')
           : '') +
         item('tour', 'Deployment', api.tour.says(), k ? '' : 'first') +
-        item('new', 'Single shift') +
+        item('new', 'Single shift', SAVE.daily().days[api.today()] ? '' : 'new daily shift') +
         item('school', 'Lessons', lessons()) +
         item('deeds', 'Achievements', deeds()) +
         item('stats', 'Statistics') +
@@ -698,8 +698,25 @@ const MENU = (() => {
                 ? `, ${wx.snow ? 'snow' : 'rain'}`
                 : `, ${wx.snow ? 'snow' : 'rain'} from ${clockText(wx.squalls[0].from)}`
               : '');
+      const go = `<button id="card-go" class="go" data-do="go">Take the deck${jet()}</button>`,
+        modes = `<div class="pick by-mode"><div>${[
+          ['shift', 'Custom'],
+          ['daily', 'Daily'],
+        ]
+          .map(
+            ([v, w]) => `<button data-mode="${v}" class="${(v === 'daily') === !!G.daily ? 'on' : ''}">${w}</button>`
+          )
+          .join('')}</div></div>`;
+      if (G.daily)
+        return (
+          '<h2>New shift</h2>' +
+          modes +
+          DAILY.page(SAVE.daily(), G.daily, { sky, min: Math.round(S.limit / 60) - 6, go }) +
+          back
+        );
       return (
         `<h2>New shift</h2>` +
+        (day ? modes : '') +
         (day
           ? row(
               'Ship',
@@ -740,9 +757,7 @@ const MENU = (() => {
             `<div class="pick"><label>Seed</label><div><button data-seed="-1">‹</button><output id="menu-seed">${G.seed}` +
             `</output><button data-seed="1">›</button><button data-seed="0">Any</button></div></div>`
           : `<p>${S.events.length < 2 ? 'First shift: a launch and a recovery.' : 'A whole cycle: two launches, one recovery.'}</p>`) +
-        '<button id="card-go" class="go" data-do="go">Take the deck' +
-        jet() +
-        '</button>' +
+        go +
         back
       );
     },
@@ -889,7 +904,7 @@ const MENU = (() => {
   }
   const DO = {
     /* (dealt anew: what stands on deck may be a shift that was left) */
-    new: () => (api.tour.leave(), api.deal({}), open('new')),
+    new: () => (api.tour.leave(), api.G.daily ? api.mode('daily') : api.deal({}), open('new')),
     /* a deployment there is goes on; else one is chosen */
     tour: () =>
       api.tour.open()
@@ -965,7 +980,8 @@ const MENU = (() => {
       part = 'ship';
       return DO.tour();
     }
-    if (d.stat !== undefined) whose = d.stat;
+    if (d.mode) api.mode(d.mode);
+    else if (d.stat !== undefined) whose = d.stat;
     else if (d.op !== undefined) {
       api.tour.begin(level, Number(d.op));
       from = ['main'];

@@ -60,10 +60,12 @@ const HOME = (() => {
       },
       /* (told by the page: js/main.js, `taught`) */
       school: { name: 'Complete all lessons', of: 5, far: H => H.lessons || 0 },
+      week: { name: 'Finish seven daily shifts', of: 7, far: H => (H.daily ? H.daily.done : 0) },
+      beat: { name: 'Beat the handler on a daily shift', ok: H => !!H.daily && H.daily.beat > 0 },
       /* (the last of them: it asks for all the others) */
       all: {
         name: 'Unlock every other achievement',
-        of: 21,
+        of: 23,
         far: H => Object.keys(DEEDS).filter(k => k !== 'all' && H.deeds[k]).length,
       },
     },
@@ -135,6 +137,8 @@ const HOME = (() => {
         violet: { name: 'Violet', hex: 0x46306b, deed: 'clean' },
         white: { name: 'White', hex: 0xcfd4d6, deed: 'whole' },
         teal: { name: 'Teal', hex: 0x1d5f66, deed: 'veteran' },
+        copper: { name: 'Copper', hex: 0x86503a, deed: 'week' },
+        mint: { name: 'Mint', hex: 0x86b8a2, deed: 'beat' },
       },
       ship: {
         gray: { name: 'Standard gray', hex: null },
@@ -152,6 +156,7 @@ const HOME = (() => {
         orange: { name: 'Orange', hex: 0xc65a14, deed: 'win' },
         green: { name: 'Green', hex: 0x3f8a4a, deed: 'clean' },
         blue: { name: 'Blue', hex: 0x3a76ad, deed: 'hard' },
+        violet: { name: 'Violet', hex: 0x7d5fa6, deed: 'beat' },
       },
     };
   /* a squadron's emblem, the picture on its crest (js/crests.js): opened by its own missions that went well — `need` of
@@ -368,6 +373,7 @@ const HOME = (() => {
       for (const k in CAMPAIGN.TALLY) if (k !== 'row') H.tally[k] = Math.max(H.tally[k], (O.tally && O.tally[k]) || 0);
       if (O.fleet && O.fleet.length > H.fleet.length) H.fleet = O.fleet.map(f => ({ ...f }));
       if (O.lessons > (H.lessons || 0)) H.lessons = O.lessons;
+      if (O.daily && O.daily.done > (H.daily ? H.daily.done : -1)) H.daily = { ...O.daily };
     }
     H.others = (others || []).reduce((n, O) => n + own(O), 0);
     return H;

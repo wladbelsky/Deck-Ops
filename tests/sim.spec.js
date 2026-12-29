@@ -4300,3 +4300,45 @@ test('the statistics: a shift is counted once it is over, records are told, and 
     expect(STATS.page(T, era, () => ({ tours: 1, won: 1, lost: 0, row: 3 }))).not.toMatch(/undefined|NaN|null/);
   expect(STATS.page(STATS.create(), '', () => ({ tours: 0, won: 0, lost: 0, row: 0 }))).toContain('Finish a shift');
 });
+
+test('the daily shift: out of the date alone, harder toward Sunday; the first try and the best are kept', () => {
+  const { DAILY, DECK, SCENARIO, SIM } = load({ fast: true });
+  /* the calendar, leap years and all */
+  for (const [y, m, d] of [
+    [1970, 1, 1],
+    [2024, 2, 29],
+    [2026, 12, 29],
+    [2027, 3, 1],
+    [2100, 2, 28],
+  ]) {
+    const n = DAILY.day(y, m, d);
+    expect(n).toBe(Date.UTC(y, m - 1, d) / 86400000);
+    expect(DAILY.date(n)).toEqual({ m, d });
+  }
+  const n = DAILY.day(2026, 12, 28),
+    week = [0, 1, 2, 3, 4, 5, 6].map(k => DAILY.of(n + k));
+  expect(week[0].name).toBe('Monday, December 28');
+  expect(week.map(q => q.hard)).toEqual([0, 1, 1, 2, 2, 3, 3]);
+  expect(week.map(q => DAILY.of(q.n))).toEqual(week);
+  expect(new Set(week.map(q => q.seed)).size).toBe(7);
+  /* both ships in turn, and all that is asked for can be dealt */
+  expect(new Set(week.map(q => q.era))).toEqual(new Set(DECK.list));
+  for (const q of week) expect(SIM.create(SCENARIO.day(q.seed, q.events, q.hard, q.era)).era).toBe(q.era);
+  const D = DAILY.create(),
+    p = (points, max = 1000) => ({ points, max });
+  DAILY.put(D, n, p(600));
+  DAILY.par(D, n, 800);
+  DAILY.put(D, n, p(500));
+  expect(D.days[n]).toEqual({ first: [600, 1000], best: [600, 1000], tries: 2, par: 800, beat: false });
+  DAILY.put(D, n, p(900));
+  expect(D.days[n]).toMatchObject({ first: [600, 1000], best: [900, 1000], tries: 3, beat: true });
+  DAILY.put(D, n, p(950));
+  /* a day counts once, however often it is played */
+  expect([D.done, D.beat]).toEqual([1, 1]);
+  /* old days are let go of, what they counted for is not */
+  DAILY.put(D, n + 100, p(-50));
+  expect([Object.keys(D.days).length, D.done, D.beat]).toEqual([1, 2, 1]);
+  const html = DAILY.page(D, n + 100, { sky: 'day', min: 26, go: '' });
+  expect(html).not.toMatch(/undefined|NaN|null/);
+  expect(html.match(/<li class="[^"]*none/g).length).toBe(6);
+});

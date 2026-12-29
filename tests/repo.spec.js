@@ -37,6 +37,7 @@ test('the rules know nothing of the page', () => {
     'home',
     'handler',
     'stats',
+    'daily',
     'tow',
   ]) {
     /* (what is only said does not count: an operation may be called Closed Window) */

@@ -944,6 +944,9 @@ const UI = (() => {
       return (
         `<h1>Shift over</h1><h3>${c.points} of ${c.max} points, ${clockText(S.t)}</h3>` +
         (G.C ? VOYAGE.after(G.C) : '') +
+        (G.daily && !G.C
+          ? `<p class="par">Daily shift, ${DAILY.of(G.daily).name}</p>${DAILY.says(SAVE.daily().days[G.daily])}`
+          : '') +
         (G.records.length
           ? `<p class="par">New record: ${G.records.map(r => `${r.name} <b>${r.value}</b>`).join(', ')}</p>`
           : '') +
@@ -1024,7 +1027,9 @@ const UI = (() => {
         (G.C
           ? '<button id="card-tour">Continue</button>'
           : par +
-            '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ' +
+            (G.daily
+              ? '<button id="card-again">Try again</button> <button id="card-days">All days</button> '
+              : '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ') +
             '<button id="card-menu">Main menu</button>')
       );
     },

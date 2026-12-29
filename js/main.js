@@ -10,8 +10,16 @@ const GAME = (() => {
     NOLOOP = query.has('noloop'),
     KIND = ['first', 'cycle'].includes(query.get('shift')) ? query.get('shift') : 'day',
     SPEEDS = [1, 2, 4, 8];
+  /* the day of the daily shift: the player's own calendar's (?day=N for the tests) */
+  const today = () => {
+    const d = new Date();
+    return Number(query.get('day')) || DAILY.day(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  };
   const G = {
     S: null,
+    /* the day whose daily shift this is (js/daily.js), or null; what was chosen for a shift of the player's own meanwhile */
+    daily: null,
+    own: null,
     /* what of the shift that is over was better than ever (js/stats.js) */
     records: [],
     /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
@@ -105,10 +113,37 @@ const GAME = (() => {
     if (G.school) return;
     const T = SAVE.stats();
     C = C || G.C;
-    G.records = STATS.add(T, S, { mode: C ? 'tour' : 'shift', hard: C ? C.hard : G.hard });
+    G.records = STATS.add(T, S, { mode: C ? 'tour' : G.daily ? 'daily' : 'shift', hard: C ? C.hard : G.hard });
     SAVE.stats(T);
+    if (C || !G.daily || !(S.score.onTime + S.score.late + S.score.traps)) return;
+    const D = SAVE.daily(),
+      r = DAILY.put(D, G.daily, S.score);
+    SAVE.daily(D);
+    /* (what the handler makes of it is worked out once a day) */
+    G.par =
+      r.par === null
+        ? { S: SIM.create(deal(G.seed, S.era)), done: false }
+        : { S: { score: { points: r.par } }, done: true };
+    TOUR.taught();
+  }
+  /* 'daily': today's; else the player's own choices again */
+  function mode(what) {
+    const mine = ({ events, hard, sky, rain, era, seed }) => ({ events, hard, sky, rain, era, seed });
+    if (what === 'daily') {
+      if (!G.daily) G.own = mine(G);
+      const q = DAILY.of(today());
+      Object.assign(G, mine(q), { daily: q.n });
+    } else {
+      if (G.daily && G.own) Object.assign(G, G.own);
+      G.daily = G.own = null;
+    }
+    shift(G.seed);
   }
   function shift(seed) {
+    if (G.C && G.daily) {
+      Object.assign(G, G.own);
+      G.daily = G.own = null;
+    }
     G.school = null;
     G.seed = seed;
     G.S = SIM.create(deal(seed));
@@ -237,7 +272,8 @@ const GAME = (() => {
         CAMPAIGN.close(G.C, S);
         SAVE.tour(G.C);
       }
-      if (G.played && KIND === 'day' && !G.par && !G.C) G.par = { S: SIM.create(deal(G.seed, S.era)), done: false };
+      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school)
+        G.par = { S: SIM.create(deal(G.seed, S.era)), done: false };
       if (!NOLOOP || G.C) SAVE.drop(!!G.C);
       UI.card('end', S, G);
     }
@@ -392,6 +428,12 @@ const GAME = (() => {
       }
     if (!p.S.over) return;
     p.done = true;
+    if (G.daily) {
+      const D = SAVE.daily();
+      DAILY.par(D, G.daily, p.S.score.points);
+      SAVE.daily(D);
+      TOUR.taught();
+    }
     if (G.card === 'end') UI.card('end', G.S, G);
   }
   /* do what the handler would do now */
@@ -744,7 +786,7 @@ const GAME = (() => {
     const S = G.S;
     if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school) return false;
     kept = performance.now();
-    const { events, hard, sky, rain, seed, played } = G;
+    const { events, hard, sky, rain, seed, played, daily, own } = G;
     return SAVE.keep(S, {
       events,
       hard,
@@ -752,11 +794,13 @@ const GAME = (() => {
       rain,
       seed,
       played,
+      daily,
+      own,
       tour: !!G.C,
       t: S.t,
       points: S.score.points,
       three: G.three,
-      says: S.wx && S.wx.night ? 'night' : '',
+      says: daily && !G.C ? 'daily shift' : S.wx && S.wx.night ? 'night' : '',
     });
   }
   function resumeKept(tour) {
@@ -774,6 +818,7 @@ const GAME = (() => {
     }
     const { events, hard, sky, rain, seed, played } = k.about;
     Object.assign(G, { events, hard, sky, rain, era: S.era || 'now' });
+    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null });
     shift(seed);
     G.S = S;
     /* (what was learned or switched since it was left) */
@@ -860,6 +905,7 @@ const GAME = (() => {
       TOUR.news = [];
       SAVE.board(era);
       G.era = era;
+      if (G.own) G.own.era = era;
       REEL.stop();
       if (G.three || DECK3D.ready) behold();
     },
@@ -880,11 +926,14 @@ const GAME = (() => {
     /* the lessons that were done count for an achievement: of the ship there is, or of the next one */
     taught() {
       const H = TOUR.ship(),
-        n = COACH.passed().length;
-      if (!H || H.lessons === n) return;
+        n = COACH.passed().length,
+        { done, beat } = SAVE.daily();
+      if (!H || (H.lessons === n && H.daily && H.daily.done === done && H.daily.beat === beat)) return;
       H.lessons = n;
-      HOME.deeds(H);
+      H.daily = { done, beat };
+      const news = HOME.deeds(H);
       SAVE.ship(H);
+      if (news.length && !G.school) UI.flash(`Achievement unlocked: ${news.join(', ')}`);
     },
     /* the 3D scene in the ship's colors; who leads each squadron is asked of the aircraft there are now */
     clothe(H) {
@@ -1243,7 +1292,11 @@ const GAME = (() => {
     document.getElementById('card').addEventListener('click', e => {
       if (e.target.id === 'card-again') closeCard(G.seed);
       else if (e.target.id === 'card-next') closeCard(G.seed + 1);
-      else if (e.target.id === 'card-menu') openMenu('main');
+      else if (e.target.id === 'card-days') {
+        mode('daily');
+        openMenu('main');
+        MENU.open('new');
+      } else if (e.target.id === 'card-menu') openMenu('main');
       else if (e.target.id === 'card-tour') TOUR.on();
     });
     MENU.init({
@@ -1254,6 +1307,8 @@ const GAME = (() => {
         Object.assign(G, o);
         shift(G.seed);
       },
+      mode,
+      today,
       /* (the shift that was kept is given up only here) */
       go() {
         SAVE.drop();
@@ -1389,8 +1444,11 @@ const GAME = (() => {
         G.part = owed / SIM.DT;
         V.run += dt;
       }
-      if (MENU.main) behind(dt);
-      else {
+      if (MENU.main) {
+        /* (somebody who leaves the end card at once wants to know it all the same) */
+        if (G.daily) par(3);
+        behind(dt);
+      } else {
         par(6);
         render();
         if (!G.paused && now - kept > 10000) keep();

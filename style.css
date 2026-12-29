@@ -3294,7 +3294,7 @@ body.menu #map {
 #menu .deeds li {
   display: flex;
   gap: 12px;
-  padding: 3px 0 4px;
+  padding: 2px 0 2px;
   border-bottom: 1px solid #2a3742;
   color: var(--dim);
 }
@@ -5145,7 +5145,7 @@ body {
   margin-bottom: 10px;
 }
 #menu.p-deeds .back {
-  margin-top: 6px;
+  margin-top: 0;
 }
 #menu .version {
   margin: 8px 0 0;
@@ -5322,4 +5322,131 @@ body {
 }
 .phone #menu .stats .big b {
   font-size: 28px;
+}
+
+/* ---- the daily shift (13.2) ---- */
+#menu .by-mode {
+  display: block;
+  margin-bottom: 8px;
+}
+/* (four of them, with their signs) */
+#menu .by-rain button {
+  padding-right: 10px;
+  padding-left: 9px;
+}
+#menu .by-mode button {
+  flex: none;
+  width: auto;
+  padding: 7px 18px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+#menu .daily {
+  margin-bottom: 18px;
+}
+#menu .daily h3 {
+  margin: 0 0 6px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 600;
+  font-stretch: 85%;
+}
+#menu .daily ul {
+  margin: 0;
+  padding: 0;
+  color: #c9d3db;
+  font-size: 16px;
+  line-height: 1.5;
+  list-style: none;
+}
+#menu .week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  width: 340px;
+  max-width: 100%;
+  margin: 16px 0 10px;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+#menu .week b {
+  display: block;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+#menu .week i {
+  display: flex;
+  align-items: flex-end;
+  height: 64px;
+  margin: 3px 0 4px;
+  border-bottom: 1px solid #51626e;
+  background: #17212a;
+}
+#menu .week u {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--launch);
+}
+#menu .week span,
+#menu .week .none b {
+  color: var(--dim);
+  font-size: 13.5px;
+}
+#menu .week .now span {
+  color: var(--launch);
+}
+.tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0 0 10px;
+  color: var(--dim);
+  font-size: 15px;
+}
+.tries b {
+  margin-left: 5px;
+  color: #fff;
+}
+/* (in the line of the title, which they say as well) */
+.phone #menu .by-mode {
+  position: fixed;
+  z-index: 3;
+  top: 7px;
+  left: calc(22px + env(safe-area-inset-left));
+  margin: 0;
+}
+.phone #menu .by-mode button {
+  height: 40px;
+  padding: 0 13px;
+  font-size: 15px;
+}
+.phone #menu.p-new h2:has(+ .by-mode) {
+  color: transparent;
+}
+.phone #menu .daily {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto 1fr;
+  gap: 0 24px;
+  margin: 0;
+}
+.phone #menu .daily h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.phone #menu .daily .week {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  width: auto;
+  margin: 0;
+}
+.phone #menu .daily ul {
+  font-size: 15px;
+}
+.phone #menu .daily .tries {
+  gap: 2px 16px;
+  margin: 8px 0 0;
 }

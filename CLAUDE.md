@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → stats → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -108,6 +108,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/stats.js` | `STATS`: the numbers of all the shifts, their records and the menu's page of them. **Pure**; read "Statistics" below |
+| `js/daily.js` | `DAILY`: the shift of the day, out of the date, and what was made of it. **Pure**; read "The daily shift" below |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
@@ -142,7 +143,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=87` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=88` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -871,6 +872,17 @@ begins on the **plan**, not in 3D.
   the deployments are read from the ships' files (`HOME.career`).
 - The rules count for it `S.sorties` (launches by type) and `score.stopped` (missiles).
 - A new number is a line in `ZERO` and one on the page. A record is told on the end card once there are three shifts to compare with.
+
+## The daily shift (13.2, built 2026-12-29)
+- **A day is a number** (days since 1970-01-01; `today()` in `js/main.js`, by the player's own calendar; `?day=N`). `DAILY.of(n)` says seed, ship,
+  length, incidents and sky. Whoever changes how a day is dealt (`SCENARIO`, `DAILY.of`, a third ship) changes today's shift for whoever has
+  an older version: no harm, only their results are not of the same shift.
+- Monday nothing goes wrong, Sunday everything (`WEEK`); the ships take turns.
+- `G.daily`: the day the shift belongs to, also one that was left and is gone on with later; `G.own`: what was chosen for a shift of one's own.
+  "Single shift" has both (`data-mode`: Custom, Daily; Surge and Sandbox come beside them).
+- `deckops.daily`: for each of the last 60 days `{ first, best, tries, par, beat }`; the first try is the first shift that was *finished*. The
+  handler's score is worked out once a day, behind the end card or the menu.
+- Achievements `week` (seven days) and `beat` (more points than the handler): `H.daily`, told by `TOUR.taught` as the lessons are.
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -2180,7 +2192,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     the lessons are on the modern deck only.
 13. **Modes** (the plan agreed to 2026-12-29, a stop after each part): **13.1** statistics and records (built); **13.2** the daily shift: one a
     day from the date, the same for everybody, harder toward Sunday; as many tries as one likes, the first one goes into the row of days, the
-    best beside it; **13.3** Surge: launches closer and closer, ends with three launches missed or the ship at 0, scored by sorties flown;
+    best beside it (built); **13.3** Surge: launches closer and closer, ends with three launches missed or the ship at 0, scored by sorties flown;
     **13.4** a sandbox: incidents and missions at a button, no points, no end. All four in a row on the page of the single shift. No
     funds and no experience from them; two or three achievements for the daily shift and Surge, none for the sandbox.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,

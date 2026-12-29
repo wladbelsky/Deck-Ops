@@ -117,7 +117,7 @@ const STATS = (() => {
       all
         .map((q, i) => {
           const p = share(q.points, q.max),
-            says = `${q.points} of ${q.max} points, ${p}%. ${q.off} launches. ${q.mode === 'tour' ? 'Deployment' : 'Single shift'}, ${DECK.ship(q.era).name}, ${HARD[q.mode === 'tour' ? 'tour' : 'shift'][q.hard]}`;
+            says = `${q.points} of ${q.max} points, ${p}%. ${q.off} launches. ${{ tour: 'Deployment', daily: 'Daily shift' }[q.mode] || 'Single shift'}, ${DECK.ship(q.era).name}, ${HARD[q.mode === 'tour' ? 'tour' : 'shift'][q.hard]}`;
           return `<u title="${says}"><s style="height:${Math.max(2, Math.min(100, p))}%"></s>${i === all.length - 1 ? `<b style="bottom:${Math.min(100, p)}%">${p}%</b>` : ''}</u>`;
         })
         .join('') +

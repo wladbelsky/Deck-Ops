@@ -2105,7 +2105,7 @@ test('the page of special liveries: what is open can be worn, what is not says h
       return s.scrollHeight - s.clientHeight;
     });
   await page.evaluate(() => (MENU.open('main'), MENU.open('deeds')));
-  await expect(page.locator('.deeds li')).toHaveCount(22);
+  await expect(page.locator('.deeds li')).toHaveCount(24);
   expect(await over()).toBeLessThanOrEqual(1);
   expect(
     await page.evaluate(() =>
@@ -2824,5 +2824,66 @@ test('statistics: a shift that is over is on the page of the main menu, once', a
   await expect(page.locator('.stats .bars u')).toHaveCount(1);
   /* (one kind of ship was sailed: there is nothing to choose) */
   await expect(page.locator('[data-stat]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the daily shift: today's is played beside the own choices, kept, compared with the handler and counted", async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&seed=9&hard=0&view=board&missions=1&day=20817');
+  await page.evaluate(() => {
+    SAVE.ship(HOME.create('now'));
+    MENU.open('main');
+  });
+  await expect(page.locator('[data-do="new"]')).toContainText('new daily shift');
+  await page.click('[data-do="new"]');
+  await page.click('[data-events="4"]');
+  await page.click('[data-mode="daily"]');
+  await expect(page.locator('.daily h3')).toHaveText('Wednesday, December 30');
+  const said = await page.evaluate(() => {
+    const q = DAILY.of(20817),
+      S = __t.G.S;
+    return [S.era === q.era, S.events.filter(e => !e.alert).length === q.events, __t.G.seed === q.seed];
+  });
+  expect(said).toEqual([true, true, true]);
+  await page.click('#card-go');
+  /* left in the middle, it is still the shift of that day */
+  await page.evaluate(() => {
+    __t.step(60);
+    __t.keep();
+    __t.menu('main');
+  });
+  await expect(page.locator('[data-do="continue"]')).toContainText('daily shift');
+  await page.click('[data-do="continue"]');
+  expect(await page.evaluate(() => __t.G.daily)).toBe(20817);
+  const end = () =>
+    page.evaluate(() => {
+      SIM.end(__t.G.S);
+      __t.G.S.score.traps = __t.G.S.score.traps || 1;
+      __t.render();
+      __t.par();
+      __t.render();
+      return { day: SAVE.daily().days[20817], last: SAVE.stats().last.map(q => q.mode), H: SAVE.ship().daily };
+    });
+  const one = await end();
+  expect(one.day.tries).toBe(1);
+  expect(one.day.par).toBeGreaterThan(0);
+  expect(one.last).toEqual(['daily']);
+  expect(one.H).toEqual({ done: 1, beat: 0 });
+  await expect(page.locator('#card')).toContainText('Daily shift, Wednesday, December 30');
+  await expect(page.locator('#card .tries')).toContainText('Handler');
+  /* again: the first try stays */
+  await page.locator('#card-again').click();
+  const two = await end();
+  expect([two.day.tries, two.day.first]).toEqual([2, one.day.first]);
+  expect(two.H.done).toBe(1);
+  await page.locator('#card-days').click();
+  await expect(page.locator('.week li')).toHaveCount(7);
+  await expect(page.locator('.week .now')).not.toHaveClass(/none/);
+  /* the player's own choices are as they were */
+  await page.click('[data-mode="shift"]');
+  expect(await page.evaluate(() => [__t.G.seed, __t.G.events, __t.G.hard, __t.G.daily])).toEqual([9, 4, 0, null]);
+  await page.evaluate(() => MENU.open('main'));
+  await expect(page.locator('[data-do="new"]')).not.toContainText('daily');
   expect(errors).toEqual([]);
 });

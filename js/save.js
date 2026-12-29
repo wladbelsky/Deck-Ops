@@ -17,7 +17,9 @@ const SAVE = (() => {
     BOX = 'deckops.box',
     REPORT = 'deckops.report',
     /* the numbers of all the shifts (js/stats.js) */
-    NUMBERS = 'deckops.stats';
+    NUMBERS = 'deckops.stats',
+    /* what was made of the daily shifts (js/daily.js) */
+    DAYS = 'deckops.daily';
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -162,6 +164,10 @@ const SAVE = (() => {
     /* the numbers of all the shifts: read, or kept */
     stats(T) {
       return T ? write(NUMBERS, T) : { ...STATS.create(), ...read(NUMBERS) };
+    },
+    /* the daily shifts: read, or kept */
+    daily(D) {
+      return D ? write(DAYS, D) : { ...DAILY.create(), ...read(DAYS) };
     },
     /* the kinds the player has a ship of */
     ships: () => DECK.list.filter(id => read(of(SHIP, id))),

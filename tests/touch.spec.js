@@ -577,6 +577,9 @@ for (const [w, h] of [
       await go('[data-do="back"]', '[data-do="new"]');
       await go('[data-do="new"]', '#card-go');
       await look('new');
+      await page.tap('[data-mode="daily"]');
+      await look('the daily shift');
+      await page.tap('[data-mode="shift"]');
       await go('[data-do="back"]', '[data-do="rules"]');
       await go('[data-do="rules"]', '.leaf');
       for (let i = 0; i < 13; i++) {
