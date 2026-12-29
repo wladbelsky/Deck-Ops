@@ -28,7 +28,7 @@ test('every sound has its file, and every file its source and license', () => {
   expect(files.map(f => f.slice(0, -4)).sort()).toEqual([...names].sort());
   for (const n of names) expect(said, n).toContain('`' + n + '`');
   const size = files.reduce((s, f) => s + fs.statSync(path.join(AUDIO, f)).size, 0);
-  expect(size / 1e6, 'MB').toBeLessThan(5);
+  expect(size / 1e6, 'MB').toBeLessThan(8);
 });
 
 test('not under automation unless asked, nothing before the first touch, no file before it is heard', async ({
@@ -129,7 +129,7 @@ test('a day played: every launch and every landing is heard, and little sounds a
   expect((O.trap || 0) + (O.trap35 || 0)).toBe(r.n.landed + r.bolters);
   expect(O.flyby || 0).toBe(r.bolters);
   expect(O.chain).toBeGreaterThan(5);
-  for (const k of ['idle', 'power', 'tug', 'sea', 'wind']) expect(r.kinds, k).toContain(k);
+  for (const k of ['idle', 'power', 'tug', 'sea', 'wind', 'way']) expect(r.kinds, k).toContain(k);
   /* (16 of the deck's and four beds; what is replaced is still fading) */
   expect(r.n.most).toBeLessThan(22);
 });
@@ -138,8 +138,9 @@ test('paused, at 4x, under a card or turned off the deck is still', async ({ pag
   await open(page, 'sound=1&events=2&hard=0');
   await begin(page);
   const r = await page.evaluate(async () => {
-    const G = __t.G,
-      works = () => SOUND.now.filter(v => !['sea', 'way', 'wind', 'masts', 'hangar'].includes(v.name)).length,
+    const BEDS = ['sea', 'rough', 'wash', 'way', 'wind', 'masts', 'rain', 'hangar'],
+      G = __t.G,
+      works = () => SOUND.now.filter(v => !BEDS.includes(v.name)).length,
       /* an aircraft with its engines running */
       a = G.S.ac.find(a => a.state === 'parked' && a.type === 'fa18e');
     a.pilot = true;
@@ -169,6 +170,91 @@ test('paused, at 4x, under a card or turned off the deck is still', async ({ pag
   expect(r.on).toBeGreaterThan(0);
   expect(r).toMatchObject({ paused: 0, fast: 0, card: 0, off: 0 });
   expect(r.again).toBeGreaterThan(0);
+});
+
+test('an attack on the ship: her guns, missiles, every blast once, and the alarm though the clock has stopped', async ({
+  page,
+}) => {
+  await open(page, 'sound=1&events=2&hard=0');
+  await begin(page);
+  const r = await page.evaluate(async () => {
+    const G = __t.G,
+      S = G.S,
+      kinds = new Set(),
+      single = Object.keys(SOUNDS).filter(k => !SOUNDS[k].loop && !/thunder/.test(k)),
+      read = n => SOUND.files.filter(f => f.ok && n.includes(f.name)).length === n.length;
+    SOUND.frame(G, false);
+    for (let i = 0; i < 100 && !read(single); i++) await new Promise(r => setTimeout(r, 50));
+    const once = { ...SOUND.played },
+      shot = (t, hit, sam) => ({ at: t, t, hit, sam, dx: 0, b: 0.1, what: '', name: '', id: '' });
+    S.raid = {
+      t: S.t + 30,
+      side: 1,
+      x: 166,
+      shots: [shot(S.t + 30, false, true), shot(S.t + 33, false, false), shot(S.t + 36, true, false)],
+      told: false,
+      i: 0,
+    };
+    SOUND.frame(G, false);
+    for (let i = 0; i < 100 && !read(['power']); i++) await new Promise(r => setTimeout(r, 50));
+    for (let i = 0; i < 480; i++) {
+      SIM.tick(S);
+      SOUND.frame(G, false);
+      for (const v of SOUND.now) kinds.add(v.name);
+      if (i % 20 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    const n = {};
+    for (const k in SOUND.played) n[k] = SOUND.played[k] - (once[k] || 0);
+    /* a collision and a man overboard: the page has stopped the clock in the same frame */
+    G.paused = true;
+    S.alarm++;
+    S.log.push({ t: S.t, text: 'MAN OVERBOARD: no launches', tone: 'bad' });
+    S.score.crunches++;
+    const before = { ...SOUND.played };
+    SOUND.frame(G, false);
+    SOUND.frame(G, false);
+    return {
+      n,
+      kinds: [...kinds],
+      alarm: S.alarm,
+      still: { pipe: SOUND.played.pipe - (before.pipe || 0), crash: SOUND.played.crash - (before.crash || 0) },
+    };
+  });
+  expect(r.n).toMatchObject({ sam: 1, boom: 2, blast: 1, whoop: 1 });
+  expect(r.n.gun).toBeGreaterThan(1);
+  expect(r.kinds).toContain('power');
+  expect(r.still).toEqual({ pipe: 1, crash: 1 });
+});
+
+test('a fire burns where the aircraft stands until it is out; a button clicks unless the clicks are off', async ({
+  page,
+}) => {
+  await open(page, 'sound=1&events=2&hard=0');
+  await begin(page);
+  const r = await page.evaluate(async () => {
+    const G = __t.G,
+      a = G.S.ac.find(a => a.state === 'parked'),
+      burning = () => SOUND.now.filter(v => v.name === 'fire').length;
+    SOUND.frame(G, false);
+    G.S.fire = { ac: a.id, t0: G.S.t, left: 30, spread: false };
+    for (let i = 0; i < 60 && !burning(); i++) {
+      await new Promise(r => setTimeout(r, 50));
+      SOUND.frame(G, false);
+    }
+    const on = burning();
+    G.S.fire = null;
+    SOUND.frame(G, false);
+    return { on, out: burning() };
+  });
+  expect(r).toEqual({ on: 1, out: 0 });
+  const clicks = () => page.evaluate(() => (SOUND.frame(__t.G, false), SOUND.played.click || 0));
+  await expect.poll(() => page.evaluate(() => SOUND.files.some(f => f.name === 'click1' && f.ok))).toBe(true);
+  const n = await clicks();
+  await page.evaluate(() => document.getElementById('pause').click());
+  expect(await clicks()).toBe(n + 1);
+  await page.evaluate(() => (PREFS.now.alarms = 0));
+  await page.evaluate(() => document.getElementById('pause').click());
+  expect(await clicks()).toBe(n + 1);
 });
 
 test('the settings have a row for the deck, and it is kept', async ({ page }) => {

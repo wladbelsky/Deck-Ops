@@ -759,9 +759,9 @@ begins on the **plan**, not in 3D.
   The models (14 MB) are kept for offline once it is installed, or as they are read.
 - Registered over https only: nothing is kept on localhost (`?sw` there, for the tests, `tests/app.spec.js`).
 
-## The sound (11.1 built 2026-12-29 on the second PC, on the branch `sound`)
+## The sound (11.1 and 11.2 built 2026-12-29 on the second PC, on the branch `sound`)
 - **Real recordings only**, cut out of videos made on real carriers (DVIDS, public domain), of Wikimedia Commons (CC BY) and
-  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 22 files, 3.2 MB.
+  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 54 files, 5.8 MB.
 - **Sites that ask programs to stay away are left alone**: Freesound and OpenGameArt altogether; BigSoundBank's files are
   downloaded by the user by hand.
 - `tools/sound/build.py [names]`: which seconds of which source, how it is filtered, how loud; the sources are in
@@ -774,9 +774,36 @@ begins on the **plan**, not in 3D.
   paused or under a card the deck is still. Nothing before the first touch or while the page is hidden.
 - **Loud at moments, not always**: the first balance had the sea as loud as a launch. `tools/sound/record.js` records scenes
   out of the running game in real time (not while the tests run), to be measured and listened to.
-- Settings: `PREFS.now.deck` (0, 0.35, 0.7, 1). The alarms', voices' and music's volumes come with their parts.
+- **The sea is what is heard when nothing else is going on** (the user missed it in the first cut): the open sea, a rough one
+  over it as `S.wx.sea` grows, the wash beside the hull, single waves against it (`nowAndThen`), rain and far thunder in a
+  squall. The even noises — the wind, the ship's own hum — are kept low, they had covered it. **Then it was too loud in every
+  scene**, not at a launch alone (the user): it is some 8 dB lower than that now. **A shore is not a sea round a carrier**
+  (the user: "static and calm, small"): `ocean` in build.py runs the same water at half its speed in three layers, with the
+  rush of a real ship's foredeck; a better recording from a ship at sea would be welcome.
+- **An attack** (`attack`) is worked out from `S.raid`, as js/raid.js draws it: missiles that come in (the jets' full power,
+  higher), the guns of that side, the ship's own missiles, rounds of the escorts, every blast once. A fire burns where the
+  aircraft stands; a collision is steel on steel; a burst tire screeches.
+- **What is large has a shape, not added bass** (the user of three attacks in turn: "flat", then of an octave laid under the
+  guns and the blasts "you turned the bass up, it only made the quality worse"): a video camera pulls an echo up until it is
+  as loud as the blow. `fall` in build.py lets it fall again and the level is taken from the first half second; the blasts are
+  charges set off in a wood, with their own roll. They go out by a bus of their own (`heavy`) and push the rest down for a
+  moment (`big`, `dip`); the limiter only holds what is left. Leave quiet between the blows.
+- **The close-in guns fire nearly without a pause** while a missile is within their range (`RAID.open`, 1500 m until js/raid.js
+  says it), and are still in the moment there is none (`cease`).
+- **Make the thing be heard, not its machine** (the user heard "metal scraping" and "one strange repeated sound"): the launcher's
+  signal and the breech's clank are cut out; the close-in gun is made of the recording in which its 76 rounds a second are
+  heard, over as many short reports (`phalanx`). `record.js` prints what was begun when.
+- **Burning fuel is not a bonfire** (the user of the first fire: "a campfire by a river"): an engine's roar without its whine
+  and the breath of a flame that catches (`fuel_fire`); no crackling wood.
+- **The engines run up for seven seconds before a stroke** (`runUp`; the user missed them), if it is really about to go.
+- **Alarms and clicks have a bus of their own** (`calls`): an alarm stops the clock and with it the deck, but has to be heard.
+  Two electronic alarms made by build.py, one for missiles, one for fire (the Navy's recorded gong was "a church bell" to the
+  user; a hi-lo siren for the fire was "an ambulance": now a low horn; an alarm runs down with an echo, cut off it sounded broken), a boatswain's pipe for the others and as a shift begins.
+- **What happens once is read ahead** (`ONCE`, as the deck begins to be heard; the guns when an attack is dealt): the first
+  launch was silent when its file was only asked for as it went.
+- Settings: `PREFS.now.deck` and `PREFS.now.alarms` (0, 0.35, 0.7, 1). The voices' and the music's volumes come with theirs.
 - Under automation it is off; `?sound=1` turns it on.
-- Not done: no sound of the crews (hoses, carts), of rain, alarms or the interface (11.2); behind the main menu only the sea; a
+- Not done: no sound of the crews (hoses, carts) nor of a fire being put out; behind the main menu only the sea; a
   helicopter's start is its loop turned slower; aircraft of the 1960s have the engines of today's.
 
 ## Signs on the deck (8.3, built 2026-12-28)
@@ -2015,7 +2042,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     before: hints from the handler. **With pictures** (the user, 2026-12-27: "now it
     is simply a great deal of text"): the start card's wall of text goes; each rule is shown — a picture or a
     short animation of the board with the thing pointed at — and tried by the player, one at a time.
-11. **Sound** (11.1 built 2026-12-29, waits for the user: "The sound" above) — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):
+11. **Sound** (11.1 and 11.2 built 2026-12-29, 11.2 waits for the user: "The sound" above) — the deck, the catapult, the wire, the radio; music. The user (2026-12-28):
     - **Real recordings only**: they have liked generated sounds in none of the projects. Generated ones may be there
       only as a background, and few. The sea's sound can be taken from `../fishy`. Every recording's source and license
       is written down (the repository is public, PolyForm Noncommercial: a recording has to allow that).

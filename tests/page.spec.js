@@ -690,6 +690,7 @@ test('the settings hold: the text, the limit of the frame rate, the view the gam
     hints: false,
     taps: 2,
     deck: 0.7,
+    alarms: 0.7,
     tips: true,
     ask: true,
   });

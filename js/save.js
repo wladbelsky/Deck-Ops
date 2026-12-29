@@ -169,6 +169,8 @@ const PREFS = (() => {
       tips: [true, false],
       /* how loud the deck is (js/sound.js) */
       deck: [0.7, 0, 0.35, 1],
+      /* … and the alarms with the page's own clicks */
+      alarms: [0.7, 0, 0.35, 1],
     },
     now = {};
   const old = SAVE.read(KEY) || {};

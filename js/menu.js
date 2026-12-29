@@ -496,6 +496,12 @@ const MENU = (() => {
   /* (each stands on a track of its own: the aircraft before it is its catapult's) */
   const item = (act, text, note, cls) =>
     `<button class="item ${cls || ''}" data-do="${act}">${jet()}<b>${text}</b>${note ? `<span>${note}</span>` : ''}</button>`;
+  const LOUD = [
+    [0, 'Off'],
+    [0.35, 'Quiet'],
+    [0.7, 'Normal'],
+    [1, 'Loud'],
+  ];
   /* a row of choices, one of them taken: [[value, word], …] */
   const row = (name, key, now, all, note) =>
     `<div class="pick by-${key}"><label>${name}</label><div>${all
@@ -707,12 +713,8 @@ const MENU = (() => {
         [1.15, 'Large'],
         [1.3, 'Larger'],
       ]) +
-      row('Deck sounds', 'deck', PREFS.now.deck, [
-        [0, 'Off'],
-        [0.35, 'Quiet'],
-        [0.7, 'Normal'],
-        [1, 'Loud'],
-      ]) +
+      row('Deck sounds', 'deck', PREFS.now.deck, LOUD) +
+      row('Alarms, clicks', 'alarms', PREFS.now.alarms, LOUD) +
       row('Hints', 'hints', PREFS.now.hints, [
         [false, 'Off'],
         [true, 'On'],
