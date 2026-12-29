@@ -453,8 +453,19 @@ const SCHOOL = (() => {
           done: S => !S.marshal && !SIM.foul(S).length,
         },
         {
+          says: () => 'The landing area is clear. <b>302</b> is next. Watch it land.',
+          look: [120, -5],
+          /* (it has waited for long enough) */
+          begin(S) {
+            const a = by(S, 302);
+            if (a.state === 'inbound') a.eta = Math.min(a.eta, S.t + 30);
+          },
+          mark: () => ({ ac: 302 }),
+          done: S => ['trapped', 'moving', 'parked'].includes(by(S, 302).state),
+        },
+        {
           says: () =>
-            '<b>302</b> has a hung weapon: it did not release. Give the aircraft a spot at the deck edge, <b>Corral 2</b>.',
+            '<b>302</b> landed with a hung weapon: it did not release. Send the aircraft to the deck edge, <b>Corral 2</b>.',
           note: () => 'It cannot go to the hangar until the weapon is safe.',
           stop: true,
           mark: send(302, 'S210'),
