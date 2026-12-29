@@ -930,7 +930,7 @@ const UI = (() => {
   /* a surge is over: what counts, and why it ended */
   function surged(S, G) {
     const c = S.score,
-      line = (n, text) => (n ? `<tr><td>${n}</td><td>${text}</td></tr>` : '');
+      line = (n, text) => (n ? `<tr><td>${n}</td><td>${text}</td><td></td></tr>` : '');
     return (
       `<h1>${{ missed: 'Three aircraft missed their launch', hull: 'The ship is out of action' }[S.surge.why] || 'Surge ended'}</h1>` +
       `<h3>${SURGE.launched(S)} aircraft launched, ${clockText(S.t)}</h3>` +

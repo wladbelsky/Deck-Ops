@@ -4435,3 +4435,54 @@ test('the spare on a catapult goes for one in repair, though it is made for some
   const idle = make('ea18g', 'harm', null, 200);
   expect([idle.ac[1].state, idle.ac[1].why]).toEqual(['ready', 'nobody to replace']);
 });
+
+test('surge: the launches go on and come closer, who is lost is replaced, and three missed launches or a wreck end it', () => {
+  const { SIM, SCENARIO, HANDLER, SURGE, STATS, DECK, SAVE } = load({ fast: true });
+  for (const era of DECK.list) {
+    let S = SIM.create(SCENARIO.surge(6, era));
+    for (let n = 0; !S.over && S.t < 4200; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+      /* (kept in the middle, it goes on as it was) */
+      if (n === 9000) S = SAVE.unpack(SAVE.pack(S));
+    }
+    const E = S.events.filter(e => !e.alert && !e.hold),
+      gaps = E.slice(2).map((e, i) => e.open - E[i + 1].open);
+    /* two are always seen ahead, numbered one after another whatever comes between */
+    expect(E.map(e => SIM.no(e))).toEqual(E.map((e, i) => i + 1));
+    if (!S.over) expect(E.filter(e => e.open > S.t).length).toBe(2);
+    expect(gaps.length).toBeGreaterThan(1);
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeLessThanOrEqual(gaps[i - 1]);
+    expect(SURGE.launched(S)).toBeGreaterThan(15);
+    /* everybody who is listed for something is in a mission of it */
+    for (const a of S.ac)
+      if (a.event && !SIM.flown(a) && !S.over && !S.events[a.event - 1].alert)
+        expect(S.missions.list.some(m => m.ev === a.event && m.ac.includes(a.id))).toBe(true);
+  }
+  /* one that is gone comes again from shore, with a number nobody has */
+  const S = SIM.create(SCENARIO.surge(3, 'now')),
+    a = S.ac[0],
+    was = a.modex;
+  Object.assign(a, { state: 'lost', event: 0, plan: null, at: null });
+  for (let i = 0; i < 2600; i++) SIM.tick(S);
+  expect(a.state).not.toBe('lost');
+  expect(a.modex).not.toBe(was);
+  expect(new Set(S.ac.map(o => o.modex)).size).toBe(S.ac.length);
+  /* nobody flies the second launch: that is the end of it */
+  while (!S.over && S.t < 4000) SIM.tick(S);
+  expect([S.over, S.surge.why]).toEqual([true, 'missed']);
+  /* … and so is a ship that is hit again and again */
+  const W = SIM.create(SCENARIO.surge(3, 'now'));
+  W.score.hits = 8;
+  for (let i = 0; i < 10; i++) SIM.tick(W);
+  expect([W.over, W.surge.why, W.surge.hull]).toEqual([true, 'hull', 0]);
+  /* it is counted by itself: it has no points */
+  const T = STATS.create();
+  W.score.onTime = 12;
+  STATS.add(T, W, { mode: 'surge' });
+  expect([STATS.surge(T), STATS.surge(T, '60'), T.last.length, STATS.sum(T).shifts, STATS.sum(T).best]).toEqual([
+    12, 0, 0, 1, 0,
+  ]);
+  W.score.onTime = 15;
+  expect(STATS.add(T, W, { mode: 'surge' })).toEqual([{ name: 'aircraft launched in a Surge', value: '15' }]);
+});

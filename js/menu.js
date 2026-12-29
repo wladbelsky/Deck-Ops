@@ -719,8 +719,8 @@ const MENU = (() => {
         return (
           '<h2>New shift</h2>' +
           modes +
-          `<div class="daily surge"><h3>Launch as many aircraft as you can</h3><ul><li>The launches never stop, and they come faster and faster</li>` +
-          `<li>More and more goes wrong</li><li>It is over when three aircraft miss their launch or the ship is wrecked</li></ul>` +
+          `<div class="daily surge"><h3>Launch as many aircraft as you can</h3><ul><li>Launches come faster and faster</li>` +
+          `<li>More and more goes wrong</li><li>Three missed launches or a wrecked ship end it</li></ul>` +
           row(
             'Ship',
             'era',

@@ -2894,3 +2894,47 @@ test("the daily shift: today's is played beside the own choices, kept, compared 
   await expect(page.locator('[data-do="new"]')).not.toContainText('daily');
   expect(errors).toEqual([]);
 });
+
+test('surge: chosen beside the other shifts, played, left and gone on with, and its record kept', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=6&view=board');
+  await page.evaluate(() => {
+    SAVE.ship(HOME.create('now'));
+    MENU.open('main');
+  });
+  await page.click('[data-do="new"]');
+  await page.click('[data-mode="surge"]');
+  await expect(page.locator('.surge h3')).toContainText('as many aircraft as you can');
+  await page.click('#card-go');
+  await expect(page.locator('#score')).toContainText('0 launched');
+  await expect(page.locator('#score .strikes i')).toHaveCount(3);
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let i = 0; S.t < 700; i++) {
+      if (i % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    __t.keep();
+    __t.menu('main');
+  });
+  await expect(page.locator('[data-do="continue"]')).toContainText(/launched · Surge/);
+  await page.click('[data-do="continue"]');
+  const n = await page.evaluate(() => {
+    const S = __t.G.S;
+    S.events[1].score.missed = 3;
+    for (let i = 0; i < 10; i++) SIM.tick(S);
+    __t.render();
+    __t.render();
+    return SURGE.launched(S);
+  });
+  expect(n).toBeGreaterThan(3);
+  await expect(page.locator('#card h1')).toHaveText('Three aircraft missed their launch');
+  expect(await page.evaluate(() => [STATS.surge(SAVE.stats()), SAVE.ship().surge])).toEqual([n, n]);
+  /* another one; and the player's own shift is there as it was */
+  await page.click('#card-next');
+  expect(await page.evaluate(() => [!!__t.G.S.surge, __t.G.S.t])).toEqual([true, 0]);
+  await page.evaluate(() => (__t.menu('main'), MENU.open('new')));
+  await expect(page.locator('.surge .tries')).toContainText(String(n));
+  await page.click('[data-mode="shift"]');
+  expect(await page.evaluate(() => [!!__t.G.S.surge, __t.G.seed])).toEqual([false, 6]);
+  expect(errors).toEqual([]);
+});

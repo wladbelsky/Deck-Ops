@@ -108,6 +108,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/handler.js` | `HANDLER`: the handler that plays by itself — `play(S)` gives its orders, `hints(S)` says them without giving them, `copy(S)` |
 | `js/save.js` | `SAVE`: `pack(S)` → text, `unpack(text)` → the same state with what is shared shared again (**pure**); `keep(S, about)`, `kept()`, `drop()` — the one shift kept in `localStorage`, dropped when `RULES` differs: **raise it when a state of older rules would not play on**. `PREFS.now`, `PREFS.set(k, v)`: the player's settings |
 | `js/stats.js` | `STATS`: the numbers of all the shifts, their records and the menu's page of them. **Pure**; read "Statistics" below |
+| `js/surge.js` | `SURGE`: a shift with no end: its next launches, incidents, replacements, and when it is over. **Pure**; read "Surge" below |
 | `js/daily.js` | `DAILY`: the shift of the day, out of the date, and what was made of it. **Pure**; read "The daily shift" below |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
@@ -889,6 +890,20 @@ begins on the **plan**, not in 3D.
 - `deckops.daily`: for each of the last 60 days `{ first, best, tries, par, beat }`; the first try is the first shift that was *finished*. The
   handler's score is worked out once a day, behind the end card or the menu.
 - Achievements `week` (seven days) and `beat` (more points than the handler): `H.daily`, told by `TOUR.taught` as the lessons are.
+
+## Surge (13.3, built 2026-12-29)
+- `SCENARIO.surge(seed, era)`: a day of two launches; `S.surge = { rs, hull, wave, gone, why }`, and `SURGE.step(S)` (out of `tick`, twice a second)
+  makes the rest: two launches are always seen ahead. From the third on they are 750 s apart, 25 less each time, never under 420 (`PACE`).
+- **It ends** with three aircraft that missed a launch of the plan (urgent ones do harm enough) or with the ship at 0: a hit 14, a fire 8, a
+  collision 6 (`HARM`). What counts is how many were launched; there are no points (`score.max` means nothing here).
+- An aircraft is booked for a launch while it still flies another (`MISSION.book`, `ready` guesses when it can be fit again). Who was lost or
+  diverted is replaced from shore after four minutes (`SIM.arrive`). Urgent launches have events of their own in between, so **a launch's
+  number is `SIM.no(ev)`, never `ev.n`, wherever it is told**.
+- What goes wrong grows by the launch (`level`: 0 … 3): incidents, faults, calls, from the eighth on a second threat.
+- For the handler, only in a surge: nobody waits for a later launch on the landing area or on a catapult others need, and the waist
+  catapults are used when both tracks of the bow are stood on.
+- Measured (the handler, eight seeds a ship): 12 to 64 launched, 37 in the middle, in 33 to 109 minutes of the deck's time.
+- `G.surge`; `STATS.surge(T, era)` the record; the achievement `surge` (50 launched).
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -2204,7 +2219,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
 13. **Modes** (the plan agreed to 2026-12-29, a stop after each part): **13.1** statistics and records (built); **13.2** the daily shift: one a
     day from the date, the same for everybody, harder toward Sunday; as many tries as one likes, the first one goes into the row of days, the
     best beside it (built); **13.3** Surge: launches closer and closer, ends with three launches missed or the ship at 0, scored by sorties flown;
-    **13.4** a sandbox: incidents and missions at a button, no points, no end. All four in a row on the page of the single shift. No
+    (built 2026-12-29) **13.4** a sandbox: incidents and missions at a button, no points, no end. All four in a row on the page of the single shift. No
     funds and no experience from them; two or three achievements for the daily shift and Surge, none for the sandbox.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
     a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,
