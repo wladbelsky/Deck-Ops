@@ -2540,9 +2540,16 @@ test('another ship in 3D: its own ship, hangar and aircraft, and today’s in tu
       DECK3D.draw(S, { ...V, below: load === 'strike' });
       loads.add(load);
     }
-    return S.ac.filter(a => (SIM.onDeck(a) || a.state === 'hangar') && !DECK3D.at(a.id)).map(a => a.type);
+    let under = 0;
+    DECK3D.scene.traverse(o => (under += o.name === 'strutL:torpedo' ? 1 : 0));
+    return {
+      gone: S.ac.filter(a => (SIM.onDeck(a) || a.state === 'hangar') && !DECK3D.at(a.id)).map(a => a.type),
+      under,
+    };
   });
-  expect(drawn).toEqual([]);
+  expect(drawn.gone).toEqual([]);
+  /* (the last of them: a torpedo under its helicopter) */
+  expect(drawn.under).toBeGreaterThan(0);
   /* today's ship is read beside it: the two take turns, one of them in the scene at a time, each on its own waterline */
   const turns = await page.evaluate(async () => {
     await DECK3D.start(document.getElementById('deck3d'), { era: 'now' });

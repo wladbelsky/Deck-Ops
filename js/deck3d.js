@@ -930,6 +930,7 @@ const DECK3D = (() => {
         N.rotor.quaternion.setFromAxisAngle(axis.fromArray(p.g.extras.rotor.axis), p.spin);
         N.tailRotor.quaternion.setFromAxisAngle(axis.fromArray(p.g.extras.tailRotor.axis), p.spin * 4);
         if (N.crew) N.crew.visible = !!a.pilot;
+        if (p.g.scene.hard) laden(S, a, p);
         continue;
       }
       /* s since it left the catapult's track (−1: it has not) */
@@ -988,19 +989,24 @@ const DECK3D = (() => {
         }
       }
       for (const k of ABOARD) if (N[k]) N[k].visible = !!a.pilot;
-      /* what hangs under it: nothing until the red shirts have armed it; a tanker carries tanks and the pod */
-      const ev = S.events && S.events[a.event - 1],
-        has = a.arm >= 1 || a.hung > 0,
-        /* (a day without missions says nothing of it: by its number) */
-        job = S.missions ? a.load : ev && ev.tanker === a.id ? 'tanker' : a.id % 3 ? 'strike' : 'fighter',
-        /* what a type carries for it, where that is not the usual */
-        own = M.stores[a.type],
-        load = !has ? 'clean' : own ? own[job] || own.else : job;
-      if (load !== p.load) {
-        const sets = p.g.scene.loadouts || {};
-        if (N.pylons || Object.keys(sets).length) GLB.arm(p.g, T[kit.armory], sets[load] || M.stores.all[load] || {});
-        p.load = load;
-      }
+      laden(S, a, p);
+    }
+  }
+
+  /* what hangs under it: nothing until the red shirts have armed it; a tanker carries tanks and the pod */
+  function laden(S, a, p) {
+    const ev = S.events && S.events[a.event - 1],
+      has = a.arm >= 1 || a.hung > 0,
+      /* (a day without missions says nothing of it: by its number) */
+      job = S.missions ? a.load : ev && ev.tanker === a.id ? 'tanker' : a.id % 3 ? 'strike' : 'fighter',
+      /* what a type carries for it, where that is not the usual */
+      own = M.stores[a.type],
+      load = !has ? 'clean' : own ? own[job] || own.else : job;
+    if (load !== p.load) {
+      const sets = p.g.scene.loadouts || {};
+      if (p.g.nodes.pylons || Object.keys(sets).length)
+        GLB.arm(p.g, T[kit.armory], sets[load] || M.stores.all[load] || {});
+      p.load = load;
     }
   }
 

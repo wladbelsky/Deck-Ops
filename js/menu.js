@@ -711,6 +711,7 @@ const MENU = (() => {
         return (
           '<h2>New shift</h2>' +
           modes +
+          FIRSTS.page('daily') +
           DAILY.page(SAVE.daily(), G.daily, { sky, min: Math.round(S.limit / 60) - 6, go }) +
           back
         );
@@ -853,7 +854,7 @@ const MENU = (() => {
       page;
     document.body.classList.toggle('menu', root !== 'pause');
     const html = PAGES[page](),
-      first = FIRSTS.page(page);
+      first = page === 'new' && api.G.daily ? '' : FIRSTS.page(page);
     /* (a line under the title the first time a page is opened) */
     $('menu-body').innerHTML = first ? html.replace('</h2>', () => '</h2>' + first) : html;
     /* (another page begins at its top) */

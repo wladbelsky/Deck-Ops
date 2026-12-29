@@ -92,6 +92,9 @@ const FIRSTS = (() => {
   const PAGES = {
     port: 'Every shift earns funds. Spend them here on repairs, aircraft, upgrades and escorts.',
     crews: 'Trained crews work faster. They can also do up to two jobs on their own, so you give fewer orders.',
+    /* (a part of the page of the single shift: js/menu.js) */
+    daily:
+      'One shift a day, the same for everybody. Play it as often as you like: the row of days shows your first try.',
   };
   const told = () => (Array.isArray(SAVE.read(KEY)) ? SAVE.read(KEY) : []),
     tell = id => SAVE.write(KEY, [...told(), id]);

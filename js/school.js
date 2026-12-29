@@ -89,7 +89,7 @@ const SCHOOL = (() => {
         {
           says: w => `${w.click} the green spot <b>Corral 1</b> to send it there.${w.again}`,
           note: () =>
-            '<b class="ok">Green</b>: goes now. <b class="warn">Amber</b>: has to wait. <b class="bad">Red</b>: no path.',
+            '<b class="ok">Green</b>: goes now. <b class="warn">Orange</b>: waits, or takes a long way round. <b class="bad">Red</b>: no path.',
           stop: true,
           mark: send(201, 'S200'),
           done: S => goal(by(S, 201)) === 'S200',

@@ -813,6 +813,7 @@ thing has the same name everywhere:
 | engine fault; hung weapon; out of order | will not start, did not release, down |
 | hangar; bring it up | below |
 | the selected aircraft | one, it that is chosen |
+| orange (the color of what has to wait, 2026-12-29) | amber |
 | **tug** (the user; in code and in the docs it may still be the tractor) | tractor |
 | Command (no article); achievements; unlocked | the command; deeds; open |
 | turning into / away from the wind; sea room | coming off the wind |
@@ -2210,4 +2211,6 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     where they have a real pattern. The A-6A, the EA-6A, the A-4E, the E-1B and the KA-3B were made that way already; the SH-3A too, but from a drawing with
     no dimensions: a better one would be worth a second look.
 14. **The finish** — performance on both PCs, the app (PWA), the README and a trailer; then, if wanted,
-    a desktop build for a store.
+    a desktop build for a store. **Near its end every text of the game is read through once more** (the user, 2026-12-29), when nothing new is
+    to come: all the lessons played on both kinds of page, How to play, the tips of the first time, the menu, the radio, the end cards; against
+    "The words" and against what the game does by then.
