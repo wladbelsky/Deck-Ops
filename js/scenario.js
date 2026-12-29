@@ -417,6 +417,20 @@ const SCENARIO = {
     return sc;
   },
 
+  /* the beginning of a shift with no end (js/surge.js): a day of two launches on which nothing goes wrong by itself */
+  surge(seed, era) {
+    const sc = SCENARIO.tasks(SCENARIO.day(seed, 2, 0, era)),
+      o = { rs: (seed | 0) * 4441 + 3 };
+    sc.surge = true;
+    sc.limit = 1e7;
+    sc.calls = [];
+    sc.troubles = [];
+    sc.wx = { night: chance(o) < 0.25, sea: 0, squalls: [] };
+    /* (somebody flies all the time: the ship may stay on its course for longer) */
+    sc.wind.room = 2400;
+    return sc;
+  },
+
   /* `era`: whose deck it is (js/deck.js; none: today's ship) */
   day(seed, n, hard, era) {
     const D = DECK.use(era).days,

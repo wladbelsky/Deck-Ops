@@ -243,6 +243,8 @@ const SIM = (() => {
       row: { now: sc.row || 0, best: sc.row || 0 },
       /* launches by type (js/stats.js) */
       sorties: {},
+      /* a shift with no end (js/surge.js) */
+      surge: sc.surge ? SURGE.begin(sc.seed) : null,
       /* which of them there are to be seen (js/mission.js, `fleet`): in a single shift two that only sail along */
       fleet: { n: sc.escorts === undefined ? 2 : sc.escorts, hits: [] },
       special: sc.special || null,
@@ -1817,7 +1819,7 @@ const SIM = (() => {
      may still come up; 'end' — nothing will. (The user had the deck in order and the shift did not end: it waited for a call
      that nobody knew of.) */
   function quiet(S) {
-    if (S.over || S.open || S.fire || S.mob > S.t || S.raid || S.helo) return '';
+    if (S.surge || S.over || S.open || S.fire || S.mob > S.t || S.raid || S.helo) return '';
     for (const a of S.ac) {
       if (a.state === 'lost' || a.state === 'diverted') continue;
       if (AIR[a.state] || away(S, a) || ['stroke', 'spool', 'settle'].includes(a.state) || a.at === 'T') return '';
@@ -1831,6 +1833,8 @@ const SIM = (() => {
       : 'end';
   }
   function finished(S) {
+    /* (that one says itself when it is over: js/surge.js) */
+    if (S.surge) return false;
     if (S.t >= S.limit) return true;
     /* (the player puts the deck in order as long as they like) */
     if (S.transit) return packed(S).every(g => g.ok);
@@ -1916,6 +1920,48 @@ const SIM = (() => {
       ev.told = to;
       say(S, `Landings are late, launch ${ev.n} now closes at ${clockText(to)}`, 'warn');
     }
+  }
+  /* Another aircraft of that type flies in from shore in place of one that is gone (a surge); one that was diverted comes back itself */
+  function arrive(S, a) {
+    const lost = a.state === 'lost';
+    if (lost) {
+      const used = new Set(S.ac.map(o => o.modex));
+      while (used.has(a.modex)) a.modex++;
+    }
+    Object.assign(a, {
+      event: 0,
+      plan: null,
+      sorties: null,
+      flew: 0,
+      rec: Math.max(0, ...S.events.filter(ev => ev.called).map(ev => ev.n)),
+      state: 'inbound',
+      at: null,
+      off: null,
+      move: null,
+      order: null,
+      queue: [],
+      after: null,
+      spare: false,
+      lent: false,
+      down: null,
+      gripe: null,
+      tire: false,
+      hang: false,
+      hung: 0,
+      dead: false,
+      emerg: false,
+      bingo: false,
+      mine: false,
+      pilot: true,
+      fuel: 5,
+      arm: TYPES.arms(a.type, a.load) ? 0 : 1,
+      passes: 0,
+      bolted: 0,
+      why: '',
+    });
+    a.eta = slot(S, a, S.t + K.CALL);
+    recOf(S, a).size++;
+    say(S, `${a.modex} is flying in from shore, lands at ${clockText(a.eta)}`, 'warn');
   }
   function airPlan(S) {
     for (const ev of S.events) slip(S, ev);
@@ -2284,6 +2330,7 @@ const SIM = (() => {
       troubles(S);
       frost(S);
       MISSION.step(S);
+      if (S.surge) SURGE.step(S);
       airPlan(S);
       reserve(S);
       manUp(S);
@@ -2495,5 +2542,6 @@ const SIM = (() => {
     },
     /* the next aircraft due at the ramp, or null */
     next: due,
+    arrive,
   });
 })();
