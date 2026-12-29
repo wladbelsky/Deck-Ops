@@ -105,7 +105,7 @@ const SAVE = (() => {
     kept(tour) {
       const k = read(tour ? KEY + '.tour' : KEY);
       if (!k || !(k.rules === RULES || k.rules === RULES - 1) || !k.state || !k.about) return null;
-      return { about: k.about, load: () => unpack(k.rules === RULES ? k.state : respell(k.state)) };
+      return { about: k.about, load: () => SIM.mend(unpack(k.rules === RULES ? k.state : respell(k.state))) };
     },
     drop(tour) {
       write(tour ? KEY + '.tour' : KEY, null);

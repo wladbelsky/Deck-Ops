@@ -1777,6 +1777,17 @@ const SIM = (() => {
   /* --- the air plan --- */
   /* the launch an aircraft is listed for after launch `n`: 0 — none */
   const listed = (a, n) => (a.plan && a.plan.find(e => e > n)) || 0;
+  /* A shift that was kept by an earlier version of the game: what the rules have come to need since is put into it. Whatever a
+     state gains and the rules read without asking belongs here (tests/support/old-shift.json is such a shift) */
+  function mend(S) {
+    if (!S.fleet) S.fleet = { n: S.escorts === undefined ? 2 : S.escorts, hits: [] };
+    if (S.row) return S;
+    S.row = { now: 0, best: 0 };
+    /* (each landing ended in an error for want of it: whoever is down is listed for its next launch) */
+    for (const a of S.ac)
+      if (['trapped', 'parked', 'moving', 'hangar', 'lift'].includes(a.state) && flown(a)) a.event = listed(a, a.flew);
+    return S;
+  }
   /* is it in the air on a sortie it comes back from in this shift */
   const away = (S, a) => a.state === 'airborne' && a.rec > 0 && a.rec === a.flew;
   /* when that one is back: with its launch's recovery, or by itself when it took off too late for that */
@@ -2314,6 +2325,7 @@ const SIM = (() => {
   }
 
   return {
+    mend,
     iced,
     quiet,
     DT,

@@ -137,7 +137,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=63` (`models.html` has its own: `v=37`).
+change the user will look at. Current: `v=64` (`models.html` has its own: `v=37`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -616,7 +616,9 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   frames go on. Before each press the deck is written down (`SAVE.box`) and forgotten 1.5 s later if the game still runs; one
   found at the start is a report (`SAVE.report`), which Settings then offers as a file. A report: `{ about, state }`,
   `SAVE.unpack(state)`. `ROUTE.plan` never gives a way of endless length (the supply helicopter has no speed: a tap on it and
-  then on a spot hung the page). **The hang the user met had no supply helicopter on deck and has not been found.**
+  then on a spot hung the page). **What the user met was a shift
+  kept by an earlier version**: it had no `S.row`, and every landing threw. `SIM.mend(S)` gives such a state what it lacks: any
+  field a state gains and the rules read without asking goes there, and `tests/support/old-shift.json` is played on in a test.
 - **Settings** (`PREFS`): graphics (`DECK3D.quality`: low 0.7 of the pixels, shadows 1024², a third of the rain;
   medium 1, 2048²; high up to 2, 4096²), **the frame limit** (30 / 60 / 120 / none; 60 to begin with), the view a
   shift opens in, the text's size (`--zoom`), the handler's hints, full screen.

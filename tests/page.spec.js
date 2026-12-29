@@ -2359,3 +2359,40 @@ test('nothing the game meets stops it for good, and what happened can be sent', 
   expect(await page.evaluate(() => SAVE.unpack(SAVE.report().state).ac.length)).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
+
+test('a deployment left with an earlier version of the game goes on from the menu', async ({ page }) => {
+  const errors = [],
+    old = require('./support/old-shift.json');
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/index.html?noloop&view=board');
+  await page.evaluate(old => {
+    const S = SAVE.unpack(old.state);
+    SAVE.tour(old.C);
+    SAVE.keep(S, {
+      events: 2,
+      hard: 1,
+      sky: 'dealt',
+      rain: 'dealt',
+      seed: 4,
+      played: true,
+      tour: true,
+      t: S.t,
+      points: 0,
+    });
+  }, old);
+  await page.goto('/index.html?view=board');
+  await page.click('#menu [data-do="tour"]');
+  await page.click('#card-go');
+  await page.waitForFunction(() => __t.G.card === null && __t.G.S.t > 400);
+  const n = await page.evaluate(() => {
+    const { S } = __t.G;
+    __t.step(200);
+    __t.render();
+    return S.score.traps;
+  });
+  expect(n).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#flash')).not.toContainText('Error');
+  expect(errors).toEqual([]);
+});

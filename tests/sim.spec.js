@@ -3461,3 +3461,24 @@ test('the supply helicopter is moved by nobody: no way is looked for, for it, th
     expect(SIM.preview(S, h.id, P.id)).toBe(null);
   }
 });
+
+/* (the user's: every landing of a shift kept the day before ended in an error, and that was the end of the game) */
+test('a shift kept by an earlier version is played on to its end', () => {
+  const { SIM, SAVE, CAMPAIGN, HANDLER } = FAST,
+    old = require('./support/old-shift.json'),
+    S = SIM.mend(SAVE.unpack(old.state)),
+    C = CAMPAIGN.mend(old.C);
+  expect(S.score.traps).toBe(0);
+  for (let i = 0; !S.over; i++) {
+    if (i % 5 === 0) HANDLER.play(S);
+    SIM.tick(S);
+  }
+  expect(S.score.traps).toBeGreaterThan(4);
+  expect(S.score.points / S.score.max).toBeGreaterThan(0.6);
+  CAMPAIGN.close(C, S);
+  expect(C.at).toBe(2);
+  /* one that is of today is left as it is */
+  const now = SIM.create(CAMPAIGN.shift(C)),
+    was = SAVE.pack(now);
+  expect(SAVE.pack(SIM.mend(now))).toBe(was);
+});
