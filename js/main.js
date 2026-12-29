@@ -596,18 +596,37 @@ const GAME = (() => {
   };
   const ACTS = {
     hold: () => holdSel(),
-    /* (what the crews had ordered they do not order again) */
-    cancel: () =>
+    /* Everything it was told: one under way stops where it is (the button did nothing to be seen there: the user, 2026-12-29).
+       (What the crews had ordered they do not order again) */
+    cancel() {
+      const had = chosen().filter(id => {
+        const a = G.S.ac[id];
+        return a.state === 'moving' || a.order || a.queue.length || a.after || a.below || a.call;
+      });
       each((S, id) => {
+        const a = S.ac[id];
+        if (a.state === 'moving') SIM.hold(S, id);
         SIM.cancel(S, id);
-        S.ac[id].mine = true;
-      }),
+        a.mine = true;
+      });
+      if (had.length)
+        UI.flash(
+          had.length > 1 ? `${had.length} aircraft: orders canceled` : `${G.S.ac[had[0]].modex}: order canceled`
+        );
+    },
     /* it is given back to them */
     crews: () => {
       each((S, id) => (S.ac[id].mine = false));
       none();
     },
-    first: () => each(SIM.prefer),
+    first() {
+      each(SIM.prefer);
+      const all = chosen().map(id => G.S.ac[id]);
+      if (all.length)
+        UI.flash(
+          `${all.length > 1 ? all.length + ' aircraft' : all[0].modex}: ${all[0].first ? 'served first' : 'served in turn'}`
+        );
+    },
     spare() {
       const a = G.S.ac[G.sel],
         r = SIM.spare(G.S, G.sel);
