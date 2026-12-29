@@ -4196,3 +4196,27 @@ test('an order whose short way is shut by somebody who only stands there takes t
   expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1]]);
   expect(SIM.preview(R, 0, 'F77').round.stays).toBe(false);
 });
+test('the landing area is not clear while somebody is still on it, though it will be in time', () => {
+  const S = deck(
+    [
+      { at: 'K2', event: 1 },
+      { group: 'recover', eta: 70, fuel: 5 },
+    ],
+    null,
+    { open: true }
+  );
+  /* it stands there and goes nowhere */
+  expect(SIM.foul(S).map(a => a.id)).toEqual([0]);
+  expect(SIM.leaving(S)).toBeNull();
+  /* on its way off: not blocked, and not clear yet */
+  SIM.order(S, 0, 'F87');
+  run(S, 1);
+  expect(SIM.foul(S)).toEqual([]);
+  const L = SIM.leaving(S);
+  expect(L.by.map(a => a.id)).toEqual([0]);
+  expect(L.until).toBeGreaterThan(S.t);
+  expect(L.until).toBeLessThan(S.ac[1].eta - SIM.K.DECIDE);
+  run(S, L.until - S.t + 0.6);
+  expect(SIM.leaving(S)).toBeNull();
+  expect(SIM.foul(S)).toEqual([]);
+});

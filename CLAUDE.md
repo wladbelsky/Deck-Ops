@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=84` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=85` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -250,6 +250,8 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
   still leads over it — or the landing is waved off: 0.8 of fuel, round again in 100 s, and under 2.0 it diverts
   ashore. 8 % of landings miss the wires (seeded). From the decision until the landing has stopped no way may begin
   that enters the landing area. It stops at `T`, folds for 6 s, and has to be taxied clear before the next.
+  **Its color, when a landing is near**: red — it would be blocked (`SIM.foul`); orange — somebody is still on it and will be off it in time
+  (`SIM.leaving`; the user, 2026-12-29: it was green with an aircraft in it); green — clear. The lesson Landings says so.
 - **Score**: launched in the window +100, late +50, never −100; trapped +100; a wave-off for a foul deck −50; a
   diversion −250; a collision −200. The shift ends when nothing is left to do, at its limit, or by "End shift".
 - **The air plan** (stage 4; `SCENARIO.day(seed, n)`, the page's default, `n` = 2…4 launches chosen on the start

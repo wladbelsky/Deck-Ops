@@ -610,14 +610,25 @@ const UI = (() => {
         );
     /* the next landing, and whether it would find the landing area clear */
     if (V && V.next && V.landing)
-      add(
-        V.foul.length ? 'bad' : 'ok',
-        V.foul.length ? 'warn' : 'check',
-        V.foul.length ? 'Landing area blocked' : 'Landing area clear',
-        left(V.next.eta - S.t),
-        V.foul.length ? `Move ${V.foul.map(a => (a.helo ? 'the helicopter' : a.modex)).join(', ')}` : '',
-        V.foul.length ? V.foul[0].id : V.next.id
-      );
+      V.foul.length
+        ? add(
+            'bad',
+            'warn',
+            'Landing area blocked',
+            left(V.next.eta - S.t),
+            `Move ${V.foul.map(a => (a.helo ? 'the helicopter' : a.modex)).join(', ')}`,
+            V.foul[0].id
+          )
+        : V.leaving
+          ? add(
+              'warn',
+              'clock',
+              'Landing area clearing',
+              left(V.next.eta - S.t),
+              `${V.leaving.by.map(a => a.modex).join(', ')} out in ${left(V.leaving.until - S.t)}`,
+              V.leaving.by[0].id
+            )
+          : add('ok', 'check', 'Landing area clear', left(V.next.eta - S.t), '', V.next.id);
     if (S.marshal) {
       const st = S.ac.filter(a => a.state === 'inbound' && !a.emerg && !a.bingo),
         low = st.reduce((m, a) => (!m || a.fuel < m.fuel ? a : m), null);

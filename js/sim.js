@@ -2477,6 +2477,16 @@ const SIM = (() => {
       const n = due(S);
       return fouling(S, null, n ? n.eta - K.DECIDE : S.t);
     },
+    /* … and who is on it now but will be off it by then: → { by, until: when the last of them is } or null (the user, 2026-12-29: it was
+       green with an aircraft in it) */
+    leaving(S) {
+      const n = due(S),
+        by = n ? fouling(S, null, S.t) : [];
+      if (!by.length || fouling(S, null, n.eta - K.DECIDE).length) return null;
+      let until = S.t;
+      while (until < n.eta - K.DECIDE && fouling(S, null, until).length) until += 0.5;
+      return { by, until };
+    },
     /* the next aircraft due at the ramp, or null */
     next: due,
   });

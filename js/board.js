@@ -291,12 +291,14 @@ const BOARD = (() => {
     g.fillStyle = V.landing
       ? V.foul.length
         ? 'rgba(236,95,85,0.20)'
-        : 'rgba(95,211,138,0.13)'
+        : V.leaving
+          ? 'rgba(242,182,74,0.14)'
+          : 'rgba(95,211,138,0.13)'
       : 'rgba(255,255,255,0.045)';
     g.fill();
     g.setLineDash([k * 4, k * 3]);
     g.lineWidth = 1.2;
-    g.strokeStyle = V.landing ? (V.foul.length ? COL.bad : COL.ok) : 'rgba(201,206,211,0.55)';
+    g.strokeStyle = V.landing ? (V.foul.length ? COL.bad : V.leaving ? COL.wait : COL.ok) : 'rgba(201,206,211,0.55)';
     g.stroke();
     g.setLineDash([k * 6, k * 6]);
     path([DECK.LA.x0, DECK.LA.y(DECK.LA.x0), DECK.LA.x1, DECK.LA.y(DECK.LA.x1)], true);

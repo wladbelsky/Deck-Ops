@@ -64,6 +64,8 @@ const GAME = (() => {
     preview: null,
     next: null,
     foul: [],
+    /* who is on the landing area, but will be off it in time (js/sim.js) */
+    leaving: null,
     landing: false,
     hints: null,
     /* s: for what blinks; for what moves by itself, and stops with the game */
@@ -156,6 +158,7 @@ const GAME = (() => {
     V.preview = G.sel !== null && place ? SIM.preview(S, G.sel, place) : null;
     V.next = SIM.next(S);
     V.foul = SIM.foul(S);
+    V.leaving = SIM.leaving(S);
     V.landing = !!V.next && V.next.eta - S.t < 90;
     V.hints = G.hint && !S.over ? HANDLER.hints(S) : null;
     return V;
@@ -539,7 +542,7 @@ const GAME = (() => {
           'land',
           'down',
           v.next ? UI.left(v.next.eta - S.t) : '',
-          v.landing && v.foul.length ? 'bad' : '',
+          !v.landing ? '' : v.foul.length ? 'bad' : v.leaving ? 'warn' : '',
           'Landings'
         ) +
         b('crews', 'fix', `${SIM.tugsFree(S)}/${S.tugs}`, SIM.tugsFree(S) ? '' : 'warn', 'Crews, tugs and elevators') +

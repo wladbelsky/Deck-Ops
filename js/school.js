@@ -216,7 +216,11 @@ const SCHOOL = (() => {
         },
         {
           says: () => 'Now clear <b>102</b>: send it to <b>Finger 5</b>.',
+          note: () =>
+            'Landing area: <b class="bad">red</b> is blocked, <b class="warn">orange</b> will be clear in time, <b class="ok">green</b> is clear.',
           stop: true,
+          /* (near enough for the area to show its color) */
+          begin: S => (by(S, 301).eta = S.t + 85),
           mark: send(102, 'F87'),
           done: S => goal(by(S, 102)) === 'F87',
         },
