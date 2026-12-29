@@ -3,6 +3,12 @@
 17.6 m long, 24.56 m across the wings, 5.6 m to the top of the dish; the middle of its length at x = 0, the
 wheels on y = 0. Stations run aft of the nose.
 
+Its lines are read off drawings and were laid over the model (2026-12-29): from the side a profile of the E-2C on
+its wheels (Wikimedia Commons, "Grumman E-2 Hawkeye.svg"), 70.8 px a meter by its length, its dish and its nose
+wheels, every height taken 0.2 m lower (it is drawn that much higher on its legs than the published 5.58 m); from
+above the plan of a three-view (Commons, "Grumman E-2C Hawkeye 0014.svg"), which is drawn 4 % too long: its
+stations were scaled to the profile's, and what lies across to the span.
+
 Parts: `wingL`/`wingR` are the outer panels — they fold aft about one leaning hinge, to lie along the fuselage
 with the leading edge down — and carry `flapL`/`flapR` and `ailL`/`ailR`; `propL`/`propR` turn about their
 shafts and `dome` about its mast (the game spins them); `noseGear`, `gearL`/`gearR` (they go forward into the
@@ -17,10 +23,10 @@ SQUADRON, NUMBER, SHIP = "CURLEWS", "600", "MERIDIAN"
 # half the span, and where the outer panel begins
 SPAN, FOLD = 12.28, 4.25
 # a nacelle's line (its height, how far out), the station of the propellers' plane, a blade's length
-NAC = (2.72, 3.3)
-PROP_S, PROP_R = 3.75, 2.05
+NAC = (2.76, 3.3)
+PROP_S, PROP_R = 5.04, 2.05
 # the dish: its station, the height of its middle, its radius
-DOME = (10.2, 5.2, 3.65)
+DOME = (10.25, 5.19, 3.66)
 DIHEDRAL = 11.0
 # the atlas: the top view takes the wing whole, so both of the wing's skins share it and only the fuselage's
 # belly (this far out from the middle) has rows of its own
@@ -30,12 +36,12 @@ Y_TOP = 5.8
 BELLY = 1.25
 
 # ---- the fuselage's sections: the crown, the keel, the half width, where it is widest
-E_top = C([[0, 1.82], [0.1, 2.12], [0.35, 2.36], [0.9, 2.56], [1.6, 2.68], [1.95, 2.72], [2.5, 3.27], [2.62, 3.34], [3.2, 3.42], [10.2, 3.42], [12, 3.32], [14, 3.18], [16, 3.02], [17.2, 2.94]])
-E_bot = C([[0, 1.74], [0.1, 1.46], [0.35, 1.26], [0.9, 1.1], [2.0, 1.02], [3.2, 0.98], [9.2, 0.98], [10.5, 1.1], [12, 1.46], [14, 1.98], [16, 2.42], [17.2, 2.66]])
-E_hw = C([[0, 0.05], [0.1, 0.36], [0.35, 0.62], [0.9, 0.86], [2.0, 1.02], [3.0, 1.07], [9.2, 1.07], [11, 0.95], [13, 0.72], [15, 0.47], [16.5, 0.3], [17.2, 0.14]])
-E_wl = C([[0, 1.78], [1.0, 1.83], [2.0, 1.95], [3.2, 2.15], [9.2, 2.15], [12, 2.4], [14, 2.6], [17.2, 2.8]])
+E_top = C([[0, 1.76], [0.1, 1.9], [0.3, 2.02], [0.5, 2.13], [1.0, 2.31], [1.42, 2.46], [1.7, 2.7], [1.9, 2.88], [2.05, 3.0], [2.3, 3.07], [3.0, 3.07], [3.5, 3.01], [4.0, 2.93], [4.5, 2.88], [6, 2.86], [9, 2.84], [10.5, 2.76], [12, 2.7], [13, 2.66], [14, 2.6], [15, 2.65], [15.5, 2.74], [16.2, 2.7], [16.6, 2.35]])
+E_bot = C([[0, 1.68], [0.1, 1.52], [0.2, 1.4], [0.5, 1.25], [1.0, 1.07], [1.5, 0.93], [2.0, 0.85], [2.5, 0.8], [3.5, 0.77], [9, 0.75], [11, 0.7], [12, 0.68], [13, 0.75], [14, 0.9], [15, 1.08], [16, 1.22], [16.6, 1.45]])
+E_hw = C([[0, 0.04], [0.1, 0.2], [0.2, 0.3], [0.5, 0.42], [1.0, 0.56], [1.5, 0.68], [2.0, 0.8], [2.6, 0.95], [3.2, 1.0], [9.5, 1.0], [11, 0.95], [12, 0.9], [13.5, 0.78], [14, 0.7], [15, 0.55], [16, 0.42], [16.6, 0.3]])
+E_wl = C([[0, 1.72], [1.0, 1.72], [2.0, 1.8], [3.2, 1.9], [12, 1.9], [14, 1.95], [16.6, 2.0]])
 # how square: rounder at the nose and the tail, flatter-sided where the crew sits
-E_n = C([[0, 2.0], [1.0, 2.2], [2.6, 2.7], [9.0, 2.6], [12, 2.3], [17.2, 2.0]])
+E_n = C([[0, 2.0], [1.0, 2.2], [2.6, 2.7], [9.0, 2.6], [12, 2.3], [16.6, 2.0]])
 
 
 def e_prims(s):
@@ -74,18 +80,19 @@ def pane(m, skin, s0, s1, t0, t1, ns=2, nt=3, lift=0.018):
     m.add(verts, [(i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1) for i in range(ns) for j in range(nt)])
 
 
-def wst(z):
-    """The wing's section z meters out: 3.9 m of chord in the middle, 1.35 at the tip, the leading edge nearly
-    straight."""
-    return dict(le=(X(6.0 + 0.0733 * z), 3.44 + 0.02 * z, z), chord=3.9 - 0.2077 * z, t=0.15 - 0.0025 * z, up=UP)
-
-
 def wing_le(z):
-    return 6.0 + 0.0733 * z
+    return 6.64 + 0.143 * z
 
 
 def wing_te(z):
-    return wing_le(z) + 3.9 - 0.2077 * z
+    return 10.59 - 0.074 * z
+
+
+def wst(z):
+    """The wing's section z meters out: 3.95 m of chord in the middle, 1.28 at the tip, the leading edge swept
+    a little and the trailing edge nearly straight; set 4 degrees nose up at the root and 1 at the tip."""
+    c = wing_te(z) - wing_le(z)
+    return dict(le=(X(wing_le(z)), 3.1 + 0.02 * z, z), chord=c, t=0.15 - 0.0025 * z, up=UP, drop=c * math.tan((4.0 - 0.245 * z) * DEG))
 
 
 def wing_fold():
@@ -104,12 +111,26 @@ def wing_fold():
 def tst(z):
     """The tailplane's section z meters out: it rises toward its tips."""
     d = DIHEDRAL * DEG
-    return dict(le=(X(15.35 + 0.1125 * z), 3.05 + z * math.tan(d), z), chord=1.95 - 0.125 * z, t=0.09, up=(0, math.cos(d), -math.sin(d)))
+    return dict(le=(X(stab_le(z)), STAB_Y + z * math.tan(d), z), chord=STAB_TE - stab_le(z), t=0.09, up=(0, math.cos(d), -math.sin(d)))
+
+
+# the tailplane: its height on the middle line, its trailing edge's station, its leading edge's
+STAB_Y, STAB_TE = 2.78, 17.35
+
+
+def stab_le(z):
+    return 15.4 + 0.1 * z
+
+
+def fin_le(y):
+    """An outer fin's leading edge in the side view: it leans aft above the tailplane and below it."""
+    y0 = STAB_Y + FIN_Z[0] * math.tan(DIHEDRAL * DEG)
+    return 15.62 + (0.394 * (y - y0) if y > y0 else 0.359 * (y0 - y))
 
 
 # the fins stand square to the tailplane: [(how far up it, the leading edge's station, the chord)]
-FIN_OUT = ((-0.95, 16.05, 1.2), (0.0, 15.8, 1.8), (1.2, 16.4, 1.1))
-FIN_IN = ((0.02, 15.6, 1.9), (1.25, 16.23, 1.2))
+FIN_OUT = ((-2.13, 16.37, 1.15), (0.0, 15.62, 1.95), (1.29, 16.12, 1.48))
+FIN_IN = ((0.02, 15.55, 1.95), (1.5, 16.2, 1.3))
 FIN_Z = (4.0, 1.95)
 
 FOLDED = wing_fold()[2]
@@ -136,8 +157,8 @@ def uv_of(p, n):
 
 
 # ---------------------------------------------------------------- the fuselage
-STATIONS = [0.03, 0.08, 0.16, 0.28, 0.45, 0.7, 1.0, 1.3, 1.6, 1.85, 1.95, 2.05, 2.25, 2.45, 2.55, 2.65, 2.9, 3.2]
-STATIONS += [float(v) for v in np.arange(3.8, 9.3, 0.6)] + [float(v) for v in np.arange(9.8, 17.0, 0.5)] + [17.2]
+STATIONS = [0.03, 0.08, 0.16, 0.28, 0.45, 0.7, 1.0, 1.25, 1.42, 1.55, 1.7, 1.85, 1.98, 2.08, 2.25, 2.5, 2.75, 3.0, 3.3]
+STATIONS += [float(v) for v in np.arange(3.8, 9.3, 0.6)] + [float(v) for v in np.arange(9.8, 16.4, 0.5)] + [16.45, 16.6]
 
 
 def build_body():
@@ -156,9 +177,9 @@ def build_body():
         y = float(E_top(s)) - 0.06
         return [(X(s), y, -w), (X(s), y + h * 0.75, -w), (X(s), y + h, -w * 0.7), (X(s), y + h, w * 0.7), (X(s), y + h * 0.75, w), (X(s), y, w)]
 
-    m.loft([scoop(3.75, 0.4, 0.34), scoop(4.1, 0.46, 0.42), scoop(5.3, 0.46, 0.42), scoop(5.95, 0.3, 0.12)])
+    m.loft([scoop(4.8, 0.38, 0.4), scoop(5.15, 0.46, 0.53), scoop(6.3, 0.46, 0.55), scoop(6.9, 0.34, 0.3)])
     m.use(mat("dark"))
-    m.box((X(3.74), float(E_top(3.75)) + 0.14, 0), 0.006, 0.12, 0.3)
+    m.box((X(4.79), float(E_top(4.8)) + 0.16, 0), 0.006, 0.14, 0.3)
     body = m.obj("body")
     bpy.context.evaluated_depsgraph_get().update()
 
@@ -167,12 +188,13 @@ def build_body():
     w.use(mat("window"))
 
     def panes(sgn, side):
-        pane(w, body, 2.03, 2.5, 4, 41, 4, 9)
-        pane(w, body, 2.2, 2.6, 47, 71, 3, 7)
-        pane(w, body, 2.7, 3.25, 46, 70, 2, 7)
+        pane(w, body, 1.47, 1.98, 3, 30, 4, 8)
+        pane(w, body, 1.6, 1.98, 34, 50, 3, 5)
+        pane(w, body, 2.08, 2.72, 34, 60, 3, 7)
+        pane(w, body, 2.25, 2.7, 8, 22, 2, 3)
         # the round windows of those who watch the screens
-        for s in (6.9, 11.2):
-            pane(w, body, s - 0.14, s + 0.14, 62, 76, 2, 2)
+        for s in (10.34, 11.3):
+            pane(w, body, s - 0.14, s + 0.14, 77, 91, 2, 2)
 
     w.mirror(panes)
     w.obj("body.windows", recalc=False)
@@ -185,7 +207,7 @@ def build_wings():
     piv, ax, _ = wing_fold()
     for sgn, side in SIDES:
         A, B = wst(0.3), wst(FOLD - 0.015)
-        Co, M1, M2, D = wst(FOLD + 0.015), wst(7.6), wst(7.63), wst(SPAN)
+        Co, M1, M2, D = wst(FOLD + 0.015), wst(7.0), wst(7.03), wst(SPAN)
         sided("body.wing" + side, sgn, lambda m: (m.use(P), panel(m, [A, B], 0, 1, 10)))
 
         def outer(m):
@@ -233,27 +255,28 @@ def build_dome():
     m = Mesh()
     m.use(mat("paint"))
 
-    # the pylon: a blade of a column, longer than it is thick
-    def col(yy, cx, tz):
-        return [(X(s) + cx * math.cos(a), yy, tz * math.sin(a) * (0.6 + 0.4 * abs(math.sin(a)))) for a in ang(10)]
+    # the pylon: a housing under the dish, wider at its foot, on a post and four legs
+    def col(yy, cx, tz, sc=10.63):
+        return [(X(sc) + cx * math.cos(a), yy, tz * math.sin(a) * (0.6 + 0.4 * abs(math.sin(a)))) for a in ang(12)]
 
-    m.loft([col(3.3, 0.95, 0.26), col(4.1, 0.75, 0.2), col(y - 0.3, 0.62, 0.18)])
+    m.loft([col(3.55, 1.45, 0.34), col(3.8, 1.22, 0.32), col(4.1, 1.13, 0.3), col(y - 0.34, 1.12, 0.3)])
+    m.loft([col(2.75, 0.3, 0.12, s), col(3.6, 0.26, 0.12, s)])
     for sgn in (1, -1):
-        m.tube((X(8.7), 3.36, 0.55 * sgn), (X(9.35), y - 0.25, 0.85 * sgn), 0.06, 0.05, 8)
-        m.tube((X(11.9), 3.28, 0.5 * sgn), (X(11.05), y - 0.25, 0.85 * sgn), 0.06, 0.05, 8)
+        m.tube((X(9.3), 2.8, 0.5 * sgn), (X(9.75), 3.62, 0.26 * sgn), 0.07, 0.06, 8)
+        m.tube((X(12.6), 2.64, 0.45 * sgn), (X(11.8), 3.68, 0.24 * sgn), 0.1, 0.08, 8)
     m.obj("body.pylon")
 
 
 # ---------------------------------------------------------------- the engines and their propellers
 # a nacelle's sections: (station, half width, up, down, the height of its line)
 NACELLE = (
-    (3.86, 0.34, 0.34, 0.42, 2.72),
-    (4.25, 0.5, 0.47, 0.62, 2.72),
-    (5.4, 0.56, 0.52, 0.78, 2.72),
-    (7.6, 0.56, 0.5, 0.8, 2.72),
-    (8.8, 0.46, 0.46, 0.6, 2.74),
-    (9.6, 0.3, 0.4, 0.34, 2.82),
-    (10.15, 0.08, 0.2, 0.1, 2.95),
+    (5.18, 0.33, 0.33, 0.4, 2.76),
+    (5.5, 0.48, 0.42, 0.95, 2.76),
+    (6.25, 0.52, 0.43, 1.05, 2.76),
+    (6.6, 0.54, 0.43, 1.42, 2.76),
+    (8.8, 0.54, 0.42, 1.5, 2.76),
+    (9.3, 0.5, 0.5, 0.75, 2.34),
+    (9.7, 0.42, 0.42, 0.42, 2.13),
 )
 BLADES = 8
 # a blade's sections: (how far out, the chord, the thickness, the pitch in degrees)
@@ -270,9 +293,9 @@ def build_engines():
         m.loft([[(X(s), cy + (bu if math.cos(t) >= 0 else bd) * math.cos(t), NAC[1] + a * math.sin(t)) for t in ang(14)] for s, a, bu, bd, cy in NACELLE])
         # the intake under the spinner, the exhaust at the tail
         m.use(mat("dark"))
-        m.ball((X(3.87), NAC[0] - 0.27, NAC[1]), 0.03, 0.09, 0.19, 8)
+        m.ball((X(5.33), NAC[0] - 0.76, NAC[1]), 0.05, 0.2, 0.24, 10)
         m.use(mat("nozzle", 0x4A4743, 0.45, metal=0.8))
-        m.tube((X(9.5), NAC[0] + 0.02, NAC[1] + 0.2), (X(10.3), NAC[0] + 0.1, NAC[1] + 0.34), 0.17, 0.15, 10)
+        m.tube((X(9.55), 2.13, NAC[1]), (X(9.8), 2.13, NAC[1] + 0.03), 0.4, 0.38, 14)
 
     def prop(m):
         m.use(mat("spinner", 0x3A3E42, 0.45))
@@ -299,18 +322,18 @@ def build_engines():
 
 
 # ---------------------------------------------------------------- the undercarriage and the hook
-MAIN_S, NOSE_S = 7.6, 2.35
+MAIN_S, NOSE_S = 8.63, 1.5
 
 
 def build_gear():
     clear(["gear", "noseGear", "hook", "body.doors"])
     W, ST, TR = mat("gear"), mat("steel"), mat("trim")
-    top = (X(MAIN_S), 1.98, NAC[1])
+    top = (X(MAIN_S), 1.75, NAC[1])
 
     def leg(m):
         m.use(W)
-        m.tube((top[0], top[1] + 0.25, NAC[1] - 0.22), (X(MAIN_S), 0.62, NAC[1] - 0.22), 0.075, 0.065, 10)
-        m.tube((X(MAIN_S - 0.75), top[1] + 0.1, NAC[1] - 0.22), (X(MAIN_S - 0.03), 1.0, NAC[1] - 0.22), 0.04, 0.04, 8)
+        m.tube((top[0], top[1] + 0.1, NAC[1] - 0.22), (X(MAIN_S), 0.62, NAC[1] - 0.22), 0.075, 0.065, 10)
+        m.tube((X(MAIN_S - 0.6), top[1] - 0.25, NAC[1] - 0.22), (X(MAIN_S - 0.03), 0.9, NAC[1] - 0.22), 0.04, 0.04, 8)
         m.use(ST)
         m.tube((X(MAIN_S), 0.75, NAC[1] - 0.22), (X(MAIN_S), 0.46, NAC[1] - 0.22), 0.05, 0.05, 8)
         m.tube((X(MAIN_S), 0.46, NAC[1] - 0.26), (X(MAIN_S), 0.46, NAC[1]), 0.045, 0.045, 8)
@@ -319,7 +342,7 @@ def build_gear():
     def doors(m):
         m.use(mat("paint"))
         for z in (NAC[1] - 0.5, NAC[1] + 0.5):
-            m.plate([(X(6.75), 1.96, z), (X(8.35), 2.0, z), (X(8.3), 1.42, z + (z - NAC[1]) * 0.3), (X(6.85), 1.42, z + (z - NAC[1]) * 0.3)], (0, 0, 0.015))
+            m.plate([(X(7.55), 1.3, z), (X(9.0), 1.3, z), (X(8.95), 0.9, z + (z - NAC[1]) * 0.3), (X(7.65), 0.9, z + (z - NAC[1]) * 0.3)], (0, 0, 0.015))
 
     for sgn, side in SIDES:
         sided("gear" + side, sgn, leg, top, (0, 0, 1))
@@ -343,7 +366,7 @@ def build_gear():
 
     m = Mesh()
     m.use(TR)
-    a, b = (X(14.5), float(E_bot(14.5)) - 0.04, 0), (X(16.45), float(E_bot(16.45)) - 0.05, 0)
+    a, b = (X(15.0), float(E_bot(15.0)) - 0.04, 0), (X(16.75), 1.34, 0)
     m.tube(a, b, 0.035, 0.03, 8)
     m.use(ST)
     m.box((b[0] - 0.05, b[1] - 0.02, 0), 0.07, 0.035, 0.04)
@@ -352,7 +375,7 @@ def build_gear():
     m = Mesh()
     m.use(mat("paint"))
     for z in (-0.3, 0.3):
-        m.plate([(X(NOSE_S - 0.45), y0 - 0.06, z), (X(NOSE_S + 0.75), y0 - 0.06, z), (X(NOSE_S + 0.7), y0 - 0.42, z * 1.25), (X(NOSE_S - 0.4), y0 - 0.42, z * 1.25)], (0, 0, 0.012))
+        m.plate([(X(NOSE_S - 0.3), y0 - 0.06, z), (X(NOSE_S + 0.6), y0 - 0.06, z), (X(NOSE_S + 0.55), y0 - 0.34, z * 1.25), (X(NOSE_S - 0.25), y0 - 0.34, z * 1.25)], (0, 0, 0.012))
     m.obj("body.noseDoors")
 
 
@@ -362,7 +385,7 @@ def build_bits():
     m = Mesh()
     m.use(mat("trim"))
     # blade aerials under the belly and on the back
-    for s, up in ((4.6, -1), (6.4, -1), (8.6, -1), (12.2, 1), (13.4, 1)):
+    for s, up in ((4.6, -1), (6.4, -1), (10.4, -1), (13.3, 1), (14.2, 1)):
         y = float(E_bot(s)) + 0.02 if up < 0 else float(E_top(s)) - 0.02
         m.plate([(X(s), y, -0.008), (X(s + 0.3), y, -0.008), (X(s + 0.26), y + 0.26 * up, -0.008), (X(s + 0.12), y + 0.26 * up, -0.008)], (0, 0, 0.016))
     m.use(mat("steel"))
@@ -373,7 +396,7 @@ def build_bits():
     m.use(mat("lamp_b5302a", 0xB5302A, 0.25, emit=1.5))
     m.ball((X(9.0), float(E_bot(9.0)) - 0.02, 0), 0.06, 0.05, 0.05, 8)
     m.use(mat("lamp", 0xE8E6DA, 0.25, emit=1.5))
-    m.ball((X(17.2), float(E_wl(17.2)), 0), 0.05, 0.05, 0.05, 8)
+    m.ball((X(16.62), 1.95, 0), 0.05, 0.05, 0.05, 8)
     m.obj("body.bits")
 
 
@@ -393,9 +416,9 @@ def build_marks():
     out = ([], [], [])
     words = {}
     for sgn, _ in SIDES:
-        words["number"] = letters(body, out, sgn, 0, NUMBER, 3, 1.12, 1.68, 0.36, na=3, nb=3)
-        words["squadron"] = letters(body, out, sgn, 1, SQUADRON, 9, 12.1, 2.62, 0.22)
-        words["ship"] = letters(body, out, sgn, 2, SHIP, 10, 12.25, 2.36, 0.13)
+        words["number"] = letters(body, out, sgn, 0, NUMBER, 3, 1.15, 1.6, 0.32, na=3, nb=3)
+        words["squadron"] = letters(body, out, sgn, 1, SQUADRON, 9, 12.6, 2.2, 0.22)
+        words["ship"] = letters(body, out, sgn, 2, SHIP, 10, 12.7, 1.92, 0.13)
     words_obj("names", out, m, words)
     pose(was)
 
@@ -419,52 +442,54 @@ def draw_lines(ln):
         pl(ln, t_top, [(wing_le(z) + u * (wing_te(z) - wing_le(z)), z) for z in (1.05, FOLD, SPAN)], 1.2, 0.85)
     for z in RIBS:
         pl(ln, t_top, [(wing_le(z), z), (wing_te(z), z)], 1.6 if z == FOLD else 1.1, 0.9 if z == FOLD else 0.65)
-    pl(ln, t_top, [(15.35 + 0.1125 * z + 0.62 * (1.95 - 0.125 * z), z) for z in (0.1, 4.0)], 1.2, 0.85)
+    pl(ln, t_top, [(stab_le(z) + 0.62 * (STAB_TE - stab_le(z)), z) for z in (0.1, 4.0)], 1.2, 0.85)
     for z in (0.9, 1.95, 3.0):
-        pl(ln, t_top, [(15.35 + 0.1125 * z, z), (17.3 - 0.0125 * z, z)], 1.1, 0.65)
-    for s0, s1 in ((4.3, 5.3), (5.45, 6.2)):
+        pl(ln, t_top, [(stab_le(z), z), (STAB_TE, z)], 1.1, 0.65)
+    for s0, s1 in ((5.6, 6.6), (6.75, 7.5)):
         box(ln, t_top, s0, s1, NAC[1] - 0.4, NAC[1] + 0.4)
-    box(ln, t_top, 3.8, 5.9, 0.02, 0.44)
-    for s0, s1, z0, z1 in ((1.9, 2.9, 0.05, 0.32), (4.6, 6.0, 0.1, 0.8), (9.9, 11.0, 0.1, 0.7)):
+    box(ln, t_top, 4.85, 6.85, 0.02, 0.44)
+    for s0, s1, z0, z1 in ((1.05, 2.3, 0.05, 0.32), (4.6, 6.0, 0.1, 0.8), (9.9, 11.0, 0.1, 0.7)):
         box(ln, t_belly, s0, s1, z0, z1)
     pl(ln, t_belly, [(s, 0.5 * float(E_hw(s))) for s in np.arange(0.7, 16.4, 0.5)], 1.1, 0.6)
     # from the side: the stringers, the door, the nacelle's cowls, the fins' rudders
     for dy in (-0.55, 0.5):
         pl(ln, t_side, [(s, float(E_wl(s)) + dy) for s in np.arange(0.7, 16.4, 0.5)], 1.1, 0.6)
-    box(ln, t_side, 10.5, 11.25, 1.35, 2.75, 1.3, 0.95)
-    box(ln, t_side, 12.3, 13.0, 1.75, 2.3)
-    pl(ln, t_side, [(4.25, 1.9), (4.25, 3.24)], 1.1, 0.7)
-    pl(ln, t_side, [(5.4, 1.92), (5.4, 3.26)], 1.1, 0.7)
-    pl(ln, t_side, [(16.95, 2.95), (16.95, 5.0)], 1.2, 0.85)
-    for y in (3.4, 4.0, 4.5):
-        pl(ln, t_side, [(15.85 + (y - 3.83) * 0.3, y), (17.5, y)], 1.1, 0.6)
-    box(ln, t_side, 9.6, 10.8, 3.5, 4.6)
+    box(ln, t_side, 3.2, 3.95, 0.95, 2.4, 1.3, 0.95)
+    box(ln, t_side, 10.9, 11.4, 0.9, 1.3)
+    pl(ln, t_side, [(5.55, 1.75), (5.55, 3.16)], 1.1, 0.7)
+    pl(ln, t_side, [(6.7, 1.4), (6.7, 3.16)], 1.1, 0.7)
+    pl(ln, t_side, [(17.0, 1.55), (17.0, 4.78)], 1.2, 0.85)
+    for y in (2.2, 3.0, 4.2):
+        pl(ln, t_side, [(fin_le(y) + 0.05, y), (17.5, y)], 1.1, 0.6)
+    box(ln, t_side, 9.75, 11.5, 3.75, 4.6)
 
 
 def build_paint():
     sk = skin_begin(23, 0x8A949B, draw_lines)
     # the anti-glare panel ahead of the windscreen
-    skin_mark(sk, t_top, [(0.5, 0), (0.5, 0.36), (1.93, 0.5), (1.93, 0)], 0x2B3035, 0.95, 0.85)
+    skin_mark(sk, t_top, [(0.45, 0), (0.45, 0.3), (1.45, 0.52), (1.45, 0)], 0x2B3035, 0.95, 0.85)
     # the boots along the leading edges: the wing's, the tailplane's, the fins'
     BOOT = 0x1C1F22
     skin_mark(sk, t_top, [(wing_le(z) - 0.03, z) for z in (1.0, SPAN)] + [(wing_le(z) + 0.13, z) for z in (SPAN, 1.0)], BOOT, 0.95, 0.75)
-    skin_mark(sk, t_side, [(5.9, 3.31), (6.98, 3.31), (6.98, 3.95), (5.9, 3.95)], BOOT, 0.95, 0.75)
-    skin_mark(sk, t_top, [(15.32 + 0.1125 * z, z) for z in (0.5, 4.02)] + [(15.44 + 0.1125 * z, z) for z in (4.02, 0.5)], BOOT, 0.95, 0.75)
-    skin_mark(sk, t_side, [(15.56, 3.45), (16.38, 5.02), (16.5, 5.02), (15.68, 3.45)], BOOT, 0.95, 0.75)
+    # (seen from ahead the wing's edge lies in the side view: outboard of the nacelles only, whose tops share it)
+    skin_mark(sk, t_side, [(7.1, 3.2), (8.5, 3.2), (8.5, 3.5), (7.1, 3.5)], BOOT, 0.95, 0.75)
+    skin_mark(sk, t_top, [(stab_le(z) - 0.03, z) for z in (0.5, 4.02)] + [(stab_le(z) + 0.09, z) for z in (4.02, 0.5)], BOOT, 0.95, 0.75)
+    for y0, y1 in ((3.56, 4.85), (3.56, 1.45)):
+        skin_mark(sk, t_side, [(fin_le(y0) - 0.06, y0), (fin_le(y1) - 0.06, y1), (fin_le(y1) + 0.08, y1), (fin_le(y0) + 0.08, y0)], BOOT, 0.95, 0.75)
     # keep clear of the propellers: a red line round the fuselage in their plane
-    for tr, a0, a1 in ((t_side, 0.9, 3.5), (t_top, 0, 1.1), (t_belly, 0, 1.1)):
+    for tr, a0, a1 in ((t_side, 0.7, 2.95), (t_top, 0, 1.05), (t_belly, 0, 1.05)):
         skin_mark(sk, tr, [(PROP_S - 0.06, a0), (PROP_S + 0.06, a0), (PROP_S + 0.06, a1), (PROP_S - 0.06, a1)], 0x9C3A33, 0.9)
     # our own marks: the ring and the diamond aft of the wing, a band and a chevron on the fins
-    skin_emblem(sk, t_side, 11.65, 2.2, 0.3, 0x4C555D)
-    skin_mark(sk, t_side, [(16.2, 4.52), (17.62, 4.52), (17.62, 4.74), (16.32, 4.74)], 0x2F343A, 0.95)
+    skin_emblem(sk, t_side, 11.95, 1.4, 0.3, 0x4C555D)
+    skin_mark(sk, t_side, [(fin_le(4.5) - 0.04, 4.5), (17.62, 4.5), (17.62, 4.72), (fin_le(4.72) - 0.04, 4.72)], 0x2F343A, 0.95)
     skin_mark(sk, t_side, [(16.25, 3.95), (16.7, 4.25), (17.15, 3.95), (17.15, 3.82), (16.7, 4.12), (16.25, 3.82)], 0x2F343A, 0.92)
     # the walkways on the wing beside the fuselage
-    skin_mark(sk, t_top, [(6.5, 1.1), (9.2, 1.1), (9.2, 1.6), (6.6, 1.6)], 0x5A6268, 0.8, 0.95)
+    skin_mark(sk, t_top, [(7.0, 1.1), (10.2, 1.1), (10.2, 1.6), (7.05, 1.6)], 0x5A6268, 0.8, 0.95)
     # soot behind the exhausts, over the wing's trailing edge and the nacelle's tail
     S_ = (np.arange(TEX, dtype=np.float32) / KX)[None, :]
     rows = np.arange(TEX, dtype=np.float32)[:, None]
     Zt = rows / KX
-    soot = (rows < ROW_BOT - 3) * sm(9.3, 9.8, S_) * sm(11.4, 10.2, S_) * sm(NAC[1] - 0.15, NAC[1] + 0.15, Zt) * sm(NAC[1] + 0.85, NAC[1] + 0.45, Zt) * (0.5 + 0.5 * noise(sk[3], 120, 14))
+    soot = (rows < ROW_BOT - 3) * sm(9.6, 9.9, S_) * sm(10.7, 10.1, S_) * sm(NAC[1] - 0.15, NAC[1] + 0.15, Zt) * sm(NAC[1] + 0.85, NAC[1] + 0.45, Zt) * (0.5 + 0.5 * noise(sk[3], 120, 14))
     sk[5] *= 1 - 0.4 * soot
     sk[1] += 0.2 * soot
     return skin_end(sk)

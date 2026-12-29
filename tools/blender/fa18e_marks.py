@@ -19,7 +19,7 @@ def build_marks():
     out = ([], [], [])
     words = {}
     for sgn, _ in SIDES:
-        words["number"] = letters(body, out, sgn, 0, NUMBER, 3, 2.72, 1.5, 0.38, 0.24, 0.3, na=3, nb=3)
-        words["squadron"] = letters(body, out, sgn, 1, SQUADRON, 9, 11.95, 2.6, 0.26)
-        words["ship"] = letters(body, out, sgn, 2, SHIP, 10, 9.1, 1.4, 0.15)
+        words["number"] = letters(body, out, sgn, 0, NUMBER, 3, 2.72, 1.92, 0.38, 0.24, 0.3, na=3, nb=3)
+        words["squadron"] = letters(body, out, sgn, 1, SQUADRON, 9, 13.2, 2.72, 0.22)
+        words["ship"] = letters(body, out, sgn, 2, SHIP, 10, 9.95, 1.6, 0.15)
     words_obj("names", out, m, words)

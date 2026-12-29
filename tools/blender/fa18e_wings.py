@@ -1,35 +1,69 @@
 """The wings, the fins and the tailplanes: true sections, cut into what is fixed and what turns."""
 
 
-FOLD, TIP = 4.4, 6.5
-# where the leading-edge flap begins: outboard of the extension's corner
-SLAT0 = 2.45
+# the fold and the tip's rail, meters out; the outer panel's leading edge is a step (DOG) ahead of the inner one's
+FOLD, TIP, DOG = 4.6, 6.47, 0.28
+# where the leading-edge flap begins: outboard of the extension's corner; where the trailing flap does
+SLAT0, FLAP0 = 2.15, 1.55
+# the wing's edges on the middle line, and how far they run back a meter out (read off the three-view: the
+# drawing's planform gives the real wing's area)
+W_LE, W_SW, W_TE, W_TS = 8.03, 0.595, 13.71, -0.065
+# the wing's height at the root, and its droop a meter out
+W_Y, W_AN = 2.45, 0.022
+
+
+def wing_le(z, dog=None):
+    return W_LE + z * W_SW - ((DOG if z > FOLD else 0.0) if dog is None else dog)
+
+
+def wing_te(z):
+    return W_TE + z * W_TS
+
+
+def wing_y(z):
+    return W_Y - (z - 1.4) * W_AN
 
 
 def wst(z, dog=0.0):
-    """The wing's section z meters out: the leading edge runs back 0.51 m a meter, the trailing 0.16 forward."""
-    le = 8.3 + (z - 1.55) * 0.51 - dog
-    te = 13.45 - (z - 1.55) * 0.16
-    return dict(le=(X(le), 2.38 - (z - 1.2) * 0.05, z), chord=te - le, t=max(0.032, 0.05 - 0.004 * (z - 1.2)), up=UP)
+    """The wing's section z meters out."""
+    le = wing_le(z, dog)
+    return dict(le=(X(le), wing_y(z), z), chord=wing_te(z) - le, t=max(0.032, 0.05 - 0.004 * (z - 1.2)), up=UP)
+
+
+# ---- the fin: its foot inside the body, leaning out 20 degrees; stations of its edges by height
+FIN_Y0, FIN_Y1, FIN_Z0, FIN_LEAN = 2.47, 4.87, 1.14, 20
+
+
+def fin_le(y):
+    return 12.6 + (y - FIN_Y0) * 0.946
+
+
+def fin_te(y):
+    return 15.65 + (y - FIN_Y0) * 0.27
+
+
+# ---- the tailplane: [meters out, the leading edge's station, the trailing edge's], its tip cut off aft
+STAB = ((1.1, 14.25, 17.1), (3.1, 16.47, 18.28), (3.56, 16.98, 17.98))
+STAB_Y = 1.99
 
 
 def build_wings():
     clear(["body.wing", "body.fin", "wing", "slat", "flap", "ail", "rud", "stab", "tip"])
     P = mat("paint", 0x69747D, 0.55, vcol=True)
     for sgn, side in SIDES:
-        A, Bf, B = wst(1.2), wst(1.72), wst(FOLD - 0.015)
+        A, Bf, B = wst(1.2), wst(FLAP0), wst(FOLD - 0.015)
         S0 = wst(SLAT0)
-        Co, D = wst(FOLD + 0.015, 0.14), wst(TIP, 0.14)
+        Co, D = wst(FOLD + 0.015, DOG), wst(TIP, DOG)
 
         # ---- the inner panel: its box, and what does not move at the root
         def inner(m):
             m.use(P)
             panel(m, [A, B], 0.16, 0.69)
             panel(m, [A, wst(SLAT0 - 0.012)], 0, 0.16)
-            panel(m, [A, wst(1.72 - 0.012)], 0.69, 1, 6)
+            panel(m, [A, wst(FLAP0 - 0.012)], 0.69, 1, 6)
             # the fold's fairing over the hinge
-            hp = (X(11.0), wst(FOLD)["le"][1] + 0.045, FOLD)
-            m.spin(vadd(hp, (1.35, 0, 0)), (-1, 0, 0), [(0, 0.012), (0.12, 0.04), (2.55, 0.04), (2.7, 0.012)], 10)
+            hp = (X(12.0), wst(FOLD)["le"][1] + 0.045, FOLD)
+            m.spin(vadd(hp, (1.1, 0, 0)), (-1, 0, 0), [(0, 0.012), (0.12, 0.04), (2.2, 0.04), (2.35, 0.012)], 10)
 
         sided("body.wing" + side, sgn, inner)
 
@@ -49,7 +83,7 @@ def build_wings():
         )
 
         # ---- the outer panel folds up about a line along the fuselage
-        hp = (X(11.0), wst(FOLD)["le"][1] + 0.06, FOLD)
+        hp = (X(12.0), wst(FOLD)["le"][1] + 0.06, FOLD)
 
         def outer(m):
             m.use(P)
@@ -58,31 +92,31 @@ def build_wings():
             lamp = mat("lamp_green" if sgn > 0 else "lamp_red", 0x1F9A4F if sgn > 0 else 0xB5302A, 0.3, emit=1.5)
             if VARIANT == "G":
                 # the receivers' pod on the tip, in place of the launcher: its two ends see through their caps
-                c = (X(10.0), yt, TIP + 0.1)
+                c = (X(10.3), yt, TIP + 0.1)
                 m.spin(c, (-1, 0, 0), [(0.36, 0.135), (2.7, 0.135)], 14, capA=False, capB=False)
                 m.use(mat("radome", 0x6F6A5C, 0.6))
                 m.spin(c, (-1, 0, 0), [(0, 0.002), (0.08, 0.07), (0.36, 0.135)], 14, capB=False)
                 m.spin(c, (-1, 0, 0), [(2.7, 0.135), (3.0, 0.08), (3.12, 0.002)], 14, capA=False)
                 m.use(lamp)
-                m.box((X(10.9), yt, TIP + 0.236), 0.1, 0.03, 0.006)
+                m.box((X(11.2), yt, TIP + 0.236), 0.1, 0.03, 0.006)
                 return
             # the launcher's rail at the tip: what it holds is hung on the hard point `tip`
             m.plate(
                 [
-                    (X(10.35), yt - 0.05, TIP - 0.01),
-                    (X(13.0), yt - 0.05, TIP - 0.01),
-                    (X(13.05), yt + 0.045, TIP - 0.01),
-                    (X(10.6), yt + 0.045, TIP - 0.01),
+                    (X(10.5), yt - 0.05, TIP - 0.01),
+                    (X(13.3), yt - 0.05, TIP - 0.01),
+                    (X(13.35), yt + 0.045, TIP - 0.01),
+                    (X(10.75), yt + 0.045, TIP - 0.01),
                 ],
                 (0, 0, 0.1),
             )
             m.use(lamp)
-            m.box((X(10.9), yt, TIP + 0.094), 0.1, 0.03, 0.006)
+            m.box((X(11.2), yt, TIP + 0.094), 0.1, 0.03, 0.006)
 
         w = sided("wing" + side, sgn, outer, hp, (-1, 0, 0))
         if VARIANT != "G":
             # the missile lies outboard of the rail, held from its side
-            hard("tip" + side, PZ((X(11.3), D["le"][1], TIP + 0.095), sgn), w, -90 * sgn)
+            hard("tip" + side, PZ((X(11.7), D["le"][1], TIP + 0.095), sgn), w, -90 * sgn)
         sided(
             "slat2" + side,
             sgn,
@@ -101,12 +135,12 @@ def build_wings():
         )
 
         # ---- the fin leans out 20°
-        lean = 20 * DEG
+        lean = FIN_LEAN * DEG
         out = (0, math.cos(lean), math.sin(lean))
         up = (0, -math.sin(lean), math.cos(lean))
-        span = (4.86 - 2.42) / math.cos(lean)
-        root = dict(le=(X(11.3), 2.42, 1.02), chord=3.55, t=0.045, up=up)
-        tip = dict(le=vadd((X(13.62), 2.42, 1.02), vmul(out, span)), chord=1.25, t=0.04, up=up)
+        span = (FIN_Y1 - FIN_Y0) / math.cos(lean)
+        root = dict(le=(X(fin_le(FIN_Y0)), FIN_Y0, FIN_Z0), chord=fin_te(FIN_Y0) - fin_le(FIN_Y0), t=0.045, up=up)
+        tip = dict(le=vadd((X(fin_le(FIN_Y1)), FIN_Y0, FIN_Z0), vmul(out, span)), chord=fin_te(FIN_Y1) - fin_le(FIN_Y1), t=0.04, up=up)
         at = lambda f: between(root, tip, f)
 
         def fin(m):
@@ -132,9 +166,8 @@ def build_wings():
         )
 
         # ---- the tailplane: all of it turns
-        R = dict(le=(X(14.7), 2.03, 1.05), chord=3.1, t=0.04, up=UP)
-        T = dict(le=(X(16.95), 1.95, 3.4), chord=1.35, t=0.035, up=UP)
-        sided("stab" + side, sgn, lambda m: (m.use(P), panel(m, [R, T], 0, 1, 12)), onchord(R, 0.55), (0, 0, 1))
+        R, M_, T = [dict(le=(X(a), STAB_Y, z), chord=b - a, t=t_, up=UP) for (z, a, b), t_ in zip(STAB, (0.04, 0.036, 0.034))]
+        sided("stab" + side, sgn, lambda m: (m.use(P), panel(m, [R, M_, T], 0, 1, 12)), onchord(R, 0.55), (0, 0, 1))
 
     # the edges of what moves are chamfered: the ends of the flaps, the rudders' and the tailplanes' tips
     for ob in coll(COLL).objects:

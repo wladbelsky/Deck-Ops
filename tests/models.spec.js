@@ -212,8 +212,8 @@ test('the F/A-18E made in Blender: the same size, the same parts by name, an axi
     expect(L, k).toBeTruthy();
     for (let i = 0; i < 3; i++) expect(Math.abs(L.at[i] - R.at[i] * (i === 2 ? -1 : 1)), k).toBeLessThan(1e-3);
   }
-  /* folded, it is as wide as the rules say */
-  expect(Math.abs(N.wingR.at[2] * 2 + 0.5 - T.folded)).toBeLessThan(0.3);
+  /* folded, it is as wide as the rules say: the hinge's fairing is its widest then */
+  expect(Math.abs(N.wingR.at[2] * 2 + 0.1 - T.folded)).toBeLessThan(0.3);
   whole(F, 'fa18e', file('ordnance.glb'));
   /* eleven hard points: the wingtips' fold with the wing and hold from the side */
   expect(F.scene.hard.length).toBe(11);
@@ -365,13 +365,13 @@ test('the F-4B: its size, outer wings that fold up, two seats, stores of its own
   }
   const one = ['rud', 'noseGear', 'hook', 'canopy', 'canopy2', 'pilot', 'rio', 'pylons', 'names'];
   for (const k of one) expect(N[k], k).toBeTruthy();
-  /* the outer panels are parts of their own, from 4.2 m out, each with its leading edge's flap; folded they
-     stand up: 8.4 m across, and no higher than the fin */
+  /* the outer panels are parts of their own, from 4.06 m out, each with its leading edge's flap; folded they
+     stand up: 8.2 m across, and no higher than the fin */
   expect(N.slat2R.parent).toBe('wingR');
-  expect(Math.abs(N.wingR.at[2] - 4.2)).toBeLessThan(0.05);
+  expect(Math.abs(N.wingR.at[2] - 4.06)).toBeLessThan(0.05);
   const out = posed(F, 'wingR', 0),
     up = posed(F, 'wingR', F.scene.poses.parked.wing);
-  expect(span(out, 2)[0]).toBeGreaterThan(4.15);
+  expect(span(out, 2)[0]).toBeGreaterThan(4.0);
   expect(span(out, 2)[1]).toBeGreaterThan(5.8);
   /* spread, they lean up */
   expect(span(out, 1)[1] - span(out, 1)[0]).toBeGreaterThan(0.3);
@@ -937,11 +937,12 @@ test('the MH-60S: the mast where the rules have it, rotors that turn, doors that
   }
   expect(F.scene.poses.open.door).toBeGreaterThan(1);
   for (const k of ['glass', 'crew', 'stab', 'names']) expect(N[k], k).toBeTruthy();
-  /* the cabin's door is behind the main leg (its wheel stands 0.85 m ahead of the mast): closed, the door's
-     front edge is aft of that, and open it has slid further aft still */
+  /* the cabin's door begins at the main leg, as the UH-60's does (the wheel stands 1.16 m ahead of the mast, the
+     leg's top under the gunner's window just ahead of the door): closed, the door's front edge is within a step
+     of the wheel, and open it has slid aft */
   const door = F.J.accessors[N.doorR.prims[0].attributes.POSITION];
-  expect(N.doorR.at[0] + door.max[0]).toBeLessThan(0.8);
-  expect(N.doorR.at[0] + door.max[0]).toBeGreaterThan(0.4);
+  expect(N.doorR.at[0] + door.max[0]).toBeLessThan(1.4);
+  expect(N.doorR.at[0] + door.max[0]).toBeGreaterThan(1.0);
   expect(words(F).shown('number')).toBe('61');
 });
 

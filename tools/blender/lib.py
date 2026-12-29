@@ -834,11 +834,13 @@ def onchord(st, u, h=0.0):
     c = st["chord"]
     k = h * (c * st["t"] * af(u) + 0.004 * u)
     le, up = st["le"], st["up"]
-    return (le[0] - c * u + up[0] * k, le[1] + up[1] * k, le[2] + up[2] * k)
+    # `drop`: how far the trailing edge lies under the leading edge (a wing set at an angle)
+    return (le[0] - c * u + up[0] * k, le[1] + up[1] * k - st.get("drop", 0.0) * u, le[2] + up[2] * k)
 
 
 def between(a, b, f):
-    return dict(le=vmix(a["le"], b["le"], f), chord=a["chord"] + (b["chord"] - a["chord"]) * f, t=a["t"] + (b["t"] - a["t"]) * f, up=a["up"])
+    drop = a.get("drop", 0.0) + (b.get("drop", 0.0) - a.get("drop", 0.0)) * f
+    return dict(le=vmix(a["le"], b["le"], f), chord=a["chord"] + (b["chord"] - a["chord"]) * f, t=a["t"] + (b["t"] - a["t"]) * f, up=a["up"], drop=drop)
 
 
 def hinge(a, b, u):

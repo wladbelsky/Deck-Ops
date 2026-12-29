@@ -41,7 +41,7 @@ def prof(m, pts, w, z=0.0):
 
 # the second seat stands this far aft of the first and this much lower under the canopy's falling line; its
 # panel stands this far aft of the first one's
-SEAT2, LOW2, PANEL2 = 1.5, -0.08, 1.74
+SEAT2, LOW2, PANEL2 = 1.42, -0.18, 1.68
 
 
 def seat_at(m, d=0.0, e=0.0):
@@ -140,7 +140,7 @@ def build_cockpit():
 
     for sgn, _ in SIDES:
         sill(m, sgn)
-    m.obj("canopy", (X(CAN_END - 0.05), 3.08 if TWO else 2.95, 0), (0, 0, 1))
+    m.obj("canopy", (X(CAN_END - 0.05), float(CAN_sill(CAN_END - 0.05)), 0), (0, 0, 1))
 
     # ---- what is under the glass, fixed
     m = Mesh()
@@ -174,13 +174,17 @@ def build_cockpit():
             prof(m, [(6.45, 2.0), (6.0 + SEAT2, 2.0), (6.0 + SEAT2, 2.4), (6.45, 2.4)], 0.07, z)
             m.tube((X(5.32 + SEAT2), 2.4, z * 0.92), (X(5.3 + SEAT2), 2.5, z * 0.92), 0.014, 0.014, 6)
             m.ball((X(5.3 + SEAT2), 2.52, z * 0.92), 0.025, 0.035, 0.025, 8)
+    # all of it is written for a lower cockpit: this one's floor is CAB_Y higher
+    m.move((0, CAB_Y, 0))
     m.obj("body.cockpit", sharp=25)
 
     # ---- the pilot, and in a two-seater whoever sits behind: parts of their own, shown when somebody sits there
     m = Mesh()
     crewman(m)
+    m.move((0, CAB_Y, 0))
     m.obj("pilot")
     if TWO:
         m = Mesh()
         crewman(m, SEAT2, True, LOW2)
+        m.move((0, CAB_Y, 0))
         m.obj("wso")

@@ -7,7 +7,7 @@ Reply to the user in Russian; code, docs and commits stay English. Remote: `gith
 git identity, set locally). **Commit and push only when the user asks.**
 
 **Status (2026-12-28): 7.7 is under way on the first PC (the second is off): the frame measured, the night's
-lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), pushed; the port (7.9) stands behind the menu's pages, pushed; then 9.7: its plan first; the escorts' models (7.8) were built on the second PC and pushed 2026-12-28; the port (7.9) is built there as a model the same day and pushed, with the suite and Prettier not run there on it (not behind the port's page yet): it waits for the user; the wing of the 1960s is made there too (plan 12: the F-4B, the A-6A, the EA-6A and the A-4E pushed; the E-1B pushed; the SH-3A built and pushed 2026-12-29; then the KA-3B, built and pushed the same day, in the showroom only; then the ship of that time: her deck written as numbers, shown to the user as a plan and agreed on with a wider middle elevator, and her model built 2026-12-29 with horns for the bridles, guns and a crane that turn, and her hangar's furniture, in the showroom only; pushed the same day when the user said so). Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
+lights built and pushed, rain and the wet deck built, then the whole of stage 8 (the menu, the panels, the signs, the words) — read the plan; then 9.1, the missions, pushed, and 9.2, the other types, pushed, 9.3, the deployment, pushed; 9.4, the crews, pushed; 9.5.2, the port, pushed; 9.5.3, colors, pushed; 9.5.4, permadeath, pushed; 9.6, the words, pushed (the user will test the crews' initiatives more later: they may want another balance); then the touch interface: T1–T3, gestures, a tablet, a telephone, pushed (the user has tested them on the telephone); T4, the menu, built; the escorts are in the game (7.8), pushed; the port (7.9) stands behind the menu's pages, pushed; then 9.7: its plan first; the escorts' models (7.8) were built on the second PC and pushed 2026-12-28; the port (7.9) is built there as a model the same day and pushed, with the suite and Prettier not run there on it (not behind the port's page yet): it waits for the user; the wing of the 1960s is made there too (plan 12: the F-4B, the A-6A, the EA-6A and the A-4E pushed; the E-1B pushed; the SH-3A built and pushed 2026-12-29; then the KA-3B, built and pushed the same day, in the showroom only; then the ship of that time: her deck written as numbers, shown to the user as a plan and agreed on with a wider middle elevator, and her model built 2026-12-29 with horns for the bridles, guns and a crane that turn, and her hangar's furniture, in the showroom only; pushed the same day when the user said so; then the aircraft made before drawings were laid over them — the F/A-18E, F and G, the F-35C, the E-2D, the F-4B, the MH-60S — compared with drawings and corrected there, 2026-12-29, and pushed the same day to the branch `models-to-drawings`, not to main (the first PC asked for it and the user agreed: the game draws five of them, and its numbers have to move first), with the suite and Prettier not run there: what the game's side has to move for them is the first PC's, done on that branch, and the user lets both go to main together). Before that (2026-12-27): stages 0–6 are built and pushed (the user: "what I play now is already rather
 interesting"). Stage 7 — the deck in 3D — is begun, in small parts with a stop after each (see the plan). Part 7.1,
 the F/A-18E written as formulas and shown in the showroom, is built and pushed with the holding pattern (key D).
 **The user chose Blender for the models (2026-12-27) and then said to finish the F/A-18E and go on. Both are done
@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=71` (`models.html` has its own: `v=39`).
+change the user will look at. Current: `v=71` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -834,12 +834,12 @@ to last, the next build makes everything anew.
 
 | Model | Files | Triangles | Parts | What it has |
 |---|---|---|---|---|
-| F/A-18E | `fa18e_finish`, `_body`, `_wings`, `_cockpit`, `_gear`, `_stores`, `_paint`, `_marks`; 2.1 MB | 25 900 | 23 + 11 hard points | one skin for the fuselage (every section a smooth union of the core, the deck, the nacelles and the extensions), booleans for the intakes, the cockpit's tub and the wheel wells (with their insides), a windscreen that begins as a shallow wedge at station `CAN_S0` (about 26° in the side view — the user found a steeper start abrupt), true wing sections, bevelled edges on what moves, nozzles of petals, three pylons under each wing and one on the center line, a 2048² atlas in layers, `names`; skin `cag` |
-| F/A-18F | `fa18f` + the E's; 2.2 MB | 27 132 | 24 + 11 | the E with a second seat: a longer canopy, low over the rear seat and run into the spine by a long fairing (the user found the first one bulbous and cut off short), a second panel and seat set lower, `wso` whoever sits there |
-| EA-18G | `ea18g` + the E's; 2.2 MB | 27 564 | 24 + 9 | the F with the receivers' pods on its wingtips in place of the rails (no `tip` hard points), more aerials, a dome on the spine, no gun |
-| F-35C | `f35c`; 1.0 MB | 9 806 | 21 + 6 | 15.7 × 13.1 × 4.4 m (9.5 m folded): a nose and a body with the intakes' trunks at its sides (`hull`) and a rounded spine on its back that carries the canopy's line aft to the nozzle (`S_top`, `S_hw`; `F_top` is the shoulders beside it, `back(s)` the center line's height — the user found a flat back wrong), a dark tinted canopy with nobody seen under it, whose glass ends on the spine in a shallow point (`CAN_TRI`: from above a chevron about five times as wide as long — the user found a longer one too sharp, twice — the skin beside it in the canopy's own surface), outer panels that fold up (`wingL/R` with `ail`, `slat2` and the hard point `out`), `flap`, `slat`, `stab` that turn whole, canted fins with `rud`, `noseGear`, `gear`, `hook`, `pylons` that come off (`SHOW`) with `in` and `mid`; sets `clean`, `missiles`, `strike`; dark gray with lighter edges, low-contrast marks |
-| E-2D | `e2d`; 1.1 MB | 10 768 | 15 | 17.6 × 24.6 × 5.6 m (the propellers' 10.7 m folded): `dome` — the dish, turns about its mast; `propL/R`, eight blades each; `wingL/R` fold aft along the fuselage onto their leading edges by one turn about a tilted axis (`wing_fold`, as the helicopter's blades), with `flap` and `ail` on them; four fins; `noseGear`, `gear`, `hook`, `names`; its own atlas layout and `uv_of` |
-| F-4B | `fa18e_cockpit`, `f4b`; 1.3 MB | 13 724 | 24 + 13 hard points | the first of the 1960s' wing (see "The 1960s" below): 17.75 × 11.71 × 4.96 m (8.4 m folded); a nose, a body with a trunk at either side that becomes an engine, a tail that runs on over the two nozzles (three skins of `hull`); `wingL/R` — the outer panels from 4.2 m out, leaning up 12°, their leading edge a step forward, folding up — with `slat2`; `slat`, `flap`, `ail` on the inner wing; `stabL/R` leaning down 23° and turning whole; `rud`; `canopy`, `canopy2`, `pilot`, `rio`; `gearL/R` fold inward, `noseGear` aft; `hook`; `pylons`; sets `fighter`, `strike`, `ferry`, `clean` of the stores of its own time |
+| F/A-18E | `fa18e_finish`, `_body`, `_wings`, `_cockpit`, `_gear`, `_stores`, `_paint`, `_marks`; 2.2 MB | 26 606 | 23 + 11 hard points | **its lines are a drawing's since 2026-12-29** ("The F/A-18s against a drawing" below); one skin for the fuselage (every section a smooth union of the core, the deck, the nacelles and the extensions), **an intake that is a box of its own with a lip that leans back and outward**, booleans for the cockpit's tub and the wheel wells (with their insides), a windscreen that begins as a shallow wedge at station `CAN_S0` (about 24° in the side view — the user found a steeper start abrupt), true wing sections, bevelled edges on what moves, nozzles of petals, three pylons under each wing and one on the center line, a 2048² atlas in layers, `names`; skin `cag` |
+| F/A-18F | `fa18f` + the E's; 2.3 MB | 27 782 | 24 + 11 | the E with a second seat: a longer canopy, low over the rear seat and run into the spine by a long fairing (the user found the first one bulbous and cut off short), a second panel and seat set lower, `wso` whoever sits there |
+| EA-18G | `ea18g` + the E's; 2.3 MB | 28 214 | 24 + 9 | the F with the receivers' pods on its wingtips in place of the rails (no `tip` hard points), more aerials, a dome on the spine, no gun |
+| F-35C | `f35c`; 1.1 MB | 11 122 | 21 + 6 | **its lines are a drawing's since 2026-12-29** ("The F-35C against a drawing" below); 15.6 × 13.1 × 4.5 m (9.5 m folded): intakes with lips of their own that lean back from their outer corners; a nose and a body with the intakes' trunks at its sides (`hull`) and a rounded spine on its back that carries the canopy's line aft to the nozzle (`S_top`, `S_hw`; `F_top` is the shoulders beside it, `back(s)` the center line's height — the user found a flat back wrong), a dark tinted canopy with nobody seen under it, whose glass ends on the spine in a shallow point (`CAN_TRI`: from above a chevron about five times as wide as long — the user found a longer one too sharp, twice — the skin beside it in the canopy's own surface), outer panels that fold up (`wingL/R` with `ail`, `slat2` and the hard point `out`), `flap`, `slat`, `stab` that turn whole, canted fins with `rud`, `noseGear`, `gear`, `hook`, `pylons` that come off (`SHOW`) with `in` and `mid`; sets `clean`, `missiles`, `strike`; dark gray with lighter edges, low-contrast marks |
+| E-2D | `e2d`; 1.1 MB | 11 064 | 15 | **its lines are drawings' since 2026-12-29** ("The E-2D against drawings" below); 17.6 × 24.6 × 5.6 m (the propellers' 10.7 m folded): `dome` — the dish, turns about its mast; `propL/R`, eight blades each; `wingL/R` fold aft along the fuselage onto their leading edges by one turn about a tilted axis (`wing_fold`, as the helicopter's blades), with `flap` and `ail` on them; four fins; `noseGear`, `gear`, `hook`, `names`; its own atlas layout and `uv_of` |
+| F-4B | `fa18e_cockpit`, `f4b`; 1.4 MB | 14 248 | 24 + 13 hard points | the first of the 1960s' wing (see "The 1960s" below), **its lines a drawing's since 2026-12-29**: 17.75 × 11.71 × 5.0 m (8.2 m folded); a nose, a body with a trunk at either side that becomes an engine, a tail that runs on over the two nozzles (three skins of `hull`); `wingL/R` — the outer panels from 4.06 m out, leaning up 10.5°, their leading edge a step forward, folding up — with `slat2`; `slat`, `flap`, `ail` on the inner wing; `stabL/R` leaning down 23° and turning whole; `rud`; `canopy`, `canopy2`, `pilot`, `rio`; `gearL/R` fold inward, `noseGear` aft; `hook`; `pylons`; sets `fighter`, `strike`, `ferry`, `clean` of the stores of its own time |
 | A-6A | `fa18e_cockpit`, `a6a`; 1.4 MB | 15 121 | 28 + 5 hard points | 16.69 × 16.15 × 4.97 m (7.7 m wide and 6.2 m high folded), **standing nose high** (2°): an egg of a radome, black as it was then, a low bubble of glass over two seats side by side (`pilot` to port, `bn`), a great bent fueling probe ahead of it, a keel under the nose with an engine at either side of it — its intake a tall oval that leans against the keel, top outboard, and leans back, with a thick lip; its nozzle under the wing —, the wing's root run forward over the trunk, a back that stays high to the fin and an underside that rises to the tail; **`wingL/R` — the outer panels from 3.86 m out, folding up and inward 118°** — each with `slat2`, `flap2` and the two leaves of the brake at its tip (`brakeUp`, `brakeDn`); `slat`, `flap` on the inner wing, no ailerons; `stabL/R`, `rud`; **`canopy` slides aft** (a pose gives meters); `noseGear` with the launch bar `bar`, `gearL/R` (hidden in flight), `hook`; `pylons`; hard points `inL/R`, `outL/R`, `center`; sets `strike`, `heavy`, `ferry`, `clean`; **its atlas is 92 px a meter** (`KX`), the wing being too long for 110 |
 | EA-6A | `fa18e_cockpit`, `ea6a`, `a6a`; 1.4 MB | 15 385 | 28 + 5 hard points | the A-6A sent to jam radars (`VARIANT` "E"): 16.9 × 16.15 × 5.25 m with the receivers' pod on the fin's top; the same parts, places and poses; more aerials; sets `jamming`, `escort`, `clean` of `jampod` and `tank370`; the squadron WRYNECKS, number 613, the fin's cap dark red and white |
 | A-4E | `fa18e_cockpit`, `a4e`; 1.3 MB | 12 911 | 22 + 5 hard points | 12.22 m long (13.26 m from its probe's tip to its fin as it stands), 8.38 m across, 4.59 m high: **a small delta that does not fold, standing 6.5° nose high on long legs**; a short dark radome, a bubble over one seat (`pilot`), an intake high on either side behind the cockpit with a red lip, a fueling probe along the starboard side of the nose; `wingL/R` — the whole wing from the body's side (0.62 m) out — each with `slat` (**it slides**: open on deck by its own weight, shut in flight), `flap` (a split flap under the wing), `ail`; `stabL/R`, `rud`; `brakeL/R` on the body's sides; **`canopy` opens upward about its rear**; `noseGear`, `gearL/R` (hidden in flight), `hook`; `pylons`; hard points `inL/R`, `outL/R`, `center`, each with a `pitch`; sets `strike`, `bombs`, `tanker`, `clean`; **its atlas is 150 px a meter along and 115 up** (`KX`, `KY`) |
@@ -847,7 +847,7 @@ to last, the next build makes everything anew.
 | SH-3A | `figure`, `sh3a`; 1.5 MB | 16 825 | 15 | **the sub hunter of the 1960s' wing, in a helicopter's frame: the mast at x = 0**, the nose 5.09 m ahead of it; 16.69 m of fuselage, a rotor of 18.9 m, 5.13 m to the top of the rotor head's dome (the tail rotor's tip is higher still: 5.5 m at rest); a boat's hull with a chine and a step, a float on a stub at either side with two wheels under it and a small wheel under the step; two engines side by side over the cockpit, the gearbox's hump behind them; `rotor` (its shaft leans 2.5° forward) with `blade1`…`blade5`, each on its own hinge — **folded, the first stays aft and the other four lie beside it over the boom** —, **`pylon` — the tail from station 14.43, folding forward to starboard about an upright hinge (150°: 14.4 m long folded)** with `tailRotor` (five blades, on its port side) and the tailplane (to starboard only) on it; **`door` — the cargo door to starboard, slides aft** (a pose gives meters); `gearL/R` swing aft and up, the wheels half sunk in the floats; `glass`, `crew` (two pilots; can be taken off), `names` (`number` 2 places, `squadron` 8); no hard points and no stores; **its atlas is 120 px a meter both ways, the side view 5.2 m high** |
 | KA-3B | `fa18e_cockpit`, `ka3b`; 1.6 MB | 18 452 | 23 | **the tanker of the 1960s' wing, and its largest aircraft**: 23.35 m from the probe's tip to the fin as it stands, 22.1 m across (14.7 m folded), 7.0 m to the fin's top (5.4 m with wings and fin folded); **standing 4.5° nose high**, a true turn as the A-4E's; a deep slab-sided body with a black radome, a framed cabin for the two seen (`pilot`, `bn`; can be taken off) that runs into the back, a fueling probe along the port side of the nose, a wing on the body's top swept 36° with an engine in a pod under either side on a pylon that sweeps forward; **`wingL/R` — the outer panels from the joint 7.3 m out at the leading edge and 6.35 m at the flap's line, folding up and over 157° about a hinge square to the leading edge, to lie over the inner wings** — each with `slat2` and `ail`; `slatL/R` on the inner wing (**they slide**, open on deck, shut in flight), `flapL/R`; **`fin` — from 2.66 m over the fuselage's line up, folds 80° to starboard over the tailplane (pose `stowed`)** with `rud` on it; `brakeL/R` on the body's sides; `noseGear`, `gearL/R` (hidden in flight), `hook`; `glass`, `names` (`number` 3 places, `squadron` 9, `ship` 10); no hard points and no stores; **its atlas is 92 px a meter along and 118 up, with the undersides of the wing, the pods and the tailplane in blocks of their own at 40 px a meter** |
 | Weapons, 1960s | `ordnance`, `ordnance60`; 0.3 MB | 5 120 | 9 | `stand` with `sparrow`, `winder`, `mk82`, `bombs3` (three on a rack for one pylon), `tank370`, `tank600`, `jampod` (the pod that jams radars, a windmill on its nose), `buddy60` (the pod a tanker fuels others from); nothing moves |
-| MH-60S | `figure`, `mh60s`; 1.3 MB | 14 344 | 13 | the game's frame (`TYPES.mh60`: the mast at x = 0); `rotor` and `tailRotor` to spin about their shafts, `blade1`…`blade4` on the rotor, each on its own hinge (pose `folded` lays them aft along the tail), `stab`, `doorL`/`doorR` that slide (the cabin's door is behind the main leg, the gunner's window ahead of it), `glass`, `crew` (two pilots), an atlas of its own in layers, `names` |
+| MH-60S | `figure`, `mh60s`; 1.3 MB | 16 182 | 13 | **its lines are the UH-60's drawing's since 2026-12-29** ("The MH-60S against a drawing" below); the game's frame (`TYPES.mh60`: the mast at x = 0), the nose 4.66 m ahead of it; 15.44 m of fuselage, 3.76 m to the top of the rotor's head, 5.13 m to the top of the tail rotor's circle; `rotor` and `tailRotor` to spin about their shafts, `blade1`…`blade4` on the rotor, each on its own hinge (pose `folded` lays them aft along the tail), `stab`, `doorL`/`doorR` that slide (the cabin's door begins at the main leg, the gunner's window ahead of it), `glass`, `crew` (two pilots), an atlas of its own in layers, `names` |
 | Tractor | `figure`, `tractor`; 0.5 MB | 5 940 | 8 | 3.2 × 1.66 × 1.0 m; four wheels that turn, `bar` (the tow bar, 4.5 m, swings at the hook), `driver`, `names` (its number); plain colors and baked shadows, no atlas |
 | Deck crew | `figure`, `crew`; 0.1 MB | 2 576 | 9 | one figure 1.8 m tall: `body`, `armL/R` → `foreL/R`, `legL/R` → `shinL/R`; poses `stand`, `walk`, `walk2`, `work`, `signal`, `point`; the material `shirt` in seven colors (`TINTS`) |
 | Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armory: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
@@ -1037,13 +1037,40 @@ to last, the next build makes everything anew.
     does not yet.
   - **The F-4B** (`f4b.py`, one file, after the F-35C's pattern; the glass, the seats and the two aboard are
     made by `fa18e_cockpit.py`'s functions, moved to its stations): `CAN_sill(s)` is where the body is as
-    wide as the glass. **Behind the second seat the canopy's line runs on as a ridge down the back to station
-    10.4, just ahead of the fin** (`FAIR`, the tails of `CAN_h` and `CAN_hw`; the user found a fairing that
-    ended 0.8 m behind the glass abrupt — the third aircraft this was said of: make every canopy's end long). The ridge begins inside the last frame's thickness and is closed by a wall there: begun 2 cm
-    behind the frame, it showed a slit. **The wing meets the body 1.35 m out, at stations 6.97 to 12.72; the outer panels are
-    nodes of their own from z = 4.2** (asked for by 9.7: a wing of another color). The fin stands on the
-    center line: its root's leading edge at station 11.9 and height 2.8, its tip at 15.75 and 4.96, the
-    chord 5.0 → 1.5 (`fle`, `fte`); the rudder is the last quarter between heights 2.95 and 4.0.
+    wide as the glass, `TOPLINE(s)` the height of the glass's top, `CAN_h` what is left between them. **Behind
+    the second seat the back rises to the canopy's own height (3.28 m) and runs on level to the fin and under
+    it**, as the drawing has it; the canopy's line runs into it as a short ridge (to `FAIR`, 7.5; the user found
+    a fairing that ended 0.8 m behind the glass abrupt — the third aircraft this was said of: make every
+    canopy's end long — and here the back itself is the long end). The ridge begins inside the last frame's
+    thickness and is closed by a wall there: begun 2 cm behind the frame, it showed a slit.
+    **Its lines are a drawing's since 2026-12-29** (the user: compare the models made before drawings were laid
+    over them): the three-view with printed dimensions out of the U.S. Air Force's manual of the F-4C (Wikimedia
+    Commons, "McDonnell F-4C Phantom II 3-view line drawing.png", public domain; `review/ref-f4.png`), which the
+    F-4B was alike in all that is modeled. The scan is stretched (61.9 px a meter along, 59.7 up, 60 across:
+    each from a printed dimension), and its printed 1.55 m under the tailplane's tip disagrees with both of its
+    views (1.8 m): the views were believed. By eye the wing had been 0.75 m too far aft, the fin's leading edge
+    too upright (its top 0.55 m too far forward), the tailplane 0.8 m too wide and 0.25 m too low, the back
+    behind the glass 0.3 m too low, the nose's point 0.11 m too high, the nozzles 1 m too far aft, the glass
+    0.2–0.3 m too far aft, the body 0.15 m too wide over the wing.
+    **Stations aft of the nose, as they are now** (x = 8.875 − station): the radome to 1.62, the seeker's pod
+    under it 0.26 to 1.5; the windscreen 2.44 to 3.38, the canopies 3.4 to 4.6 and 4.8 to 6.0, their top 3.385;
+    the plates ahead of the intakes from 4.06, the intakes' faces 4.85 (`INTAKE`), the body widest (1.4 m) at
+    5.5 and waisted (1.2 m) at 8 to 9; the nozzles from 13.15 to 13.85 (`END` 13.3), 1.79 m up and 0.64 m out;
+    the tail runs on over them to 17.72, its underside 2.45 m up, its end a cone at 3.1.
+    **The wing meets the body 1.22 m out, at stations 6.0 to 12.0** (leading edge 4.5 + 1.25 z, trailing edge
+    11.69 + 0.236 z, its plane 1.52 m up); **the outer panels are nodes of their own from z = 4.06** (asked for by
+    9.7: a wing of another color; the real fold, 160 in), their leading edge 0.33 m ahead of the inner wing's at
+    the fold and 0.07 at the tip (`tooth`), leaning up 10.5° (the printed heights give that, not the 12° one
+    reads elsewhere); the flap ends and the aileron begins 2.62 m out. The fin stands on the back: its foot's
+    leading edge at station 12.68 and height 3.27, straight (2.21 m aft a meter up) to 16.19 at 4.86 and round
+    to the top at 4.985; its trailing edge nearly upright at 17.45 to 17.52 (`fle`, `fte`); the rudder is the
+    last fifth between heights 3.32 and 4.67 (`RUD_U`, `RUD_Y`). The tailplane: root (0.4 m out) from 14.86 to
+    17.28 at height 2.74, tip (2.5 m out) from 16.96 to 17.54 at 1.84, leaning down 23.25°. The wheels: nose
+    at 2.95 (x = 5.925), main at 10.04 (x = −1.165), 2.73 m out. Hard points: `in` 2.07 m out at station 8.8,
+    `out` 3.36 at 9.85, `cheek` at 7.2, `well` at 11.1, `center` at 9.0. Marks: the number at station 2.12,
+    height 1.74, the squadron's word from 5.3 at 2.0, the ship's from 11.55 at 1.85. The atlas is as it was.
+    **What the game's side has to move** (when its rules and paint come to this type): nothing yet — the F-4B
+    is in the showroom only.
     Hard points: `cheekL/R` and `wellL/R` (the four wells under the body: a `sparrow` lies half sunk in
     each), `center`, `inL/R` with a rail at either side (`rail1`, `rail2`: `roll` ±90, a `winder` each),
     `outL/R`. No launch bar: it was launched by a bridle.
@@ -1313,7 +1340,7 @@ to last, the next build makes everything anew.
     model's parts then get names ending in `.001` and nothing is joined. Remove the collection by hand first.
     **So does the model built before in the same open file** (the SH-3A's `body` was joined into the E-1B's):
     one model's collection at a time.
-  - Not done on the F-4B: the intakes are flat dark mouths with no lips or ramps; the wells are lines in the
+  - Not done on the F-4B: the intakes are flat dark mouths behind a plate, with no lips or ramps, and their faces stand upright (the real ones lean back); the canopies' sills are level (the real ones rise aft, with less glass over the second seat); the fin's cap has no aerial's fairing; the wells are lines in the
     skin, not hollows; the cockpits have a floor and seats but no panels; the ailerons turn both ways (the
     real ones only went down, with spoilers above); the main wheels' wells stay open in flight; no bridle
     hooks, no fuel probe; the bombs' rack is the same on every pylon.
@@ -1349,6 +1376,162 @@ to last, the next build makes everything anew.
 - **One set of scripts makes the three F/A-18s**: `VARIANT` ("E", "F", "G"), set by `fa18f.py` / `ea18g.py`, which
   run before `fa18e_finish.py`; the other scripts read it (`TWO` for the two-seaters). The user asked for "a
   couple more versions, within realism" — read as the real sister aircraft, not as paint schemes.
+- **The F/A-18s against a drawing** (2026-12-29; the user: compare the models made before drawings were laid over
+  them, and correct them). Their numbers had been `js/airframes.js`'s, written by eye: the forward fuselage and the
+  cockpit were 0.35–0.45 m too low, the wing 0.3–0.45 m too far forward, the fins 1.2–1.5 m and the wheels 0.5–0.64 m
+  too far forward, the nose and the extensions too wide.
+  - **The drawing**: a three-view of the F/A-18F with a view from below (the-blueprints.com, "Boeing F/A-18F Super
+    Hornet"; a drawing that site sells — **a reference only, looked at in the browser, never in the repository**;
+    `review/ref-fa18f.png` is its preview). No printed dimensions: its scale is the length (18.31 m = 990 px, 54.07 px
+    a meter), which then gives the real wing's area from its planform (46.4 m² for 46.45), the span and the fin's
+    20°. **Its front view is squashed in height**: only what lies across was taken from it. Its heights are over the
+    ground under the main wheels, with the nose wheel hanging some 0.2 m clear: **the model stands level, and every
+    drawn height is lowered by 0.08 m**, which puts the fins' tops at 4.87 m. **The single-seat E has no drawing**:
+    its canopy (glass to station 6.9, its end at 7.4) and the back behind it are written by analogy.
+  - **Stations aft of the nose, as they are now** (x = 9.15 − station): the windscreen from 3.2, the canopy's bow
+    4.45, its end 8.5 (E: 7.4); the extension 4.45 to 10.6, its edge 1.92 m out at 9.3; the intake's lip 8.2 (top,
+    inboard) to about 9.3 (bottom, outboard), the body's skin takes the nacelle in from 10.38 (`N_U`); the wing's
+    leading edge at 8.03 + 0.595 z (the outer panel's 0.28 m ahead of that: `DOG`), its trailing edge at
+    13.71 − 0.065 z, its height 2.45 at the root; **the fold 4.6 m out** (it was 4.4: folded, the hinge's fairing is
+    the widest point, 9.3 m across), the tip's rail at 6.47; the fin's foot at height 2.47 and 1.14 m out, its
+    leading edge at 12.6 + 0.946 (y − 2.47), **its trailing edge leaning aft: 15.65 + 0.27 (y − 2.47)**, its top
+    4.87, the rudder the last 31 % of the chord; the tailplane 1.1 m out from 14.25 to 17.1, 3.1 m out from 16.47 to
+    18.28, its tip (3.56 m out) cut off from 16.98 to 17.98, 1.99 m up; the nozzles from 16.6 (`END`) to 17.47,
+    1.98 m up and 0.55 m out; **the nose wheel at 5.55 (x = 3.6; it was 4.04), the main wheels at 11.3 (x = −2.15),
+    1.56 m out**; the hook from 14.2.
+  - Hard points as the files have them (x, y, z): `center` −2.15, 1.12, 0; `in` −1.25, 1.95, 2.2; `mid` −1.4, 1.92,
+    3.4; `out` −1.75, 2.03, 4.05; `cheek` −4.15, 1.28, 1.13; `tip` on the rail, 6.57 m out.
+  - Marks: the fin's band at heights 4.48 to 4.7, the chevrons about station 14.75 (heights 3.28 to 4.02), the
+    squadron's word from station 13.2 to 14.72 at height 2.72 (0.22 m letters: it has to end ahead of the rudder),
+    the number at 2.72, 1.92, the ship's name at 9.95, 1.6. The atlas is as it was (`KX` 110, `KY` 104, rows 0, 760,
+    1520, `Y_TOP` 5.0).
+  - **What the game's side has to move** (the first PC's; said to it when this was built): `HORNET` in `js/paint.js`
+    (the fin's edges — its `quad` supposes an upright trailing edge —, `old`, `code`, `emblem`) and in
+    `js/special.js` (`wing`, `tail`), `NOZZLE` in `js/deck3d.js` (now −8.32, 1.98, 0.55), the nose wheel in
+    `js/tow.js`, the outline and the boxes of `TYPES.fa18e`, and a new `?v=` for the three files.
+  - `fa18e_cockpit.py`'s furniture and crew are written at the old heights and lifted by `CAB_Y` = 0.3 in the
+    F/A-18s' own `build_cockpit`: the 1960s' aircraft use the same functions and must not move.
+  - Not done: the nose leg is the old one stretched (`NOSE_K`), not the drawn one with its long drag brace; the
+    wheels' wells and doors were moved, not redrawn; the pylons' places are read off small marks; the extension
+    stands some centimeters proud of the wing's skin where it ends; the nacelles' undersides between the wheels'
+    wells are simpler than drawn.
+- **The F-35C against a drawing** (2026-12-29, the same request). Its numbers had been written by eye: the wing was
+  1.2 m too far forward, the fins 0.8–1.3 m too far forward and too upright, the nozzle 1.3 m too far aft, the back
+  0.2 m too high, the belly 0.15–0.4 m too shallow, the nose too wide, the canopy 0.5–1.1 m too far aft.
+  - **The drawing**: a rendered three-view in flight (no wheels; Wikimedia Commons, "F-35C three-view.PNG", public
+    domain; `review/ref-f35c.png`). No printed dimensions: its scale is the span (13.1 m = 565 px, 43 px a meter),
+    which gives the length. **Heights are hung on the fins' tops at the published 4.48 m**: the belly is then 0.85 m
+    over the deck under the bays and 0.61 m at the keel under the engine. The front view's heights were 0.11 m low
+    against the side view's (the canopy's and the fins' tops): the side view was believed.
+  - **Stations aft of the nose, as they are now** (x = 7.85 − station): the canopy 1.85 to 4.63, its glass ending in
+    the point at 4.72 (`CAN`, `CAN_TRI`), the spine from 3.75 (`SPINE`); the intakes' faces 4.7 (`INTAKE`), a lip's
+    outer corner 0.44 m ahead of that (`LIP`, `trunk_ring`: the part `body.intake`, its edge the material `edge`);
+    the trunks lean 14° outward at the top (`T_ln`); the body ends at 13.2 (`END`), the nozzle at 14.0; a keel under
+    the engine from 10.0 to 12.7 (`KEEL`, `K_bot`); the wing's leading edge at 5.985 + 0.671 z, its trailing edge at
+    13.41 − 0.246 z, its height 1.9 (`W_Y`), leaving the body about 1.8 m out (`ROOT`); the fold still 4.735 m out;
+    **the fins lean 21°** (`CANT`), their feet 1.42 m out at height 2.05, the leading edge at 11.48 + 0.885
+    (y − 2.02), **the trailing edge leaning aft too: 13.91 + 0.483 (y − 2.07)**, the top 4.47, the rudder the last
+    29 % of the chord; the tailplane 2.0 m up from 1.4 to 4.3 m out, its leading edge at 12.73 + 0.665 (z − 1.98),
+    its trailing edge at 15.64 − 0.246 (z − 1.02), with a piece inboard of its root (to 0.92 m out) behind the
+    booms' ends, which are at 14.25; the wheels where they were (main 9.4 and 1.95 m out, nose 3.55).
+  - Hard points: `in` 2.9 m out at station 9.7, `mid` 3.85 at 10.0, `out` 5.3 at 10.5. Marks: the squadron's word
+    from station 12.56 at height 2.9 (0.15 m letters), the ship's from 12.3 at 2.72, the fins' band at heights 4.12
+    to 4.3, the chevron about station 13.5 (heights 3.5 to 3.88), the wing's ring at station 10.3, 3.5 m out.
+  - The wheels are hidden in flight now (`HIDDEN`): they stood out of the body's sides.
+  - **What the game's side has to move**: `f35` in `js/paint.js` (the fin's edges: both lean now), `f35c` in
+    `js/special.js` (`wing`, `tail`, `end`), the nozzle's place in `js/deck3d.js` (now x −6.15, y 1.8 on the middle
+    line), and a new `?v=` for the file.
+  - Not done: the wheels' places are not from a drawing (this one has none); the doors of the wheels' bays are
+    plates; the control surfaces' hinges are at one share of the chord (the drawn ones are not); nothing of the
+    weapons bays but lines.
+- **The E-2D against drawings** (2026-12-29, the same request). Its numbers had been written by eye: the propellers
+  and the nacelles were 1.3 m too far forward, the wing 0.65 m too far forward with too little sweep on its leading
+  edge, the fuselage 0.35–0.5 m too high (and its rear top line 0.6 m), the nose wheel 0.85 m too far aft and the main
+  wheels 1 m too far forward (a wheel base of 5.25 m for 7.1), the tailplane 0.27 m too high, and the outer fins
+  reached too little below it.
+  - **The drawings** (both Wikimedia Commons, looked at in the browser; `review/ref-e2-side.png`, `ref-e2-plan.png`):
+    from the side a colored profile of the E-2C on its wheels ("Grumman E-2 Hawkeye.svg"), 70.8 px a meter by its
+    length, which then gives the dish (7.26 for 7.32 m), the propellers (4.05 for 4.11 m) and the nose wheels —
+    **it stands 0.2 m higher than the published 5.58 m, and its dish is drawn 0.11 m too thick: every height was taken
+    0.2 m lower and the dish kept its true 0.76 m**. From above the plan of a line three-view ("Grumman E-2C Hawkeye
+    0014.svg", GFDL), drawn turned 42.6°: **its plan is 4 % too long for its span** (its dish is an ellipse by
+    that), so its stations were scaled to agree with the profile's (the nose, the propellers' plane, the dish's
+    middle, the fins' trailing edge all do) and what lies across to the span of 24.56 m. **No front view was laid
+    over**: that three-view's own is to yet another scale. The E-2D differs from the drawn E-2C in nothing that is
+    modeled but its eight-bladed propellers.
+  - **Stations aft of the nose, as they are now** (x = 8.8 − station): the windscreen 1.42 to 2.0, the roof 3.07 m
+    up, the side windows to 2.72; the cooler's housing on the back 4.8 to 6.9, its top 3.33; the propellers' plane
+    5.04, their shafts 2.76 m up and 3.3 m out; a nacelle 5.18 to 9.7, its top 3.18, its underside 1.7 forward and
+    1.3 where the wheel goes in (6.6 to 8.8), its exhaust at 9.7 and 2.13 m up; the wing's leading edge at
+    6.64 + 0.143 z, its trailing edge at 10.59 − 0.074 z, 3.1 m up at the root, **set 4° nose up at the root and 1°
+    at the tip** (a section's `drop` in `lib.py`, new: how far its trailing edge lies under its leading edge);
+    the fold still 4.25 m out, the flap ends and the aileron begins 7.0 m out; the dish's mast at 10.25, its middle
+    5.19 m up; its pylon a housing from 9.5 to 11.76 under the dish on a post and four legs (to the back at 9.3
+    and 12.6); the fuselage's top 2.86 under the wing, 2.7 at 12, 2.6 at 14, its belly 0.75, rising from 12; it ends
+    at 16.6; the tailplane 2.78 m up on the middle line, rising 11°, from 15.4 + 0.1 z to 17.35; **an outer fin from
+    1.47 to 4.82 m up** (2.1 m of it below the tailplane), its leading edge leaning aft both ways from station 15.62
+    at the tailplane (`fin_le(y)`), its trailing edge at 17.55; an inner fin above the tailplane only, to 4.63;
+    **the nose wheels at 1.5 (x = 7.3; it was 6.45), the main wheels at 8.63 (x = 0.17; it was 1.2)**, 3.3 m out;
+    the hook 15.0 to 16.75.
+  - Marks: the number at station 1.15, height 1.6 (0.32 m letters), the squadron's word from 12.6 at 2.2, the
+    ship's from 12.7 at 1.92, the ring and diamond at 11.95, 1.4; the fins' band at heights 4.5 to 4.72, the
+    chevron as it was. The atlas is as it was (`KX` 110, `KY` 91, rows 0, 1370, 1520, `Y_TOP` 5.8).
+  - **What the game's side has to move**: `TYPES.e2d` (its outline, its boxes and what `marks` draws: the
+    propellers are 1.3 m further aft, the wing 0.65–1.0 m), the E-2D's numbers in `js/paint.js` (`FIN`: the fins
+    are lower and reach from 1.47 to 4.82) and in `js/special.js` (`BODY`: wing, tail, nose), the nose wheel for
+    `js/tow.js`, and a new `?v=` for the file.
+  - Not done: no front view was laid over (the nacelles' breadth and how far out they hang are from the plan
+    alone); the nacelles are one skin with a dark mouth, no cowl doors; the main wheels fold forward whole (the real
+    ones turn flat) and their doors stay open; the cockpit is dark glass; the propellers' red line runs over the
+    cooler's housing too (they share the top view); the dish's pylon legs are plain tubes.
+- **The MH-60S against a drawing** (2026-12-29, the same request). Its numbers had been written by eye: the roof was
+  0.2 m and the nose's point 0.3 m too high, the fairing over the gearbox 0.25 m too high, **the boom 0.3–0.5 m too
+  high and half as deep as it is**, the pylon 0.5 m too tall and too upright, the tailplane 0.5 m too high and 0.3 m
+  too far aft, both wheels 0.3 m too far aft, the cockpit's glass 0.8 m too far aft.
+  - **The drawings**: the side view with printed dimensions out of the U.S. Army's operator's manual of the UH-60,
+    whose airframe the MH-60S has (TM 1-1520-237-10; Wikimedia Commons, "Sikorsky UH-60 Black Hawk dimensions.png",
+    public domain; `review/ref-uh60.png`): 48.4 px a meter by its four printed lengths (rotor, fuselage, wheel base,
+    overall). **Its heights are 0.08 m lower than its own printed clearances** (the belly, the tail rotor): every
+    height was taken 0.08 m higher, which gives the published depth of the fuselage (1.75 m) and height of the tail
+    rotor (1.98 to 5.13 m). **Its rotor head is drawn 0.13 m lower still than the printed 3.76 m: the print was
+    believed** (it is the published figure). Its front view is to no scale: laid over only to see that the track,
+    the breadth and the engines agree. What lies across is from the plan of a three-view of the SH-60B, which has
+    the same body and boom (Commons, "Sikorsky SH-60B Seahawk orthographical image.svg" by FOX 52, CC BY-SA 4.0; read
+    by eye, not laid over). The drawn UH-60A carries stub wings with tanks, a jammer and a gun: none of it is modeled.
+  - **Stations aft of the nose, as they are now** (x = 4.66 − station): the nose's point 1.0 m up; the window by a
+    pilot's feet on the nose's side, 0.3 to 1.05 (`CHIN_LO`, `CHIN_HI`); the windscreen 0.88 to 1.26, the cockpit
+    doors' windows 1.34 to 2.12 (sill 1.32, top 2.05), the seats at 1.7; the roof 2.25 m up from 2.1; the fairing
+    over the gearbox from 1.92 to 8.0, 2.82 at its top; the engines 0.84 m out and 2.44 up, intakes at 4.05,
+    exhausts at 6.45; `HUB` (the blades' plane) 3.5 m up; the gunner's window 2.76 to 3.38, **the cabin's door 3.42
+    to 5.62** (`DOOR`; it slides 1.5 m), no window aft of it; the belly 0.47 m up to 7.5; the body narrows from
+    6.2 to 8.2 into a boom 0.88 m wide and 1.5 m deep there (top 2.2, bottom 0.5), 0.48 m wide and 0.85 deep at
+    12.4 (top 1.61, bottom 0.77), and ends as a cone at 14.12; **the pylon's leading edge at 12.55 + 1.03 (y − 1.58)**
+    (`pylon_le`), its trailing edge from 14.37 at 1.63 to 14.72 at 2.1, upright to 2.5 and on to 15.47 at 3.48
+    (`pylon_te`), its top 3.68; the tail rotor's hub at 14.565 (x = −9.905), 3.555 m up, 0.4 m to starboard, one
+    blade upright at rest; the tailplane 1.5 m up (`STAB_Y`) from 13.5 to 14.58, its hinge at 13.95; **the main
+    wheels at 3.5 (x = 1.16; it was 0.85), 1.35 m out, the tail wheel at 12.36 (x = −7.7; it was −7.93)**.
+  - Marks: the number on the cockpit's door at station 1.38, foot 0.84, 0.32 m letters; the squadron's word on the
+    boom from 9.1, foot 1.2; the emblem at 6.5, 1.35; the pylon's band at heights 3.1 to 3.3, its chevron about
+    station 14.12 (heights 2.17 to 2.58); the red band round the boom at 11.9 to 12.12. The atlas is as it was
+    (130 px a meter, rows 0, 310, 620, `Y_TOP` 4.45).
+  - **The nose** (the user found its first cut "strangely crooked"): the anti-glare panel is a material of its own
+    (`glare`, in no skin: a livery does not paint it) on the rings' own faces — painted in the skin, its edge was a
+    stair where the top view and the side view meet on the nose's round — and the top view is as light as the side
+    there, for the same reason. The rings' bands are not twisted any more where the glass begins: ahead of the
+    windscreen (`SCREEN`, 0.88) the fourth band is the panel's half (`glare_hw`), whose edge runs into the
+    windscreen's foot, and the fifth the strip that becomes the post; the band of the window by the feet comes to
+    it over several rings. The nose has a ring every 4 to 10 cm.
+  - **The user asked once for the door behind the main leg** (the leg stood in the door's middle): the real leg
+    stands at the door's front edge — the wheel under the door's first step, the strut's top under the gunner's
+    window just ahead of it — and so it is now. The test says so.
+  - **What the game's side has to move**: `mh60s` in `js/paint.js` (`half` 4.66, the pylon's edges, `band`, `old`,
+    `code`, `emblem`, `waist`) and in `js/special.js` (`tail`, `nose`, `line`, `end`), the outline of `TYPES.mh60s`
+    and `TYPES.mh60` (and whether `mast` 4.2 still puts the tail wheel on the deck), and a new `?v=` for the file
+    in `js/deck3d.js`.
+  - Not done: no plan and no true front view were laid over; the pylon and the tailplane still do not fold (the
+    real MH-60S folds both); the rotor head is as it was, only lower; the main leg's strut is a plain tube; the
+    windscreen is two panes with one post (the real one has two posts and a pane between); the window by the feet
+    is a polygon with straight edges (the real one's corners are round); the anti-glare panel has no lines on it.
 - **Words the game writes** (the user: names made to be changed in the game): the part `names` has a plate for
   every sign of every word, and its picture is a grid of all the signs (space, 0–9, A–Z, "-", "."; 8 × 5 cells).
   A plate's uv say which plate it is — the whole part of u is its place in the word, the whole part of v the
@@ -1566,7 +1749,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
 - The stores carry the shadows baked on their cart, and there is one bomb and no rack for two under one pylon.
 - The figure is still simple (no fingers) and has no vest of its own for each trade; a fuel hose and its reel
   belong to the ship (7.4).
-- The helicopter: the tail pylon and the tailplane do not fold, and its cabin is only a dark opening behind the
+- The helicopter (now to the UH-60's drawing, see above): the tail pylon and the tailplane do not fold, and its cabin is only a dark opening behind the
   doors.
 - Still the user's to say: our own reader, or three.js's `GLTFLoader` added to the bundle
   (`../pit-wall/tools/three-entry.js`, `build_three.ps1`); and the real names for the ship and the squadrons.
@@ -1832,7 +2015,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     drag and pinch on the plan and the map, targets of a finger's size, nothing that only a hover says. **On a telephone
     landscape only**: held upright it asks to be turned. The old lines "a tablet's layout" (8) and "a telephone" (14) are
     this. **When: right after stage 9** (the user, 2026-12-28), before the lessons, which have to teach both.
-    **Later (the user, 2026-12-28): the models made before drawings were laid over them are to be compared with
+    **Done 2026-12-29 and pushed the same day to the branch `models-to-drawings` (the user: "compare all the other aircraft with drawings and correct them"): the F/A-18E, F and G, the F-35C, the E-2D, the F-4B and the MH-60S are corrected, their files written anew. The game draws five of them from the same files: what its side has to move for each is under "What the game's side has to move" in the models' section — the first PC's, on that branch, before it goes to main.** Later (the user, 2026-12-28): the models made before drawings were laid over them are to be compared with
     drawings the same way** ("How a model of something real is made" in the models' section) and corrected where
     they differ: the F/A-18E, F and G, the F-35C, the E-2D, the MH-60S, the F-4B; the tractor and the ships
     where they have a real pattern. The A-6A, the EA-6A, the A-4E, the E-1B and the KA-3B were made that way already; the SH-3A too, but from a drawing with
