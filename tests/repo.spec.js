@@ -23,6 +23,7 @@ test('the rules know nothing of the page', () => {
     'core',
     'geom',
     'types',
+    'types-60',
     'deck',
     'ship-now',
     'ship-60',

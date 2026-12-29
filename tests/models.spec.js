@@ -1788,6 +1788,13 @@ test('the game’s own numbers for the types are the models’: how long they ar
     ['f35c', 'f35c', true],
     ['e2d', 'e2d', true],
     ['mh60s', 'mh60s', false],
+    ['f4b', 'f4b', true],
+    ['a4e', 'a4e', true],
+    ['a6a', 'a6a', true],
+    ['ea6a', 'ea6a', true],
+    ['e1b', 'e1b', true],
+    ['ka3b', 'ka3b', true],
+    ['sh3a', 'sh3a', false],
   ]) {
     const F = file(name + '.glb'),
       T = TYPES[t],
@@ -1799,8 +1806,18 @@ test('the game’s own numbers for the types are the models’: how long they ar
       },
       /* (without a helicopter's rotor) */
       [aft, fore] = wheel ? [F.lo[0], F.hi[0]] : along(F.nodes.body);
-    expect(Math.abs(Math.max(...xs) - fore), t).toBeLessThan(0.15);
-    expect(Math.abs(Math.min(...xs) - aft), t).toBeLessThan(0.6);
+    /* (a fueling probe that reaches ahead of the nose is a line of its own; a tail that folds is not in the outline) */
+    const probe = (T.lines || []).map(l => l[0] - off);
+    expect(Math.abs(Math.max(...xs, ...(wheel ? probe : [])) - fore), t).toBeLessThan(0.15);
+    if (t !== 'sh3a') expect(Math.abs(Math.min(...xs) - aft), t).toBeLessThan(0.6);
+    /* the boxes the ways are planned with hold the outline, folded and spread */
+    for (const open of [false, true]) {
+      const half = ps => Math.max(...ps.map(p => p[1])),
+        boxes = open && T.open ? T.open.map(b => b[2]) : T.boxes.map(b => (open ? b[3] || b[2] : b[2]));
+      expect(Math.max(...boxes), `${t} ${open}`).toBeGreaterThan(
+        half((open && T.planOpen) || (open ? T.plan : [[0, T.folded / 2]])) - 0.35
+      );
+    }
     if (!wheel) continue;
     const [lo, hi] = along(F.nodes.noseGear);
     expect(T.wheel, t).toBeGreaterThan(lo);

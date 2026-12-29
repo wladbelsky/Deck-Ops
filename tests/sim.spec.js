@@ -2534,7 +2534,7 @@ test('a ship out of action comes home for most of her money; a deployment that w
 test('the F-35C flies every jet mission equally well, and nothing of a helicopter or an E-2D', () => {
   const { MISSION } = FAST,
     p = k => Math.round(1000 * MISSION.KINDS[k].base * MISSION.suits(k, 'f35c'));
-  const jets = Object.keys(MISSION.KINDS).filter(k => !['mh60s', 'e2d'].includes(MISSION.KINDS[k].only));
+  const jets = Object.keys(MISSION.KINDS).filter(k => !['heli', 'eyes'].includes(MISSION.KINDS[k].only));
   expect(jets.length).toBeGreaterThan(12);
   expect(new Set(jets.map(p)).size).toBe(1);
   for (const k of ['rescue', 'medevac', 'boats', 'evac', 'airlift', 'aew']) expect(MISSION.suits(k, 'f35c')).toBe(0);
@@ -3604,7 +3604,7 @@ test('an order given to one that is landing holds: the crews do not undo it, and
 test('every operation is played with the jets, and one that is no more is given another in its place', () => {
   const { OPERATION, CAMPAIGN, SIM, MISSION } = FAST;
   for (const [kind, K] of Object.entries(OPERATION.KINDS)) {
-    const jets = K.task.calls.filter(c => MISSION.KINDS[c.kind].only !== 'mh60s').length;
+    const jets = K.task.calls.filter(c => MISSION.KINDS[c.kind].only !== 'heli').length;
     expect([kind, jets / K.task.calls.length >= 0.5]).toEqual([kind, true]);
     /* what is told of a mission belongs to the operation */
     for (const what in K.at || {})
@@ -3697,14 +3697,14 @@ for (const id of Object.keys(FAST.DECK.eras)) {
     }
     /* no two places share room */
     const all = D.places.filter(p => p.kind !== 'trap'),
-      foot = p => Y.foot('fa18e', p.x, p.y, p.h, 0);
+      foot = p => Y.foot(era.wing.plan, p.x, p.y, p.h, 0);
     for (const a of all)
       for (const b of all) if (a.id < b.id) expect(M.touch(foot(a), foot(b)), `${a.id} ${b.id}`).toBe(false);
     /* from the wires to every place, and from every place to every catapult and elevator */
     const S = R.create({ era: id, open: true, launch: { open: 0, close: 1 }, aircraft: [] }),
       goes = (from, to) => {
         const N = D.nodes[from],
-          me = { id: 0, type: 'fa18e', at: from, x: N.x, y: N.y, h: N.h, pilot: true, state: 'parked' };
+          me = { id: 0, type: era.wing.plan, at: from, x: N.x, y: N.y, h: N.h, pilot: true, state: 'parked' };
         return W.plan(S, me, to);
       };
     for (const p of all) expect(goes('T', p.id), 'T to ' + p.id).toBeTruthy();
@@ -3784,4 +3784,192 @@ test('a shift kept by a version with one ship only is today’s ship’s', () =>
   expect(S.era).toBe('now');
   R.tick(S);
   expect(D.era.id).toBe('now');
+});
+for (const id of Object.keys(FAST.DECK.eras))
+  test(`ship ${id}: its wing: every mission has a type that is made for it, and everybody flies what it can`, () => {
+    const { DECK: D, TYPES: Y, MISSION: K, SCENARIO: C, SIM: R } = FAST,
+      W = D.use(id).wing,
+      seen = new Set();
+    for (const t of [...W.jets, W.plan, W.stand, W.jam, W.heli, W.eyes, ...W.extra.map(x => x.type)])
+      expect(Y[t], t).toBeTruthy();
+    for (const k in W.does) {
+      expect(K.KINDS[k], k).toBeTruthy();
+      for (const t in W.does[k]) expect(W.jets, `${k} ${t}`).toContain(t);
+    }
+    for (const k in K.KINDS) expect(K.suits(k, K.best(k)), k).toBe(1);
+    for (let hard = 0; hard < 4; hard++)
+      for (let seed = 1; seed <= 12; seed++) {
+        const E = 2 + (seed % 3),
+          sc = C.tasks(C.day(seed, E, hard, id)),
+          n = sc.aircraft.map(d => d.modex);
+        expect(new Set(n).size).toBe(n.length);
+        for (const d of sc.aircraft) seen.add(d.type);
+        for (const m of sc.missions) {
+          expect(m.ac.length).toBe(m.need);
+          for (const i of m.ac) {
+            expect(K.suits(m.kind, sc.aircraft[i].type), `${hard} ${seed} ${m.kind}`).toBeGreaterThan(0.5);
+            expect(sc.aircraft[i].plan).toContain(m.ev);
+          }
+        }
+        /* one tanker and at most one radar aircraft a launch, and the rules know the tanker */
+        const S = R.create(sc);
+        for (let ev = 1; ev <= E; ev++) {
+          const list = sc.missions.filter(m => m.ev === ev && m.kind === 'tanker');
+          expect(list.length, `${hard} ${seed} ${ev}`).toBe(1);
+          expect(S.events[ev - 1].tanker).toBe(list[0].ac[0]);
+        }
+      }
+    expect([...seen].sort()).toEqual([...new Set([...W.jets, ...W.extra.map(x => x.type)])].sort());
+  });
+
+/* a deck of the 1960s' ship, with missions */
+const old = (list, more) =>
+  FAST.SIM.create({
+    era: '60',
+    seed: 3,
+    open: true,
+    limit: 3000,
+    events: [{ open: 5, close: 900, end: 1000, back: null }],
+    missions: [],
+    ...more,
+    aircraft: list.map((d, i) => ({ modex: 200 + i, group: 'stay', pilot: true, ...d })),
+  });
+const forth = (S, sec, play) => {
+  for (let i = 0; i < sec * 10 && !S.over; i++) {
+    if (play && i % 5 === 0) FAST.HANDLER.play(S);
+    FAST.SIM.tick(S);
+  }
+};
+test('a submarine: the helicopter is armed with torpedoes for it; if it is not met, its own run for the ship', () => {
+  const { MISSION: K, SIM: R } = FAST,
+    S = old([
+      { type: 'sh3a', at: 'S112' },
+      { type: 'a4e', at: 'S142' },
+    ]),
+    m = K.call(S, { kind: 'sub', n: 1, for: 320 }),
+    h = S.ac[0];
+  expect(m.ac).toEqual([0]);
+  expect([h.load, h.arm]).toEqual(['torpedo', 0]);
+  expect(S.log.some(l => /^SUBMARINE: .* launch 200/.test(l.text))).toBe(true);
+  expect(K.assign(S, 1, m.id).why).toBe('Submarine hunt needs an SH-3A');
+  forth(S, 200);
+  expect(h.state).toBe('airborne');
+  forth(S, 130);
+  expect(m.state).toBe('done');
+  /* the same one, and nobody goes: it is told in time, and what they hit is out of order for long */
+  let hits = 0,
+    runs = 0;
+  for (let seed = 1; seed < 12; seed++) {
+    const T = old([{ type: 'sh3a', at: 'S112', fuel: 0, down: { kind: 'minor', left: 1e6 } }], { seed }),
+      n = K.call(T, { kind: 'sub', n: 1, for: 100 });
+    if (!n) continue;
+    while (T.t < n.hit + 60 && !T.raid) R.tick(T);
+    expect(T.raid.shots.map(s => s.torp)).toEqual([true, true]);
+    runs++;
+    const at = T.raid.t;
+    while (!T.raid.told) R.tick(T);
+    expect(at - T.t).toBeGreaterThan(20);
+    expect(T.log[T.log.length - 1].text).toMatch(/^TORPEDOES IN THE WATER/);
+    /* (it runs under the water, and nothing shoots at it) */
+    expect(K.missile(T.raid, 0, at - 5).y).toBeLessThan(-16);
+    forth(T, 60);
+    const out = Object.values(T.catDown).filter(t => t > T.t).length + Object.values(T.lift).filter(L => L.down).length;
+    expect(out).toBe(T.score.hits);
+    hits += T.score.hits;
+  }
+  expect(runs).toBe(11);
+  expect(hits).toBeGreaterThan(8);
+  expect(hits).toBeLessThan(20);
+});
+test('at night the A-6A finds what others miss, on the ship of the 1960s only', () => {
+  const { MISSION: K } = FAST,
+    odds = (type, night) => {
+      const S = old([{ type, at: 'C1' }], {
+          wx: { night, sea: 0, squalls: [] },
+          missions: [{ kind: 'strike', ev: 1, need: 1, ac: [0] }],
+        }),
+        m = S.missions.list[0];
+      m.gone.push([0, 0]);
+      return K.odds(S, m);
+    };
+  expect(odds('a6a', true).p).toBe(odds('a6a', false).p);
+  expect(odds('a4e', false).p - odds('a4e', true).p).toBeCloseTo(0.2, 5);
+  expect(odds('a4e', true).why).toBe('no A-6A at night');
+  expect(FAST.DECK.use().wing.dark).toBe(undefined);
+});
+test('the operations of the 1960s: two of their own, nothing said in them that was not there yet', () => {
+  const { OPERATION: O, DECK: D, MISSION: K, SCENARIO: C, SIM: R } = FAST,
+    today = O.kinds();
+  D.use('60');
+  const kinds = O.kinds();
+  expect(kinds.filter(k => !today.includes(k)).sort()).toEqual(['blockade', 'hunt']);
+  expect(today.filter(k => !kinds.includes(k)).sort()).toEqual(['nofly', 'pirates']);
+  const late = /EA-18|F\/A-18|E-2D|MH-60|SEAD|no-fly|drone|satellite|GPS|corvette|cruise/i;
+  for (const k of kinds)
+    for (let i = 1; i < 60; i++) {
+      const op = O.make(k, { rs: i * 991 }),
+        text = [op.aim, op.name, ...op.text, op.task.name, op.task.says].join(' ');
+      expect(text).not.toMatch(late);
+      expect(text).not.toMatch(/[{}—]|undefined/);
+      expect(text.length).toBeGreaterThan(120);
+      for (const m in K.KINDS) expect(O.target(m, { rs: i * 77 }, op)).not.toMatch(late);
+    }
+  for (let hard = 0; hard < 4; hard++) expect(O.offer(5 + hard, hard).length).toBe(3);
+  /* every one of them can be dealt, its special task too, and nobody is called for boats who has torpedoes to hang */
+  for (const k of kinds) {
+    const S = R.create(C.tasks(C.day(7, 3, 2, '60'), O.make(k, { rs: 7 }), true));
+    expect(S.missions.calls.length, k).toBeGreaterThan(0);
+    for (const c of S.missions.calls) expect(K.best(c.kind), `${k} ${c.kind}`).toBeTruthy();
+  }
+  D.use();
+  expect(O.kinds()).toEqual(today);
+});
+
+/* ------------------------------------------------------------------ what the handler learned on the smaller deck (12.2) */
+test('the handler tows away a wreck between two places, and takes off a catapult whoever has no weapons for a new mission', () => {
+  const { SIM: R, MISSION: K } = FAST,
+    S = old([
+      { type: 'f4b', at: 'S112' },
+      { type: 'f4b', at: 'S99', event: 1 },
+    ]),
+    a = S.ac[0];
+  R.order(S, 0, 'C2');
+  while (a.x < 180) R.tick(S);
+  R.hold(S, 0);
+  forth(S, 5);
+  R.cancel(S, 0);
+  expect([a.state, a.at]).toEqual(['parked', null]);
+  a.down = { kind: 'major', left: 200, what: 'collision damage' };
+  forth(S, 150, true);
+  expect(['hangar', 'lift'].includes(a.state) || a.at).toBeTruthy();
+  /* on the waist catapult with a fighter's weapons, and sent on a strike */
+  const T = old([{ type: 'f4b', at: 'S99', event: 1, load: 'fighter' }], {
+    missions: [{ kind: 'patrol', ev: 1, need: 1, ac: [0] }],
+    events: [{ open: 400, close: 900, end: 1000, back: null }],
+  });
+  R.order(T, 0, 'C3');
+  while (T.ac[0].state !== 'ready') R.tick(T);
+  expect(T.ac[0].at).toBe('C3');
+  K.assign(T, 0, K.add(T, { kind: 'strike', ev: 1, need: 1 }).id);
+  expect(T.ac[0].arm).toBe(0);
+  forth(T, 120, true);
+  expect(T.ac[0].at).not.toBe('C3');
+});
+test('supplies: the helicopter does not come down on one that has only begun to leave', () => {
+  const { SIM: R } = FAST,
+    S = R.create({
+      open: true,
+      limit: 3000,
+      launch: { open: 0, close: 2000 },
+      troubles: [{ kind: 'helo', t: 200, place: 'B6', for: 100 }],
+      aircraft: [{ modex: 100, group: 'stay', at: 'B6' }],
+    });
+  while (S.t < 197) R.tick(S);
+  R.order(S, 0, 'S210');
+  forth(S, 6);
+  expect(S.ac[0].state).toBe('moving');
+  expect(S.helo.state).toBe('due');
+  forth(S, 60);
+  expect(S.helo.state).toBe('down');
+  expect(S.score.crunches).toBe(0);
 });

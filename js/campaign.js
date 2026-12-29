@@ -391,8 +391,8 @@ const CAMPAIGN = (() => {
     for (let i = hurt.length; i < 3 && well.length; i++) put(well.shift(), { below: true });
     heli.forEach((w, i) => put(w, { at: DECK.era.keep.helis[i] }));
     for (const at of DECK.era.keep.jets) if (well.length) put(well.shift(), { at });
-    /* the E-2D first: it is wide, and wants a spot while there are some */
-    well.sort((a, b) => (b.type === 'e2d') - (a.type === 'e2d') || a.tail - b.tail);
+    /* the radar aircraft first: it is wide, and wants a spot while there are some */
+    well.sort((a, b) => !!TYPES[b.type].wide - !!TYPES[a.type].wide || a.tail - b.tail);
     well.forEach((w, i) =>
       put(w, { group: 'recover', eta: 180 + i * 75, fuel: Math.round((6 + chance(s) * 1.6 + i * 0.15) * 10) / 10 })
     );

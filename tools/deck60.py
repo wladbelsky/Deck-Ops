@@ -166,8 +166,9 @@ def lift(n, x, y, h, access, x0, x1, y0, y1):
 # as the largest aircraft of the wing wants, the KA-3B (the user, 2026-12-29: 23.35 m long, 14.7 folded)
 lift(1, 207.5, 0, math.pi, "M", 195, 220, -8, 8)
 # 2: at the port edge where the angle ends
-E2 = edge_at(PORT, CROSS) + INBOARD
-lift(2, CROSS, E2, math.pi / 2, "J2", LIFT2 - 8, LIFT2 + 8, E2 - 9, E2 + 10)
+# (1.5 m further out on its platform than others at an edge: a KA-3B's nose reached into the lane forward)
+E2 = edge_at(PORT, CROSS) + INBOARD - 1.5
+lift(2, CROSS, E2, math.pi / 2, "J2", LIFT2 - 8, LIFT2 + 8, E2 - 7.5, E2 + 11.5)
 # 3: at the starboard edge aft of the island
 E3 = edge_at(STARBOARD, 127) - INBOARD
 lift(3, 127, E3, -math.pi / 2, "T127", 119, 135, E3 - 9.5, E3 + 9)

@@ -8,6 +8,8 @@
    - `tugs`: where the first tractor stands at home, the others `row` m from one another; `teams`: where the crews wait;
    - `pads`: where a helicopter looks for room to land, the best first;
    - `handler`: the lists of places js/handler.js goes through, the best first; `tight`: how it plays a small deck;
+   - `wing`: who flies from it and what each is good at (js/mission.js); `words`: what the operations say otherwise than usual
+     (js/operation.js);
    - `days`: how the deck of a day may stand (js/scenario.js) and what can go wrong where;
    - `keep`: what js/campaign.js asks when it puts the wing on deck. */
 DECK.add({
@@ -19,6 +21,7 @@ DECK.add({
     const BOW = 333,
       D = make({
         bow: BOW,
+        plan: 'fa18e',
         starboard: [
           [0, 22],
           [40, 26],
@@ -170,6 +173,44 @@ DECK.add({
     wide: ['S168', 'S221', 'F87', 'H2', 'P119', 'K2'],
   },
 
+  /* who flies from it. `jets`: every jet type, the first is whoever has nothing special to do; `plan`: the type its places
+     are drawn and measured with; `numbers`: where a type's side numbers begin and how many of it a day may have; `stand`:
+     whoever stands by at the start of a day; `jam`: the one for air defenses; `heli`, `eyes`: the helicopter, the radar aircraft.
+     `all`: does every jet's mission, so well; `only`: a mission nothing else can fly; `does`: how well each does it (1 where
+     nothing is said); `extra`: who is aboard besides the launches' own, `kind` — flies that with every second launch, `from`
+     which on */
+  wing: {
+    jets: ['fa18e', 'fa18f', 'ea18g'],
+    plan: 'fa18e',
+    numbers: { fa18f: [100, 11], ea18g: [500, 4] },
+    stand: 'fa18f',
+    jam: 'ea18g',
+    heli: 'mh60s',
+    eyes: 'e2d',
+    all: { f35c: 0.96 },
+    only: { recon: 'fa18f' },
+    does: {
+      intercept: { fa18f: 0.95, ea18g: 0.6 },
+      alert5: { fa18f: 0.95, ea18g: 0.6 },
+      patrol: { ea18g: 0.7 },
+      station: { ea18g: 0.7 },
+      csar: { ea18g: 0.8 },
+      strike: { fa18e: 0.92, ea18g: 0.6 },
+      wave: { fa18e: 0.92, ea18g: 0.6 },
+      cas: { fa18e: 0.92, ea18g: 0.6 },
+      cover: { fa18e: 0.95, ea18g: 0.6 },
+      flagship: { ea18g: 0.6 },
+      antiship: { ea18g: 0.6 },
+      sead: { fa18e: 0.75, fa18f: 0.75 },
+      tanker: { ea18g: 0.8 },
+    },
+    extra: [
+      { type: 'e2d', modex: 600, at: 'S168', kind: 'aew', from: 1 },
+      { type: 'mh60s', modex: 620, at: 'S128' },
+      { type: 'mh60s', modex: 621, below: true },
+    ],
+  },
+
   days: {
     /* how many aircraft a launch has, and as many come back; three or more */
     wave: 6,
@@ -194,9 +235,6 @@ DECK.add({
     ],
     /* how many stand below as well: three for launch 2, a spare, the rest fly only on a long day */
     below: 6,
-    /* the radar aircraft; the helicopter that is on deck */
-    wide: 'S168',
-    heli: 'S128',
     /* which catapult goes out of order, by chance; where the supplies are flown to */
     cats: ['C1', 'C2', 'C1', 'C2', 'C3', 'C4'],
     supplies: ['B2', 'B6', 'B3', 'B7'],

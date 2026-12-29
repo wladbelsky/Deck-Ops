@@ -304,7 +304,7 @@ const SIM = (() => {
       const a = {
         id: i,
         modex: d.modex,
-        type: d.type || 'fa18e',
+        type: d.type || DECK.era.wing.jets[0],
         group: d.group,
         event: d.event !== undefined ? d.event : d.plan ? d.plan[0] : d.group === 'launch' ? 1 : 0,
         /* the launches it is listed for, in turn (null: only `event`); the launch it last flew; the recovery it
@@ -375,7 +375,10 @@ const SIM = (() => {
       };
       if (d.at && !d.gone) put(a, d.at);
       S.ac.push(a);
-      for (const n of d.tanker || []) events[n - 1].tanker = i;
+      for (const n of d.tanker || []) {
+        events[n - 1].tanker = i;
+        events[n - 1].give = TYPES[a.type].give || K.GIVE;
+      }
     });
     for (let i = 0; i < S.tugs; i++) S.pool.push({ ...tugHome(i), t: 0 });
     const sup = S.troubles.find(T => T.kind === 'helo');
@@ -653,7 +656,7 @@ const SIM = (() => {
   /* on a catapult: its wings go out if there is room beside a wide one (two of the usual size never touch) */
   function unfold(S, a) {
     a.spread = 1;
-    if (!S.ac.some(o => o.type === 'e2d' && onDeck(o))) return null;
+    if (!S.ac.some(o => TYPES[o.type].wide && onDeck(o))) return null;
     const o = crowded(S, a, a, 0);
     if (o) a.spread = 0;
     return o;
@@ -1852,7 +1855,7 @@ const SIM = (() => {
   function home(S, a) {
     const so = (a.sorties && a.sorties[a.rec]) || {};
     a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
-    a.arm = TYPES[a.type].bare && a.load !== 'guns' ? 1 : 0;
+    a.arm = TYPES.arms(a.type, a.load) ? 0 : 1;
     a.gripe = so.gripe || null;
     a.tire = !!so.tire;
     a.hang = !!so.hung;
@@ -2213,7 +2216,8 @@ const SIM = (() => {
         );
       }
       if (H.state === 'due' && S.t >= H.at) {
-        if (free(S, H.place, h)) {
+        /* (one that has only begun to leave is still there) */
+        if (free(S, H.place, h) && !crowded(S, h, DECK.nodes[H.place], 0)) {
           put(h, H.place);
           h.state = 'parked';
           H.state = 'down';

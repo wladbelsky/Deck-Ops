@@ -33,7 +33,7 @@ const ROUTE = (() => {
     trap = () => {
       const T = DECK.nodes.T,
         id = DECK.era.id;
-      return traps[id] || (traps[id] = TYPES.foot('fa18e', T.x, T.y, T.h, 1));
+      return traps[id] || (traps[id] = TYPES.foot(DECK.era.wing.plan, T.x, T.y, T.h, 1));
     };
   /* m/s along a way: tail first behind a tractor, towed nose first, or under its own power */
   const speed = (me, rev) => (rev ? TYPES[me.type].tow : towed(me) ? TYPES[me.type].pull : TYPES[me.type].taxi);

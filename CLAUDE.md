@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → scenario → school → campaign → home → handler → save → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -89,6 +89,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/core.js` | `DEG`, `clamp`, `lerp`, `wrap`, `chance(o)` (the seeded stream, kept as `o.rs`), `clockText` |
 | `js/geom.js` | `GEOM`: rotated boxes, convex overlap, point in polygon |
 | `js/types.js` | `TYPES`: sizes, speeds, the room an aircraft takes (`foot`), its outline to draw |
+| `js/types-60.js` | the seven types of the 1960s, read off their models. **Pure** |
 | `js/deck.js` | `DECK`: the deck of the ship in use — its edge, the landing area, the graph of nodes and ways, the places, the catapults, the elevators — and the list of ships; read "The ships" below |
 | `js/ship-now.js`, `js/ship-60.js` | a ship each: its deck, hangar, tractors' home, the handler's places, how a day may begin. **Pure** |
 | `js/route.js` | `ROUTE`: ways over the graph, checked when begun; `meet` — where a way would run into one under way |
@@ -139,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=73` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=74` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -426,22 +427,36 @@ The user: "make the ships and eras modular, so that more can easily be added lat
 - **Today's ship plays bit for bit as before** (144 whole days, shifts and deployments compared state by state). Do the
   same after a change to common code: `git archive main js tests/support` beside the working tree, both loaded with
   `load({ fast: true })`, the JSON of the states compared without `era`.
-- **The ship of the 1960s** (`?ship=60`; a single shift on the plan only, with today's aircraft until 12.2, no `three` in its
-  file until 12.3): 295 m, seven bays, five aircraft a launch (`days.wave`; six choked it). The places aft are reached only
+- **The ship of the 1960s** (`?ship=60`; a single shift on the plan only, no `three` in its file until 12.3): 295 m, seven bays, five aircraft a launch (`days.wave`; six choked it). The places aft are reached only
   across the landing area, so its handler (`tight`) crosses between two landings, sends whoever flies nothing below, gives up
   a catapult it does not need yet, and fills one track of the bow while the other stays open. Two places were moved for the
   F/A-18E's length: `S57` 0.7 m outward, `B3` and `B6` 0.5 m forward; and the crossing ahead of the island
-  1.5 m aft (x 184.5), or nobody turns there while both holds are taken and the middle elevator is cut off (also in
+  1.5 m aft (x 184.5), or nobody turns there while both holds are taken and the middle elevator is cut off; `E2` 1.5 m further
+  out on its platform, or a KA-3B's nose there reaches into the lane (also in
   `tools/deck60.py`; the model shows neither places nor lanes, only faint wear along them).
-- Measured with missions (`MISSIONS=1 SHIP=60`, 12 days a cell; today's ship from 5 days a cell, so only roughly):
+- **The wing is the ship's too** (12.2, built 2026-12-29; `wing` in its file). Common code knows roles — `eyes` (the radar
+  aircraft), `heli`, `jam`, `jets`, `extra` (who is aboard besides the launches' own) — and asks `MISSION.suits(kind, type)`,
+  `best(kind)`, `only(kind)`, `called(kind)` (SEAD is "Jamming" here), `TYPES.arms(type, load)`, `TYPES[t].wide`. **Never write a
+  type's key into common code.**
+  - F-4B (intercept, patrol, escort, recon), A-4E (CAS, strikes, boats, and the tanker of a launch the KA-3B is not with), A-6A
+    (strikes; `dark`: at night and in the rain the others lose 20 % on the ground and at sea), EA-6A (jamming), E-1B with launches 1
+    and 3, KA-3B with 2 and 4 (twice the fuel to give), two SH-3A.
+  - **Submarine hunt** (`sub`): the helicopter only, armed with torpedoes first. Not met or missed: torpedoes (`shot.torp` in `S.raid`,
+    heard 26 s before; nothing stops them, 65 % hit), which put a catapult or an elevator out of order for half as long again. No radar
+    sees a submarine.
+  - **Operations** (`words` in the ship's file; `OPERATION.of(kind)`, `kinds()`): `blockade` and `hunt` in place of the no-fly zone and the
+    pirates; whatever common ones say of today's things is said otherwise there. A test looks for words that did not exist yet.
+  - What the handler learned from it, some of it for today's ship too: a wreck between two places is towed away (it closed the whole deck);
+    whoever stands on a catapult without weapons for a new mission leaves it; the supply helicopter does not land on one that has only
+    begun to leave. For a `tight` ship: the KA-3B comes up first and goes below between its launches, and never where its nose is on the
+    landing area.
+- Measured with missions (12 days a cell; today's ship from 5, so only roughly):
 
   | launches | nothing | a little | a lot | everything |
   |---|---|---|---|---|
-  | 2 | 94 (today's 97) | 87 (84) | 78 (87) | 56 (66) |
-  | 3 | 92 (97) | 78 (80) | 69 (78) | 60 (62) |
-  | 4 | 90 (90) | 78 (76) | 58 (74) | 37 (57) |
-
-  The balance is 12.2's, with the wing of its time.
+  | 2 | 94 (today's 97) | 91 (84) | 81 (87) | 59 (76) |
+  | 3 | 89 (97) | 81 (80) | 68 (78) | 51 (63) |
+  | 4 | 90 (90) | 81 (76) | 70 (74) | 60 (56) |
 
 ## Missions (9.1, built 2026-12-28)
 - **A launch is flights** (`S.missions.list`, `js/mission.js`; `S.missions` is null on a day without them, which
@@ -2066,7 +2081,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     middle of the deck (**built and pushed 2026-12-29, in the showroom only**, with its hangar's furniture). **Its deck is numbers
     first** (`tools/blender/deck60.json`, written by `tools/deck60.py`): the rules are built on the same file.
     **The plan the user agreed to (2026-12-29), a stop after each part**: **12.1** the deck in the rules, ships as modules
-    (built: "The ships" above); **12.2** wing and missions: F-4B, A-4E, A-6A, EA-6A, E-1B, KA-3B, SH-3A, a new mission,
+    (built: "The ships" above); **12.2** (built 2026-12-29) wing and missions: F-4B, A-4E, A-6A, EA-6A, E-1B, KA-3B, SH-3A, a new mission,
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** 3D:
     the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;

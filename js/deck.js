@@ -36,10 +36,11 @@ const DECK = (() => {
     return chain[chain.length - 1][1];
   };
 
-  /* A deck to be furnished: { bow, starboard, port (the edge, stern to bow: [x, y]), island, la } — the landing area is a
+  /* A deck to be furnished: { bow, starboard, port (the edge, stern to bow: [x, y]), island, la, plan (the type its
+     places are made for) } — the landing area is a
      strip `half` wide each side of a line `y(x)` with the heading `h`, from `x0` to `x1`; `touch`: where the hook meets
      the deck, `wires`: where the arresting wires lie. → what a ship's file builds with */
-  function make({ bow, starboard, port, island, la }) {
+  function make({ bow, starboard, port, island, la, plan }) {
     const outline = [],
       LA = { ...la },
       nodes = {},
@@ -156,7 +157,7 @@ const DECK = (() => {
           for (const id of tracks[c]) nodes[id].track = c;
         }
         for (const n of Object.values(nodes))
-          n.foul = n.kind === 'pack' || (n.kind === 'spot' && onLA(TYPES.foot('fa18e', n.x, n.y, n.h, 0)));
+          n.foul = n.kind === 'pack' || (n.kind === 'spot' && onLA(TYPES.foot(plan, n.x, n.y, n.h, 0)));
         return {
           BOW: bow,
           STARBOARD: starboard,

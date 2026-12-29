@@ -16,6 +16,7 @@ DECK.add({
       angle = (x, more) => [x, y(x) - HALF / Math.cos((7.5 * Math.PI) / 180) - 1.4 - (more || 0)],
       D = make({
         bow: BOW,
+        plan: 'f4b',
         starboard: [
           [0, 17],
           [25, 19],
@@ -117,10 +118,11 @@ DECK.add({
 
     /* --- the elevators: in the middle of the deck behind the bow catapults, backed onto from astern; at the port edge
        where the angle ends; at the starboard edge ahead of the street's first place --- */
-    const e2 = D.berth(CROSS, -1),
+    /* (the port one 1.5 m further out on its platform: a KA-3B's nose reached into the lane forward) */
+    const e2 = D.berth(CROSS, -1) - 1.5,
       e3 = D.berth(127, 1);
     lift(1, 207.5, 0, Math.PI, 'M', [195, 220, -8, 8]);
-    lift(2, CROSS, e2, Math.PI / 2, 'J2', [LIFT2 - 8, LIFT2 + 8, e2 - 9, e2 + 10]);
+    lift(2, CROSS, e2, Math.PI / 2, 'J2', [LIFT2 - 8, LIFT2 + 8, e2 - 7.5, e2 + 11.5]);
     lift(3, 127, e3, -Math.PI / 2, 'T127', [119, 135, e3 - 9.5, e3 + 9]);
 
     cat(1, 'H1', BOW - 3 - nodes.C1.x);
@@ -138,9 +140,9 @@ DECK.add({
     bow: ['B3', 'B6', 'B2', 'B5', 'B1', 'B4'],
     side: ['S99', 'S88', 'S78', 'S142', 'S112', 'S67', 'S57'],
     /* (one track of the bow is filled, the other left open) */
-    up: ['S142', 'S112', 'B6', 'B5', 'B4'],
+    up: ['S142', 'S112', 'S99', 'B6'],
     /* (the way to the edge aft of the street runs back along the landing area: forward first) */
-    again: ['S142', 'S112', 'B6', 'B5', 'B4', 'S99', 'S88', 'S78', 'B3', 'B2', 'B1'],
+    again: ['S142', 'S112', 'S99', 'B6', 'S88', 'S78', 'B5', 'B4', 'B3', 'B2', 'B1'],
     /* a small deck: the places aft are reached only across the landing area, so it is crossed between two landings; whoever
        does not fly goes below; a catapult is not held for a later launch */
     tight: true,
@@ -150,7 +152,188 @@ DECK.add({
     away: ['B6', 'B5', 'B4', 'S142', 'S99', 'S88', 'S78', 'H2'],
     late: ['S67', 'S57', 'S112', 'E2', 'C2', 'H1', 'P161', 'P151', 'P140', 'P130', 'K1', 'K2', 'K3'],
     hung: ['S142', 'S99', 'S88', 'S78', 'S112'],
-    wide: ['S142', 'S112', 'S99', 'H2', 'P161', 'K2'],
+    wide: ['S112', 'S142', 'H2', 'S99', 'B6', 'B3', 'P161', 'K2'],
+  },
+
+  wing: {
+    jets: ['a4e', 'f4b', 'a6a', 'ea6a'],
+    plan: 'f4b',
+    numbers: { a4e: [300], f4b: [200, 10], a6a: [500, 4], ea6a: [600, 2] },
+    stand: 'f4b',
+    jam: 'ea6a',
+    heli: 'sh3a',
+    eyes: 'e1b',
+    /* who fuels the others when the tanker is not with them */
+    buddy: 'a4e',
+    only: { recon: 'f4b', boats: null },
+    /* the fighter, the light attack aircraft, the heavy one, the one that jams */
+    does: {
+      intercept: { a4e: 0.5, a6a: 0.3, ea6a: 0.2 },
+      alert5: { a4e: 0.5, a6a: 0.3, ea6a: 0.2 },
+      patrol: { a4e: 0.65, a6a: 0.55, ea6a: 0.55 },
+      station: { a4e: 0.8, a6a: 0.6, ea6a: 0.5 },
+      escort: { a4e: 0.65, a6a: 0.55, ea6a: 0.55 },
+      csar: { a4e: 0.95, a6a: 0.7, ea6a: 0.6 },
+      strike: { a4e: 0.92, f4b: 0.8, ea6a: 0.55 },
+      wave: { a4e: 0.92, f4b: 0.85, ea6a: 0.55 },
+      cas: { a6a: 0.95, f4b: 0.85, ea6a: 0.55 },
+      cover: { a6a: 0.95, f4b: 0.9, ea6a: 0.55 },
+      flagship: { a4e: 0.92, f4b: 0.8, ea6a: 0.55 },
+      antiship: { a4e: 0.95, f4b: 0.8, ea6a: 0.55 },
+      boats: { a6a: 0.9, f4b: 0.85, ea6a: 0.55 },
+      sead: { a4e: 0.75, a6a: 0.7, f4b: 0.6 },
+      tanker: { a6a: 0.9, f4b: 0.4, ea6a: 0.55 },
+    },
+    /* at night and in the rain only these find a target on the ground or on the water: so much less for the others */
+    dark: {
+      types: ['a6a', 'ea6a'],
+      less: 0.2,
+      kinds: ['strike', 'wave', 'cas', 'cover', 'flagship', 'antiship', 'boats'],
+    },
+    names: { sead: 'Jamming' },
+    /* what its helicopters are called for in place of boats, and what its jets are besides */
+    turns: { boats: 'sub' },
+    also: 'boats',
+    extra: [
+      { type: 'e1b', modex: 710, at: 'H2', kind: 'aew', from: 1 },
+      { type: 'ka3b', modex: 610, below: true, fuel: 2, kind: 'tanker', from: 2 },
+      { type: 'sh3a', modex: 52, at: 'S57' },
+      { type: 'sh3a', modex: 53, below: true },
+    ],
+  },
+
+  words: {
+    /* (what the common ones say of today's things is said otherwise; two make way for two of this time) */
+    ops: {
+      nofly: null,
+      pirates: null,
+      blind: {
+        task: {
+          name: 'Night strike',
+          says: 'One massed strike, with an EA-6A going in first to jam the radars.',
+          calls: [{ kind: 'wave', n: 4, at: 0.42, for: 660, sam: true, support: { kind: 'sead', n: 1 } }],
+          night: true,
+        },
+      },
+      convoy: {
+        say: [
+          [
+            'A convoy of eleven ships is carrying food and fuel to {place}.',
+            'People around {place} have food for two more weeks. A convoy is on its way.',
+            'A relief convoy is heading for {place}, slow and heavily loaded.',
+          ],
+          [
+            'Its only route runs through {strait}.',
+            'It has to pass {strait}, close to the enemy coast.',
+            'The dangerous part is {strait}.',
+          ],
+          [
+            '{enemy} will attack with submarines and aircraft.',
+            '{enemy} have threatened to sink every ship.',
+            'Expect submarines and air attacks.',
+          ],
+          [
+            'Escort it all the way to port.',
+            'Every ship that gets through counts.',
+            'Stay with the convoy until it is safe in port.',
+          ],
+        ],
+      },
+      blockade: {
+        aim: 'Hold a blockade',
+        names: ['Picket Line', 'Locked Harbor', 'Hard Shore', 'Second Fence', 'Cold Gate'],
+        hard: [0, 3],
+        say: [
+          [
+            'Ships with weapons on board are on their way to {place}.',
+            '{enemy} are bringing weapons to {place} by sea.',
+            'A line has been drawn across the sea off {place}. No weapons may pass it.',
+          ],
+          [
+            'Every ship will be stopped and searched.',
+            'Ships that do not turn back will be stopped.',
+            'Freighters are easy to stop. Their escorts are not.',
+          ],
+          [
+            'Find every ship before it reaches the line.',
+            'Watch the sea day and night and photograph every ship.',
+            'Submarines are sailing with them. Force them to the surface.',
+          ],
+          [
+            'Nobody wants a war, but everybody is ready for one.',
+            'One mistake could start a war.',
+            'If the line holds for a week, they will turn back.',
+          ],
+        ],
+        likes: { patrol: 2.5, recon: 3, antiship: 2, strike: 0.3, sead: 0.5 },
+        calls: ['intercept', 'cas'],
+        lifts: ['sub', 'sub', 'medevac'],
+        at: {
+          station: ['the line'],
+          cas: ['a boarding team under fire', 'a patrol ship under attack', 'a destroyer under attack'],
+          recon: ['a convoy', 'the harbor', 'three freighters', 'a tanker', 'a merchant ship'],
+        },
+        task: {
+          name: 'The line holds',
+          says: 'Keep two fighters over the line, and a helicopter ready for submarines.',
+          calls: [
+            { kind: 'station', n: 2, at: 0.18, for: 330 },
+            { kind: 'sub', n: 1, at: 0.33, for: 320 },
+            { kind: 'station', n: 2, at: 0.46, for: 330 },
+            { kind: 'sub', n: 1, at: 0.6, for: 320 },
+          ],
+        },
+      },
+      hunt: {
+        aim: 'Hunt submarines',
+        names: ['Deep Water', 'Long Listen', 'Black Current', 'Lead Line', 'Still Waters'],
+        hard: [1, 3],
+        say: [
+          [
+            'Submarines have sunk six freighters near {place}.',
+            'At least five enemy submarines are hiding in the waters around {place}.',
+            'Four enemy submarines have left the base at {town}.',
+          ],
+          [
+            'They attack at night and hide during the day.',
+            'A carrier is the target they want most.',
+            'Nobody knows where they are until a torpedo hits.',
+          ],
+          [
+            'Find them with sonar and sink them.',
+            'Keep a helicopter ready at all times.',
+            'Sink their supply ships, and they will have to come up.',
+          ],
+          [
+            'Then the freighters can sail again.',
+            'Without fuel they cannot stay for long.',
+            'When the last one is gone, the sea is open again.',
+          ],
+        ],
+        likes: { patrol: 2, antiship: 3, recon: 1.5, strike: 0.7 },
+        calls: ['cas', 'intercept'],
+        lifts: ['sub', 'sub', 'medevac'],
+        at: {
+          cas: ['a freighter under attack', 'a damaged tanker', 'a destroyer under attack'],
+          antiship: ['a supply ship', 'a submarine on the surface', 'a tanker', 'a minelayer', 'two patrol ships'],
+          recon: ['the submarine base', 'the harbor', 'a hidden bay', 'the islands'],
+        },
+        task: {
+          name: 'The pack',
+          says: 'Three submarines attack together. Keep both helicopters ready.',
+          calls: [
+            { kind: 'sub', n: 1, at: 0.2, for: 320 },
+            { kind: 'sub', n: 1, at: 0.36, for: 320 },
+            { kind: 'sub', n: 1, at: 0.55, for: 320 },
+          ],
+        },
+      },
+    },
+    targets: {
+      sead: ['a radar site', 'a missile battery', 'an early warning radar', 'searchlights and guns', 'gun batteries'],
+      antiship: ['a gunboat', 'a minelayer', 'two patrol ships', 'a supply ship', 'a landing ship', 'a destroyer'],
+      medevac: ['a sailor with a broken back', 'a burned engineer', 'two wounded marines', 'an injured pilot'],
+    },
   },
 
   days: {
@@ -168,9 +351,7 @@ DECK.add({
       /* the street is full, one stands at the end of the starboard track */
       { launch: ['S112', 'S142', 'S99', 'K1', 'P140'], idle: ['B3'], reserve: ['S78', 'S88'] },
     ],
-    below: 4,
-    wide: 'H2',
-    heli: 'S57',
+    below: 3,
     cats: ['C1', 'C2', 'C1', 'C2', 'C3', 'C3'],
     supplies: ['B2', 'B5', 'B3', 'B6'],
   },

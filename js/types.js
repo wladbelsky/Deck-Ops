@@ -55,11 +55,13 @@ const TYPES = {
   },
 
   /* the eyes in the air: wings that fold back along the body, and are wider than any other's when they are out.
-     `open`: the rectangles with its wings spread; `planOpen`: the plan view then; `bare`: it is not armed */
+     `open`: the rectangles with its wings spread; `planOpen`: the plan view then; `bare`: it is not armed; `wide`:
+     room beside others has to be asked for */
   e2d: {
     key: 'e2d',
     name: 'E-2D',
     bare: true,
+    wide: true,
     len: 17.6,
     span: 24.6,
     folded: 10.7,
@@ -230,6 +232,8 @@ const TYPES = {
   marks(key, spread) {
     const T = TYPES[key],
       both = list => list.concat(list.map(l => [l[0], -l[1], l[2], -l[3], l[4]]));
+    /* (`linesOpen`: with its wings or its tail out; a fourth number of a ring: it is that long, not round) */
+    if (T.lines) return { lines: (spread && T.linesOpen) || T.lines, rings: T.rings || [] };
     if (key === 'e2d') return { lines: both([[3.9, 1.3, 3.9, 5.3, 1]]), rings: [[-1.45, 0, 3.65]] };
     if (key !== 'mh60s' && key !== 'mh60') return null;
     const m = T.mast || 0,
@@ -245,6 +249,10 @@ const TYPES = {
       rings: [[m, 0, 0.7]],
     };
   },
+
+  /* has it weapons to be hung before it is fit to go with this load: what carries none has nothing to wait for, but a
+     helicopter's guns and torpedoes */
+  arms: (key, load) => !TYPES[key].bare || load === 'guns' || load === 'torpedo',
 
   /* the same nearer to its true shape: a jet's nose is a point, not a box as wide as its body (an E-2D's wings were blocked
      by 10 cm of air beside one; the user). For what touches and what does not; ways keep to the boxes */
