@@ -1439,13 +1439,25 @@ const SIM = (() => {
      every listed aircraft fit there is nobody to stand in for. */
   function standIn(S, a) {
     const need = b => (b.down ? (b.down.kind === 'major' ? 3 : 2) : fit(b) ? 0 : 1);
-    let best = null;
-    for (const b of S.ac) {
-      if (!b.event || flown(b) || kindAt(b) === 'cat' || !need(b)) continue;
-      if (S.missions && (MISSION.wants(S, b) !== a.load || MISSION.suits((MISSION.of(S, b) || {}).kind, a.type) < 0.9))
-        continue;
-      if (!best || b.event < best.event || (b.event === best.event && need(b) > need(best))) best = b;
-    }
+    /* for one with the same weapons whose mission it flies well; failing that for one that is damaged and will not make it, though it
+       is not made for that mission or carries the wrong weapons: worse odds are better than nobody (the user, 2026-12-29: a spare stood on
+       the catapult, one of the launch was in repair, and it was not let go) */
+    const find = any => {
+      let best = null;
+      for (const b of S.ac) {
+        if (!b.event || flown(b) || kindAt(b) === 'cat' || !need(b)) continue;
+        if (S.missions) {
+          const fits = MISSION.suits((MISSION.of(S, b) || {}).kind, a.type);
+          if (!any && (MISSION.wants(S, b) !== a.load || fits < 0.9)) continue;
+          if (any && (!(fits > 0) || !b.down || (b.down.kind !== 'major' && S.t < S.events[b.event - 1].open)))
+            continue;
+          if (any && S.events[b.event - 1].open > S.t + 60) continue;
+        }
+        if (!best || b.event < best.event || (b.event === best.event && need(b) > need(best))) best = b;
+      }
+      return best;
+    };
+    const best = find() || (S.missions ? find(true) : null);
     if (!best) return;
     a.event = best.event;
     a.plan = best.plan;
@@ -1594,7 +1606,7 @@ const SIM = (() => {
         else if (a.arm < 1 - 1e-6) a.why = 'no weapons';
         else {
           if (!a.event && a.spare) standIn(S, a);
-          a.why = !a.event ? 'not on the launch list' : a.pilot ? '' : 'no pilot';
+          a.why = !a.event ? (a.spare ? 'nobody to replace' : 'not on the launch list') : a.pilot ? '' : 'no pilot';
         }
         if (a.why) break;
         if (!a.spread) {
