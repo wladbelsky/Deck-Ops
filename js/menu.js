@@ -19,14 +19,16 @@ const LOADING = (() => {
     timer = 0,
     n = 0,
     done = null,
-    cat = null;
-  function build() {
+    cat = null,
+    of = '';
+  function build(era) {
     el = document.getElementById('loading');
-    /* (the 3D deck is today's ship's) */
-    DECK.use();
+    /* (the plan of the ship that is read) */
+    of = era || 'now';
+    DECK.use(era);
     cat = DECK.cats.C1;
     /* (the player's own ship; the first one has not been made yet) */
-    const H = SAVE.ship() || { name: 'Meridian', number: 97 };
+    const H = (of === 'now' && SAVE.ship()) || DECK.era.called;
     const pts = a => {
         let s = '';
         for (let i = 0; i < a.length; i += 2) s += (i ? 'L' : 'M') + a[i].toFixed(1) + ' ' + a[i + 1].toFixed(1);
@@ -41,7 +43,7 @@ const LOADING = (() => {
       wires = LA.wires.map(x => line(x - 2, LA.y(x) - 12, x + 2, LA.y(x) + 12, 'wire')).join('');
     /* (her frames, every 20 m, numbered from the stern as on a drawing) */
     let frames = '';
-    for (let x = 0; x <= 333; x += 20)
+    for (let x = 0; x <= DECK.BOW; x += 20)
       frames +=
         `<path class="frame" d="M${x} -50V-46M${x} 40V44"/>` + (x % 100 ? '' : `<text x="${x}" y="51">${x}</text>`);
     el.innerHTML =
@@ -77,8 +79,8 @@ const LOADING = (() => {
     document.getElementById('loading-jet').style.transform = `translate(${lerp(14, cat.x, part)}px, ${cat.y}px)`;
   }
   return {
-    show() {
-      if (!el) build();
+    show(era) {
+      if (!el || of !== (era || 'now')) build(era);
       if (!el.hidden && timer) return;
       clearTimeout(done);
       n = Math.floor(performance.now()) % SAYS.length;

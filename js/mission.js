@@ -787,7 +787,7 @@ const MISSION = (() => {
     if (d > F.from || t >= s.t) return null;
     const far = Math.max(0, d),
       /* (one that an escort draws comes in at her) */
-      to = s.off || { x: R.x + s.dx, z: R.side * 31 },
+      to = s.off || { x: R.x + s.dx, z: R.side * (s.torp ? 19 : 31) },
       /* low over the sea, up a little before it comes in */
       y = s.torp ? TORP.y : -14 + 8 * clamp(1 - far / 900, 0, 1) + 16 * Math.sin(Math.PI * clamp(far / 900, 0, 1));
     return {

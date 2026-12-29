@@ -383,7 +383,14 @@ const SIM = (() => {
     for (let i = 0; i < S.tugs; i++) S.pool.push({ ...tugHome(i), t: 0 });
     const sup = S.troubles.find(T => T.kind === 'helo');
     if (sup) {
-      const h = { ...S.ac[0], id: S.ac.length, modex: 610 + (S.rs & 7), type: 'mh60', group: 'helo', helo: true };
+      const h = {
+        ...S.ac[0],
+        id: S.ac.length,
+        modex: 610 + (S.rs & 7),
+        type: DECK.era.wing.supply,
+        group: 'helo',
+        helo: true,
+      };
       Object.assign(h, {
         tail: -1,
         event: 0,

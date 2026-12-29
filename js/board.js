@@ -847,7 +847,7 @@ const BOARD = (() => {
           path([m.x, m.z, R.x + s.dx, R.side * 31], true);
           g.stroke();
           g.setLineDash([]);
-          for (const [x, , z] of m.d < 1500 && !s.torp ? RAID.ships[0].guns : []) {
+          for (const [x, , z] of m.d < 1500 && !s.torp ? RAID.guns() : []) {
             if (z * R.side < 0) continue;
             g.strokeStyle = blink ? '#ffd08a' : 'rgba(255,208,138,0.35)';
             path([x, z, m.x, m.z], true);
@@ -884,7 +884,7 @@ const BOARD = (() => {
       const P = DECK.nodes[Hc.place],
         late = S.t >= Hc.at;
       g.beginPath();
-      g.arc(sx(P.x), sy(P.y), TYPES.mh60.rotor * k, 0, TAU);
+      g.arc(sx(P.x), sy(P.y), TYPES[DECK.era.wing.supply].rotor * k, 0, TAU);
       g.fillStyle = late ? 'rgba(236,95,85,0.14)' : 'rgba(233,177,60,0.10)';
       g.fill();
       g.setLineDash([5, 4]);
@@ -897,7 +897,7 @@ const BOARD = (() => {
           ? 'HELO WAITS ' + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
           : 'HELO ' + clockText(Math.ceil(Hc.at - S.t)),
         sx(P.x),
-        sy(P.y) - (TYPES.mh60.rotor + 2) * k,
+        sy(P.y) - (TYPES[DECK.era.wing.supply].rotor + 2) * k,
         size * 0.85,
         late ? COL.bad : COL.wait,
         'center',

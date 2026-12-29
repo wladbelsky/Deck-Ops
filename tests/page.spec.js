@@ -2452,7 +2452,7 @@ test('on the map every flight goes to something, all through a day', async ({ pa
   expect(seen.lost, `${seen.n} of ${seen.flights}`).toEqual([]);
 });
 
-test('another ship: its own deck and hangar on the plan, an order is carried out, no 3D view yet', async ({ page }) => {
+test('another ship: its own deck and hangar on the plan, an order is carried out', async ({ page }) => {
   const errors = await open(page, 'noloop&seed=1&hard=0&ship=60');
   await page.click('#card-go');
   await page.evaluate(() => __t.render());
@@ -2468,8 +2468,107 @@ test('another ship: its own deck and hangar on the plan, an order is carried out
   await page.mouse.click(...(await at(page, 'E1')));
   await page.evaluate(() => __t.step(120));
   expect((await state(page, 'E1')).id).toBe(a.id);
-  await page.keyboard.press('v');
-  await expect(page.locator('#flash')).toContainText('no 3D view yet');
-  expect(await page.evaluate(() => __t.G.three)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('another ship in 3D: its own ship, hangar and aircraft, and today’s in turn with it', async ({ page }) => {
+  test.setTimeout(240000);
+  const errors = await open(page, 'noloop&seed=2&hard=0&ship=60&gl=webgl2&missions=1');
+  await page.setViewportSize({ width: 800, height: 500 });
+  await page.click('#card-go');
+  await page.evaluate(() => __t.view(true));
+  await expect(page.locator('#deck3d')).toBeVisible();
+  /* the plan on the loading screen is the ship's that was read, and nothing of today's is */
+  expect(await page.evaluate(() => [DECK3D.has('60'), DECK3D.has('now')])).toEqual([true, false]);
+  await expect(page.locator('#loading')).toContainText('Halvard');
+  const look = () =>
+    page.evaluate(() => {
+      const S = __t.G.S,
+        found = {},
+        /* a part by its name that is seen: every parent of it is, too */
+        seen = name => {
+          let n = 0;
+          DECK3D.scene.traverseVisible(o => (n += o.name === name ? 1 : 0));
+          return n;
+        };
+      for (const k of ['liftE4', 'crane', 'jbdC1', 'radome', 'dome']) found[k] = seen(k);
+      return {
+        found,
+        at: S.ac.filter(a => SIM.onDeck(a) && DECK3D.at(a.id)).length,
+        on: S.ac.filter(SIM.onDeck).length,
+      };
+    });
+  const old = await look();
+  expect(old.found).toEqual({ liftE4: 0, crane: 1, jbdC1: 1, radome: 1, dome: 0 });
+  expect(old.at).toBe(old.on);
+  /* every type of its wing can be drawn, on deck and below, armed for each of its missions */
+  const drawn = await page.evaluate(() => {
+    const sc = SCENARIO.tasks(SCENARIO.day(1, 2, 0, '60')),
+      S = SIM.create(sc),
+      V = { group: [], foul: [], sel: null, hover: null },
+      loads = new Set();
+    for (const load of ['fighter', 'strike', 'ship', 'guns', 'harm', 'tanker', 'torpedo']) {
+      for (const a of S.ac) Object.assign(a, { load, arm: 1 });
+      DECK3D.draw(S, { ...V, below: load === 'strike' });
+      loads.add(load);
+    }
+    return S.ac.filter(a => (SIM.onDeck(a) || a.state === 'hangar') && !DECK3D.at(a.id)).map(a => a.type);
+  });
+  expect(drawn).toEqual([]);
+  /* today's ship is read beside it: the two take turns, one of them in the scene at a time, each on its own waterline */
+  const turns = await page.evaluate(async () => {
+    await DECK3D.start(document.getElementById('deck3d'), { era: 'now' });
+    const V = { group: [], foul: [], sel: null, hover: null },
+      N = SIM.create(SCENARIO.day(1, 2, 0)),
+      out = [];
+    for (const S of [N, __t.G.S, N]) {
+      SIM.tick(S);
+      DECK3D.draw(S, V);
+      let ships = 0,
+        cranes = 0,
+        sea = 0;
+      DECK3D.scene.traverseVisible(o => {
+        if (o.name === 'jbdC1') ships++;
+        if (o.name === 'crane') cranes++;
+      });
+      for (const o of DECK3D.scene.children)
+        if (o.isMesh && o.position.x === 166 && o.position.y < -10) sea = o.position.y;
+      out.push([S.era, ships, cranes, sea]);
+    }
+    return out;
+  });
+  expect(turns).toEqual([
+    ['now', 1, 0, -19.5],
+    ['60', 1, 1, -16.5],
+    ['now', 1, 0, -19.5],
+  ]);
+  expect(errors).toEqual([]);
+});
+test('a torpedo in 3D: a wake on the water, a column of it where it hits, and no gun fires at it', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = await open(page, 'noloop&seed=2&hard=1&ship=60&gl=webgl2&missions=1');
+  await page.setViewportSize({ width: 700, height: 420 });
+  await page.click('#card-go');
+  await page.evaluate(() => __t.view(true));
+  const [near, hit] = await page.evaluate(() => {
+    const S = __t.G.S,
+      V = { group: [], foul: [], sel: null, hover: null },
+      on = until => {
+        while (S.t < until) {
+          SIM.tick(S);
+          if (Math.round(S.t * 10) % 3 === 0) DECK3D.draw(S, V);
+        }
+      };
+    MISSION.raid(S, S.t + 28, 1, null, true);
+    Object.assign(S.raid.shots[0], { hit: true, off: null });
+    const end = S.raid.shots[0].t;
+    while (S.t < end - 5) SIM.tick(S);
+    on(end - 1);
+    const near = [RAID.count().rounds, S.raid.shots.map(s => s.torp)];
+    on(end + 1);
+    return [near, S.score.hits];
+  });
+  expect(near).toEqual([0, [true]]);
+  expect(hit).toBe(1);
   expect(errors).toEqual([]);
 });

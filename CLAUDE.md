@@ -130,7 +130,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/tow.js` | `TOW`: how a tractor drives. **Pure.** `track(mv)` — along a move, the angles of the bar and of the tractor to the aircraft; `pose(track, tau, x, y, h)` → `{ x, y, h, bar }`; `drive(from, to, { walls, on, ahead })` → `{ len, legs, at(f) }` — a way of its own, on curves it can drive, round what stands on deck, the last of it astern |
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
-| `js/raid.js` | `RAID`: the attack on the ship in 3D. `RAID.ships` = [{ guns: [[x, y, z]], boxes: [[x, y, z]] }] in the deck's frame: whoever is in it fires (the carrier now; **an escort adds its own**, 7.8); `make(scene, missile)`, `draw(S, now, dt, T)`, `clear()`, `count()` for the tests |
+| `js/raid.js` | `RAID`: the attack on the ship in 3D. `RAID.guns()` → [[x, y, z]] in the deck's frame, out of the ship's file (`three.guns`, `boxes`); the escorts have their own (`FLEET.company`); `make(scene, missile)`, `draw(S, now, dt, T)`, `clear()`, `count()` for the tests |
 | `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
 | `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in meters, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
 | `js/menu.js` | `LOADING` (the loading screen), `REEL` (the shift that plays behind the main menu), `MENU` (its pages, the pause menu): read "The menu" below |
@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=74` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=75` (`models.html` has its own: `v=42`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -427,7 +427,7 @@ The user: "make the ships and eras modular, so that more can easily be added lat
 - **Today's ship plays bit for bit as before** (144 whole days, shifts and deployments compared state by state). Do the
   same after a change to common code: `git archive main js tests/support` beside the working tree, both loaded with
   `load({ fast: true })`, the JSON of the states compared without `era`.
-- **The ship of the 1960s** (`?ship=60`; a single shift on the plan only, no `three` in its file until 12.3): 295 m, seven bays, five aircraft a launch (`days.wave`; six choked it). The places aft are reached only
+- **The ship of the 1960s** (`?ship=60`; a single shift): 295 m, seven bays, five aircraft a launch (`days.wave`; six choked it). The places aft are reached only
   across the landing area, so its handler (`tight`) crosses between two landings, sends whoever flies nothing below, gives up
   a catapult it does not need yet, and fills one track of the bow while the other stays open. Two places were moved for the
   F/A-18E's length: `S57` 0.7 m outward, `B3` and `B6` 0.5 m forward; and the crossing ahead of the island
@@ -450,6 +450,18 @@ The user: "make the ships and eras modular, so that more can easily be added lat
     whoever stands on a catapult without weapons for a new mission leaves it; the supply helicopter does not land on one that has only
     begun to leave. For a `tight` ship: the KA-3B comes up first and goes below between its launches, and never where its nose is on the
     landing area.
+- **How it is drawn is the ship's, too** (12.3, built 2026-12-29; `three` in its file: the models' files, the stores for each load, the
+  points of each type, the hangar's cut, the floodlights, the guns; what each means is said in `js/ship-now.js`).
+  - `DECK3D.start(canvas, { era })` reads what that ship wants and nothing of another (some 16 MB for the 1960s, kept offline only as it is
+    read); `DECK3D.has(era)` — is it there. All that belongs to one ship is a `kit`; `aboard(K)` puts one in the scene as another
+    ship's shift is drawn: her model, her waterline, the sea's level (`sink` of `FLEET`, `NORTH`, `RAID`), her lamps (`LAMPS.rig`), her
+    wires, shooters and hangar. Both may be read at once. The page asks `there()`, never `DECK3D.ready`, of the ship to be seen.
+  - Only here: the bridle in place of a launch bar (`bridle` of a type's points), six single guns that turn at what comes and leave
+    black puffs, the funnel's smoke, a torpedo's wake and the water it throws up, the KA-3B straight across its bay with its fin
+    folded below.
+  - The player's colors are today's ship's alone (`mine`, `coat.era`) until 12.5. **Not done**: torpedoes under the SH-3A (its file has no
+    hard points and the weapons' file no torpedo: the second PC's), nothing is dropped when the bridle lets go, the frame has not been
+    measured with this ship.
 - Measured with missions (12 days a cell; today's ship from 5, so only roughly):
 
   | launches | nothing | a little | a lot | everything |
@@ -2082,7 +2094,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     first** (`tools/blender/deck60.json`, written by `tools/deck60.py`): the rules are built on the same file.
     **The plan the user agreed to (2026-12-29), a stop after each part**: **12.1** the deck in the rules, ships as modules
     (built: "The ships" above); **12.2** (built 2026-12-29) wing and missions: F-4B, A-4E, A-6A, EA-6A, E-1B, KA-3B, SH-3A, a new mission,
-    submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** 3D:
+    submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
     the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
     **12.5** paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's

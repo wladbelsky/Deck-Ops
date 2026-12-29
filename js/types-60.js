@@ -371,4 +371,25 @@
     ],
     rings: [[2.2, 0, 0.8]],
   };
+
+  /* the same with supplies: its rotor turns while it is on deck, and it is never moved about (js/types.js, `mh60`) */
+  TYPES.sh3 = {
+    ...TYPES.sh3a,
+    key: 'sh3',
+    len: 22.2,
+    folded: 18.9,
+    reach: 14.2,
+    mast: 0,
+    taxi: 0,
+    tow: 0,
+    pull: 0,
+    turn: 0,
+    boxes: [[0, 9.45, 9.45, 9.45]],
+    open: null,
+    plan: TYPES.sh3a.planOpen.map(([x, y]) => [x - 2.2, y]),
+    planOpen: null,
+    lines: TYPES.sh3a.linesOpen.map(([a, b, c, d, w]) => [a - 2.2, b, c - 2.2, d, w]),
+    linesOpen: null,
+    rings: [[0, 0, 0.8]],
+  };
 })();

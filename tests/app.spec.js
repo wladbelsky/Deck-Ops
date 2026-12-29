@@ -52,8 +52,8 @@ test('installed, it keeps the 3D models as well', async ({ page }) => {
   await page.goto('/?noloop&view=board&sw');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-  const want = [...fs.readFileSync(path.join(root, 'js/deck3d.js'), 'utf8').matchAll(/'(assets\/models\/[^']+)'/g)].map(
-    m => '/' + m[1]
+  const want = ['js/deck3d.js', 'js/ship-now.js'].flatMap(f =>
+    [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/'(assets\/models\/[^']+)'/g)].map(m => '/' + m[1])
   );
   expect(want.length).toBeGreaterThan(8);
   await expect

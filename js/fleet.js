@@ -49,6 +49,8 @@ const FLEET = (() => {
     m.fog = false;
     m.outputNode = vec4(mix(output.rgb, U.haze, k), output.a);
   }
+  /* the carrier's own height over the water is another: another ship */
+  const sink = sea => (level = sea);
   function make(where, sea) {
     scene = where;
     level = sea;
@@ -252,6 +254,7 @@ const FLEET = (() => {
     company,
     haze,
     make,
+    sink,
     draw,
     lamps,
     few: n => (most = n),

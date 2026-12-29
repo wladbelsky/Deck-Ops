@@ -3973,3 +3973,36 @@ test('supplies: the helicopter does not come down on one that has only begun to 
   expect(S.helo.state).toBe('down');
   expect(S.score.crunches).toBe(0);
 });
+test('every ship says how it is drawn: its files are there, and every type it has can be drawn and armed', () => {
+  const { DECK: D, MISSION: K, TYPES: Y } = FAST,
+    fs = require('fs'),
+    path = require('path'),
+    here = url => fs.existsSync(path.join(__dirname, '..', url.replace(/\?v=\d+$/, '')));
+  for (const id of Object.keys(D.eras)) {
+    const era = D.use(id),
+      Q = era.three,
+      W = era.wing;
+    for (const url of [Q.ship, Q.decor, ...Object.values(Q.craft), ...(Q.armory ? [Q.armory] : [])]) {
+      expect(url).toMatch(/\?v=\d+$/);
+      expect(here(url), url).toBe(true);
+    }
+    for (const t of new Set([...W.jets, ...W.extra.map(x => x.type), W.supply])) {
+      expect(Q.craft[Q.model[t] || t], t).toBeTruthy();
+      if (t === W.supply) continue;
+      const P = Q.points[t];
+      expect(P.hose.length, t).toBe(3);
+      if (Y[t].heli) continue;
+      /* it hangs on a wire and on a catapult, and its lamps are where it is */
+      for (const k of ['hook', 'bar', 'lamp']) expect(P[k], `${t} ${k}`).toBeGreaterThan(0);
+      expect(P.hook).toBeLessThan(Y[t].len / 2 + 0.5);
+      for (const k of ['tip', 'fin', 'tail']) expect(Math.abs(P[k][0]), `${t} ${k}`).toBeLessThan(Y[t].len / 2 + 0.3);
+      expect(P.tip[2]).toBeCloseTo(Y[t].span / 2, 0);
+    }
+    expect(Q.lamps.floods.length).toBeGreaterThan(8);
+    /* what is cut away to look below lies inside the ship, and every bay in it */
+    const C = Q.hangar.cut;
+    expect(era.hangar.first).toBeGreaterThan(C.x0);
+    expect(era.hangar.first + (era.hangar.bays - 1) * era.hangar.step).toBeLessThan(C.x1);
+  }
+  D.use();
+});

@@ -1,8 +1,7 @@
 'use strict';
 /* The attack on the ship as it is seen in 3D (js/mission.js has the rules: `S.raid`): missiles low over the sea, the
    ship's guns and her own missiles against them, what is stopped and what hits. For js/deck3d.js.
-   Whoever may fire is in `RAID.ships`: { guns: [[x, y, z]], boxes: [[x, y, z]] } in the deck's frame — the carrier's
-   are where her model has them. The escorts that sail with her are in `FLEET.company` (js/fleet.js). */
+   The carrier's guns are where her model has them (`RAID.guns()`, in the deck's frame). The escorts that sail with her are in `FLEET.company` (js/fleet.js). */
 const RAID = (() => {
   const edge = (sgn, x) => {
     const C = sgn > 0 ? DECK.STARBOARD : DECK.PORT;
@@ -13,12 +12,21 @@ const RAID = (() => {
   /* (tools/blender/ship_island.py: a platform out of her side, a gun's muzzle over it, a box of missiles) */
   const gun = (sgn, x, out) => [x + 0.3, -4.9, edge(sgn, x) + sgn * (out - 2.3)],
     box = (sgn, x, out) => [x + 1, -4.3, edge(sgn, x) + sgn * (out - 4.3)];
-  const ships = [
-    {
-      guns: [gun(-1, 17, 5.5), gun(1, 274, 4.6), gun(-1, 226, 4.5), gun(1, 92, 4.2)],
-      boxes: [box(1, 15, 5), box(-1, 270, 4.6)],
-    },
-  ];
+  /* the guns and the missiles of the ship in use (`three` in its file) → { guns, boxes: [[x, y, z]], turrets }; what turns stands on
+     its platform's edge and its muzzle is well out over the side */
+  const mine = {};
+  function battery() {
+    const id = DECK.era.id,
+      M = DECK.era.three;
+    return (
+      mine[id] ||
+      (mine[id] = {
+        turrets: !!M.turrets,
+        guns: M.guns.map(([sgn, x, out]) => (M.turrets ? [x, -4.4, edge(sgn, x) + sgn * 6] : gun(sgn, x, out))),
+        boxes: M.boxes.map(q => box(...q)),
+      })
+    );
+  }
   /* tracers: at most so many, m/s, s they burn, m long, m wide, a gun's rounds a second; m at which guns open up */
   const TR = { max: 760, v: 950, life: 1.5, long: 26, wide: 0.16, rate: 55, open: 1500 };
   /* how long her own missile takes to its target, s */
@@ -32,6 +40,8 @@ const RAID = (() => {
     SMOKE = { life: 5, hex: 0x3f3b38, a: 0.5, rough: 1 },
     TRAIL = { life: 2.2, hex: 0xe4e6e8, a: 0.45, rough: 0.6 };
   let mesh = null,
+    /* the water, m under the flight deck */
+    level = -19.5,
     pos = null,
     col = null,
     bodies = [],
@@ -185,7 +195,10 @@ const RAID = (() => {
     for (let i = later.length - 1; i >= 0; i--) {
       const q = later[i];
       if (now < q.at && now > q.at - 5) continue;
-      if (now < q.at + 1 && now >= q.at) burst(T, q.x, q.y, q.z, q.r, q.low);
+      if (q.soot) {
+        SOOT.life = 4;
+        for (let k = 0; k < 5; k++) T.puff(q.x, q.y, q.z, 4 * (T.rnd() - 0.5), 1, 4 * (T.rnd() - 0.5), 1.6, 1.8, SOOT);
+      } else if (now < q.at + 1 && now >= q.at) burst(T, q.x, q.y, q.z, q.r, q.low);
       later.splice(i, 1);
     }
     for (let i = lights.length - 1; i >= 0; i--) {
@@ -235,9 +248,11 @@ const RAID = (() => {
       seen = {};
     }
     if (R) {
-      const near = [];
+      const near = [],
+        B = battery();
       R.shots.forEach((s, i) => {
         const p = MISSION.missile(R, i, now);
+        if (s.torp) return torpedo(s, i, p, R, now, dt, T);
         if (p) {
           stand(body(used++), p.x, p.y, p.z, p.h, 0);
           near.push(p);
@@ -250,11 +265,12 @@ const RAID = (() => {
           T.point(p.x, p.y + 2, p.z, 0xffb46a, 90, 40);
         }
         /* one of hers goes up against every other that is stopped, one of an escort's against the rest */
-        const by = s.sam ? null : escort(i);
-        if (!s.hit && (s.sam || by)) {
+        const sam = s.sam && B.boxes.length > 0,
+          by = sam ? null : escort(i);
+        if (!s.hit && (sam || by)) {
           const u = (now - (s.t - SAM)) / SAM;
           if (u > 0 && u < 1) {
-            const from = by ? by.cells[i % by.cells.length] : side(R, ships[0].boxes),
+            const from = by ? by.cells[i % by.cells.length] : side(R, B.boxes),
               to = MISSION.missile(R, i, s.t - 0.01);
             if (to) {
               const v = u * u * (0.35 + 0.65 * u),
@@ -332,9 +348,11 @@ const RAID = (() => {
         const q = near[0];
         escorts(q, now, dt, T);
         if (q.d < TR.open)
-          for (const ship of ships)
-            for (const [x, y, z] of ship.guns) {
-              if (z * R.side < 0) continue;
+          for (const [x, y, z] of B.guns) {
+            if (z * R.side < 0) continue;
+            /* (single guns of a larger caliber: a shot now and then, with a flash and smoke) */
+            if (B.turrets) shell([x, y, z], q, R, now, dt, T);
+            else {
               for (let n = TR.rate * dt + T.rnd(); n >= 1; n--) {
                 if (rounds.length >= TR.max) break;
                 rounds.push(tracer([x, y, z], q, dt, T));
@@ -343,6 +361,7 @@ const RAID = (() => {
               T.puff(x + 0.5, y, z + R.side * 0.8, 0, 0, 0, 0.7 + 0.5 * T.rnd(), 0, WHITE);
               T.point(x, y + 1, z + R.side * 2, 0xffd08a, 60 + 60 * T.rnd(), 26);
             }
+          }
       }
     }
     used = sail(S, now, dt, T, used);
@@ -381,6 +400,64 @@ const RAID = (() => {
     after(T, now, dt);
     sheen.mesh.visible = T.night() && sheen.best > 0;
     trace(dt, T.eye);
+  }
+  /* a gun that fires a round at a time, about one in 1.3 s; near its target the round goes off in a black puff */
+  function shell(p, q, R, now, dt, T) {
+    if (T.rnd() > dt / 1.3 || rounds.length >= TR.max) return;
+    const o = tracer(p, q, dt, T);
+    o.life = Math.min(TR.life, Math.hypot(q.x - p[0], q.z - p[2]) / (TR.v + 270));
+    rounds.push(o);
+    WHITE.life = 0.12;
+    T.puff(p[0], p[1], p[2] + R.side, 0, 0, 0, 2.6, 6, WHITE);
+    SOOT.life = 2.5;
+    for (let k = 0; k < 4; k++)
+      T.puff(p[0], p[1], p[2] + R.side * (1 + 2 * k), -3, 1, R.side * (7 - k), 1.3, 1.9, SOOT);
+    T.point(p[0], p[1] + 2, p[2] + R.side * 2, 0xffc070, 900, 70);
+    later.push({ at: now + o.life, soot: true, x: q.x, y: q.y + 4 + 6 * T.rnd(), z: q.z });
+  }
+  /* A torpedo: nothing is seen of it but its wake, a white line on the water that comes at the ship; where it hits, a column of water
+     stands up beside her. One that misses is gone astern */
+  const FOAM = { life: 7, hex: 0xe6eef0, a: 0.5, rough: 0.7 },
+    SPOUT = { life: 3, hex: 0xe9f0f2, a: 0.75, rough: 0.8, drag: 0.9 };
+  function torpedo(s, i, p, R, now, dt, T) {
+    const top = level + 0.25;
+    if (p && dt) {
+      const n = Math.min(8, 1 + Math.floor(dt * 30 + T.rnd()));
+      for (let k = 0; k < n; k++) {
+        const b = (dt * 24 * (k + T.rnd())) / n;
+        FOAM.life = 5 + 4 * T.rnd();
+        T.puff(p.x - Math.cos(p.h) * b, top, p.z - Math.sin(p.h) * b, 0, 0, 0, 0.5 + 0.4 * T.rnd(), 0.28, FOAM);
+      }
+      T.point(p.x, top + 1, p.z, 0xbfe8ff, 14, 14);
+    }
+    if (now < s.t || seen[i]) return;
+    seen[i] = 1;
+    if (now - s.t > 1.5 || !(s.hit || s.off)) return;
+    const e = MISSION.missile(R, i, s.t - 0.01);
+    if (!e) return;
+    lights.push({ x: e.x, y: top + 4, z: e.z, r: 5, t: 0 });
+    for (let k = 0; k < 70; k++) {
+      const a = T.rnd() * TAU,
+        v = 1 + 4 * T.rnd();
+      SPOUT.life = 2 + 2.4 * T.rnd();
+      T.puff(
+        e.x + Math.cos(a) * 2,
+        top + 2 * T.rnd(),
+        e.z + Math.sin(a) * 2 + R.side * 2,
+        Math.cos(a) * v - 2,
+        10 + 32 * T.rnd() ** 1.4,
+        Math.sin(a) * v + R.side * 3,
+        1.6 + 1.8 * T.rnd(),
+        2.6,
+        SPOUT
+      );
+    }
+    for (let k = 0; k < 14; k++) {
+      const a = T.rnd() * TAU;
+      SOOT.life = 4 + 3 * T.rnd();
+      T.puff(e.x, top + 5, e.z + R.side * 2, Math.cos(a) * 4, 8 + 8 * T.rnd(), Math.sin(a) * 4, 2.5, 3, SOOT);
+    }
+    if (!s.off) T.shake(1);
   }
   /* the ship that sends a missile up against the i-th of them: those that have any, in turn */
   function escort(i) {
@@ -512,7 +589,8 @@ const RAID = (() => {
     mesh.geometry.setDrawRange(0, n * 6);
   }
   return {
-    ships,
+    guns: () => battery().guns,
+    sink: y => (level = y),
     make,
     draw,
     /* (for the tests) */

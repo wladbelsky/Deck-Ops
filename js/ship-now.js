@@ -1,7 +1,7 @@
 'use strict';
 /* Today's ship: 333 m, four catapults, four elevators at the deck's edge. Pure.
    **The pattern for every other one** — a ship's file says:
-   - `id` (what a state, a deployment and a save know it by: never change it), `name`; `three`: js/deck3d.js has a model of it;
+   - `id` (what a state, a deployment and a save know it by: never change it), `name`; `called`: what is written on its model until it is named; `three`: how it is drawn in 3D;
    - `deck(make)` → her deck (js/deck.js);
    - `hangar`: her bays along the ship — how many, where the first is, how far apart; `more`: over which length they are
      spread out once there are more of them;
@@ -15,7 +15,115 @@
 DECK.add({
   id: 'now',
   name: 'Modern carrier',
-  three: true,
+  called: { name: 'Meridian', number: 97 },
+  /* How it is drawn in 3D (js/deck3d.js; none: on the plan only). `ship`, `decor`: its own model and what stands about in its hangar;
+     `craft`: every type's, by its key (`model`: a type drawn from another's); `armory`: the file what hangs under them is in, if not
+     the common one. `stores`: for each load of the missions (js/mission.js) a set of the type's file, or stores by hard point; `else`:
+     any other load. `points`: m ahead of a type's middle, up, to a side — `nozzle`: where the flames of full power stand (none: it has no
+     afterburner); `hook`: how far behind its middle its hook takes a wire; `bar`: how far ahead a shuttle takes it (`bridle`: by a wire
+     rope from there to these points under it); `tip`, `fin`, `tail`: its lamps on a wing's tip, the red beacon, the white one astern;
+     `lamp`: the landing light on its nose leg; `hose`: where a fuel hose is put on; `work`: how much nearer together (or further apart)
+     than at an F/A-18 the crews stand. `shuttle`: m from where a catapult has an aircraft to where its shuttle waits in the file.
+     `hangar`: an aircraft stands slantwise in its bay, its nose to port, `z` m off the middle line and turned by `h` (`long`: one that
+     is too long for that); along the starboard side a lane is left, `lane` m off it; `cut`: what is taken off the ship to look inside —
+     the deck over the hangar, from its walls up — and `y` how far below the deck that ends (the hangar's ceiling).
+     `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
+     missiles leave (js/raid.js): [side, x, m out of the edge]. */
+  three: {
+    ship: 'assets/models/ship.glb?v=5',
+    decor: 'assets/models/hangar.glb?v=1',
+    craft: {
+      fa18e: 'assets/models/fa18e.glb?v=9',
+      fa18f: 'assets/models/fa18f.glb?v=6',
+      ea18g: 'assets/models/ea18g.glb?v=6',
+      f35c: 'assets/models/f35c.glb?v=5',
+      e2d: 'assets/models/e2d.glb?v=3',
+      mh60: 'assets/models/mh60s.glb?v=5',
+    },
+    model: { mh60s: 'mh60' },
+    stores: {
+      all: {
+        harm: { tip: 'aam2', out: 'harm', mid: 'harm', cheek: 'aam', center: 'tank' },
+        ship: { tip: 'aam2', out: 'aam', mid: 'harm', in: 'harm', cheek: 'aam', center: 'tank' },
+      },
+      ea18g: { harm: 'jamming', fighter: 'escort', else: 'escort' },
+      f35c: {
+        fighter: 'missiles',
+        harm: 'missiles',
+        strike: 'strike',
+        ship: 'strike',
+        tanker: 'clean',
+        else: 'missiles',
+      },
+    },
+    points: {
+      ...Object.fromEntries(
+        ['fa18e', 'fa18f', 'ea18g'].map(t => [
+          t,
+          {
+            nozzle: [-8.32, 1.98, 0.55],
+            hook: 6.7,
+            bar: 4.35,
+            tip: [-2.7, 2.34, 6.6],
+            fin: [-6.4, 4.95, -2],
+            tail: [-6.8, 3.4, 1.5],
+            lamp: 3.7,
+            hose: [-0.3, 1.5, 1.39],
+          },
+        ])
+      ),
+      f35c: {
+        /* (it has one engine) */
+        nozzle: [-6.15, 1.8, 0],
+        hook: 5,
+        bar: 4.95,
+        tip: [-3.2, 1.95, 6.6],
+        fin: [-6.5, 4.55, -2.35],
+        tail: [-6.9, 3.3, 1.9],
+        lamp: 4.4,
+        hose: [2.4, 1.4, 1.61],
+      },
+      e2d: {
+        hook: 7.35,
+        bar: 7.97,
+        tip: [-0.2, 3.2, 12.3],
+        fin: [-1.45, 5.65, 0],
+        tail: [-8.75, 3.6, 3.9],
+        lamp: 7.4,
+        hose: [5.2, 1.4, 0.96],
+      },
+      /* (from where the rules have it: its mast is ahead of that) */
+      mh60s: { hose: [3.6, 1, 1.22] },
+    },
+    shuttle: 6.5,
+    hangar: { z: -5.2, h: -40 * DEG, lane: 9, cut: { x0: 51.9, x1: 250.1, z0: -15.1, z1: 15.1, y: -3.6 } },
+    lamps: {
+      floods: [
+        { at: [153.2, 31, 25.6], to: [290, 0, 0], angle: 0.26, power: 3957 },
+        { at: [153.2, 31, 25.6], to: [236, 0, 2], angle: 0.36, power: 961 },
+        { at: [153.2, 31, 25.6], to: [200, 0, -10], angle: 0.5, power: 461 },
+        { at: [152, 31, 25.6], to: [176, 0, -24], angle: 0.62, power: 564 },
+        { at: [151, 31, 25.6], to: [134, 0, -22], angle: 0.62, power: 420 },
+        { at: [149.8, 31, 25.6], to: [108, 0, -10], angle: 0.5, power: 545 },
+        { at: [149.8, 31, 25.6], to: [72, 0, 0], angle: 0.36, power: 793 },
+        { at: [149.8, 31, 25.6], to: [28, 0, 2], angle: 0.27, power: 3258 },
+        { at: [161.4, 17, 27], to: [190, 0, 22], angle: 0.8, power: 220 },
+        { at: [137.5, 17, 27], to: [108, 0, 22], angle: 0.8, power: 225 },
+        { at: [149, 17, 20.5], to: [149, 0, 8], angle: 1.05, power: 84 },
+      ],
+      mast: [151.5, 47.2, 27.6],
+    },
+    guns: [
+      [-1, 17, 5.5],
+      [1, 274, 4.6],
+      [-1, 226, 4.5],
+      [1, 92, 4.2],
+    ],
+    boxes: [
+      [1, 15, 5],
+      [-1, 270, 4.6],
+    ],
+  },
 
   deck(make) {
     const BOW = 333,
@@ -175,7 +283,8 @@ DECK.add({
 
   /* who flies from it. `jets`: every jet type, the first is whoever has nothing special to do; `plan`: the type its places
      are drawn and measured with; `numbers`: where a type's side numbers begin and how many of it a day may have; `stand`:
-     whoever stands by at the start of a day; `jam`: the one for air defenses; `heli`, `eyes`: the helicopter, the radar aircraft.
+     whoever stands by at the start of a day; `jam`: the one for air defenses; `heli`, `eyes`: the helicopter, the radar aircraft; `supply`:
+     the helicopter that brings supplies.
      `all`: does every jet's mission, so well; `only`: a mission nothing else can fly; `does`: how well each does it (1 where
      nothing is said); `extra`: who is aboard besides the launches' own, `kind` — flies that with every second launch, `from`
      which on */
@@ -186,6 +295,7 @@ DECK.add({
     stand: 'fa18f',
     jam: 'ea18g',
     heli: 'mh60s',
+    supply: 'mh60',
     eyes: 'e2d',
     all: { f35c: 0.96 },
     only: { recon: 'fa18f' },
