@@ -54,6 +54,15 @@ MODELS = {
     "frigate_near": ["near", "steel", "escort", "frigate"],
     "supply": ["escort", "supply"],
     "supply_near": ["near", "steel", "escort", "supply"],
+    # the escorts of the 1960s
+    "destroyer60": ["escort", "escort60", "destroyer60"],
+    "destroyer60_near": ["near", "steel", "escort", "escort60", "destroyer60"],
+    "cruiser60": ["escort", "escort60", "cruiser60"],
+    "cruiser60_near": ["near", "steel", "escort", "escort60", "cruiser60"],
+    "frigate60": ["escort", "escort60", "frigate60"],
+    "frigate60_near": ["near", "steel", "escort", "escort60", "frigate60"],
+    "supply60": ["escort", "escort60", "supply60"],
+    "supply60_near": ["near", "steel", "escort", "escort60", "supply60"],
     "port": ["escort", "port"],
 }
 

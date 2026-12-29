@@ -69,6 +69,15 @@
     frigate_near: { name: 'Frigate (near)', url: 'assets/models/frigate_near.glb?v=1' },
     supply: { name: 'Supply ship', url: 'assets/models/supply.glb?v=1' },
     supply_near: { name: 'Supply ship (near)', url: 'assets/models/supply_near.glb?v=1' },
+    /* … and of the 1960s: two missile ships, an old gun destroyer in the frigate's place, an oiler */
+    destroyer60: { name: 'Missile destroyer, 1960s', url: 'assets/models/destroyer60.glb?v=1' },
+    destroyer60_near: { name: 'Missile destroyer, 1960s (near)', url: 'assets/models/destroyer60_near.glb?v=1' },
+    cruiser60: { name: 'Missile cruiser, 1960s', url: 'assets/models/cruiser60.glb?v=1' },
+    cruiser60_near: { name: 'Missile cruiser, 1960s (near)', url: 'assets/models/cruiser60_near.glb?v=1' },
+    frigate60: { name: 'Gun destroyer, 1960s', url: 'assets/models/frigate60.glb?v=1' },
+    frigate60_near: { name: 'Gun destroyer, 1960s (near)', url: 'assets/models/frigate60_near.glb?v=1' },
+    supply60: { name: 'Oiler, 1960s', url: 'assets/models/supply60.glb?v=1' },
+    supply60_near: { name: 'Oiler, 1960s (near)', url: 'assets/models/supply60_near.glb?v=1' },
     /* the port is shown with the ship at its quay and an escort at every berth (`&alone`: without them) */
     port: {
       name: 'Port',
