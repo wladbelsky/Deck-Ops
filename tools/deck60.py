@@ -109,7 +109,10 @@ chain("T", "W3", "C3")
 for x in (112, 127, 142):
     node("T%d" % x, x, STREET, "lane")
 # --- and on past the island to the starboard bow catapult ---
-CROSS = 186
+# (an aircraft turns there with others waiting at H1 and H2: 1.5 m aft of the port elevator's middle, or it does not
+# get round, and nobody reaches the elevator in the middle)
+CROSS = 184.5
+LIFT2 = 186
 # (past the island on a slant: the lane forward lies further out than the street)
 node("T160", 160, 9, "lane")
 node("T%d" % CROSS, CROSS, SIDE, "lane")
@@ -123,7 +126,7 @@ node("H2", 205, -SIDE, "hold")
 node("C2", 228, -SIDE, "cat")
 chain("J2", "H2", "C2")
 # --- the bow: places on the catapults' own tracks ---
-for i, x in enumerate((247.5, 267, 286)):
+for i, x in enumerate((247.5, 267, 286.5)):
     node("B%d" % (i + 1), x, SIDE, "bow")
     node("B%d" % (i + 4), x, -SIDE, "bow")
 chain("C1", "B1", "B2", "B3")
@@ -138,13 +141,14 @@ chain("A%d" % ANGLE_AT[-1], "J2")
 
 
 # --- places at the edge: nose inboard, backed in from the lane abeam ---
-def side(name, x, chain_, sign, access):
-    node(name, x, edge_at(chain_, x) - sign * INBOARD, "spot", -sign * math.pi / 2)
+def side(name, x, chain_, sign, access, out=0.0):
+    node(name, x, edge_at(chain_, x) - sign * (INBOARD - out), "spot", -sign * math.pi / 2)
     chain(access, name)
 
 
 for x, access in ((57, "L57"), (67.5, "K2"), (78, "L78"), (88.5, "K1"), (99, "L99"), (112, "T112"), (142, "T142")):
-    side("S%d" % x, x, STARBOARD, 1, access)
+    # (the aftmost stands further out: the landing area comes nearest to the edge there)
+    side("S%d" % x, x, STARBOARD, 1, access, 0.7 if x == 57 else 0.0)
 for x in ANGLE_AT:
     side("P%d" % x, x, PORT, -1, "A%d" % x)
 
@@ -163,7 +167,7 @@ def lift(n, x, y, h, access, x0, x1, y0, y1):
 lift(1, 207.5, 0, math.pi, "M", 195, 220, -8, 8)
 # 2: at the port edge where the angle ends
 E2 = edge_at(PORT, CROSS) + INBOARD
-lift(2, CROSS, E2, math.pi / 2, "J2", CROSS - 8, CROSS + 8, E2 - 9, E2 + 10)
+lift(2, CROSS, E2, math.pi / 2, "J2", LIFT2 - 8, LIFT2 + 8, E2 - 9, E2 + 10)
 # 3: at the starboard edge aft of the island
 E3 = edge_at(STARBOARD, 127) - INBOARD
 lift(3, 127, E3, -math.pi / 2, "T127", 119, 135, E3 - 9.5, E3 + 9)

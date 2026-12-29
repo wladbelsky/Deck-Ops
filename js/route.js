@@ -29,7 +29,12 @@ const ROUTE = (() => {
     /* s of a way that are kept clear of where the aircraft under way are when it is begun */
     NEAR = 12;
   /* the room an aircraft takes where a landing ends, its wings still spread */
-  const TRAP = TYPES.foot('fa18e', DECK.nodes.T.x, DECK.nodes.T.y, DECK.nodes.T.h, 1);
+  const traps = {},
+    trap = () => {
+      const T = DECK.nodes.T,
+        id = DECK.era.id;
+      return traps[id] || (traps[id] = TYPES.foot('fa18e', T.x, T.y, T.h, 1));
+    };
   /* m/s along a way: tail first behind a tractor, towed nose first, or under its own power */
   const speed = (me, rev) => (rev ? TYPES[me.type].tow : towed(me) ? TYPES[me.type].pull : TYPES[me.type].taxi);
   const DECKED = { parked: 1, moving: 1, hookup: 1, ready: 1, stroke: 1, rollout: 1, trapped: 1, spool: 1, settle: 1 };
@@ -99,7 +104,7 @@ const ROUTE = (() => {
     mine = mine || TYPES.foot(me.type, x, y, h, 0);
     for (const until of sc.locks) if (t <= until && DECK.onLA(mine)) return 'landing';
     /* and where the landing ends an aircraft will stand, for longer than anyone can tell */
-    return GEOM.touch(mine, TRAP) ? 'landing' : null;
+    return GEOM.touch(mine, trap()) ? 'landing' : null;
   }
 
   /* what a way has to keep clear of: the other aircraft on deck, and the landing area until each landing under way
@@ -310,7 +315,7 @@ const ROUTE = (() => {
   const ideals = new Map();
   function ideal(S, me, to) {
     if (!me.at) return Infinity;
-    const key = me.type + '|' + me.at + '|' + to + (towed(me) ? '|towed' : '');
+    const key = DECK.era.id + '|' + me.type + '|' + me.at + '|' + to + (towed(me) ? '|towed' : '');
     if (!ideals.has(key)) {
       const mv = arrive(S, me, search(S, me, { free: true }), to, { free: true });
       ideals.set(key, mv ? mv.total : Infinity);
@@ -345,7 +350,7 @@ const ROUTE = (() => {
     return null;
   }
 
-  return {
+  return DECK.bound({
     START,
     NEAR,
     ideal,
@@ -382,5 +387,5 @@ const ROUTE = (() => {
         }
       return out;
     },
-  };
+  });
 })();

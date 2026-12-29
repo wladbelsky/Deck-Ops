@@ -74,10 +74,10 @@ const SIGNS = (() => {
   }
   /* does it carry ice that will have to be sprayed off: a small flake beside whatever else it shows */
   const ice = (S, a) => !a.helo && !a.spray && SIM.onDeck(a) && SIM.iced(a);
-  return {
+  return DECK.bound({
     ice,
     later,
     of,
     serves,
-  };
+  });
 })();

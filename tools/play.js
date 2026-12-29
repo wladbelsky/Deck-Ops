@@ -8,7 +8,9 @@ const G = load(),
   verbose = process.argv[4],
   kind = process.argv[3] || 'day',
   S = SIM.create(
-    /^day/.test(kind) ? SCENARIO.day(seed, Number(kind[3]) || 2, Number(process.argv[5] || 0)) : SCENARIO[kind](seed)
+    /^day/.test(kind)
+      ? SCENARIO.day(seed, Number(kind[3]) || 2, Number(process.argv[5] || 0), process.env.SHIP)
+      : SCENARIO[kind](seed)
   );
 let last = null;
 for (let i = 0; !S.over; i++) {

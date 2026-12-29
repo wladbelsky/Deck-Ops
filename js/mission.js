@@ -950,7 +950,7 @@ const MISSION = (() => {
     (!!S.missions && S.missions.calls.some(c => !c.done && c.t < S.limit - 600)) ||
     (!!S.missions && S.missions.list.some(m => m.state === 'flying' || (m.kind === 'alert5' && m.state === 'planned')));
 
-  return {
+  return DECK.bound({
     wait,
     free,
     reserve,
@@ -984,5 +984,5 @@ const MISSION = (() => {
     step,
     pending,
     stands,
-  };
+  });
 })();

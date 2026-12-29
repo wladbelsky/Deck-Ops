@@ -178,7 +178,7 @@ const DECK3D = (() => {
   const WIRE = { y: 0.1, back: 34, first: 2, thick: 0.09 };
   /* flaps, wheels and hook down */
   const LANDING = { flap: 38, ail: 30, slat: 16, slat2: 16, stab: -6, hook: 52 };
-  /* The hangar (its bays along the ship are the rules': SIM.K.BAY). An aircraft stands slantwise in its bay, its
+  /* The hangar (its bays along the ship are the rules': js/ship-now.js, `hangar`). An aircraft stands slantwise in its bay, its
      nose to port, `z` m off the middle line and turned by `h`; along the starboard side a lane is left, `lane` m
      off it, and by it one is rolled between an elevator and its bay, `roll` m/s.
      `cut`: what is taken off the ship to look inside — the deck over the hangar, from its walls up — and `y` how
@@ -625,7 +625,8 @@ const DECK3D = (() => {
   /* the player's own: down on deck, taking off, away, or back and hovering over the spot it will land on */
   function own(S, a, p) {
     if (a.state === 'airborne') return p.left || now - a.t0 < 2 ? leaving(p) : null;
-    if (a.state === 'hover') return coming(p, DECK.nodes[a.after || p.over || 'S128'], a.eta - HELO.over - now);
+    if (a.state === 'hover')
+      return coming(p, DECK.nodes[a.after || p.over || DECK.era.pads[0]], a.eta - HELO.over - now);
     if (a.state === 'settle') p.over = a.at;
     return sunk(a, p);
   }
@@ -1376,7 +1377,7 @@ const DECK3D = (() => {
     }
     tugs.forEach((t, i) => {
       if (i >= n) return (t.g.root.visible = false);
-      const home = { x: K.home[0] + i * K.row, y: K.home[1], h: 0 },
+      const home = { ...SIM.tugHome(i), h: 0 },
         a = S.ac.find(a => a.tug && a.tow === i && a.move && planes.has(a.id));
       if (!t.at) {
         const p = SIM.tugAt(S, i);
@@ -2645,7 +2646,7 @@ const DECK3D = (() => {
     return true;
   }
 
-  return {
+  return DECK.bound({
     start,
     draw,
     where,
@@ -2687,5 +2688,5 @@ const DECK3D = (() => {
       if (x !== undefined) C.tgt.x = x;
       if (z !== undefined) C.tgt.z = z;
     },
-  };
+  });
 })();

@@ -186,7 +186,7 @@ const MAP = (() => {
     box.style.transformOrigin = '0 0';
     box.style.transform = z === 1 ? '' : `translate(${f1(off[0])}px, ${f1(off[1])}px) scale(${z.toFixed(3)})`;
   }
-  return {
+  return DECK.bound({
     move(dx, dy) {
       off = [off[0] + dx, off[1] + dy];
       put();
@@ -210,5 +210,5 @@ const MAP = (() => {
       const html = draw(S, sel);
       UI.set(el.firstElementChild, html);
     },
-  };
+  });
 })();

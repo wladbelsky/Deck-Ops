@@ -156,13 +156,15 @@ const CAMPAIGN = (() => {
 
   /* ---- the next shift ---- */
   function shift(C) {
+    DECK.use(C.era);
     const sc = C.state === 'transit' ? transit(C) : next(C);
+    sc.era = DECK.era.id;
     sc.skill = { ...C.skill };
     sc.help = { ...C.help };
     sc.up = { ...C.up };
     sc.row = C.tally ? C.tally.row : 0;
     sc.escorts = C.escorts || 0;
-    if (C.up && C.up.hangar) sc.bays = SIM.K.BAYS + 2 * C.up.hangar;
+    if (C.up && C.up.hangar) sc.bays = DECK.era.hangar.bays + 2 * C.up.hangar;
     if (C.skill.tug > 1) sc.tugs = SIM.K.TUGS + 1;
     return sc;
   }
@@ -170,7 +172,7 @@ const CAMPAIGN = (() => {
     const s = C.shifts[C.at],
       /* (the first one is a little easier) */
       hard = C.at ? C.hard : Math.max(0, C.hard - 1),
-      sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard), C.op, s.special);
+      sc = SCENARIO.tasks(SCENARIO.day(s.seed, s.n, hard, C.era), C.op, s.special);
     weather(C, sc, s);
     man(C, sc);
     if (C.at) stand(C, sc);
@@ -255,7 +257,7 @@ const CAMPAIGN = (() => {
     }
     for (const m of sc.missions) m.ac = m.ac.filter(i => !list[i].gone);
     /* a large wing has more aircraft than the plan has places: the rest are aboard too, and fly nothing for now */
-    let bays = SIM.K.BAYS + 2 * ((C.up && C.up.hangar) || 0) - list.filter(d => d.below && !d.gone).length;
+    let bays = DECK.era.hangar.bays + 2 * ((C.up && C.up.hangar) || 0) - list.filter(d => d.below && !d.gone).length;
     for (const w of free) {
       if (!C.deck && bays-- < 1) break;
       list.push({
@@ -293,12 +295,10 @@ const CAMPAIGN = (() => {
   }
   const KEPT = { spot: 1, pack: 1, bow: 1, hold: 1, lift: 1 },
     /* s more before the first launch: the deck may have to be put in order */
-    TIDY = 180,
-    /* where there may be room, the best first */
-    ROOM = 'S168 S200 S210 S221 S98 F87 F77 F66 F56 F45 P108 P119 P129 K4 K3 K2 K1 B8 B7 B6 B5 B4 B3 B2 B1'.split(' ');
+    TIDY = 180;
   function stand(C, sc) {
     const put = [],
-      bays = SIM.K.BAYS + 2 * ((C.up && C.up.hangar) || 0),
+      bays = DECK.era.hangar.bays + 2 * ((C.up && C.up.hangar) || 0),
       here = sc.aircraft.filter(d => !d.gone && d.group !== 'recover'),
       was = d => (C.deck || {})[d.tail] || {},
       hurt = d => !!(d.down && d.down.kind === 'major'),
@@ -335,7 +335,7 @@ const CAMPAIGN = (() => {
       if (!first(d) && (was(d).below || (d.below && !was(d).at)) && under(d)) continue;
       if (own && place(d, own)) continue;
       /* (no room anywhere: it stays ashore for this shift; without its number, or it would count as lost) */
-      if (!ROOM.some(at => place(d, at)) && !under(d))
+      if (!DECK.era.keep.room.some(at => place(d, at)) && !under(d))
         Object.assign(d, { gone: true, tail: -1, plan: [], spare: false });
     }
     later(sc, TIDY);
@@ -389,8 +389,8 @@ const CAMPAIGN = (() => {
     /* some are aboard already: the damaged and a few more below, the helicopters and four others on deck */
     hurt.slice(0, 6).forEach(w => put(w, { below: true }));
     for (let i = hurt.length; i < 3 && well.length; i++) put(well.shift(), { below: true });
-    heli.forEach((w, i) => put(w, { at: ['S128', 'S98'][i] }));
-    for (const at of ['F45', 'F56', 'F66', 'F77', 'K1']) if (well.length) put(well.shift(), { at });
+    heli.forEach((w, i) => put(w, { at: DECK.era.keep.helis[i] }));
+    for (const at of DECK.era.keep.jets) if (well.length) put(well.shift(), { at });
     /* the E-2D first: it is wide, and wants a spot while there are some */
     well.sort((a, b) => (b.type === 'e2d') - (a.type === 'e2d') || a.tail - b.tail);
     well.forEach((w, i) =>
@@ -412,6 +412,7 @@ const CAMPAIGN = (() => {
 
   /* ---- a shift is over ---- */
   function close(C, S) {
+    DECK.of(S);
     const c = S.score,
       lines = [],
       add = (n, text, to) => Math.round(n) && lines.push({ n: Math.round(n), text, to: to || 'trust' }),

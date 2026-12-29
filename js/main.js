@@ -4,11 +4,13 @@
    ?seed=N picks the day, ?events=2…4 its length, ?hard=0…3 how much goes wrong (?night: a night shift whatever
    the day has dealt); ?shift=cycle is stage 2's shift and ?shift=first the short one of
    stage 1; ?noloop leaves the clock to the tests (window.__t); ?view=3d opens the deck in 3D (key V; ?gl=webgl2
-   draws it with WebGL 2). */
+   draws it with WebGL 2); ?ship=60 plays a single shift on the ship of the 1960s. */
 const GAME = (() => {
   const query = new URLSearchParams(location.search),
     NOLOOP = query.has('noloop'),
     KIND = ['first', 'cycle'].includes(query.get('shift')) ? query.get('shift') : 'day',
+    /* another ship than today's (js/ship-60.js): on the plan only, for now */
+    ERA = DECK.eras[query.get('ship')] ? query.get('ship') : 'now',
     SPEEDS = [1, 2, 4, 8];
   const G = {
     S: null,
@@ -79,10 +81,10 @@ const GAME = (() => {
     alarms = 0,
     hits = 0;
 
-  function deal(seed) {
+  function deal(seed, era) {
     /* (a deployment deals its own) */
     if (G.C) return CAMPAIGN.shift(G.C);
-    let sc = SCENARIO[KIND](seed, G.events, G.hard);
+    let sc = SCENARIO[KIND](seed, G.events, G.hard, era || ERA);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
     if (!sc.wind || (G.sky === 'dealt' && G.rain === 'dealt' && !query.has('north'))) return sc;
@@ -220,7 +222,7 @@ const GAME = (() => {
         CAMPAIGN.close(G.C, S);
         SAVE.tour(G.C);
       }
-      if (G.played && KIND === 'day' && !G.par && !G.C) G.par = { S: SIM.create(deal(G.seed)), done: false };
+      if (G.played && KIND === 'day' && !G.par && !G.C) G.par = { S: SIM.create(deal(G.seed, S.era)), done: false };
       if (!NOLOOP || G.C) SAVE.drop(!!G.C);
       UI.card('end', S, G);
     }
@@ -281,7 +283,13 @@ const GAME = (() => {
     document.body.classList.toggle('three', three);
     if (!three) BOARD.fit();
   }
+  /* is there a model of the ship this shift is on */
+  const has3d = () => !!DECK.of(G.S).three;
   function view3d(on) {
+    if (on && !has3d()) {
+      UI.flash('This ship has no 3D view yet');
+      on = false;
+    }
     G.three = !!on;
     G.hover = null;
     shown();
@@ -398,6 +406,7 @@ const GAME = (() => {
   /* Where each of several goes when one place is clicked: a catapult or the hangar takes them all, one after
      another; of any other kind of place they take the clicked one and the free ones of its kind nearest to it. */
   function share(ids, place) {
+    DECK.of(G.S);
     const P = DECK.nodes[place];
     if (ids.length < 2 || !P || P.kind === 'cat') return ids.map(() => place);
     const near = DECK.places
@@ -889,6 +898,7 @@ const GAME = (() => {
   /* the view a shift is played in; the 3D deck is read now if it was not yet */
   function see(three) {
     if (NOLOOP) return;
+    three = three && has3d();
     G.three = !!three;
     if (three && !DECK3D.ready) view3d(true);
   }
@@ -1247,7 +1257,7 @@ const GAME = (() => {
       if (query.get('view') === '3d') view3d(true);
       return;
     }
-    if ((query.get('view') || PREFS.now.view) === '3d') view3d(true);
+    if ((query.get('view') || PREFS.now.view) === '3d' && has3d()) view3d(true);
     let last = performance.now(),
       due = 0,
       owed = 0;

@@ -1231,6 +1231,10 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
   /* the model is built from the deck as a file of numbers: that file is the deck as it is now */
   const made = JSON.parse(JSON.stringify(deckJson.make({ DECK })));
   expect(JSON.parse(fs.readFileSync(deckJson.file, 'utf8'))).toEqual(made);
+  /* … and that of the 1960s, which tools/deck60.py writes, is the deck js/ship-60.js has */
+  const old = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck60.json'), 'utf8'));
+  expect(JSON.parse(JSON.stringify(deckJson.make({ DECK }, '60')))).toEqual(old);
+  DECK.use();
 
   expect(F.bytes).toBeLessThan(4e6);
   expect(F.J.buffers.length).toBe(1);
@@ -1351,7 +1355,7 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
 });
 
 test('the ship of the 1960s: built on her own deck’s numbers, an elevator in the middle of the deck', () => {
-  /* her deck is a file of numbers the model and, later, the rules are both built on (tools/deck60.py writes it) */
+  /* her deck is a file of numbers the model and the rules are both built on (tools/deck60.py writes it) */
   const D = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck60.json'), 'utf8')),
     now = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck.json'), 'utf8')),
     F = file('ship60.glb'),

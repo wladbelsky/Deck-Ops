@@ -2451,3 +2451,25 @@ test('on the map every flight goes to something, all through a day', async ({ pa
   expect(seen.kinds.length, seen.kinds.join()).toBeGreaterThan(6);
   expect(seen.lost, `${seen.n} of ${seen.flights}`).toEqual([]);
 });
+
+test('another ship: its own deck and hangar on the plan, an order is carried out, no 3D view yet', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=1&hard=0&ship=60');
+  await page.click('#card-go');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#crew-list .lifts b')).toHaveText(['1', '2', '3']);
+  /* S88 is this ship's alone: an aircraft there is taken by a click and sent to the elevator in the middle of the deck */
+  expect(await page.evaluate(() => [__t.G.S.era, DECK.BOW, __t.G.S.bays])).toEqual(['60', 295, 7]);
+  const from = await at(page, 'S88'),
+    a = await state(page, 'S88'),
+    box = await page.locator('#board').boundingBox();
+  expect(from[0]).toBeLessThan(box.x + box.width);
+  await page.mouse.click(...from);
+  expect(await page.evaluate(() => __t.G.sel)).toBe(a.id);
+  await page.mouse.click(...(await at(page, 'E1')));
+  await page.evaluate(() => __t.step(120));
+  expect((await state(page, 'E1')).id).toBe(a.id);
+  await page.keyboard.press('v');
+  await expect(page.locator('#flash')).toContainText('no 3D view yet');
+  expect(await page.evaluate(() => __t.G.three)).toBe(false);
+  expect(errors).toEqual([]);
+});

@@ -580,7 +580,7 @@ test('an aircraft that needs a tractor waits until it is there; let go, the trac
   expect(SIM.fetching(S, a)).toBeCloseTo(ROUTE.START, 6);
   run(S, a.move.total + 90);
   const home = SIM.tugAt(S, 1);
-  expect([home.x, home.y]).toEqual([SIM.K.TUG.home[0] + SIM.K.TUG.row, SIM.K.TUG.home[1]]);
+  expect([home.x, home.y]).toEqual([DECK.era.tugs.home[0] + DECK.era.tugs.row, DECK.era.tugs.home[1]]);
 });
 
 test('a tractor drives curves it can drive, round what stands on deck, and leads what it tows without a jerk', () => {
@@ -3051,9 +3051,10 @@ test("an E-2D's wings go out beside the pointed nose of a jet on the elevator, a
 });
 test('a day begins in one of several ways, and nobody stands in anybody in any of them', () => {
   const { SCENARIO: C, SIM: R, TYPES: Y, GEOM: M } = FAST,
+    ways = FAST.DECK.use().days.layouts,
     seen = new Set();
-  expect(C.LAYOUTS.length).toBeGreaterThan(3);
-  for (const L of C.LAYOUTS) expect([L.launch.length, L.idle.length, L.reserve.length]).toEqual([6, 2, 3]);
+  expect(ways.length).toBeGreaterThan(3);
+  for (const L of ways) expect([L.launch.length, L.idle.length, L.reserve.length]).toEqual([6, 2, 3]);
   for (let seed = 1; seed < 40; seed++) {
     const S = R.create(C.tasks(C.day(seed, 3, 1))),
       on = S.ac.filter(R.onDeck),
@@ -3062,7 +3063,7 @@ test('a day begins in one of several ways, and nobody stands in anybody in any o
     for (const a of on)
       for (const b of on) if (a.id < b.id) expect(M.touch(foot(a), foot(b)), `${seed}: ${a.at} ${b.at}`).toBe(false);
   }
-  expect(seen.size).toBe(C.LAYOUTS.length);
+  expect(seen.size).toBe(ways.length);
 });
 test('the deck stays as it was left: places are kept, who was in the air lands first, a large wing is aboard as a whole', () => {
   const { CAMPAIGN: K, OPERATION: O, HOME: H, SIM: R, HANDLER: A, TYPES: Y, GEOM: M } = FAST;
@@ -3652,4 +3653,135 @@ test('the map of a deployment is named after a place its text speaks of', () => 
   expect(at('Pirates control the coast near Vesna.')).toBe('Vesna');
   expect(at('The harbor at Port Sable is in enemy hands.')).toBe('Port Sable');
   expect(at('An enemy fleet left port during the night.')).toBe('the Gulf of Ombra');
+});
+
+/* ------------------------------------------------------------------ the ships (js/deck.js, js/ship-*.js) */
+/* one test for whatever ships there are: a new one is tested by being added */
+for (const id of Object.keys(FAST.DECK.eras)) {
+  test(`ship ${id}: its file names places it has, everybody can get everywhere, a day can begin on it`, () => {
+    const { DECK: D, TYPES: Y, GEOM: M, SIM: R, ROUTE: W, SCENARIO: C } = FAST,
+      era = D.use(id),
+      H = era.handler,
+      is = (list, kinds, what) => {
+        for (const p of list) expect(kinds, `${what}: ${p}`).toContain((D.nodes[p] || {}).kind);
+      },
+      stand = ['spot', 'pack', 'bow', 'hold'];
+    is(H.bow, ['bow'], 'bow');
+    for (const k of ['side', 'up', 'again', 'idle', 'pads', 'hung', 'wide', 'away']) is(H[k], stand, k);
+    is(H.late, [...stand, 'lift', 'cat'], 'late');
+    for (const k of ['hurt', 'landed', 'idle', 'up']) is(H.lifts[k], ['lift'], k);
+    is(era.pads, stand, 'pads');
+    is(era.days.cats, ['cat'], 'cats');
+    is(era.days.supplies, ['bow'], 'supplies');
+    is(era.keep.room.concat(era.keep.helis, era.keep.jets), stand, 'keep');
+    /* (one may be left out: a helicopter's) */
+    expect(new Set(era.keep.room).size).toBe(era.keep.room.length);
+    expect(era.keep.room.length).toBeGreaterThan(
+      D.places.filter(p => ['spot', 'pack', 'bow'].includes(p.kind)).length - 2
+    );
+    /* whoever flies nothing for now is not left on the landing area or on a catapult's track in every layout */
+    for (const L of era.days.layouts) {
+      expect(L.launch.length).toBe(era.days.wave);
+      is([...L.launch, ...L.idle, ...L.reserve], stand, 'layout');
+      for (const p of L.reserve) expect(D.nodes[p].foul, p).toBe(false);
+    }
+    /* the catapults on the bow have their tracks, the elevators and the hangar's bays are inside the ship */
+    expect(Object.keys(D.tracks)).toEqual(D.bow);
+    for (const c of D.bow) for (const p of D.tracks[c]) expect(D.nodes[p].x).toBeGreaterThan(D.cats[c].x);
+    for (let n = era.hangar.bays; n < era.hangar.bays + 8; n += 2) {
+      const S = R.create({ era: id, open: true, bays: n, launch: { open: 0, close: 1 }, aircraft: [] }),
+        b = R.bays(S);
+      expect(S.bays).toBe(n);
+      expect(b.first).toBeGreaterThan(30);
+      expect(b.first + (n - 1) * b.step).toBeLessThan(D.BOW - 30);
+    }
+    /* no two places share room */
+    const all = D.places.filter(p => p.kind !== 'trap'),
+      foot = p => Y.foot('fa18e', p.x, p.y, p.h, 0);
+    for (const a of all)
+      for (const b of all) if (a.id < b.id) expect(M.touch(foot(a), foot(b)), `${a.id} ${b.id}`).toBe(false);
+    /* from the wires to every place, and from every place to every catapult and elevator */
+    const S = R.create({ era: id, open: true, launch: { open: 0, close: 1 }, aircraft: [] }),
+      goes = (from, to) => {
+        const N = D.nodes[from],
+          me = { id: 0, type: 'fa18e', at: from, x: N.x, y: N.y, h: N.h, pilot: true, state: 'parked' };
+        return W.plan(S, me, to);
+      };
+    for (const p of all) expect(goes('T', p.id), 'T to ' + p.id).toBeTruthy();
+    for (const p of all)
+      for (const to of [...Object.keys(D.cats), ...Object.keys(D.lifts)])
+        if (p.id !== to) expect(goes(p.id, to), `${p.id} to ${to}`).toBeTruthy();
+    /* … with somebody waiting behind every bow catapult too: from the wires to every elevator, and off it again */
+    const F = R.create({
+      era: id,
+      open: true,
+      launch: { open: 0, close: 1 },
+      aircraft: ['T', ...D.bow.map(c => D.cats[c].hold)].map((at, i) => ({ modex: i, group: 'stay', at, pilot: true })),
+    });
+    const cut = Object.keys(D.lifts).filter(e => {
+      const N = D.nodes[e];
+      return !(
+        W.plan(F, F.ac[0], e) && era.handler.up.some(p => W.plan(F, { ...F.ac[0], at: e, x: N.x, y: N.y, h: N.h }, p))
+      );
+    });
+    /* (today's first one lies forward of them) */
+    expect(cut).toEqual({ now: ['E1'] }[id] || []);
+    /* nobody stands in anybody on any day */
+    for (let seed = 1; seed < 25; seed++) {
+      const T = R.create(C.tasks(C.day(seed, 3, 1, id))),
+        on = T.ac.filter(R.onDeck);
+      expect(T.era).toBe(id);
+      expect(T.ac.filter(a => a.state === 'hangar').length).toBeLessThanOrEqual(T.bays);
+      for (const a of on)
+        for (const b of on)
+          if (a.id < b.id)
+            expect(
+              M.touch(Y.foot(a.type, a.x, a.y, a.h, 0, 0.1), Y.foot(b.type, b.x, b.y, b.h, 0, 0.1)),
+              `${seed}: ${a.at} ${b.at}`
+            ).toBe(false);
+    }
+  });
+  test(`ship ${id}: the handler plays quiet days on it without a collision`, () => {
+    const { SIM: R, SCENARIO: C, HANDLER: A } = FAST;
+    let sum = 0;
+    for (const seed of [2, 5, 6]) {
+      const S = R.create(C.tasks(C.day(seed, 2, 0, id)));
+      for (let i = 0; !S.over; i++) {
+        if (i % 5 === 0) A.play(S);
+        R.tick(S);
+      }
+      expect(S.score.crunches, 'seed ' + seed).toBe(0);
+      sum += S.score.points / S.score.max / 3;
+    }
+    expect(sum).toBeGreaterThan(0.85);
+  });
+}
+test('two ships at once: each state is played on its own deck', () => {
+  const { SIM: R, SCENARIO: C, HANDLER: A, DECK: D } = FAST,
+    begin = id => R.create(C.tasks(C.day(4, 2, 2, id))),
+    step = (S, i) => {
+      if (i % 5 === 0) A.play(S);
+      R.tick(S);
+    },
+    ids = Object.keys(D.eras),
+    alone = ids.map(id => {
+      const S = begin(id);
+      for (let i = 0; i < 6000; i++) step(S, i);
+      return JSON.stringify(S);
+    }),
+    both = ids.map(begin);
+  /* in turns, and with somebody looking at the other one in between */
+  for (let i = 0; i < 6000; i++) for (const S of both) step(S, i);
+  both.forEach((S, k) => expect(JSON.stringify(S) === alone[k], ids[k]).toBe(true));
+});
+test('a shift kept by a version with one ship only is today’s ship’s', () => {
+  const { SIM: R, SCENARIO: C, DECK: D } = FAST,
+    S = R.create(C.day(1, 2, 0));
+  expect(S.era).toBe('now');
+  delete S.era;
+  D.use('60');
+  R.mend(S);
+  expect(S.era).toBe('now');
+  R.tick(S);
+  expect(D.era.id).toBe('now');
 });

@@ -8,12 +8,14 @@ const file = path.resolve(__dirname, 'blender', 'deck.json');
 /* numbers to a tenth of a millimeter: the file is the same whoever writes it */
 const r = v => Math.round(v * 1e4) / 1e4;
 
-function make({ DECK }) {
+/* `era`: whose deck (none: today's ship) */
+function make({ DECK }, era) {
+  DECK.use(era);
   const D = DECK;
   return {
     BOW: D.BOW,
-    STARBOARD: D.STARBOARD,
-    PORT: D.PORT,
+    STARBOARD: D.STARBOARD.map(p => p.map(r)),
+    PORT: D.PORT.map(p => p.map(r)),
     LA: {
       x0: D.LA.x0,
       x1: D.LA.x1,

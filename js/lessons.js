@@ -221,6 +221,7 @@ const LESSONS = (() => {
       ],
       draw: () => {
         let o = '';
+        DECK.use();
         const p = DECK.outline;
         for (let i = 0; i < p.length; i += 2)
           o += (i ? 'L' : 'M') + ((p[i] - 166) * 0.26).toFixed(1) + ' ' + (p[i + 1] * 0.26).toFixed(1);

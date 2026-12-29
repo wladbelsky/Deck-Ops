@@ -4,10 +4,23 @@
 const BOARD = (() => {
   /* m of the world the board shows: the deck, astern of it the last minute of the approach, below it the hangar */
   const VIEW = { x0: -80, x1: 341, y0: -52, y1: 76 };
+  const BAY = 26.8;
   /* the hangar as the board shows it: a strip of bays, an aircraft in each, nose up */
-  const HANGAR = { x0: 30, x1: 303, y0: 49, y1: 73, first: 46, step: 26.8, y: 61.5 };
-  /* the i-th bay on the strip under the deck: closer together when there are more than ten */
-  const bay = (S, i) => (S.bays > 10 ? 43 + (i * 247) / (S.bays - 1) : HANGAR.first + i * HANGAR.step);
+  const HANGAR = { x0: 30, x1: 303, y0: 49, y1: 73, y: 61.5 };
+  /* the i-th bay on the strip under the deck: closer together when there are more than the ship was built with */
+  const bay = (S, i) =>
+    S.bays > DECK.era.hangar.bays
+      ? HANGAR.x0 + 13 + (i * (HANGAR.x1 - HANGAR.x0 - 26)) / (S.bays - 1)
+      : HANGAR.x0 + 16 + i * BAY;
+  /* how long the deck and the strip are: each ship's own (true: another ship than before) */
+  let ship = null;
+  function sized() {
+    if (ship === DECK.era.id) return false;
+    ship = DECK.era.id;
+    VIEW.x1 = DECK.BOW + 8;
+    HANGAR.x1 = HANGAR.x0 + DECK.era.hangar.bays * BAY + 5;
+    return true;
+  }
   const COL = {
     mark: '#7fd4ff',
     sea: '#0d1a24',
@@ -971,11 +984,12 @@ const BOARD = (() => {
     }
   }
 
-  return {
+  return DECK.bound({
     VIEW,
     HANGAR,
     init(canvas) {
       cv = canvas;
+      sized();
       g = cv.getContext('2d');
       fit();
       /* (panels come and go round it) */
@@ -995,6 +1009,7 @@ const BOARD = (() => {
     /* V: { sel, group, hover: { ac } | { place }, reach, preview, next, foul, landing, clock } — what the game has
        worked out; `group`: the ids chosen together; `clock`: seconds of the page's own time, for what blinks */
     draw(S, V) {
+      if (sized()) fit();
       drawDeck(S, V);
       drawHangar(S, V);
       drawPlaces(S, V);
@@ -1035,5 +1050,5 @@ const BOARD = (() => {
     where(S, a) {
       return pose(S, a, {});
     },
-  };
+  });
 })();

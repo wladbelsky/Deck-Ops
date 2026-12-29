@@ -116,6 +116,7 @@ const SCENARIO = {
   deal(sc, lists, before, hard) {
     const o = { rs: (sc.seed | 0) * 104729 + hard * 31 + 7 },
       r = n => Math.floor(chance(o) * n),
+      D = DECK.use(sc.era).days,
       ev = sc.events,
       E = ev.length,
       /* (a day of one launch: nothing of it comes back) */
@@ -152,14 +153,14 @@ const SCENARIO = {
         troubles.push({
           kind,
           t: ev[r(E)].open - 30 + r(16) * 10,
-          cat: ['C1', 'C2', 'C1', 'C2', 'C3', 'C4'][r(6)],
+          cat: D.cats[r(D.cats.length)],
           for: 150 + r(4) * 30,
         });
       else if (kind === 'lift')
         troubles.push({
           kind,
           t: 200 + r(Math.floor(ev[E - 2].back / 10)) * 10,
-          lift: 'E' + (1 + r(4)),
+          lift: 'E' + (1 + r(Object.keys(DECK.lifts).length)),
           for: 180 + r(5) * 30,
         });
       else if (kind === 'dud') troubles.push({ kind, t: 0, event: 1 + r(E), nth: 1 + r(4) });
@@ -171,7 +172,7 @@ const SCENARIO = {
           pool = lists[i - 1].filter(d => !(d.tanker || []).includes(i));
         troubles.push({ kind, t: ev[i].open + 20 + r(9) * 10, ac: index(pool[r(pool.length)]) });
       } else if (kind === 'helo')
-        troubles.push({ kind, t: ev[1 + r(E - 1)].open - 60, place: ['B2', 'B6', 'B3', 'B7'][r(4)], for: 150 });
+        troubles.push({ kind, t: ev[1 + r(E - 1)].open - 60, place: D.supplies[r(D.supplies.length)], for: 150 });
       else if (kind === 'mob') troubles.push({ kind, t: ev[r(E)].open + 20 + r(7) * 10, for: 120 });
       /* (while those who have come back are fueled for their next launch) */
       else if (kind === 'fire') troubles.push({ kind, t: backAt(r(Math.max(1, E - 1))) + 200 + r(10) * 10 });
@@ -212,6 +213,7 @@ const SCENARIO = {
     /* `op`: the deployment's operation (js/operation.js): it says what comes more often; `special`: its own task is
        in this shift */
     const hard = sc.hard | 0,
+      D = DECK.use(sc.era).days,
       aim = op ? OPERATION.KINDS[op.kind] : null,
       /* (what they are sent against, from a stream of its own) */
       words = { rs: ((sc.seed | 0) * 3571 + 19) | 0 },
@@ -283,7 +285,10 @@ const SCENARIO = {
       if (tk) sc.missions.push({ kind: 'tanker', ev: n, need: 1, ac: [wing.indexOf(tk)] });
       /* (a mission is known by its number in the list: support by that of the target it goes with) */
       const base = sc.missions.length;
-      WAYS[w].forEach(([kind, need, more], i) => {
+      WAYS[w].forEach(([kind, full, more], i) => {
+        /* (a smaller ship's launch has fewer) */
+        const need = Math.min(full, rest.length);
+        if (!need) return;
         const target = WAYS[w].findIndex((x, j) => j > i && !['sead', 'escort', 'recon'].includes(x[0])),
           best = MISSION.best(kind),
           /* (only so many of the new types there are) */
@@ -311,15 +316,15 @@ const SCENARIO = {
     }
     for (const d of wing) if (!d.type) d.type = 'fa18e';
     /* the E-2D goes with every other launch, and comes back with it */
-    const e2d = { modex: 600, type: 'e2d', group: 'launch', at: 'S168', plan: [], sorties: {} };
+    const e2d = { modex: 600, type: 'e2d', group: 'launch', at: D.wide, plan: [], sorties: {} };
     for (let n = 1; n <= E; n += 2) {
       e2d.plan.push(n);
       if (sc.events[n - 1].back) e2d.sorties[n] = { fuel: 6 + r(3), gripe: null };
       sc.missions.push({ kind: 'aew', ev: n, need: 1, ac: [wing.length] });
     }
     wing.push(e2d);
-    /* two helicopters: one on deck, one in the hangar. They fly when they are called for */
-    wing.push({ modex: 620, type: 'mh60s', group: 'stay', at: 'S128' });
+    /* two helicopters: one on deck where the ship has room for it, one in the hangar. They fly when they are called for */
+    wing.push({ modex: 620, type: 'mh60s', group: 'stay', ...(D.heli ? { at: D.heli } : { below: true }) });
     wing.push({ modex: 621, type: 'mh60s', group: 'stay', below: true });
     /* the calls: an intercept above all, then help for those on the ground; from 2 on somebody stands on alert
        about the time a threat comes */
@@ -380,23 +385,11 @@ const SCENARIO = {
     return sc;
   },
 
-  /* How the deck of a day may stand when it begins: `launch` — the six of launch 1, `idle` — two that fly nothing and are in
-     somebody's way, `reserve` — three that may fly later. The user met the same cork at the start of every shift: three for
-     the launch in the landing area behind one that stays */
-  LAYOUTS: [
-    /* the cork: the head of the pack stays */
-    { launch: ['K2', 'K3', 'K4', 'P119', 'P129', 'F77'], idle: ['K1', 'P108'], reserve: ['S98', 'F45', 'F56'] },
-    /* the landing area is clear; two on the bow stand in the catapults' way */
-    { launch: ['P108', 'P119', 'P129', 'S200', 'S210', 'F87'], idle: ['B4', 'B8'], reserve: ['F45', 'F56', 'F66'] },
-    /* the pack can go at once, the last of it stays */
-    { launch: ['K1', 'K2', 'K3', 'F66', 'F77', 'F87'], idle: ['K4', 'P129'], reserve: ['S98', 'F45', 'F56'] },
-    /* all along the edges, one forgotten in the wires */
-    { launch: ['S200', 'S210', 'S221', 'P108', 'P119', 'F87'], idle: ['K3', 'P129'], reserve: ['S98', 'F56', 'F77'] },
-    /* two behind the bow catapults already */
-    { launch: ['H1', 'H2', 'S200', 'P119', 'P129', 'F77'], idle: ['K1', 'B6'], reserve: ['S98', 'F45', 'F66'] },
-  ],
-  day(seed, n, hard) {
-    const E = Math.max(1, Math.min(8, n | 0 || 2)),
+  /* `era`: whose deck it is (js/deck.js; none: today's ship) */
+  day(seed, n, hard, era) {
+    const D = DECK.use(era).days,
+      W = D.wave,
+      E = Math.max(1, Math.min(8, n | 0 || 2)),
       o = { rs: (seed | 0) * 7919 + 43 },
       pickFrom = pool => pool.splice(Math.floor(chance(o) * pool.length), 1)[0],
       numbers = base => Array.from({ length: 12 }, (_, i) => base + i),
@@ -422,7 +415,7 @@ const SCENARIO = {
         return d;
       };
     /* launch 1: on deck, fueled and armed */
-    const deck = SCENARIO.LAYOUTS[Math.floor(chance({ rs: (seed | 0) * 6151 + 17 }) * SCENARIO.LAYOUTS.length)];
+    const deck = D.layouts[Math.floor(chance({ rs: (seed | 0) * 6151 + 17 }) * D.layouts.length)];
     for (const at of deck.launch) aircraft.push(add({ modex: pickFrom(launchNo), group: 'launch', at }, 1));
     /* not flying yet */
     const reserve = [];
@@ -432,16 +425,24 @@ const SCENARIO = {
       aircraft.push(d);
       reserve.push(d);
     }
-    /* below: three for launch 2 and a spare, without fuel or weapons, and two more that fly only on a long day */
+    /* below: those of launch 2 that do not come out of the air and a spare, without fuel or weapons, and whoever flies only
+       on a long day */
     const idle = [];
-    for (let i = 0; i < 6; i++) {
-      const d = { modex: pickFrom(belowNo), group: 'stay', below: true, spare: i === 3, fuel: i < 4 ? 2 : 0, arm: 0 };
-      aircraft.push(i < 3 && E > 1 ? add(d, 2) : d);
-      if (i > 3) idle.push(d);
+    for (let i = 0; i < D.below; i++) {
+      const d = {
+        modex: pickFrom(belowNo),
+        group: 'stay',
+        below: true,
+        spare: i === W - 3,
+        fuel: i < W - 2 ? 2 : 0,
+        arm: 0,
+      };
+      aircraft.push(i < W - 3 && E > 1 ? add(d, 2) : d);
+      if (i > W - 3) idle.push(d);
     }
     /* the event before, coming back: three of them fly again in launch 2 */
     const before = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < W; i++) {
       const d = { modex: pickFrom(backNo), group: 'recover', eta: SCENARIO.FIRST + i * SCENARIO.GAP, fuel: fuel() };
       before.push(d);
       aircraft.push(d);
@@ -449,10 +450,10 @@ const SCENARIO = {
     const again = before.slice(),
       listed = [pickFrom(again), pickFrom(again), pickFrom(again)];
     if (E > 1) for (const d of listed) add(d, 2);
-    /* launch 3 and 4: four of those who flew two launches before, and two that have stood by */
+    /* launch 3 and 4: all but two of those who flew two launches before, and two that have stood by */
     for (let ev = 3; ev <= E; ev++) {
       const pool = lists[ev - 3].slice();
-      for (let k = 0; k < 4; k++) add(pickFrom(pool), ev);
+      for (let k = 0; k < W - 2; k++) add(pickFrom(pool), ev);
       /* (on a very long day nobody stands by any more: all six fly again) */
       for (let k = 0; k < 2; k++) add((reserve.length ? reserve : idle).shift() || pickFrom(pool), ev);
     }
@@ -486,6 +487,7 @@ const SCENARIO = {
       side = chance(o) < 0.5 ? -1 : 1,
       H = Math.max(0, Math.min(3, hard | 0));
     const sc = {
+      era: DECK.era.id,
       seed: seed | 0,
       hard: H,
       events,

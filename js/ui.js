@@ -996,7 +996,7 @@ const UI = (() => {
     },
   };
 
-  return {
+  return DECK.bound({
     status,
     brief,
     /* the strip of a telephone: what it is doing, its fuel and weapons, what can be asked of it */
@@ -1056,5 +1056,5 @@ const UI = (() => {
       void el.offsetWidth;
       el.classList.add('show');
     },
-  };
+  });
 })();

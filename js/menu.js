@@ -18,9 +18,13 @@ const LOADING = (() => {
   let el = null,
     timer = 0,
     n = 0,
-    done = null;
+    done = null,
+    cat = null;
   function build() {
     el = document.getElementById('loading');
+    /* (the 3D deck is today's ship's) */
+    DECK.use();
+    cat = DECK.cats.C1;
     /* (the player's own ship; the first one has not been made yet) */
     const H = SAVE.ship() || { name: 'Meridian', number: 97 };
     const pts = a => {
@@ -70,8 +74,7 @@ const LOADING = (() => {
   function put(part) {
     el.style.setProperty('--part', part);
     /* up the starboard side of the deck to the first catapult */
-    const C = DECK.cats.C1;
-    document.getElementById('loading-jet').style.transform = `translate(${lerp(14, C.x, part)}px, ${C.y}px)`;
+    document.getElementById('loading-jet').style.transform = `translate(${lerp(14, cat.x, part)}px, ${cat.y}px)`;
   }
   return {
     show() {

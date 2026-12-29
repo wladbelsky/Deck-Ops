@@ -44,10 +44,9 @@ const SIM = (() => {
     LIMIT: 20 * 60,
     /* s ahead a collision is seen coming */
     WARN: 12,
-    /* s an elevator takes between the decks; s to roll an aircraft on or off it below; the hangar's bays */
+    /* s an elevator takes between the decks; s to roll an aircraft on or off it below */
     LIFT: 15,
     STOW: 10,
-    BAYS: 10,
     /* fuel to launch with and a full load; pumped a second; s to hang a full load of weapons; s a team takes to set
        up at an aircraft */
     FULL: 12,
@@ -63,11 +62,8 @@ const SIM = (() => {
     TUGS: 3,
     MANUP: 300,
     /* a tractor drives to its aircraft, which waits for it: m/s, how much longer its way is than the straight one,
-       s to put the bar on, and to be `off` an elevator before that goes down; let go, it stands there for a while and then drives home, m/s. Where the first of
-       them stands at home, the others `row` m from one another, along the island */
-    TUG: { fast: 11, round: 1.15, hook: 1.2, stay: 6, slow: 5, ahead: 6.2, off: 4, home: [159, 19.9], row: -7.7 },
-    /* the hangar's bays along the ship: where the first is, and how far apart they are, m */
-    BAY: { first: 84, step: 17 },
+       s to put the bar on, and to be `off` an elevator before that goes down; let go, it stands there for a while and then drives home, m/s (where that is, each ship's file says) */
+    TUG: { fast: 11, round: 1.15, hook: 1.2, stay: 6, slow: 5, ahead: 6.2, off: 4 },
     /* the most orders an aircraft keeps for later */
     QUEUE: 4,
     /* s before a recovery's time its aircraft are called into the stack */
@@ -111,11 +107,10 @@ const SIM = (() => {
     HELOWARN: 180,
     HELOWAIT: 180,
     /* the player's own helicopters: s until its rotor is up to speed and it lifts off; until its blades are folded
-       after a landing; how long before it is back it looks for a spot; the spots it looks at */
+       after a landing; how long before it is back it looks for a spot */
     SPOOL: 25,
     SETTLE: 20,
     SEEK: 25,
-    PADS: ['S128', 'S98', 'S168', 'K3', 'K2', 'K1', 'B2', 'B6', 'B3', 'B7', 'F56'],
     /* s after an alert launch's time in which it is late but not missed */
     ALERT: 90,
     /* the weather: what rain, night and each step of the sea's state add to the share of landings that miss the
@@ -163,7 +158,6 @@ const SIM = (() => {
   }
 
   /* where the deck's teams stand when a shift begins: by the island, inboard of it */
-  const HOME = { fuel: [146, 17.5], arm: [153, 17.5], fix: [160, 17.5] };
   /* where a team works at an aircraft, in the aircraft's own frame: the fuel at its right side, the weapons under
      the left wing, the repair at the nose */
   const POST = { fuel: [1.5, 4.5], arm: [-1.5, -5.5], fix: [7, 2.5] };
@@ -173,6 +167,7 @@ const SIM = (() => {
      [events], tanker: [events], sorties: { [event]: { fuel, gripe } }, spare, fuel, arm, pilot } | { modex, group:
      'recover', eta, fuel, event | plan, gripe: { kind, what } }] } */
   function create(sc) {
+    DECK.use(sc.era);
     /* an event: its launch window; `end` — when whoever has not flown it has missed it; `back` — when its aircraft
        begin to come back, if they do in this shift; `tanker` — the aircraft that flies it as the tanker, and what
        that one has left to give; `called` — its aircraft are in the stack */
@@ -239,6 +234,8 @@ const SIM = (() => {
       /* the crews' experience, and what is done without asking: { [job]: is it on } (js/handler.js, `help`) */
       skill: sc.skill ? { ...sc.skill } : null,
       help: sc.help ? { ...sc.help } : null,
+      /* whose deck it is (js/deck.js) */
+      era: DECK.era.id,
       /* what the ship has been improved by, step by step (js/home.js); the ships that sail with her */
       up: sc.up ? { ...sc.up } : null,
       escorts: sc.escorts || 0,
@@ -253,7 +250,7 @@ const SIM = (() => {
       limit: sc.limit || K.LIMIT,
       /* it does not end by itself before the limit: for the tests */
       open: !!sc.open,
-      bays: sc.bays || K.BAYS,
+      bays: sc.bays || DECK.era.hangar.bays,
       lift: {},
       crew: {},
       /* pairs that have collided and still stand against each other: 'id|id' */
@@ -295,7 +292,7 @@ const SIM = (() => {
        (fx, fy) to (x, y) between t0 and t1; the hangar's team has no place on deck */
     for (const kind in K.CREW) {
       const n = sc.crew && sc.crew[kind] !== undefined ? sc.crew[kind] : K.CREW[kind],
-        home = HOME[kind];
+        home = DECK.era.teams[kind];
       S.crew[kind] = Array.from({ length: n }, (_, i) => {
         const x = home ? home[0] + i * 3.5 : null,
           y = home ? home[1] : null;
@@ -380,7 +377,7 @@ const SIM = (() => {
       S.ac.push(a);
       for (const n of d.tanker || []) events[n - 1].tanker = i;
     });
-    for (let i = 0; i < S.tugs; i++) S.pool.push({ x: K.TUG.home[0] + i * K.TUG.row, y: K.TUG.home[1], t: 0 });
+    for (let i = 0; i < S.tugs; i++) S.pool.push({ ...tugHome(i), t: 0 });
     const sup = S.troubles.find(T => T.kind === 'helo');
     if (sup) {
       const h = { ...S.ac[0], id: S.ac.length, modex: 610 + (S.rs & 7), type: 'mh60', group: 'helo', helo: true };
@@ -421,7 +418,10 @@ const SIM = (() => {
   /* s an elevator takes between the decks (an improved one is faster) */
   const liftSec = S => K.LIFT * (1 - 0.15 * ((S.up && S.up.lift) || 0));
   /* where the bays are along the ship: with more of them they stand closer together */
-  const bays = S => (S.bays > K.BAYS ? { first: 80, step: 161 / (S.bays - 1) } : K.BAY);
+  const bays = S => {
+    const H = DECK.era.hangar;
+    return S.bays > H.bays ? { first: H.more.first, step: H.more.span / (S.bays - 1) } : H;
+  };
   const room = S => S.ac.filter(a => a.state === 'hangar' || a.state === 'lift').length < S.bays;
   /* … the one nearest to the elevator `id` */
   function freeBay(S, id) {
@@ -481,6 +481,8 @@ const SIM = (() => {
   function fetching(S, a) {
     return a.move && a.tug && a.move.fetch ? Math.max(0, a.move.t0 + a.move.fetch.wait - S.t) : 0;
   }
+  /* where the i-th tractor stands at home */
+  const tugHome = i => ({ x: DECK.era.tugs.home[0] + i * DECK.era.tugs.row, y: DECK.era.tugs.home[1] });
   /* where the i-th tractor is now → out { x, y } */
   function tugAt(S, i, out) {
     out = out || {};
@@ -497,8 +499,7 @@ const SIM = (() => {
       return out;
     }
     const p = S.pool[i],
-      hx = T.home[0] + i * T.row,
-      hy = T.home[1],
+      { x: hx, y: hy } = tugHome(i),
       d = Math.hypot(hx - p.x, hy - p.y),
       u = d > 0 ? clamp(((S.t - p.t - T.stay) * T.slow) / (d * T.round), 0, 1) : 1;
     out.x = lerp(p.x, hx, u);
@@ -1481,10 +1482,10 @@ const SIM = (() => {
       const n = S.ac.filter(o => o.state === 'inbound' || o.state === 'final').some(o => o.eta - S.t < 150),
         track = c => S.ac.some(o => (o.move ? o.move.to : o.at) === c || (o.order && o.order.to === c));
       a.after =
-        K.PADS.find(
+        DECK.era.pads.find(
           id =>
             !(n && DECK.nodes[id].kind === 'pack') &&
-            !(DECK.nodes[id].kind === 'bow' && track(Number(id[1]) <= 4 ? 'C1' : 'C2')) &&
+            !(DECK.nodes[id].kind === 'bow' && track(DECK.nodes[id].track)) &&
             pad(S, a, id)
         ) || null;
       a.found = !!a.after;
@@ -1769,7 +1770,7 @@ const SIM = (() => {
     const out = [],
       here = S.ac.filter(a => a.state !== 'lost' && a.state !== 'diverted'),
       still = here.every(a => ['parked', 'ready', 'hookup', 'hangar'].includes(a.state) && !a.order),
-      guard = ['C1', 'C2'].some(c => {
+      guard = DECK.bow.some(c => {
         const a = S.ac.find(o => o.at === c && (o.state === 'ready' || o.state === 'hookup'));
         return a && TYPES[a.type].jet && !a.down && !trackFouled(S, a);
       }),
@@ -1828,6 +1829,8 @@ const SIM = (() => {
   /* A shift that was kept by an earlier version of the game: what the rules have come to need since is put into it. Whatever a
      state gains and the rules read without asking belongs here (tests/support/old-shift.json is such a shift) */
   function mend(S) {
+    /* (whose deck it is: there was one ship only) */
+    if (!S.era) S.era = 'now';
     if (!S.fleet) S.fleet = { n: S.escorts === undefined ? 2 : S.escorts, hits: [] };
     if (S.row) return S;
     S.row = { now: 0, best: 0 };
@@ -2377,7 +2380,7 @@ const SIM = (() => {
     return { ok: true, safe: !m, to: r.goal, meet: m };
   }
 
-  return {
+  return DECK.bound({
     mend,
     maySpare,
     spare,
@@ -2407,6 +2410,7 @@ const SIM = (() => {
     teamAt,
     tugsFree,
     tugAt,
+    tugHome,
     fetching,
     freeBay,
     keptFor,
@@ -2437,5 +2441,5 @@ const SIM = (() => {
     },
     /* the next aircraft due at the ramp, or null */
     next: due,
-  };
+  });
 })();
