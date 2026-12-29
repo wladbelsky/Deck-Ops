@@ -10,6 +10,19 @@ const FIRSTS = (() => {
     onDeck = (S, f) => S.ac.some(a => SIM.onDeck(a) && f(a));
   const LIST = [
     {
+      id: 'sub',
+      when: S => !!S.missions && S.missions.list.some(m => m.state === 'planned' && m.kind === 'sub'),
+      says: () =>
+        'A submarine is hunted by a helicopter. It has to be armed with torpedoes first. If it gets away, it fires at the ship.',
+    },
+    {
+      id: 'dark',
+      when: S =>
+        !!S.missions &&
+        S.missions.list.some(m => m.state === 'planned' && m.ev === S.plan.n && MISSION.dark(S, m.kind)),
+      says: () => 'At night and in rain, targets are hard to find. The A-6A has the radar for it.',
+    },
+    {
       id: 'urgent',
       when: S => !!S.missions && S.missions.list.some(m => m.state === 'planned' && S.events[m.ev - 1].alert),
       says: touch =>

@@ -226,6 +226,50 @@ test('an attack on the ship: her guns, missiles, every blast once, and the alarm
   expect(r.still).toEqual({ pipe: 1, crash: 1 });
 });
 
+test('the ship of the 1960s has single guns and no missiles of her own; a torpedo is heard only where it hits', async ({
+  page,
+}) => {
+  await open(page, 'sound=1&events=2&hard=0&ship=60');
+  await begin(page);
+  const r = await page.evaluate(async () => {
+    const G = __t.G,
+      S = G.S,
+      read = () => SOUND.files.filter(f => f.ok && /^(round|blast|boom)/.test(f.name)).length;
+    SOUND.frame(G, false);
+    for (let i = 0; i < 100 && read() < 7; i++) await new Promise(r => setTimeout(r, 50));
+    const once = { ...SOUND.played },
+      shot = (t, hit, o) => ({ at: t, t, hit, dx: 0, b: 0.1, what: '', name: '', id: '', ...o });
+    S.raid = {
+      t: S.t + 14,
+      side: 1,
+      x: DECK.BOW / 2,
+      shots: [
+        shot(S.t + 14, false, { sam: true }),
+        shot(S.t + 17, false, { torp: true }),
+        shot(S.t + 20, true, { torp: true }),
+      ],
+      told: true,
+      i: 0,
+    };
+    for (let i = 0; i < 300; i++) {
+      SIM.tick(S);
+      SOUND.frame(G, false);
+      if (i % 20 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    const n = {};
+    for (const k in SOUND.played) n[k] = SOUND.played[k] - (once[k] || 0);
+    return { n, bow: DECK.BOW, turrets: DECK.era.three.turrets };
+  });
+  expect(r.turrets).toBe(true);
+  expect(r.n.cannon).toBeGreaterThan(0);
+  expect(r.n.gun || 0).toBe(0);
+  expect(r.n.sam || 0).toBe(0);
+  /* one missile that was stopped, one torpedo of two that hit */
+  expect(r.n.boom).toBe(1);
+  expect(r.n.torpedo).toBe(1);
+  expect(r.n.blast || 0).toBe(0);
+});
+
 test('a fire burns where the aircraft stands until it is out; a button clicks unless the clicks are off', async ({
   page,
 }) => {

@@ -17,6 +17,8 @@ const VOYAGE = (() => {
     pirates: 'boats',
     crew: 'rescue',
     retreat: 'cas',
+    blockade: 'antiship',
+    hunt: 'sub',
   };
   /* the signs of the crews, and of what they do by themselves */
   const CREW = { fuel: 'fuel', arm: 'arm', fix: 'fix', tug: 'tug', cat: 'cat', land: 'down' },
@@ -30,6 +32,13 @@ const VOYAGE = (() => {
       ea18g: 'SEAD',
       e2d: 'Early warning',
       f35c: 'All jet missions',
+      f4b: 'Intercept, patrol, recon',
+      a4e: 'Strike, CAS, boats',
+      a6a: 'Strike at night',
+      ea6a: 'Jamming',
+      e1b: 'Early warning',
+      ka3b: 'Tanker',
+      sh3a: 'Submarines, rescue',
     };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const f1 = v => v.toFixed(1);

@@ -17,20 +17,14 @@
    there; the helicopter's place is kept clear; whoever stands by a fire is taken away; an alert launch goes first;
    the stack waits for one that stands in the wires with a burst tire. */
 const HANDLER = (() => {
-  const BOW = ['B4', 'B8', 'B3', 'B7', 'B2', 'B6', 'B1', 'B5'],
-    SIDE = ['S221', 'S210', 'F66', 'S200', 'S168', 'S128', 'S98', 'F87', 'F77', 'F56', 'F45'],
-    UP = ['S200', 'S168', 'S128', 'S210'],
-    /* where a helicopter has room for its rotor */
-    PADS = ['S128', 'S98', 'S168', 'B2', 'B6', 'F56', 'K3', 'K2'],
-    AGAIN = ['S210', 'S221', 'S200', 'S168', 'S128', 'B1', 'B5'];
-
   /* The transit home: nothing flies, everybody comes aboard a minute apart and has to be put away — the bow's port
      track from its end, then the hangar, the edge, and what is left when the last one is down: the landing area. One
      fighter goes to the starboard catapult, whose track stays free. */
-  const AWAY = ['B8', 'B7', 'B6', 'B5', 'S221', 'S210', 'S200', 'S168', 'H2'],
-    LATE = ['F87', 'F77', 'F66', 'E4', 'E1', 'C2', 'H1', 'P129', 'P119', 'P108', 'K1', 'K2', 'K3', 'K4'];
   function pack(S, log) {
-    const go = (a, to) => {
+    const L = DECK.era.handler,
+      /* the catapult the fighter on guard stands on */
+      G = DECK.bow[0],
+      go = (a, to) => {
         const c = SIM.check(S, a.id, to);
         if (!c.ok || !c.safe || (to !== 'HANGAR' && c.to !== to && a.state !== 'hangar')) return false;
         SIM.order(S, a.id, to);
@@ -50,30 +44,30 @@ const HANDLER = (() => {
       if (!idle(a)) continue;
       const hurt = a.down && a.down.kind === 'major',
         lift = kind(a) === 'lift';
-      if (a.at === 'T' || (air.length && (kind(a) === 'pack' || a.at[0] === 'P')) || lift) {
+      if (a.at === 'T' || (air.length && DECK.nodes[a.at].foul) || lift) {
         if (hurt && go(a, 'HANGAR')) continue;
         if (a.hung > 0) {
-          if (['S221', 'S210', 'S200', 'S168', 'F87'].some(p => go(a, p))) continue;
+          if (L.hung.some(p => go(a, p))) continue;
         }
         /* (a wide one does not go on the bow's track, nor between two others) */
-        const list = a.type === 'e2d' ? ['S168', 'S221', 'F87', 'H2', 'P119', 'K2'] : AWAY;
+        const list = TYPES[a.type].wide ? L.wide : L.away;
         /* (every third goes below: the bow is reached along the landing area's edge) */
-        const deep = S.ac.filter(o => o.state === 'hangar').length < S.bays && a.id % 3 === 0 && a.type !== 'e2d';
+        const deep = S.ac.filter(o => o.state === 'hangar').length < S.bays && a.id % 3 === 0 && !TYPES[a.type].wide;
         if (deep && go(a, 'HANGAR')) continue;
         if (list.some(p => go(a, p)) || go(a, 'HANGAR')) continue;
         if (!air.length || near > 100 || a.at === 'T')
-          LATE.some(p => (air.length ? !/^[PK]/.test(p) : true) && go(a, p));
+          L.late.some(p => !(air.length && DECK.nodes[p].foul) && go(a, p));
       }
     }
     if (air.length) return;
     /* the fighter on guard: whoever is nearest to the catapult */
-    const on = S.ac.some(a => a.at === 'C1' || (a.move && a.move.to === 'C1') || (a.order && a.order.to === 'C1'));
+    const on = S.ac.some(a => a.at === G || (a.move && a.move.to === G) || (a.order && a.order.to === G));
     if (!on) {
-      const c = DECK.nodes.C1;
+      const c = DECK.nodes[G];
       for (const a of S.ac
         .filter(a => idle(a) && TYPES[a.type].jet && !a.down && !a.hung)
         .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)))
-        if (go(a, 'C1')) break;
+        if (go(a, G)) break;
     }
   }
 
@@ -94,6 +88,23 @@ const HANDLER = (() => {
   function think(S, log, only, keep) {
     if (S.transit) return only ? homeward(S, only) : pack(S, log);
     let job = 'launch';
+    /* the ship's own lists of places (js/ship-now.js says what each is); its catapults: on the bow, on the waist, all; of the
+       bow ones, whichever is not `c` */
+    const {
+        bow: BOW,
+        side: SIDE,
+        up: UP,
+        pads: PADS,
+        again: AGAIN,
+        idle: IDLE,
+        lifts: LIFTS,
+        tight: TIGHT,
+        wide: WIDE,
+      } = DECK.era.handler,
+      CB = DECK.bow,
+      CW = DECK.waist,
+      CATS = CB.concat(CW),
+      other = c => CB.find(x => x !== c) || c;
     const cycle = S.events.length > 1,
       promised = new Set();
     for (const a of S.ac) {
@@ -125,6 +136,13 @@ const HANDLER = (() => {
           up = job === 'launch' && /cat|hold/.test(kind) && a.state === 'parked' && !!a.event && SIM.fit(a);
         if (a.mine && !up) return null;
       }
+      /* (a large one has no room on the bow beside a turning rotor) */
+      if (TIGHT && H && TYPES[a.type].wide && to !== 'HANGAR' && DECK.nodes[to].kind === 'bow') return null;
+      /* (… and at some places at the edge its nose is on the landing area) */
+      if (TIGHT && TYPES[a.type].wide && to !== 'HANGAR') {
+        const P = DECK.nodes[to];
+        if (P.kind === 'spot' && !P.foul && DECK.onLA(TYPES.foot(a.type, P.x, P.y, P.h, 0))) return null;
+      }
       const c = SIM.check(S, a.id, to);
       if (!c.ok || !c.safe) return null;
       SIM.order(S, a.id, to === 'HANGAR' ? to : c.to);
@@ -138,17 +156,19 @@ const HANDLER = (() => {
     const shut = p => {
       const P = DECK.nodes[p];
       if (!P || P.kind !== 'bow') return false;
-      const cat = Number(P.id[1]) <= 4 ? 'C1' : 'C2';
+      const cat = P.track;
       return promised.has(cat) || promised.has(DECK.cats[cat].hold);
     };
-    /* does the way to a place keep off the landing area from end to end */
+    /* Does the way to a place keep off the landing area from end to end? On a small ship (`tight`: its places aft are reached
+       only across it) one that is off it well before the next landing will do */
     const pose = {};
     const clear = (a, to) => {
       const c = SIM.check(S, a.id, to);
       if (!c.ok || !c.safe) return false;
       const mv = ROUTE.plan(S, a, c.to);
       if (!mv) return false;
-      for (let t = 0; t <= mv.total; t += 1) {
+      const free = TIGHT && next ? next.eta - SIM.K.DECIDE - 6 - mv.t0 : 0;
+      for (let t = Math.max(0, free); t <= mv.total; t += 1) {
         ROUTE.poseAt(mv, t, pose);
         if (DECK.onLA(TYPES.foot(a.type, pose.x, pose.y, pose.h, 0))) return false;
       }
@@ -184,8 +204,10 @@ const HANDLER = (() => {
        opened and that it can still make late (it would not start, and has been mended) */
     const due = a =>
       a.event && !heli(a) && !flown(a) && (a.event === S.plan.n || alert(a) || S.t > S.events[a.event - 1].open);
+    /* (a small deck has no room for the large tanker until its launch is the next one) */
+    const later = a => TIGHT && !!TYPES[a.type].give && !!a.event && a.event > S.plan.n;
     /* not wanted on deck: it does not fly again, or it needs the hangar */
-    const below = a => !flies(a) || (a.down && a.down.kind === 'major');
+    const below = a => !flies(a) || (a.down && a.down.kind === 'major') || later(a);
     /* no landing in the next minutes: the way to the port catapult runs along the landing area's edge, and the waist
        catapults lie on it */
     const next = SIM.next(S),
@@ -197,7 +219,7 @@ const HANDLER = (() => {
         if (o === me) return false;
         const to = (o.move && o.move.to) || o.at,
           P = to && DECK.nodes[to];
-        return P && P.kind === 'bow' && (Number(P.id[1]) <= 4 ? 'C1' : 'C2') === cat;
+        return P && P.kind === 'bow' && P.track === cat;
       });
 
     /* The bridge: into the wind a minute before somebody is to go off a catapult, and two before a landing; off it
@@ -238,10 +260,10 @@ const HANDLER = (() => {
     /* off its catapult to the edge (the way off a bow catapult is back through the place behind it: whoever waits
        there moves first — to another catapult, or aside) */
     const leave = a => {
-      if (firstOf(a, SIDE)) return;
+      if (firstOf(a, SIDE) || (TIGHT && (firstOf(a, AGAIN) || go(a, 'HANGAR')))) return;
       const hold = DECK.cats[a.at].hold,
         o = hold && S.ac.find(x => x.at === hold && x.state === 'parked' && !x.order);
-      if (o) ['C1', 'C2', 'C3', 'C4'].some(c => c !== a.at && open(c) && go(o, c)) || firstOf(o, SIDE);
+      if (o) CATS.some(c => c !== a.at && open(c) && go(o, c)) || firstOf(o, SIDE);
     };
     /* the stack waits for one that stands in the wires with a burst tire */
     const flat = S.ac.find(a => a.state === 'trapped' && a.dead);
@@ -254,9 +276,25 @@ const HANDLER = (() => {
       if (P.kind === 'cat' && (a.state === 'ready' || a.state === 'hookup')) {
         if (a.down) leave(a);
         else if (dead(a.at) && S.catDown[a.at] - S.t > 60 && SIM.fit(a) && a.event)
-          ['C1', 'C2', 'C3', 'C4'].some(c => c !== a.at && open(c) && go(a, c));
+          CATS.some(c => c !== a.at && open(c) && go(a, c));
         /* with nothing to fly (an alert it has missed): off it */ else if (a.state === 'ready' && !a.event && !a.spare)
-          firstOf(a, SIDE);
+          firstOf(a, SIDE) || firstOf(a, AGAIN) || go(a, 'HANGAR');
+        /* sent on another mission as it stood there, and it has no weapons for that: to where it is armed */ else if (
+          a.state === 'ready' &&
+          a.event &&
+          !SIM.fit(a)
+        )
+          /* (on the waist it is in the way of every landing: below, if there is no other place) */
+          firstOf(a, SIDE) || firstOf(a, AGAIN) || (CW.includes(a.at) && go(a, 'HANGAR'));
+        /* listed for a later launch, while somebody who is to go now waits for a catapult: it gives it up */ else if (
+          TIGHT &&
+          a.state === 'ready' &&
+          a.event &&
+          !due(a) &&
+          !alert(a) &&
+          S.ac.some(o => due(o) && SIM.fit(o) && idle(o) && o.at && DECK.nodes[o.at].kind !== 'cat')
+        )
+          leave(a);
         continue;
       }
       if (a.state !== 'parked') continue;
@@ -283,25 +321,30 @@ const HANDLER = (() => {
       /* (one that is ready and cannot go for whoever is parked ahead of it) */
       fouled = c => S.ac.some(o => o.at === c && o.state === 'ready' && /track/.test(o.why || ''));
     /* ready, and somebody is parked ahead who has no way out but past it: it gives the catapult up */
-    for (const c of ['C1', 'C2']) {
+    for (const c of CB) {
       const r = S.ac.find(o => o.at === c && o.state === 'ready' && /track/.test(o.why || '') && !o.order);
-      if (r) ['C1', 'C2', 'C3', 'C4'].some(x => x !== c && open(x) && go(r, x)) || firstSafe(r, SIDE);
+      if (r) CATS.some(x => x !== c && open(x) && go(r, x)) || firstSafe(r, SIDE);
     }
-    if (waits || fouled('C1') || fouled('C2'))
+    if (waits || CB.some(fouled))
       for (const a of S.ac) {
         if (!idle(a) || !a.at || a.helo || a.burn || heli(a)) continue;
         const kind = DECK.nodes[a.at].kind,
-          ahead = kind === 'bow' && fouled(Number(a.at[1]) <= 4 ? 'C1' : 'C2');
+          ahead = kind === 'bow' && fouled(DECK.nodes[a.at].track);
         /* one that is itself to go keeps its place in the queue — unless it stands in the way of one that is ready */
         if (!ahead && ((due(a) && SIM.fit(a)) || (a.spare && needSpare))) continue;
         if (kind !== 'hold' && kind !== 'bow') continue;
         /* (with one track free the other catapult will do: one that is being turned round ahead of it stays) */
-        if (kind === 'bow' && !ahead && !(onTrack('C1') && onTrack('C2'))) continue;
+        if (kind === 'bow' && !ahead && !CB.every(c => onTrack(c))) continue;
         if (firstSafe(a, SIDE) || kind !== 'bow') continue;
         /* nowhere to go, and both tracks are stood on: over to the other one, and this one is free */
-        const mine = Number(a.at[1]) <= 4 ? 'C1' : 'C2';
-        if (onTrack(mine === 'C1' ? 'C2' : 'C1'))
-          firstSafe(a, mine === 'C1' ? ['B8', 'B7', 'B6', 'B5'] : ['B4', 'B3', 'B2', 'B1']);
+        const next = other(DECK.nodes[a.at].track);
+        if (onTrack(next)) firstSafe(a, DECK.tracks[next].slice().reverse());
+      }
+    /* one that has stopped between two places (after a collision) is in everybody's way: below, or to the edge */
+    for (const a of S.ac)
+      if (a.state === 'parked' && !a.at && a.off && !a.order && !a.helo && !a.burn) {
+        job = 'strike';
+        go(a, 'HANGAR') || firstOf(a, SIDE) || firstOf(a, AGAIN);
       }
     for (const a of byRank) {
       if (!idle(a) || !a.at || a.helo || a.burn || a.hung > 0) continue;
@@ -322,19 +365,19 @@ const HANDLER = (() => {
       if (alert(a) && SIM.fit(a) && a.pilot) {
         /* an alert launch goes before all else: in the middle of a recovery by the starboard bow catapult, which
            is reached along the street, clear of the landing area */
-        const cats = held(a) ? ['C2', 'C1'] : ['C1', 'C2'].concat(calm ? ['C3', 'C4'] : []);
+        const cats = held(a) ? CB.slice().reverse() : CB.concat(calm ? CW : []);
         cats.some(c => !dead(c) && !(held(a) && promised.has(c)) && !(DECK.cats[c].hold && onTrack(c, a)) && go(a, c));
         continue;
       }
       if (cycle && a.down && a.down.kind === 'major' && a.at !== 'T' && P.kind !== 'lift' && P.kind !== 'cat') {
         /* it needs the hangar, wherever it stands (burned, bent): below, once no landing is near */
         job = 'strike';
-        if (quiet) go(a, 'HANGAR') || firstOf(a, ['E1', 'E2', 'E3']);
+        if (quiet) go(a, 'HANGAR') || firstOf(a, LIFTS.hurt);
       } else if (a.at === 'T') {
         /* just landed */
         job = below(a) ? 'strike' : 'park';
         if (!cycle) firstOf(a, BOW);
-        else if (below(a)) firstOf(a, ['E2', 'E3', 'E1']) || firstOf(a, SIDE) || firstOf(a, AGAIN);
+        else if (below(a)) firstOf(a, LIFTS.landed) || firstOf(a, SIDE) || firstOf(a, AGAIN);
         /* (with every place of the turnaround taken: anywhere, but out of the wires) */
         else firstOf(a, AGAIN) || firstOf(a, SIDE) || firstOf(a, BOW);
       } else if (cycle && P.kind === 'lift' && below(a)) {
@@ -344,13 +387,18 @@ const HANDLER = (() => {
       } else if (!flies(a)) {
         /* not flying: off the landing area */
         job = 'strike';
-        if (P.kind !== 'pack' && P.id[0] !== 'P') continue;
+        if (!P.foul) {
+          /* (a small deck has no room for whoever only stands there; a bay or two are left for repairs) */
+          if (TIGHT && cycle && quiet && S.ac.filter(o => o.state === 'hangar' || o.below).length < S.bays - 2)
+            go(a, 'HANGAR');
+          continue;
+        }
         if (!cycle) firstOf(a, SIDE);
-        else firstOf(a, ['S221']) || firstOf(a, ['E3', 'E2', 'E1']) || firstOf(a, SIDE);
+        else firstOf(a, IDLE) || firstOf(a, LIFTS.idle) || firstOf(a, SIDE);
       } else if (P.kind === 'lift') {
         /* just come up */
         job = 'bring';
-        firstOf(a, UP) || firstSafe(a, AGAIN) || firstSafe(a, SIDE);
+        firstOf(a, TIGHT && TYPES[a.type].wide ? WIDE : UP) || firstSafe(a, AGAIN) || firstSafe(a, SIDE);
       } else if ((due(a) || (a.spare && needSpare)) && SIM.fit(a) && (a.pilot || !S.ship)) {
         /* to its catapult: the one of its own track, the one it waits behind, or the one with the shorter queue */
         const queue = c =>
@@ -361,13 +409,17 @@ const HANDLER = (() => {
         /* (one that stands on a catapult and is not going — a spare nobody needs — is no queue to join) */
         const stuck = c => (S.ac.some(o => o.at === c && o.state === 'ready' && o.why && (!due(o) || held(o))) ? 9 : 0),
           cost = c => queue(c) + (dead(c) ? 9 : 0) + stuck(c);
-        let cat = cost('C1') <= cost('C2') ? 'C1' : 'C2';
-        if (P.kind === 'bow') cat = Number(P.id[1]) <= 4 ? 'C1' : 'C2';
-        else if (P.kind === 'hold') cat = P.id === 'H1' ? 'C1' : 'C2';
-        else if (onTrack(cat) && !dead(cat === 'C1' ? 'C2' : 'C1')) cat = cat === 'C1' ? 'C2' : 'C1';
+        let cat = CB.reduce((m, c) => (cost(c) < cost(m) ? c : m));
+        /* (on a small deck one on the bow does not get off past those who stand further ahead: the other catapult, if that one
+           is free) */
+        const past =
+          TIGHT && P.kind === 'bow' && onTrack(P.track, a) && !onTrack(other(P.track)) && !dead(other(P.track));
+        if (past) cat = other(P.track);
+        else if (P.kind === 'bow' || P.kind === 'hold') cat = P.track;
+        else if (onTrack(cat) && !dead(other(cat))) cat = other(cat);
         /* out of the pack the waist catapults are next door; and they are all there is when both bow ones are down */
-        const waist = P.kind === 'pack' || P.id[0] === 'P' || (dead('C1') && dead('C2'));
-        if (calm && waist && ['C3', 'C4'].some(c => !promised.has(c) && !dead(c) && go(a, c))) continue;
+        const waist = P.foul || CB.every(dead);
+        if (calm && waist && CW.some(c => !promised.has(c) && !dead(c) && go(a, c))) continue;
         if (dead(cat)) continue;
         /* whoever stands on the track ahead of a catapult goes first: nothing launches past it; a spare does not
            wait behind a catapult */
@@ -376,17 +428,17 @@ const HANDLER = (() => {
         } else if (P.kind === 'bow' || ((quiet || P.kind === 'hold') && !onTrack(cat))) go(a, cat);
         else if (!quiet) {
           /* landings one after another: a catapult whose way never touches the landing area can still be used */
-          for (const c of [cat, cat === 'C1' ? 'C2' : 'C1'])
-            if (!dead(c) && !onTrack(c) && clear(a, c) && go(a, c)) break;
+          for (const c of [cat, other(cat)]) if (!dead(c) && !onTrack(c) && clear(a, c) && go(a, c)) break;
         }
       }
     }
     job = 'bring';
     /* from below, once the first launch is away: those that fly, one elevator each */
     if (cycle && (S.plan.n > 1 || S.ac.some(a => a.state === 'hangar' && alert(a))))
-      for (const a of S.ac) {
-        if (a.state !== 'hangar' || a.order || a.call || !flies(a) || a.down) continue;
-        for (const id of ['E2', 'E3', 'E1']) if (!promised.has(id) && go(a, id)) break;
+      /* (a small deck: the large ones first, while there is a place they fit) */
+      for (const a of TIGHT ? S.ac.slice().sort((a, b) => !!TYPES[b.type].wide - !!TYPES[a.type].wide) : S.ac) {
+        if (a.state !== 'hangar' || a.order || a.call || !flies(a) || a.down || later(a)) continue;
+        for (const id of LIFTS.up) if (!promised.has(id) && go(a, id)) break;
       }
   }
 
@@ -413,7 +465,7 @@ const HANDLER = (() => {
     return c;
   }
 
-  return {
+  return DECK.bound({
     /* give the orders the handler would give now */
     play(S) {
       think(S, null);
@@ -430,5 +482,5 @@ const HANDLER = (() => {
       if (S.help && !S.over && Object.values(S.help).some(Boolean)) think(S, null, S.help, keep);
     },
     copy,
-  };
+  });
 })();

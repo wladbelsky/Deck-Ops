@@ -92,6 +92,37 @@ const SCENES = {
     sec: 32,
     cam: [48, 7, 190, 200, 20],
   },
+  /* … on the ship of the 1960s: her guns are single and large; the last of the three is a torpedo */
+  raid60: {
+    query: '&ship=60',
+    wait: S => S.t > 5,
+    act: S => {
+      /* (stopped where the rules stop them: 1250 m off by a missile, 420 m by the guns) */
+      const shot = (s, hit, sam) => ({
+        at: S.t + s,
+        t: S.t + s - (hit ? 0 : sam ? 4.63 : 1.56),
+        hit,
+        sam,
+        dx: 0,
+        b: 0.2,
+        torp: hit,
+        what: '',
+        name: '',
+        id: '',
+      });
+      S.raid = {
+        t: S.t + 15,
+        side: 1,
+        x: 200,
+        shots: [shot(15, false, true), shot(19, false, false), shot(23, true, false)],
+        told: false,
+        i: 0,
+      };
+    },
+    still: true,
+    sec: 32,
+    cam: [-120, 12, 150, 190, 0],
+  },
   fire: {
     wait: S => S.t > 5,
     act: S => {

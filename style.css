@@ -3511,6 +3511,16 @@ body {
   border-color: var(--launch);
   color: var(--launch);
 }
+/* (a switch that is on: "Serve first") */
+#hand button.go {
+  border-color: var(--launch);
+  background: var(--launch);
+  color: #1a1405;
+}
+#hand button:active,
+.fingers button:active {
+  filter: brightness(1.5);
+}
 #hand button.ok {
   border-color: var(--ok);
   background: #17382a;

@@ -23,7 +23,10 @@ test('the rules know nothing of the page', () => {
     'core',
     'geom',
     'types',
+    'types-60',
     'deck',
+    'ship-now',
+    'ship-60',
     'route',
     'sim',
     'mission',
@@ -43,6 +46,19 @@ test('the rules know nothing of the page', () => {
       /\b(document|(?<!launch )window|performance|requestAnimationFrame|Math\.random|Date)\b/
     );
   }
+});
+/* A ship is a file (js/ship-*.js): the rest asks it. What is left is today's ship's own: the shifts of the first two
+   stages, the lessons, the studio's one aircraft */
+test('no place of a ship is named outside its own file', () => {
+  const NAME = /'(?:[BCEFHKPS]\d{1,3}|T\d{2,3})'/,
+    files = fs.readdirSync(path.join(root, 'js')).filter(f => !/^(ship-|school|coach|lessons|icons)/.test(f)),
+    bad = [];
+  for (const f of files)
+    read('js/' + f)
+      .replace(/\n  (first|cycle)\(seed\) \{[\s\S]*?\n  \},/g, m => m.replace(/[^\n]/g, ''))
+      .split('\n')
+      .forEach((l, i) => NAME.test(l) && !/at: 'K1',$/.test(l) && bad.push(`${f}:${i + 1} ${l.trim()}`));
+  expect(bad).toEqual([]);
 });
 /* A `// note` put in the middle of a line hides the rest of it from the interpreter (the sibling projects lost code so
    some ten times). A comment goes on a line of its own, or at a line's end. */

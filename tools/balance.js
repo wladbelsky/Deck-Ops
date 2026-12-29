@@ -2,6 +2,8 @@
 // node tools/balance.js [days a cell: 50] [first seed: 1] [launches: 2,3,4] [difficulties: 0,1,2,3] [bad: 0.7]
 // A cell is one length of day at one difficulty; it prints the share of the day's points the handler made (mean,
 // median, the worst tenth, the worst day), what it lost them on, a day, and the seeds of the days under `bad`.
+// SHIP=60 in the environment: on the ship of the 1960s (js/ship-60.js); MISSIONS=1: with missions, as the page deals
+// them.
 // The days are shared out between the machine's processors.
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'),
   os = require('os');
@@ -9,7 +11,8 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 if (!isMainThread) {
   const { SIM, SCENARIO, HANDLER } = require('../tests/support/pure')({ fast: true });
   parentPort.on('message', ({ seed, n, hard }) => {
-    const S = SIM.create(SCENARIO.day(seed, n, hard));
+    const day = SCENARIO.day(seed, n, hard, process.env.SHIP),
+      S = SIM.create(process.env.MISSIONS ? SCENARIO.tasks(day) : day);
     for (let i = 0; !S.over; i++) {
       if (i % 5 === 0) HANDLER.play(S);
       SIM.tick(S);

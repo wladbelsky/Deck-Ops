@@ -127,7 +127,7 @@ const MAP = (() => {
         out.push(
           `<path class="line bad" d="M${f1(ax)} ${f1(ay)}L0 0"/>` +
             `<path class="threat" transform="translate(${f1(ax)} ${f1(ay)}) rotate(${f1((q.b * 180) / Math.PI + 180)})" d="M0 -5L4 5L0 3L-4 5Z"/>` +
-            `<text class="bad" x="${f1(ax)}" y="${f1(ay - 8)}">${m.kind === 'boats' ? 'Boats' : 'Threat'} ${clockText(Math.max(0, m.hit - S.t))}</text>`
+            `<text class="bad" x="${f1(ax)}" y="${f1(ay - 8)}">${{ boats: 'Boats', sub: 'Submarine' }[m.kind] || 'Threat'} ${clockText(Math.max(0, m.hit - S.t))}</text>`
         );
         continue;
       }
@@ -141,7 +141,7 @@ const MAP = (() => {
             .filter(Boolean)
             .map((n, i) => sign(n, x + 11 + i * 8, y, 0.3, m.state === 'done' ? '' : 'bad'))
             .join('') +
-          `<text x="${f1(x)}" y="${f1(y + 13)}" class="${tone}">${k.name}</text>` +
+          `<text x="${f1(x)}" y="${f1(y + 13)}" class="${tone}">${MISSION.name(m)}</text>` +
           `<text x="${f1(x)}" y="${f1(y + 19)}" class="dim">${says}</text></g>`
       );
     }
@@ -186,7 +186,7 @@ const MAP = (() => {
     box.style.transformOrigin = '0 0';
     box.style.transform = z === 1 ? '' : `translate(${f1(off[0])}px, ${f1(off[1])}px) scale(${z.toFixed(3)})`;
   }
-  return {
+  return DECK.bound({
     move(dx, dy) {
       off = [off[0] + dx, off[1] + dy];
       put();
@@ -210,5 +210,5 @@ const MAP = (() => {
       const html = draw(S, sel);
       UI.set(el.firstElementChild, html);
     },
-  };
+  });
 })();

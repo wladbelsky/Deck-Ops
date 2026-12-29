@@ -218,15 +218,19 @@ const UI = (() => {
     const k = MISSION.KINDS[m.kind],
       a = sel === null ? null : S.ac[sel],
       open = m.state === 'planned' && !!a && MISSION.could(S, a.id, m.id),
-      /* (it can, but others do it better) */
-      poor = open && MISSION.suits(m.kind, a.type) < 0.9,
+      /* (it can, but others do it better: made for it, or able to see at night) */
+      sees = m.state === 'planned' ? MISSION.dark(S, m.kind) : null,
+      poor = open && (MISSION.suits(m.kind, a.type) < 0.9 || (!!sees && !sees.includes(a.type))),
       tone = { success: 'ok', partial: 'warn', failed: 'bad' }[m.result] || '',
       target = m.with ? MISSION.get(S, m.with) : null,
       tip =
-        `${k.name}${m.what ? ': ' + m.what : ''}. ${m.special ? 'Special task. ' : ''}${k.only ? 'Only' : 'Best with'} ${TYPES[MISSION.best(m.kind)].name}` +
+        `${MISSION.name(m)}${m.what ? ': ' + m.what : ''}. ${m.special ? 'Special task. ' : ''}${MISSION.only(m.kind) ? 'Only' : 'Best with'} ${TYPES[MISSION.best(m.kind)].name}` +
         (target ? `, supports the ${MISSION.name(target).toLowerCase()}: launch it first` : '') +
-        (m.sam ? '. Air defenses: needs SEAD' : '') +
+        (m.sam ? `. Air defenses: needs ${MISSION.word('sead')}` : '') +
         (m.cap ? '. Enemy fighters: needs an escort' : '') +
+        (sees
+          ? `. ${SIM.weather(S).night ? 'At night' : 'In the rain'} an ${TYPES[sees[0]].name} finds the target best`
+          : '') +
         (m.result ? `. ${cap(m.result)}${m.why ? ': ' + m.why : ''}` : `. ${m.gone.length} of ${m.need} launched`),
       mark =
         m.state === 'done'
@@ -237,7 +241,7 @@ const UI = (() => {
       ask = m.state === 'planned' ? mark : '';
     return (
       `<li class="flight ${k.urgent ? 'urgent' : ''} ${m.state} ${open ? 'open' : ''} ${poor ? 'poor' : ''}" style="--n:${m.need > 1 ? 1.15 : 1}">` +
-      `<div class="for ${tone}" data-mission="${m.id}" title="${tip}">${ICON(m.special ? 'star' : m.kind)}<b>${k.short || k.name}</b>${open ? ask + ICON('plus') : mark}</div>` +
+      `<div class="for ${tone}" data-mission="${m.id}" title="${tip}">${ICON(m.special ? 'star' : m.kind)}<b>${k.short || MISSION.name(m)}</b>${open ? ask + ICON('plus') : mark}</div>` +
       m.ac
         .map(i => {
           const o = S.ac[i],
@@ -252,7 +256,7 @@ const UI = (() => {
       Array.from(
         { length: Math.max(0, m.need - m.ac.length) },
         () =>
-          `<div class="one none">${m.state === 'planned' ? `Needs ${k.only || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : '–'}</div>`
+          `<div class="one none">${m.state === 'planned' ? `Needs ${MISSION.only(m.kind) || m.need === 1 ? TYPES[MISSION.best(m.kind)].name : 'one more'}` : '–'}</div>`
       ).join('') +
       '</li>'
     );
@@ -563,6 +567,8 @@ const UI = (() => {
     'MAN OVERBOARD': 'man',
     'FIRE ON DECK': 'fire',
     'MISSILES INBOUND': 'raid',
+    'TORPEDOES IN THE WATER': 'raid',
+    SUBMARINE: 'sub',
     'AIRCRAFT LOST': 'down',
     'FAST BOATS': 'boats',
     'COMBAT RESCUE': 'helo',
@@ -621,7 +627,13 @@ const UI = (() => {
       );
     }
     if (S.raid && S.raid.told)
-      add('bad', 'raid', 'Missiles inbound', S.t < S.raid.t ? left(S.raid.t - S.t) : '', 'The ship is under attack');
+      add(
+        'bad',
+        'raid',
+        S.raid.shots.every(q => q.torp) ? 'Torpedoes in the water' : 'Missiles inbound',
+        S.t < S.raid.t ? left(S.raid.t - S.t) : '',
+        'The ship is under attack'
+      );
     if (S.mob) add('bad', 'man', 'Man overboard', left(S.mob - S.t), 'No launches or landings');
     if (S.fire) {
       const f = S.ac[S.fire.ac],
@@ -996,7 +1008,7 @@ const UI = (() => {
     },
   };
 
-  return {
+  return DECK.bound({
     status,
     brief,
     /* the strip of a telephone: what it is doing, its fuel and weapons, what can be asked of it */
@@ -1056,5 +1068,5 @@ const UI = (() => {
       void el.offsetWidth;
       el.classList.add('show');
     },
-  };
+  });
 })();

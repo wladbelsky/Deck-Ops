@@ -4,10 +4,23 @@
 const BOARD = (() => {
   /* m of the world the board shows: the deck, astern of it the last minute of the approach, below it the hangar */
   const VIEW = { x0: -80, x1: 341, y0: -52, y1: 76 };
+  const BAY = 26.8;
   /* the hangar as the board shows it: a strip of bays, an aircraft in each, nose up */
-  const HANGAR = { x0: 30, x1: 303, y0: 49, y1: 73, first: 46, step: 26.8, y: 61.5 };
-  /* the i-th bay on the strip under the deck: closer together when there are more than ten */
-  const bay = (S, i) => (S.bays > 10 ? 43 + (i * 247) / (S.bays - 1) : HANGAR.first + i * HANGAR.step);
+  const HANGAR = { x0: 30, x1: 303, y0: 49, y1: 73, y: 61.5 };
+  /* the i-th bay on the strip under the deck: closer together when there are more than the ship was built with */
+  const bay = (S, i) =>
+    S.bays > DECK.era.hangar.bays
+      ? HANGAR.x0 + 13 + (i * (HANGAR.x1 - HANGAR.x0 - 26)) / (S.bays - 1)
+      : HANGAR.x0 + 16 + i * BAY;
+  /* how long the deck and the strip are: each ship's own (true: another ship than before) */
+  let ship = null;
+  function sized() {
+    if (ship === DECK.era.id) return false;
+    ship = DECK.era.id;
+    VIEW.x1 = DECK.BOW + 8;
+    HANGAR.x1 = HANGAR.x0 + DECK.era.hangar.bays * BAY + 5;
+    return true;
+  }
   const COL = {
     mark: '#7fd4ff',
     sea: '#0d1a24',
@@ -188,7 +201,7 @@ const BOARD = (() => {
     g.lineCap = 'round';
     for (const r of M.rings) {
       g.beginPath();
-      g.arc(X(r[0], r[1]), Y(r[0], r[1]), r[2] * k, 0, TAU);
+      g.ellipse(X(r[0], r[1]), Y(r[0], r[1]), (r[3] || r[2]) * k, r[2] * k, h, 0, TAU);
       g.fillStyle = 'rgba(255,255,255,0.28)';
       g.fill();
       g.lineWidth = 1;
@@ -410,7 +423,7 @@ const BOARD = (() => {
       'left'
     );
     for (let i = 0; i < S.bays; i++) {
-      shape('fa18e', bay(S, i), HANGAR.y, -Math.PI / 2, 0);
+      shape(DECK.era.wing.plan, bay(S, i), HANGAR.y, -Math.PI / 2, 0);
       g.globalAlpha = 0.18;
       g.strokeStyle = COL.paint;
       g.lineWidth = 1;
@@ -431,7 +444,7 @@ const BOARD = (() => {
         hot = V.hover && V.hover.place === P.id;
       if (taken[P.id] && !(r && hot)) continue;
       if (P.kind === 'lift' && S.lift[P.id].phase !== 'idle' && !r) continue;
-      shape('fa18e', P.x, P.y, P.h, 0);
+      shape(DECK.era.wing.plan, P.x, P.y, P.h, 0);
       if (r) {
         /* (filled: what it wants — fuel, weapons, repair — is done there; an outline alone: it is not) */
         const c = r.ok ? COL.ok : r.wait ? COL.wait : COL.bad,
@@ -460,7 +473,7 @@ const BOARD = (() => {
     for (const a of S.ac)
       if (a.after && a.after !== 'HANGAR') {
         const P = DECK.nodes[a.after];
-        shape('fa18e', P.x, P.y, P.h, 0);
+        shape(DECK.era.wing.plan, P.x, P.y, P.h, 0);
         g.strokeStyle = COL.recover;
         g.globalAlpha = 0.7;
         g.setLineDash([2, 3]);
@@ -614,10 +627,12 @@ const BOARD = (() => {
       if (a.helo || (SIM.heli(a) && at.spread)) {
         /* the rotor turns: that is the room it takes */
         const off = TYPES[a.type].mast || 0,
+          R = TYPES[a.type].rotor,
+          n = TYPES[a.type].blades || 4,
           mx = at.x + off * Math.cos(at.h),
           my = at.y + off * Math.sin(at.h);
         g.beginPath();
-        g.arc(sx(mx), sy(my), TYPES.mh60.rotor * k, 0, TAU);
+        g.arc(sx(mx), sy(my), R * k, 0, TAU);
         g.fillStyle = COL[role];
         g.globalAlpha = 0.13;
         g.fill();
@@ -627,9 +642,9 @@ const BOARD = (() => {
         g.strokeStyle = COL[role];
         g.stroke();
         g.setLineDash([]);
-        for (let i = 0; i < 4; i++) {
-          const b = V.run * 5 + (i * Math.PI) / 2;
-          path([mx, my, mx + Math.cos(b) * TYPES.mh60.rotor, my + Math.sin(b) * TYPES.mh60.rotor], true);
+        for (let i = 0; i < n; i++) {
+          const b = V.run * 5 + (i * TAU) / n;
+          path([mx, my, mx + Math.cos(b) * R, my + Math.sin(b) * R], true);
           g.strokeStyle = COL[role];
           g.globalAlpha = 0.6;
           g.stroke();
@@ -678,7 +693,11 @@ const BOARD = (() => {
         g.strokeStyle = sel ? '#ffffff' : red ? COL.bad : after ? COL.launch : COL.ink;
         g.stroke();
         label(no, nx, ny, size, words, 'center', true);
-      } else label(no, sx(at.x), sy(at.y), size, words, 'center', true);
+      } else {
+        /* (where it is wide enough) */
+        const m = TYPES[a.type].label || 0;
+        label(no, sx(at.x + m * ch), sy(at.y + m * sh), size, words, 'center', true);
+      }
       if (after) {
         /* which launch it is for: a small number at its nose */
         const r = Math.max(5.2, k * 1.7),
@@ -816,7 +835,7 @@ const BOARD = (() => {
       if (left > 0)
         label(clockText(Math.ceil(left)), x, y - (SIM.K.NEAR + 2.5) * k, size * 1.2, COL.bad, 'center', true);
     }
-    /* the attack on the ship: each missile and its way, the guns' fire, and a sign where one has hit */
+    /* the attack on the ship: each missile (or torpedo) and its way, the guns' fire, and a sign where one has hit */
     const R = S.raid;
     if (R)
       R.shots.forEach((s, i) => {
@@ -828,7 +847,7 @@ const BOARD = (() => {
           path([m.x, m.z, R.x + s.dx, R.side * 31], true);
           g.stroke();
           g.setLineDash([]);
-          for (const [x, , z] of m.d < 1500 ? RAID.ships[0].guns : []) {
+          for (const [x, , z] of m.d < 1500 && !s.torp ? RAID.guns() : []) {
             if (z * R.side < 0) continue;
             g.strokeStyle = blink ? '#ffd08a' : 'rgba(255,208,138,0.35)';
             path([x, z, m.x, m.z], true);
@@ -850,7 +869,7 @@ const BOARD = (() => {
           const e = MISSION.missile(R, i, s.t - 0.01),
             n = s.id && DECK.nodes[s.id];
           if (s.hit) plate(sx(n ? n.x : e.x), sy(n ? n.y : e.z), Math.max(11, 4 * k), 'raid', COL.bad);
-          else {
+          else if (!s.torp) {
             g.beginPath();
             g.arc(sx(e.x), sy(e.z), (S.t - s.t) * 16 * k, 0, TAU);
             g.strokeStyle = '#ffd08a';
@@ -865,7 +884,7 @@ const BOARD = (() => {
       const P = DECK.nodes[Hc.place],
         late = S.t >= Hc.at;
       g.beginPath();
-      g.arc(sx(P.x), sy(P.y), TYPES.mh60.rotor * k, 0, TAU);
+      g.arc(sx(P.x), sy(P.y), TYPES[DECK.era.wing.supply].rotor * k, 0, TAU);
       g.fillStyle = late ? 'rgba(236,95,85,0.14)' : 'rgba(233,177,60,0.10)';
       g.fill();
       g.setLineDash([5, 4]);
@@ -878,7 +897,7 @@ const BOARD = (() => {
           ? 'HELO WAITS ' + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
           : 'HELO ' + clockText(Math.ceil(Hc.at - S.t)),
         sx(P.x),
-        sy(P.y) - (TYPES.mh60.rotor + 2) * k,
+        sy(P.y) - (TYPES[DECK.era.wing.supply].rotor + 2) * k,
         size * 0.85,
         late ? COL.bad : COL.wait,
         'center',
@@ -971,11 +990,12 @@ const BOARD = (() => {
     }
   }
 
-  return {
+  return DECK.bound({
     VIEW,
     HANGAR,
     init(canvas) {
       cv = canvas;
+      sized();
       g = cv.getContext('2d');
       fit();
       /* (panels come and go round it) */
@@ -995,6 +1015,7 @@ const BOARD = (() => {
     /* V: { sel, group, hover: { ac } | { place }, reach, preview, next, foul, landing, clock } — what the game has
        worked out; `group`: the ids chosen together; `clock`: seconds of the page's own time, for what blinks */
     draw(S, V) {
+      if (sized()) fit();
       drawDeck(S, V);
       drawHangar(S, V);
       drawPlaces(S, V);
@@ -1035,5 +1056,5 @@ const BOARD = (() => {
     where(S, a) {
       return pose(S, a, {});
     },
-  };
+  });
 })();

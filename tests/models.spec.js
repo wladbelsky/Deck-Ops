@@ -1231,6 +1231,10 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
   /* the model is built from the deck as a file of numbers: that file is the deck as it is now */
   const made = JSON.parse(JSON.stringify(deckJson.make({ DECK })));
   expect(JSON.parse(fs.readFileSync(deckJson.file, 'utf8'))).toEqual(made);
+  /* … and that of the 1960s, which tools/deck60.py writes, is the deck js/ship-60.js has */
+  const old = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck60.json'), 'utf8'));
+  expect(JSON.parse(JSON.stringify(deckJson.make({ DECK }, '60')))).toEqual(old);
+  DECK.use();
 
   expect(F.bytes).toBeLessThan(4e6);
   expect(F.J.buffers.length).toBe(1);
@@ -1351,7 +1355,7 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
 });
 
 test('the ship of the 1960s: built on her own deck’s numbers, an elevator in the middle of the deck', () => {
-  /* her deck is a file of numbers the model and, later, the rules are both built on (tools/deck60.py writes it) */
+  /* her deck is a file of numbers the model and the rules are both built on (tools/deck60.py writes it) */
   const D = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck60.json'), 'utf8')),
     now = JSON.parse(fs.readFileSync(path.join(root, 'tools/blender/deck.json'), 'utf8')),
     F = file('ship60.glb'),
@@ -1784,6 +1788,13 @@ test('the game’s own numbers for the types are the models’: how long they ar
     ['f35c', 'f35c', true],
     ['e2d', 'e2d', true],
     ['mh60s', 'mh60s', false],
+    ['f4b', 'f4b', true],
+    ['a4e', 'a4e', true],
+    ['a6a', 'a6a', true],
+    ['ea6a', 'ea6a', true],
+    ['e1b', 'e1b', true],
+    ['ka3b', 'ka3b', true],
+    ['sh3a', 'sh3a', false],
   ]) {
     const F = file(name + '.glb'),
       T = TYPES[t],
@@ -1795,8 +1806,18 @@ test('the game’s own numbers for the types are the models’: how long they ar
       },
       /* (without a helicopter's rotor) */
       [aft, fore] = wheel ? [F.lo[0], F.hi[0]] : along(F.nodes.body);
-    expect(Math.abs(Math.max(...xs) - fore), t).toBeLessThan(0.15);
-    expect(Math.abs(Math.min(...xs) - aft), t).toBeLessThan(0.6);
+    /* (a fueling probe that reaches ahead of the nose is a line of its own; a tail that folds is not in the outline) */
+    const probe = (T.lines || []).map(l => l[0] - off);
+    expect(Math.abs(Math.max(...xs, ...(wheel ? probe : [])) - fore), t).toBeLessThan(0.15);
+    if (t !== 'sh3a') expect(Math.abs(Math.min(...xs) - aft), t).toBeLessThan(0.6);
+    /* the boxes the ways are planned with hold the outline, folded and spread */
+    for (const open of [false, true]) {
+      const half = ps => Math.max(...ps.map(p => p[1])),
+        boxes = open && T.open ? T.open.map(b => b[2]) : T.boxes.map(b => (open ? b[3] || b[2] : b[2]));
+      expect(Math.max(...boxes), `${t} ${open}`).toBeGreaterThan(
+        half((open && T.planOpen) || (open ? T.plan : [[0, T.folded / 2]])) - 0.35
+      );
+    }
     if (!wheel) continue;
     const [lo, hi] = along(F.nodes.noseGear);
     expect(T.wheel, t).toBeGreaterThan(lo);

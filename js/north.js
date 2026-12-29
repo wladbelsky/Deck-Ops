@@ -161,6 +161,7 @@ const NORTH = (() => {
     return mesh;
   }
 
+  const sink = sea => (level = sea);
   function make(scene, sun, hemi, sea, haze) {
     const T = THREE.TSL,
       o = { rs: 71020 };
@@ -278,6 +279,7 @@ const NORTH = (() => {
   }
   return {
     make,
+    sink,
     draw,
     aside,
     share(k) {

@@ -48,8 +48,12 @@ const SOUND = (() => {
       skid: { of: ['skid'], half: 60, vol: 1 },
       sam: { of: ['sam1', 'sam2'], half: 240, vol: 0.8, big: 0.7 },
       gun: { of: ['burst1', 'burst2', 'burst3'], half: 200, vol: 0.75, big: 0.6 },
+      /* (a ship with single large guns: a shot now and then from each) */
+      cannon: { of: ['round1', 'round2'], half: 200, vol: 1.3, big: 0.6 },
       round: { of: ['round1', 'round2'], half: 420, vol: 0.75, big: 0.8 },
       blast: { of: ['blast1', 'blast2', 'blast3'], half: 330, vol: 2, big: 0.25 },
+      /* (under water: the same, lower and duller) */
+      torpedo: { of: ['blast1', 'blast2', 'blast3'], half: 330, vol: 2, big: 0.25, rate: 0.66 },
       boom: { of: ['boom1', 'boom2'], half: 480, vol: 1.3, big: 0.5 },
       /* (these through `calls`: they are heard though the clock has stopped) */
       crash: { of: ['crash'], half: 90, vol: 1.5, call: true },
@@ -109,7 +113,7 @@ const SOUND = (() => {
   }
   /* how something at a place (m: x along the deck, y up, z to starboard) is heard → { gain, pan, cut } */
   function heard(p, half, big) {
-    if (!ear.on) return { gain: PLAN.gain, pan: clamp((p.x - 166) / 260, -0.6, 0.6), cut: PLAN.cut };
+    if (!ear.on) return { gain: PLAN.gain, pan: clamp((p.x - DECK.BOW / 2) / 260, -0.6, 0.6), cut: PLAN.cut };
     const dx = p.x - ear.x,
       dy = p.y - ear.y,
       dz = p.z - ear.z,
@@ -227,7 +231,7 @@ const SOUND = (() => {
     /* (what begins with a blow keeps it; what is cut into begins softly) */
     v.g.gain.setValueAtTime(0, t);
     v.g.gain.linearRampToValueAtTime(h.gain * (K.vol || 1) * (vol || 1), t + (SOUNDS[name].at > 0.2 ? 0.04 : 0.002));
-    v.src.playbackRate.value = K.flat ? 1 : 0.96 + Math.random() * 0.08;
+    v.src.playbackRate.value = K.flat ? 1 : (K.rate || 1) * (0.96 + Math.random() * 0.08);
     v.src.start(t, Math.max(0, from));
     /* (tools/sound/record.js writes down what was begun when) */
     if (SOUND.heed) SOUND.heed(name, h.gain * (K.vol || 1) * (vol || 1));
@@ -238,8 +242,10 @@ const SOUND = (() => {
   }
 
   /* ---- what is to be heard ---- */
-  const JET = { fa18e: 'idle', fa18f: 'idle', ea18g: 'idle', f35c: 'idle35', e2d: 'props' },
-    HELI = { mh60s: 1, mh60: 1 };
+  /* what an aircraft sounds like: by what it is on its ship, but for the jets with one engine, which have their own */
+  const SINGLE = { f35c: 1, a4e: 1 },
+    heli = a => !!(a.helo || TYPES[a.type].heli),
+    props = a => a.type === DECK.era.wing.eyes;
   /* where an aircraft is: as it is drawn in 3D, also in the air near the ship; on the plan where the rules have it */
   function place(S, a) {
     const p = ear.on ? DECK3D.at(a.id) : null;
@@ -267,14 +273,14 @@ const SOUND = (() => {
         /* (no two engines turn quite alike) */
         own = 0.96 + ((a.id * 37) % 9) / 100;
       if (!p) continue;
-      if (HELI[a.type]) {
+      if (heli(a)) {
         const up = a.state === 'spool' ? clamp(1 - (a.until - S.t) / SIM.K.SPOOL, 0, 1) : 1;
         if (['spool', 'hover', 'settle', 'airborne', 'inbound'].includes(a.state) || (a.helo && a.state === 'parked'))
           add(a.id, 'rotor', p, 0.35 + 0.65 * up, 0.72 + 0.28 * up);
         continue;
       }
-      const idle = JET[a.type] || 'idle',
-        prop = idle === 'props',
+      const prop = props(a),
+        idle = prop ? 'props' : SINGLE[a.type] ? 'idle35' : 'idle',
         up = runUp(S, a);
       if (['stroke', 'final', 'rollout', 'airborne', 'inbound'].includes(a.state)) {
         /* (a landing's own recording has its engines) */
@@ -314,50 +320,69 @@ const SOUND = (() => {
   const bursts = new Map();
   /* when the next of each is due, by the context's clock (the guns: by their place) */
   const next = { wave: 0, thunder: 0 };
-  function cease() {
-    for (const [x, v] of bursts) {
+  /* the guns whose key says no to `still` fall silent */
+  function cease(still) {
+    for (const [key, v] of bursts) {
+      if (still && still(key)) continue;
       v.g.gain.cancelScheduledValues(ctx.currentTime);
       v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
-      next[x] = 0;
+      next[key] = 0;
+      bursts.delete(key);
     }
-    bursts.clear();
+  }
+  /* one gun fires burst after burst with hardly a pause (the last second and a half of a file is its echo) */
+  function burst(key, p, vol) {
+    if (ctx.currentTime < (next[key] || 0)) return;
+    const v = once('gun', p, 0, vol);
+    if (!v) return;
+    bursts.set(key, v);
+    next[key] = ctx.currentTime + v.src.buffer.duration / v.src.playbackRate.value - 1.5 + Math.random() * 0.4;
   }
   function attack(S, L, from) {
     const R = S.raid,
       F = S.fleet && S.fleet.shot;
-    if (F > from && F <= S.t) for (const s of [0, -1.8]) once('sam', { x: 420, y: 0, z: 380 * (R ? R.side : 1) }, s);
+    if (F > from && F <= S.t)
+      for (const s of [0, -1.8]) once('sam', { x: DECK.BOW + 90, y: 0, z: 380 * (R ? R.side : 1) }, s);
     if (!R) return cease();
     /* (an attack is known some time before it comes) */
     sound('power');
     let near = null;
+    const B = DECK.era.three,
+      box = B.boxes.find(([side]) => side === R.side) || B.boxes[0];
     R.shots.forEach((s, i) => {
+      /* (nothing is heard of a torpedo until it hits) */
+      if (s.torp) {
+        const e = s.hit && s.t > from && s.t <= S.t && MISSION.missile(R, i, s.t - 0.01);
+        if (e) once('torpedo', e, 0);
+        return;
+      }
       const p = MISSION.missile(R, i, S.t),
         up = s.t - 5.5;
       if (p) {
         L.push({ key: 'm' + i, name: 'missile', p, vol: 1, rate: 1.3 });
         if (!near || p.d < near.d) near = p;
       }
-      if (s.sam && !s.hit && up > from && up <= S.t)
-        once('sam', { x: R.side > 0 ? 16 : 271, y: -4, z: 40 * R.side }, 0);
+      if (box && s.sam && !s.hit && up > from && up <= S.t) once('sam', { x: box[1], y: -4, z: 40 * box[0] }, 0);
       if (s.t > from && s.t <= S.t) {
         const e = MISSION.missile(R, i, s.t - 0.01);
         if (e) once(s.hit ? 'blast' : 'boom', e, 0);
       }
     });
-    /* the close-in guns of the side it comes from: burst after burst with hardly a pause for as long as there is a
-       missile near enough (the user), and still in the moment there is none; and now and then a round of an escort */
-    const open = RAID.open || 1500;
-    if (!near || near.d >= open) cease();
+    /* the guns of the side it comes from, for as long as there is a missile near enough (the user), and still in the moment
+       there is none; those of the escorts it passes, as js/raid.js has them; and now and then a round of a main gun */
+    const open = RAID.open || 1500,
+      mine = near && near.d < open ? RAID.guns().filter(g => g[2] * R.side > 0) : [],
+      theirs =
+        near && ear.on ? FLEET.company.filter(q => q.ciws.length && Math.hypot(q.x - near.x, q.z - near.z) < 1300) : [];
+    cease(key => (key[0] === 'g' ? mine.length : theirs.some(q => key === 'e' + q.i)));
     if (!near) return;
-    if (near.d < open)
-      for (const x of R.side > 0 ? [274, 92] : [17, 226])
-        if (ctx.currentTime > (next[x] || 0)) {
-          const v = once('gun', { x, y: -5, z: 42 * R.side }, 0, x === 92 || x === 226 ? 0.8 : 1);
-          if (!v) continue;
-          bursts.set(x, v);
-          /* (the last second and a half of the file is its echo) */
-          next[x] = ctx.currentTime + v.src.buffer.duration / v.src.playbackRate.value - 1.5 + Math.random() * 0.4;
-        }
+    for (const [x, y, z] of mine.slice(0, 2)) {
+      const key = 'g' + Math.round(x);
+      if (!B.turrets) burst(key, { x, y, z }, 1);
+      else if (ctx.currentTime >= (next[key] || 0) && once('cannon', { x, y, z }, 0))
+        next[key] = ctx.currentTime + 1.7 + Math.random() * 1.2;
+    }
+    for (const q of theirs.slice(0, 2)) burst('e' + q.i, { x: q.x, y: -8, z: q.z }, 1.3);
     const by = ear.on ? FLEET.company.filter(c => c.guns.length) : [];
     if (by.length && ctx.currentTime > salvo) {
       const c = by[Math.floor(Math.random() * by.length)];
@@ -385,7 +410,11 @@ const SOUND = (() => {
       rough = (S.wx && S.wx.sea) || 0,
       W = RAIN.at(S.wx, S.t),
       rain = S.wx && S.wx.snow ? 0 : W.fall,
-      out = Math.hypot(Math.max(0, -ear.x, ear.x - 333), Math.max(0, Math.abs(ear.z) - 38), Math.max(0, ear.y + 6)),
+      out = Math.hypot(
+        Math.max(0, -ear.x, ear.x - DECK.BOW),
+        Math.max(0, Math.abs(ear.z) - 38),
+        Math.max(0, ear.y + 6)
+      ),
       high = ear.on ? clamp(1 - ear.y / 700, 0.4, 1) : 0.55,
       gone = ear.on ? clamp(1 - out / 900, 0.15, 1) : 0.5,
       flat = vol => ({ gain: vol });
@@ -411,15 +440,15 @@ const SOUND = (() => {
       side = Math.random() < 0.5 ? -1 : 1;
     if (ear.on && t > next.wave) {
       /* (at the bow more often than along the sides) */
-      const x = Math.random() < 0.6 ? 322 : 60 + Math.random() * 230;
-      if (next.wave) once('wave', { x, y: -17, z: side * (x > 300 ? 9 : 34) }, 0, 0.6 + 0.4 * rough);
+      const x = Math.random() < 0.6 ? DECK.BOW - 11 : 60 + Math.random() * (DECK.BOW - 100);
+      if (next.wave) once('wave', { x, y: -17, z: side * (x > DECK.BOW - 33 ? 9 : 34) }, 0, 0.6 + 0.4 * rough);
       next.wave = t + (3 + Math.random() * 6) / (1 + 0.5 * rough);
     }
     const W = RAIN.at(S.wx, S.t);
     if (W.fall > 0) ONCE.thunder.of.forEach(sound);
     if (W.fall < 0.5 || S.wx.snow) next.thunder = t + 12 + Math.random() * 30;
     else if (t > next.thunder) {
-      once('thunder', { x: 166 + side * 500, y: 300, z: 400 * (Math.random() - 0.5) }, 0);
+      once('thunder', { x: DECK.BOW / 2 + side * 500, y: 300, z: 400 * (Math.random() - 0.5) }, 0);
       next.thunder = t + 35 + Math.random() * 60;
     }
   }
@@ -434,13 +463,13 @@ const SOUND = (() => {
     }
     if (S.score.crunches > told.crunches) {
       const a = S.ac[Number(Object.keys(S.touch).pop()?.split(/\D+/)[0])] || S.ac.find(a => a.down && SIM.onDeck(a)),
-        p = a ? { x: a.x, y: 1, z: a.y } : { x: 166, y: 1, z: 0 };
+        p = a ? { x: a.x, y: 1, z: a.y } : { x: DECK.BOW / 2, y: 1, z: 0 };
       once('crash', p, 0);
       once('bar', p, -0.22);
     }
     if (S.alarm > told.alarm) {
       const l = S.log.filter(l => l.tone === 'bad').pop();
-      once(l && /^MISSILES/.test(l.text) ? 'whoop' : l && /^FIRE/.test(l.text) ? 'horn' : 'pipe', null, 0);
+      once(l && /^(MISSILES|TORPEDOES)/.test(l.text) ? 'whoop' : l && /^FIRE/.test(l.text) ? 'horn' : 'pipe', null, 0);
     }
     told.alarm = S.alarm;
     told.crunches = S.score.crunches;
@@ -461,19 +490,14 @@ const SOUND = (() => {
     for (const a of S.ac) {
       const old = states.get(a.id),
         now = a.state;
-      if (now === 'final' && !HELI[a.type] && was.trap.get(a.id) !== a.eta) {
+      if (now === 'final' && !heli(a) && was.trap.get(a.id) !== a.eta) {
         /* (the recording begins with the approach) */
-        const kind = a.type === 'f35c' ? 'trap35' : 'trap',
+        const kind = SINGLE[a.type] ? 'trap35' : 'trap',
           left = (a.eta - S.t) / speed,
           lead = SOUNDS[ONCE[kind].of[0]].at;
         if (left <= lead) {
           was.trap.set(a.id, a.eta);
-          once(
-            kind,
-            { x: DECK.LA.touch + 25, y: 1, z: DECK.LA.y(DECK.LA.touch + 25) },
-            -left,
-            a.type === 'e2d' ? 0.7 : 1
-          );
+          once(kind, { x: DECK.LA.touch + 25, y: 1, z: DECK.LA.y(DECK.LA.touch + 25) }, -left, props(a) ? 0.7 : 1);
         }
       }
       if (old === now) continue;
@@ -481,10 +505,11 @@ const SOUND = (() => {
       if (now === 'stroke') {
         const c = DECK.cats[a.at],
           at = { x: lerp(c.x, c.ex, 0.4), y: 1, z: lerp(c.y, c.ey, 0.4) };
-        once('stroke', at, -0.1, a.type === 'e2d' ? 0.6 : 1);
+        once('stroke', at, -0.1, props(a) ? 0.6 : 1);
         once('steam', { x: c.x, y: 1, z: c.y }, -SIM.K.STROKE / speed);
       } else if (now === 'rollout' && a.tire) once('skid', { x: a.x + 40, y: 1, z: a.y }, -0.7);
-      else if (old === 'final' && now === 'inbound') once('flyby', { x: 230, y: 25, z: DECK.LA.y(230) }, 0);
+      else if (old === 'final' && now === 'inbound')
+        once('flyby', { x: DECK.BOW * 0.7, y: 25, z: DECK.LA.y(DECK.BOW * 0.7) }, 0);
       else if (now === 'parked' && (old === 'moving' || old === 'settle'))
         once('chain', { x: a.x, y: 1, z: a.y }, -1.2);
     }
@@ -496,6 +521,8 @@ const SOUND = (() => {
     const S = G.S,
       vol = PREFS.now.deck,
       loud = PREFS.now.alarms;
+    /* (of the ship this shift is played on) */
+    DECK.of(S);
     listen(!menu && G.three && DECK3D.ready);
     const runs = !menu && !G.paused && !G.card && !G.skip && !S.over,
       all = runs && G.speed <= 2,

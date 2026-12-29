@@ -433,6 +433,15 @@ const OPERATION = (() => {
     },
   };
 
+  /* The ship in use may have other words, and other operations (`words` in js/ship-*.js): `ops[kind]` — what is said otherwise in it, or
+     a kind of its own, or null: there is none here; `targets[kind]` */
+  const words = () => DECK.era.words || {};
+  const of = kind => {
+    const own = (words().ops || {})[kind];
+    return own === undefined ? KINDS[kind] : own && { ...KINDS[kind], ...own };
+  };
+  const kinds = () => [...new Set([...Object.keys(KINDS), ...Object.keys(words().ops || {})])].filter(of);
+
   /* what a mission is sent against */
   const TARGETS = {
     strike: [
@@ -462,6 +471,7 @@ const OPERATION = (() => {
     patrol: ['the northern sector', 'the southern sector', 'the shipping lane', 'the coast'],
     medevac: ['a sailor with a broken back', 'a burned engineer', 'two wounded marines', 'an injured pilot'],
     boats: ['four boats', 'six boats', 'three boats'],
+    sub: ['a submarine'],
     evac: ['a field hospital', 'a cut-off platoon', 'a damaged convoy'],
     airlift: ['doctors', 'medicine', 'generators', 'search dogs'],
     cover: ['the beach'],
@@ -473,8 +483,8 @@ const OPERATION = (() => {
   /* → '' or something like "a fuel depot near Olvena" */
   function target(kind, o, op) {
     /* (an operation may have its own: `at`) */
-    const own = op && KINDS[op.kind] && KINDS[op.kind].at,
-      T = (own && own[kind]) || TARGETS[kind];
+    const own = op && of(op.kind) && of(op.kind).at,
+      T = (own && own[kind]) || (words().targets || {})[kind] || TARGETS[kind];
     if (!T) return '';
     const what = one(T, o);
     return ['strike', 'sead', 'recon', 'cas', 'evac', 'airlift'].includes(kind)
@@ -488,7 +498,7 @@ const OPERATION = (() => {
     /* (one in five is there; from a stream of its own, so that the others stay what they were) */
     const cold = { rs: (o.rs * 31 + 907) | 0 },
       north = chance(cold) < 0.2,
-      K = KINDS[kind],
+      K = of(kind),
       usual = one(PLACES, o),
       town = one(TOWNS, o),
       place = north ? one(NORTH, cold) : usual,
@@ -515,14 +525,14 @@ const OPERATION = (() => {
   /* three to choose from, no two of a kind */
   function offer(seed, hard) {
     const o = { rs: ((seed | 0) * 6151 + hard * 97 + 11) | 0 },
-      pool = Object.keys(KINDS).filter(k => hard >= KINDS[k].hard[0] && hard <= KINDS[k].hard[1]),
+      pool = kinds().filter(k => hard >= of(k).hard[0] && hard <= of(k).hard[1]),
       out = [];
     while (out.length < 3 && pool.length) out.push(make(pool.splice(Math.floor(chance(o) * pool.length), 1)[0], o));
     return out;
   }
   /* one that is no longer among them, of a deployment that is under way: another in its place, always the same for it */
   const GONE = { evacuation: 'rescuers', relief: 'pirates' };
-  const mend = op => (KINDS[op.kind] ? op : make(GONE[op.kind] || 'convoy', { rs: op.seed | 0 }));
+  const mend = op => (of(op.kind) ? op : make(GONE[op.kind] || 'convoy', { rs: op.seed | 0 }));
   /* the place its text speaks of, for the map under it: the first that is named there (a town or a strait may be told of alone) */
   const NAMES = [...PLACES, ...NORTH, ...STRAITS, NARROWS, ...TOWNS, ...NORTHERN].sort((a, b) => b.length - a.length);
   function where(op) {
@@ -536,5 +546,5 @@ const OPERATION = (() => {
     }
     return best;
   }
-  return { KINDS, NORTH, PLACES, TOWNS, TARGETS, offer, make, mend, target, where };
+  return { KINDS, of, kinds, NORTH, PLACES, TOWNS, TARGETS, offer, make, mend, target, where };
 })();

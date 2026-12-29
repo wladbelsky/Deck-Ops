@@ -708,3 +708,61 @@ for (const [w, h] of [
       expect(seen).toEqual({ over: [], bar: true, tall: 40, pressed: true, stays: true });
     });
   });
+
+test('a telephone: "Cancel order" stops one under way, "Serve first" is seen to be on, and both say so', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 854, height: 384 });
+  const { errors, tap } = await open(page, 'view=board&touch&hard=0'),
+    /* the middle of a button of the strip, with whatever lies over it */
+    press = async what => {
+      const b = page.locator(`#hand [data-act="${what}"]`);
+      await b.scrollIntoViewIfNeeded();
+      const r = await b.boundingBox();
+      await tap(r.x + r.width / 2, r.y + r.height / 2);
+    };
+  /* one that wants fuel */
+  const id = await page.evaluate(() => {
+    const G = __t.G,
+      a = G.S.ac.find(a => a.state === 'parked' && a.at && a.event && !a.helo);
+    a.fuel = 1;
+    TOUCH.used = true;
+    TOUCH.shape();
+    G.sel = a.id;
+    G.group = [a.id];
+    __t.render();
+    return a.id;
+  });
+  await press('first');
+  expect(await page.evaluate(id => __t.G.S.ac[id].first, id)).toBe(true);
+  await expect(page.locator('#hand [data-act="first"]')).toHaveClass(/go/);
+  await expect(page.locator('#flash')).toHaveText(/served first/);
+  await press('first');
+  expect(await page.evaluate(id => __t.G.S.ac[id].first, id)).toBe(false);
+  await expect(page.locator('#flash')).toHaveText(/in turn/);
+  /* it rolls to another spot: its order is canceled on the way, with the one after it */
+  await page.evaluate(id => {
+    const S = __t.G.S,
+      free = DECK.places.filter(p => p.kind === 'spot' && SIM.check(S, id, p.id).ok);
+    SIM.order(S, id, free[free.length - 1].id);
+    SIM.order(S, id, free[0].id, { then: true });
+    for (let i = 0; i < 400 && S.ac[id].state !== 'moving'; i++) SIM.tick(S);
+    __t.step(12);
+    __t.render();
+  }, id);
+  expect(await page.evaluate(id => __t.G.S.ac[id].state, id)).toBe('moving');
+  await press('cancel');
+  await expect(page.locator('#flash')).toHaveText(/order canceled/);
+  const where = () =>
+    page.evaluate(id => {
+      const a = __t.G.S.ac[id];
+      return [a.state, a.order, a.queue.length, a.x, a.y];
+    }, id);
+  const at = await where();
+  expect(at.slice(0, 3)).toEqual(['parked', null, 0]);
+  await page.evaluate(() => __t.step(20));
+  expect(await where()).toEqual(at);
+  /* (there is nothing left to cancel) */
+  await expect(page.locator('#hand [data-act="cancel"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
