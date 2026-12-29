@@ -530,6 +530,9 @@ The user: "make the ships and eras modular, so that more can easily be added lat
 - **An intercept that fails** → `raid`: missiles from the side the threat came from (`missile(R, i, t)` is where one
   is, a function of the time), half of them stopped; a hit puts out a catapult, an elevator, a tractor, a crew, or
   sets a parked aircraft on fire. 3D: `js/raid.js`; on the plan: `BOARD`.
+- **A spare on a catapult goes for whoever is damaged and will not make it** (`standIn`; the user, 2026-12-29), first of all for one whose mission
+  and weapons are its own; failing that with the wrong type (its odds) or the wrong weapons (`m.odd`: 30 % less). With nobody in need of it
+  it says "nobody to replace".
 - **There is always a spare** (`reserve` in `js/sim.js`; the user, twice, 2026-12-29: theirs was gone and one that had just landed
   stood idle): when there is none that could fly, the best free jet is named — by what is still to be launched (`MISSION.reserve`) —
   and armed for it if its weapons fit nothing. The button "Make spare" (`SIM.spare`) names another. Only where there are missions.

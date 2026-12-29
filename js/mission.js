@@ -400,7 +400,10 @@ const MISSION = (() => {
       const i = m.ac.indexOf(b.id);
       if (i < 0 || m.gone.some(g => g[0] === b.id)) continue;
       m.ac[i] = a.id;
-      if (m.ev === a.event) load(a, m.kind);
+      if (m.ev !== a.event) continue;
+      /* (on the catapult it goes with what it carries) */
+      if (a.state !== 'ready') load(a, m.kind);
+      else if (a.load !== KINDS[m.kind].load) m.odd = (m.odd || 0) + 1;
     }
   }
   /* it is to fly the mission `m` too, after what it is listed for already (a launch that is made as the shift goes) */
@@ -474,6 +477,7 @@ const MISSION = (() => {
     const mean = m.gone.reduce((n, g) => n + suits(m.kind, S.ac[g[0]].type), 0) / Math.max(1, m.gone.length);
     if (m.gone.length && mean < 0.9) less(k.base * (1 - mean), `no ${TYPES[best(m.kind)].name}`);
     else p *= m.gone.length ? mean : 1;
+    if (m.odd) less((k.base * 0.3 * m.odd) / Math.max(1, m.gone.length), 'the spare had the wrong weapons');
     if (eyes(S) && !only(m.kind)) p += T.eyes[1];
     const can = dark(S, m.kind);
     if (can && m.gone.length) {

@@ -473,7 +473,7 @@ test('a small fault is mended on deck, a big one only below; a spare flies in pl
   expect(S.ac[1].state).toBe('airborne');
   expect([S.ac[0].event, S.ac[1].event]).toEqual([0, 1]);
   expect(S.ac[2].state, 'one spare for one that is down').toBe('ready');
-  expect(S.ac[2].why).toBe('not on the launch list');
+  expect(S.ac[2].why).toBe('nobody to replace');
   expect([S.score.onTime, S.score.max]).toEqual([1, 100]);
 });
 
@@ -4396,4 +4396,42 @@ test('initiative "Move up": who stands ready behind a catapult goes onto it when
     go(Q, 60, keep);
     expect(Q.ac[1].at).toBe(DECK.cats.C1.hold);
   }
+});
+
+test('the spare on a catapult goes for one in repair, though it is made for something else; for one that will do it waits', () => {
+  const { SIM, SCENARIO, MISSION, DECK } = load({ fast: true });
+  const make = (type, load, down, t) => {
+    DECK.use('now');
+    const S = SIM.create({
+      seed: 3,
+      open: true,
+      events: [{ open: 100, close: 700, end: 850, back: null }],
+      aircraft: [
+        { modex: 104, type: 'fa18f', at: 'S168', event: 1, pilot: true, down },
+        { modex: 501, type, at: 'S200', spare: true, pilot: true, load },
+      ],
+      missions: [{ kind: 'strike', ev: 1, need: 1, ac: [0] }],
+      limit: 6000,
+    });
+    S.crew.fix = [];
+    S.ac[1].load = load;
+    S.ac[1].arm = 1;
+    S.t = t;
+    SIM.order(S, 1, 'C1');
+    for (let i = 0; i < 900; i++) SIM.tick(S);
+    return S;
+  };
+  const major = { kind: 'major', left: 200, what: 'engine damage' };
+  /* an EA-18G with other weapons takes the place of a strike aircraft in the hangar's care */
+  const S = make('ea18g', 'harm', major, 200),
+    m = S.missions.list.find(m => m.kind === 'strike');
+  expect(S.ac[1].state).toBe('airborne');
+  expect([m.ac, m.odd, S.ac[0].spare]).toEqual([[1], 1, true]);
+  expect(MISSION.odds(S, m).p).toBeLessThan(0.5);
+  /* one with the right weapons does it no worse than the one it was */
+  const good = make('fa18f', 'strike', major, 200);
+  expect([good.ac[1].state, good.missions.list[0].odd]).toEqual(['airborne', undefined]);
+  /* nobody is in need of it: it stands there and says so */
+  const idle = make('ea18g', 'harm', null, 200);
+  expect([idle.ac[1].state, idle.ac[1].why]).toEqual(['ready', 'nobody to replace']);
 });
