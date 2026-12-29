@@ -1614,7 +1614,12 @@ body.menu #menu-dark.on {
   border-right: 3px solid #e9edf0;
   background-color: rgba(17, 23, 28, 0.93);
   background-image:
-    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.75) 0 3px, rgba(150, 165, 176, 0.16) 3.5px 5px, transparent 5.5px),
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(0, 0, 0, 0.75) 0 3px,
+      rgba(150, 165, 176, 0.16) 3.5px 5px,
+      transparent 5.5px
+    ),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .8 0 0 0 0 .85 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
   background-size:
     96px 96px,
@@ -1797,6 +1802,53 @@ body.menu #menu-dark.on {
   background: rgba(10, 16, 21, 0.75);
   font-size: 15px;
   transform: skewX(-9.5deg);
+}
+/* a volume: a slanted lever on a line that is filled as far as it stands */
+#menu .slide input {
+  --line: 6px;
+  width: 236px;
+  height: 32px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#menu .slide input::-webkit-slider-runnable-track {
+  height: var(--line);
+  border: 1px solid #33424e;
+  background: linear-gradient(90deg, #e9edf0 var(--v), rgba(10, 16, 21, 0.75) var(--v));
+  transform: skewX(-9.5deg);
+}
+#menu .slide input::-moz-range-track {
+  height: var(--line);
+  border: 1px solid #33424e;
+  background: linear-gradient(90deg, #e9edf0 var(--v), rgba(10, 16, 21, 0.75) var(--v));
+  transform: skewX(-9.5deg);
+}
+#menu .slide input::-webkit-slider-thumb {
+  width: 14px;
+  height: 26px;
+  margin-top: -11px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--launch);
+  -webkit-appearance: none;
+}
+#menu .slide input::-moz-range-thumb {
+  width: 14px;
+  height: 26px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--launch);
+}
+#menu .slide input:focus-visible {
+  outline: 1px solid #7c8d9b;
+  outline-offset: 2px;
+}
+#menu .slide output {
+  margin-left: 6px;
+  font-size: 16px;
 }
 #menu .pick button:hover {
   border-color: #7c8d9b;
@@ -4290,6 +4342,16 @@ body {
 .phone #menu .pick label {
   font-size: 13px;
   letter-spacing: 0.02em;
+}
+.fingers #menu .slide input {
+  height: 44px;
+}
+.phone #menu .slide input {
+  width: 168px;
+}
+.phone #menu .slide output {
+  min-width: 44px;
+  font-size: 14px;
 }
 .phone #menu .pick button {
   min-width: 42px;

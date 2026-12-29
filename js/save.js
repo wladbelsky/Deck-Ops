@@ -198,11 +198,10 @@ const PREFS = (() => {
       ask: [true, false],
       /* a line about what happens for the first time (js/firsts.js) */
       tips: [true, false],
-      /* how loud the deck is (js/sound.js) */
-      deck: [0.7, 0, 0.35, 1],
-      /* … and the alarms with the page's own clicks */
-      alarms: [0.7, 0, 0.35, 1],
     },
+    /* how loud, anything from 0 to 1 (js/sound.js): the deck, the alarms with the page's own clicks; what one begins with */
+    LOUD = { deck: 0.7, alarms: 0.7 },
+    fits = (k, v) => (k in LOUD ? typeof v === 'number' && v >= 0 && v <= 1 : !!MAY[k] && MAY[k].includes(v)),
     now = {};
   const old = SAVE.read(KEY) || {};
   /* a telephone begins with what it can do well (js/touch.js knows one the same way, but is read later) */
@@ -211,12 +210,13 @@ const PREFS = (() => {
       matchMedia('(pointer: coarse)').matches &&
       Math.min(screen.width, screen.height) <= 520,
     first = small ? { quality: 'low', fps: 30, view: 'board' } : {};
-  for (const k in MAY) now[k] = MAY[k].includes(old[k]) ? old[k] : k in first ? first[k] : MAY[k][0];
+  for (const k in MAY) now[k] = fits(k, old[k]) ? old[k] : k in first ? first[k] : MAY[k][0];
+  for (const k in LOUD) now[k] = fits(k, old[k]) ? old[k] : LOUD[k];
   return {
     MAY,
     now,
     set(k, v) {
-      if (!MAY[k] || !MAY[k].includes(v)) return false;
+      if (!fits(k, v)) return false;
       now[k] = v;
       SAVE.write(KEY, now);
       return true;

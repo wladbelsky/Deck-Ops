@@ -344,11 +344,52 @@ test('a fire burns where the aircraft stands until it is out; a button clicks un
   expect(await clicks()).toBe(n + 1);
 });
 
-test('the settings have a row for the deck, and it is kept', async ({ page }) => {
-  await open(page, '');
-  await page.evaluate(() => __t.menu('settings'));
-  await page.locator('.pick', { hasText: 'Deck sounds' }).getByRole('button', { name: 'Quiet' }).click();
-  expect(await page.evaluate(() => PREFS.now.deck)).toBe(0.35);
+test('the volumes are sliders: kept, and heard once as they are let go, as loud as they stand', async ({ page }) => {
+  await open(page, 'sound=1');
+  await page.evaluate(() => {
+    __t.menu('settings');
+    window.heard = [];
+    SOUND.heed = (name, gain) => heard.push([name, gain]);
+  });
+  const heard = () => page.evaluate(() => heard.splice(0)),
+    deck = page.getByLabel('Deck sounds'),
+    /* a press somewhere on the line, and the lever dragged on to another place */
+    drag = async (slider, from, to) => {
+      const b = await slider.boundingBox(),
+        at = k => [b.x + 7 + (b.width - 14) * k, b.y + b.height / 2];
+      await page.mouse.move(...at(from));
+      await page.mouse.down();
+      for (const k of [0.25, 0.5, 0.75, 1]) await page.mouse.move(...at(from + (to - from) * k));
+      const now = await page.evaluate(() => PREFS.now.deck);
+      await page.mouse.up();
+      return now;
+    };
+  /* it is set while it is moved, and nothing is played before it is let go */
+  expect(await drag(deck, 0.7, 0.3)).toBeCloseTo(0.3, 5);
+  await expect.poll(() => page.evaluate(() => heard.length)).toBe(1);
+  const quiet = await heard();
+  expect(quiet[0][0]).toBe('rotor');
+  expect(await page.locator('.slide output').first().textContent()).toBe('30%');
+  /* louder */
+  await drag(deck, 0.3, 1);
+  await expect.poll(() => page.evaluate(() => heard.length)).toBe(1);
+  expect((await heard())[0][1] / quiet[0][1]).toBeCloseTo(1 / 0.3, 1);
+  /* the alarms have the menu's own click; by the keys as well */
+  const alarms = page.getByLabel('Alarms, clicks');
+  await alarms.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => page.evaluate(() => heard.length)).toBe(1);
+  expect((await heard())[0][0]).toBe('click2');
+  expect(await page.evaluate(() => PREFS.now.alarms)).toBeCloseTo(0.65, 5);
+  /* turned off, nothing */
+  await page.keyboard.press('Home');
+  expect(await page.evaluate(() => PREFS.now.alarms)).toBe(0);
+  await page.waitForTimeout(200);
+  expect(await heard()).toEqual([]);
+  expect(await page.locator('.slide output').last().textContent()).toBe('Off');
+  /* the keys up and down go on to the next line */
+  await page.keyboard.press('ArrowUp');
+  expect(await page.evaluate(() => document.activeElement.dataset.loud)).toBe('deck');
   await page.reload();
-  expect(await page.evaluate(() => PREFS.now.deck)).toBe(0.35);
+  expect(await page.evaluate(() => [PREFS.now.deck, PREFS.now.alarms])).toEqual([1, 0]);
 });

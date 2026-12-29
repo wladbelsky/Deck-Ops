@@ -525,6 +525,38 @@ const SOUND = (() => {
     }
   }
 
+  /* how loud it is now: a volume has just been set (js/menu.js). The deck says it with a helicopter's blades (the user's choice), as loud as
+     from the usual place of the camera; the alarms and clicks with the menu's own click. By a way of its own, as the deck is still then */
+  const TEST = { deck: { name: 'rotor', vol: 0.55, sec: 1.5 }, alarms: { name: 'click2', vol: ONCE.press.flat } };
+  let trial = null;
+  function test(k) {
+    if (!allowed || !ctx || !TEST[k]) return;
+    const T = TEST[k],
+      mine = {},
+      gain = T.vol * PREFS.now[k];
+    if (trial && trial.v) trial.v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+    trial = mine;
+    const begin = left => {
+      if (trial !== mine || !gain) return;
+      const v = (mine.v = voice(T.name, out));
+      /* (the first time its file has to be read) */
+      if (!v) return void (left && setTimeout(begin, 50, left - 1));
+      const t = ctx.currentTime;
+      /* (what is cut out of a loop begins softly) */
+      v.g.gain.setValueAtTime(T.sec ? 0 : gain, t);
+      if (T.sec) v.g.gain.linearRampToValueAtTime(gain, t + 0.12);
+      v.src.start(t, (SOUNDS[T.name].loop || [SOUNDS[T.name].at])[0]);
+      if (T.sec) {
+        v.g.gain.setTargetAtTime(0, t + T.sec, 0.16);
+        v.src.stop(t + T.sec + 1);
+      }
+      v.src.onended = () => v.g.disconnect();
+      played['test-' + k] = (played['test-' + k] || 0) + 1;
+      if (SOUND.heed) SOUND.heed(T.name, gain);
+    };
+    begin(60);
+  }
+
   /* every frame of the page. `menu`: the main menu is open, and what is seen behind it is a film */
   function frame(G, menu) {
     if (!allowed || !touched || !ctx || document.hidden) return;
@@ -587,6 +619,7 @@ const SOUND = (() => {
   return {
     heed: null,
     frame,
+    test,
     heard,
     listen,
     /* for the tests: what goes on now, how often each single sound was begun, the files asked for */

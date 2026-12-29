@@ -928,7 +928,8 @@ begins on the **plan**, not in 3D.
 - **No number of a ship is in js/sound.js**: `DECK.of(S)` first, then her length (`DECK.BOW`), guns (`RAID.guns()`), missile boxes
   and `turrets` (`DECK.era.three`), who is the radar aircraft (`DECK.era.wing.eyes`). A ship with `turrets` fires single shots
   (`cannon`), a torpedo (`shot.torp`) is heard where it hits and not before.
-- Settings: `PREFS.now.deck` and `PREFS.now.alarms` (0, 0.35, 0.7, 1). The voices' and the music's volumes come with theirs.
+- Settings: `PREFS.now.deck` and `PREFS.now.alarms`, anything from 0 to 1 (`LOUD` in js/save.js), are sliders (`slider` in js/menu.js; the
+  user, 2026-12-29): as one is let go `SOUND.test(key)` plays a short sound as loud as it stands. The voices' and the music's come with theirs.
 - Under automation it is off; `?sound=1` turns it on.
 - Not done: no sound of the crews (hoses, carts) nor of a fire being put out; behind the main menu only the sea; a
   helicopter's start is its loop turned slower; aircraft of the 1960s have the engines of today's (the E-1B's radials the

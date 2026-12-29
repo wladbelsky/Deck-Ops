@@ -525,12 +525,12 @@ const MENU = (() => {
   /* (each stands on a track of its own: the aircraft before it is its catapult's) */
   const item = (act, text, note, cls) =>
     `<button class="item ${cls || ''}" data-do="${act}">${jet()}<b>${text}</b>${note ? `<span>${note}</span>` : ''}</button>`;
-  const LOUD = [
-    [0, 'Off'],
-    [0.35, 'Quiet'],
-    [0.7, 'Normal'],
-    [1, 'Loud'],
-  ];
+  /* how loud something is: a slider that is heard as it is let go */
+  const loud = v => (v ? Math.round(v * 100) + '%' : 'Off'),
+    slider = (name, key, v) =>
+      `<div class="pick slide"><label for="loud-${key}">${name}</label><div><input type="range" id="loud-${key}" data-loud="${key}" ` +
+      `min="0" max="100" step="5" value="${Math.round(v * 100)}" style="--v: ${Math.round(v * 100)}%" />` +
+      `<output for="loud-${key}">${loud(v)}</output></div></div>`;
   /* a row of choices, one of them taken: [[value, word], …] */
   const row = (name, key, now, all, note) =>
     `<div class="pick by-${key}"><label>${name}</label><div>${all
@@ -823,8 +823,8 @@ const MENU = (() => {
         [1.15, 'Large'],
         [1.3, 'Larger'],
       ]) +
-      row('Deck sounds', 'deck', PREFS.now.deck, LOUD) +
-      row('Alarms, clicks', 'alarms', PREFS.now.alarms, LOUD) +
+      slider('Deck sounds', 'deck', PREFS.now.deck) +
+      slider('Alarms, clicks', 'alarms', PREFS.now.alarms) +
       row('Hints', 'hints', PREFS.now.hints, [
         [false, 'Off'],
         [true, 'On'],
@@ -1067,8 +1067,11 @@ const MENU = (() => {
   }
   /* a key while a menu is open: taken by it, or not */
   function key(e) {
+    /* (a slider is moved by the keys to the left and right, and left by the others) */
+    const slides = e.target.type === 'range';
+    if (slides && /^Arrow(Left|Right)$/.test(e.code)) return;
     /* (a name is being written) */
-    if (e.target.tagName === 'INPUT') {
+    if (e.target.tagName === 'INPUT' && !slides) {
       if (e.code === 'Enter' || e.code === 'Escape') e.target.blur();
       return;
     }
@@ -1080,7 +1083,7 @@ const MENU = (() => {
       leaf = clamp(leaf + (e.code === 'ArrowRight' ? 1 : -1), 0, LEAVES.length - 1);
       draw();
     } else if (/^Arrow/.test(e.code)) {
-      const all = [...$('menu-body').querySelectorAll('button:not(:disabled)')],
+      const all = [...$('menu-body').querySelectorAll('button:not(:disabled), input[type="range"]')],
         i = all.indexOf(document.activeElement),
         n = i + (e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1);
       if (all.length) all[(n + all.length) % all.length].focus();
@@ -1093,7 +1096,16 @@ const MENU = (() => {
       api = a;
       $('menu').addEventListener('click', click);
       window.addEventListener('resize', () => page && room());
+      /* a slider: what goes on is louder or quieter while it is moved, and a sound says how loud it is when it is let go */
+      $('menu').addEventListener('input', e => {
+        const k = e.target.dataset.loud;
+        if (!k) return;
+        PREFS.set(k, Number(e.target.value) / 100);
+        e.target.style.setProperty('--v', e.target.value + '%');
+        e.target.nextElementSibling.value = loud(PREFS.now[k]);
+      });
       $('menu').addEventListener('change', e => {
+        if (e.target.dataset.loud) return SOUND.test(e.target.dataset.loud);
         const w = e.target.dataset.write;
         if (!w) return;
         if (page === 'commission') {
