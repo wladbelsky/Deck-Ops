@@ -4596,8 +4596,8 @@ test('weapons: another mission with other weapons, and it is known what the airc
   MISSION.assign(S, 0, 1);
   expect([a.load, a.had]).toEqual(['fighter', 'fighter']);
   MISSION.assign(S, 0, 2);
-  while (a.arm < 1) SIM.tick(S);
-  expect([a.load, a.had]).toEqual(['strike', '']);
+  for (let i = 0; i < 3000 && a.had; i++) SIM.tick(S);
+  expect([a.load, a.had, SIM.fit(a)]).toEqual(['strike', '', true]);
   expect([MISSION.weapons('strike'), MISSION.weapons('harm'), MISSION.weapons('none')]).toEqual([
     'Bombs',
     'Anti-radar',

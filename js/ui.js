@@ -873,13 +873,13 @@ const UI = (() => {
   /* what hangs under it, and while it is armed anew what it had before (the user, 2026-12-29) */
   function carries(S, a) {
     if (!S.missions || a.helo) return '';
-    const now = MISSION.weapons(a.load),
-      had = a.arm < 1 && a.had && a.had !== a.load ? MISSION.weapons(a.had) : '',
-      wants = a.arm >= 1 || a.event || a.spare;
+    const on = a.arm >= 1 - 1e-6,
+      now = MISSION.weapons(a.load),
+      had = !on && a.had && a.had !== a.load ? MISSION.weapons(a.had) : '',
+      wants = on || a.event || a.spare;
     if (!wants || (!now && !had)) return '';
-    const says =
-      a.arm >= 1 ? `Armed: ${now}` : had ? `Changing weapons: ${had} to ${now || 'none'}` : `Needs weapons: ${now}`;
-    return `<span class="load${a.arm >= 1 ? '' : ' off'}" title="${says}">${ICON('arm')}${had ? `<s>${had}</s>${ICON('go')}` : ''}<b>${now || 'None'}</b></span>`;
+    const says = on ? `Armed: ${now}` : had ? `Changing weapons: ${had} to ${now || 'none'}` : `Needs weapons: ${now}`;
+    return `<span class="load${on ? '' : ' off'}" title="${says}">${ICON('arm')}${had ? `<s>${had}</s>${ICON('go')}` : ''}<b>${now || 'None'}</b></span>`;
   }
   function info(S, sel, group) {
     const el = $('info');

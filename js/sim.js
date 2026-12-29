@@ -1275,7 +1275,8 @@ const SIM = (() => {
           }
         } else if (kind === 'arm') {
           a.arm = Math.min(1, a.arm + (DT / K.ARM) * rate);
-          if (a.arm >= 1) a.had = '';
+          /* (the steps add up to a hair less than one) */
+          if (a.arm >= 1 - 1e-6) a.had = '';
         } else {
           a.down.left -= DT * rate;
           if (a.down.left <= 0) {
