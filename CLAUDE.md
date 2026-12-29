@@ -140,7 +140,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=79` (`models.html` has its own: `v=42`).
+change the user will look at. Current: `v=80` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -950,6 +950,7 @@ to last, the next build makes everything anew.
 | Cruiser | `escort`, `cruiser`; 0.4 MB — near 2.1 MB | 6 950 / 19 444 | 5 (6 near) + 18 places | 173 × 21 m: a gun at either end (`gun1` forward, `gun2` aft), two fields of cells, two funnels, two masts of three legs, `radar1`…`radar3`; number 58, KELVARY |
 | Frigate | `escort`, `frigate`; 0.3 MB — near 1.7 MB | 4 986 / 14 296 | 4 (5 near) + 11 places | 135 × 17 m: one gun, one field of cells (`cell1`–`4`), one close-in gun on the hangar, one funnel, a closed mast with `radar1` turning on its head; number 74, MERROW |
 | Supply ship | `escort`, `supply`; 0.5 MB — near 2.3 MB | 7 522 / 21 684 | 4 (5 near) + 7 places | 230 × 32 m, the deck 10 m over the water: the house, the funnel and a helicopter's deck aft, three stations she fuels from (posts, a beam, arms with hoses), pipes and a walk along her deck, two cranes; **no `gun` and no `cell`**, `ciws1`–`2`, `stack1`; number 12, ORLEN |
+| Escorts, 1960s | `escort`, `escort60`, then `destroyer60`, `cruiser60`, `frigate60` or `supply60`; 0.4–0.5 MB — near 1.7–2.3 MB | 6 094–7 622 / 15 194–20 912 | 4–5 (near one more) + places | read "The escorts of the 1960s" below: a missile destroyer (133 m, 22 HOLLIN), a missile cruiser (163 m, 19 ASTREY), an old gun destroyer in the frigate's place (119 m, 84 WENDRY), an oiler (200 m, 43 BRISKA) |
 | Port | `escort`, `port`; 2.2 MB | 33 836 | 6 + 4 berths + 20 lamps | in the ship's own frame (see "The port"): `ground` (the quays, the yard, the hills), `port` (all that stands still, the woods too), `crane1`…`crane3` whose tops turn, `brows` (the stairs to her hangar; can be taken off); `berth1`…`berth4`, `lamp1`…`lamp20` |
 
 - **The ship** (7.4, built 2026-12-27: a first cut, waits for the user):
@@ -1069,6 +1070,26 @@ to last, the next build makes everything anew.
     from afar no rails and no picture on their sides; from near by the rails are as thin as the carrier's (they
     fade a ship's length away), the decks are one plain color, nobody is aboard; the supply ship rides high and
     empty, and her hoses are stiff bights.
+- **The escorts of the 1960s** (built 2026-12-29 on the second PC; the user, having heard a close-in gun on an escort of
+  that time: "make the escorts of the 1960s in Blender").
+  - The same as today's in all that the game asks: two files each, the frame, `sea`, `waterline`, `kind`, `radar1`…,
+    `names`, the lamps. Ships of our own; their proportions are from photographs and published sizes.
+  - **What they fire with differs.** No ship has a `ciws`: there was none yet. `destroyer60`: `gun1`, `gun2` and `cell1`,
+    `cell2`; `cruiser60`: `cell1`…`cell4` (two launchers) and **no `gun`**; `frigate60`: `gun1`, `gun2` (twin turrets) and
+    **no `cell`**; `supply60`: neither. A `cell` is an arm of a launcher here, in the open: a missile leaves along it,
+    not straight up. Ask the file, as ever.
+  - **In the game** (2026-12-29): whom a carrier sails with is its own file's `three.escorts` (eight names, a file for afar and one for the
+    port each; `arms`: open launchers, so many degrees up). `js/fleet.js`, `js/harbor.js` keep a fleet for each kind of carrier. A missile runs
+    along the arm first (`along` in `js/raid.js`), its flames go back along it; without close-in guns the main guns' rounds go off in black
+    puffs. The near files are not kept for offline (`sw.js`).
+  - `tools/blender/escort60.py`: `truss` (a mast of lattice), `single` and `twin` (turrets), `arms` and `magazine` (a
+    launcher and the house it is loaded from), `rockets` (the box of eight), `director` (the dish that leads a missile),
+    `sight`, `frame_radar` (an open frame of bars), `mack` (a funnel that is the mast too), `ports` (from near by).
+    `near.py` and `steel.py` run before it: `lattice` is a noise there, so the mast is a `truss`.
+  - **A hull came out inside out** (the near destroyer: its near side was not drawn and one looked into it; the first
+    thing seen was a second, mirrored number). Blender's own guess at the outside was wrong. `outside_out` in `escort.py`
+    turns it, and a test asks of every escort that its sides look outward and its deck up.
+  - Not done: the turrets and the launchers do not turn; from afar no rails; nobody aboard.
 - **The port** (7.9, built 2026-12-28 on the second PC, a first cut: waits for the user): one model, seen
   behind the port's page. **The ship is not in it.**
   - **Its frame is the ship's own** — x from her stern (0) to her bow (333), z to starboard, her flight deck on
@@ -2127,8 +2148,8 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     submarine hunt (missed: a torpedo hits the ship), the operations' words without modern things, the balance; **12.3** (built 2026-12-29) 3D:
     the ship, its hangar, aircraft and weapons, read only when it is played; **12.4** (built 2026-12-29) a second ship for the player: the era
     chosen when a ship is made, own port and funds, shared achievements, two ships kept at once, each with a deployment;
-    **12.5** (built 2026-12-29) paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts stay today's
-    for now; the lessons are on the modern deck only.
+    **12.5** (built 2026-12-29) paint for the seven types; **12.6** the telephone, the words, the deployment's balance. The escorts of the time are in the game (2026-12-29);
+    the lessons are on the modern deck only.
 13. **Modes** — Surge, the daily plan, a sandbox, statistics.
     **Touch** (the user, 2026-12-28: "ideally we add it"): an interface for tablets and telephones — a tap for a click,
     a long press or a button for Shift (queue, several aircraft), one finger turns the 3D camera, two move and zoom it,

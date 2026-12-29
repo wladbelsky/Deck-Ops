@@ -4136,3 +4136,23 @@ for (const id of FAST.DECK.list)
     old.look.sq = {};
     expect(HOME.mend(old).look.sq).toEqual(H.look.sq);
   });
+for (const id of FAST.DECK.list)
+  test(`ship ${id}: it sails with escorts of its own time, one for every station, whose files are there`, () => {
+    const { DECK, MISSION } = FAST,
+      E = DECK.ship(id).three.escorts,
+      fs = require('fs'),
+      path = require('path');
+    expect(E.ships.length).toBe(MISSION.STATIONS.length);
+    expect(new Set(E.ships.map(s => s[1])).size).toBe(E.ships.length);
+    expect(new Set(E.ships.map(s => s[2])).size).toBe(E.ships.length);
+    for (const [kind, name, no] of E.ships) {
+      expect(name).toMatch(/^[A-Z]{3,10}$/);
+      expect(no).toBeLessThan(100);
+      for (const f of [E.far[kind], E.near[kind]])
+        expect([f, fs.existsSync(path.join(__dirname, '..', f.split('?')[0]))]).toEqual([f, true]);
+    }
+    /* no two ships of one kind of carrier have the names of another's */
+    for (const other of DECK.list)
+      if (other !== id)
+        for (const s of DECK.ship(other).three.escorts.ships) expect(E.ships.map(q => q[1])).not.toContain(s[1]);
+  });

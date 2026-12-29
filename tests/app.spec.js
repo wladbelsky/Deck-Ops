@@ -53,7 +53,10 @@ test('installed, it keeps the 3D models as well', async ({ page }) => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
   const want = ['js/deck3d.js', 'js/ship-now.js'].flatMap(f =>
-    [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/'(assets\/models\/[^']+)'/g)].map(m => '/' + m[1])
+    [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/'(assets\/models\/[^']+)'/g)]
+      .map(m => '/' + m[1])
+      /* (what is seen in port alone is read when it is) */
+      .filter(f => !f.includes('_near'))
   );
   expect(want.length).toBeGreaterThan(8);
   await expect

@@ -1,28 +1,13 @@
 'use strict';
 /* The escorts in 3D (stage 7.8): the ships that sail with the carrier, each on its station, with foam round it, its lamps at
    night, its guns and missiles when the ship is attacked — and the one that a missile meant for the carrier has hit.
-   How many there are and where they stand is `MISSION.fleet` (js/mission.js); the models say of themselves where their
+   Who they are is said in the carrier's own file (`three.escorts`). How many there are and where they stand is `MISSION.fleet` (js/mission.js); the models say of themselves where their
    guns, cells, funnels and lamps are (`extras.point`). For js/deck3d.js.
    `FLEET.make(scene, level)`; every frame `FLEET.draw(S, h, now, dt, T, sec)` — h: how far the carrier is off the flying
    course —, then `FLEET.lamps()`; `FLEET.company`: what may fire now, for js/raid.js; `FLEET.few(n)`: at most so many. */
 const FLEET = (() => {
-  const FILES = {
-    destroyer: 'assets/models/destroyer.glb?v=1',
-    cruiser: 'assets/models/cruiser.glb?v=1',
-    frigate: 'assets/models/frigate.glb?v=1',
-    supply: 'assets/models/supply.glb?v=1',
-  };
-  /* who sails on which station (`MISSION.STATIONS`): names are places of the game's own */
-  const SHIPS = [
-    ['destroyer', 'TARSK', 31],
-    ['frigate', 'MERROW', 74],
-    ['cruiser', 'KELVARY', 58],
-    ['destroyer', 'DUNMERE', 33],
-    ['destroyer', 'VESNA', 36],
-    ['supply', 'ORLEN', 12],
-    ['frigate', 'HADRIN', 77],
-    ['cruiser', 'CORVIN', 59],
-  ];
+  /* whom the ship in use sails with (`three.escorts` in its file: js/ship-now.js) */
+  const mine = () => DECK.era.three.escorts;
   /* the wake: m astern it is drawn, a row every so many (as the sea keeps the carrier's track); m/s of them all; s from the
      hit until she goes down, and that it takes; s a fire burns on one that stays afloat */
   const WAKE = { far: 700, step: 50 },
@@ -37,8 +22,10 @@ const FLEET = (() => {
     run = 0,
     foam = null;
   const read = {},
-    ships = [],
+    /* those of each kind of carrier, by its id, and the ones that are seen now */
+    fleets = {},
     company = [];
+  let ships = [];
 
   /* the far haze is the sea's own: a ship stands in it as the water round her does */
   function haze(m) {
@@ -137,18 +124,20 @@ const FLEET = (() => {
 
   /* the i-th ship, once her file has been read */
   function ship(i) {
-    const [kind, name, no] = SHIPS[i];
-    if (!read[kind]) {
-      read[kind] = { g: null };
-      GLB.load(FILES[kind]).then(
+    const E = mine(),
+      [kind, name, no] = E.ships[i],
+      url = E.far[kind];
+    if (!read[url]) {
+      read[url] = { g: null };
+      GLB.load(url).then(
         g => {
           for (const k in g.materials) for (const m of g.materials[k]) haze(m);
-          read[kind].g = g;
+          read[url].g = g;
         },
         e => console.warn('no ' + kind, e)
       );
     }
-    const file = read[kind].g;
+    const file = read[url].g;
     if (!file) return null;
     if (ships[i]) return ships[i];
     const g = GLB.copy(file, { own: ['names'] }),
@@ -166,13 +155,22 @@ const FLEET = (() => {
     g.root.traverse(o => o.isMesh && (o.castShadow = o.receiveShadow = false));
     g.root.rotation.order = 'YZX';
     const len = file.scene.length,
+      up = (E.arms || 0) * DEG,
       w = strip(file.scene.waterline, len);
     scene.add(g.root, w.mesh);
+    /* (a missile on the arm of an open launcher leaves along it: up and away from the middle of the ship) */
+    if (up) at.aim = at.cell.map(p => [Math.sign(p[0] - len / 2) * Math.cos(up), Math.sin(up), 0]);
     return (ships[i] = { g, at, len, wake: w, i, x: 0, y: 0, z: 0, roll: 0 });
   }
 
   /* dt: s of what moves by itself; sec: of the game, for smoke */
   function draw(S, h, now, dt, T, sec) {
+    const hers = (fleets[DECK.era.id] = fleets[DECK.era.id] || []);
+    if (hers !== ships) {
+      /* (another carrier: hers stay where they are, unseen) */
+      for (const s of ships) if (s) s.g.root.visible = s.wake.mesh.visible = false;
+      ships = hers;
+    }
     run += dt * WAY;
     foam.userData.run.value = run % 16830;
     const list = MISSION.fleet(S, h).slice(0, most),
@@ -215,6 +213,7 @@ const FLEET = (() => {
           guns: s.at.gun.map(X),
           ciws: s.at.ciws.map(X),
           cells: s.at.cell.map(X),
+          aim: s.at.aim || null,
         });
       /* the fire on one that was hit, and what comes out of the funnels of the others */
       if (since > 0 && sec && (q.sunk || since < BURN)) burn(s, q, since, down, sec, T);
@@ -250,7 +249,9 @@ const FLEET = (() => {
     }
   }
   return {
-    SHIPS,
+    get SHIPS() {
+      return mine().ships;
+    },
     company,
     haze,
     make,

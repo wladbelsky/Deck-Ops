@@ -28,7 +28,9 @@ DECK.add({
      `hangar`: an aircraft stands slantwise in its bay, its nose to port, `z` m off the middle line and turned by `h` (`long`: one that
      is too long for that); along the starboard side a lane is left, `lane` m off it; `cut`: what is taken off the ship to look inside —
      the deck over the hangar, from its walls up — and `y` how far below the deck that ends (the hangar's ceiling).
-     `paint`: where things are on each type's picture (`PAINT` below); `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
+     `escorts`: whom it sails with — the i-th of `ships` [what it is, its name, its number] keeps
+     the i-th station (`MISSION.STATIONS`); their files, for afar and for the port; `arms`: their missiles lie on open launchers, so many degrees
+     up; `paint`: where things are on each type's picture (below); `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
      missiles leave (js/raid.js): [side, x, m out of the edge]. */
   three: {
     ship: 'assets/models/ship.glb?v=5',
@@ -124,6 +126,31 @@ DECK.add({
       [1, 15, 5],
       [-1, 270, 4.6],
     ],
+    /* whom it sails with (js/fleet.js, js/harbor.js) */
+    escorts: {
+      ships: [
+        ['destroyer', 'TARSK', 31],
+        ['frigate', 'MERROW', 74],
+        ['cruiser', 'KELVARY', 58],
+        ['destroyer', 'DUNMERE', 33],
+        ['destroyer', 'VESNA', 36],
+        ['supply', 'ORLEN', 12],
+        ['frigate', 'HADRIN', 77],
+        ['cruiser', 'CORVIN', 59],
+      ],
+      far: {
+        destroyer: 'assets/models/destroyer.glb?v=1',
+        cruiser: 'assets/models/cruiser.glb?v=1',
+        frigate: 'assets/models/frigate.glb?v=1',
+        supply: 'assets/models/supply.glb?v=1',
+      },
+      near: {
+        destroyer: 'assets/models/destroyer_near.glb?v=1',
+        cruiser: 'assets/models/cruiser_near.glb?v=1',
+        frigate: 'assets/models/frigate_near.glb?v=1',
+        supply: 'assets/models/supply_near.glb?v=1',
+      },
+    },
     /* The player's colors (js/paint.js, js/special.js): where things are on a type's picture and on its body, in meters — s aft of the
        nose, y up from the deck, as the picture was made (one that stands nose high was level then). half: the nose is so far ahead
        of the model's middle; k: pixels a meter along and up; row, top: the row where the side view begins and the height there;

@@ -199,11 +199,12 @@ const RAID = (() => {
   /* A missile leaves its box (out: the side it looks to) or its cell in an escort's deck (0): a second of flame, a cloud that
      stands there for some seconds after, and at night the light of it on the hull */
   const LIT = 1.4;
-  const fired = (key, now, at, x, y, z, out, k) => {
+  /* (`aim`: an open launcher's arm: the flames go back along it) */
+  const fired = (key, now, at, x, y, z, out, k, aim) => {
     if (seen[key]) return;
     seen[key] = 1;
     /* (come back to after a jump of the clock: it is over) */
-    if (now - at < LIT) shots.push({ x, y, z, out, k, t: 0 });
+    if (now - at < LIT) shots.push({ x, y, z, out, k, aim, t: 0 });
   };
   function flare(T, dt) {
     const R = T.rnd;
@@ -225,12 +226,14 @@ const RAID = (() => {
       for (let n = 120 * f * dt + R(); n >= 1; n--) {
         const back = R() < 0.45 ? -1 : 1;
         JET.life = 0.25 + 0.35 * R();
+        const v = 12 + 16 * R(),
+          a = q.aim;
         T.puff(
-          q.x + (R() - 0.5) * k,
-          q.y + 0.5 * k,
+          q.x + (R() - 0.5) * k - (a ? 6 * a[0] : 0),
+          q.y + 0.5 * k - (a ? 6 * a[1] : 0),
           q.z + q.out * back * 1.2 * k,
-          (R() - 0.5) * 6 * k,
-          (q.out ? 5 + 5 * R() : 12 + 12 * R()) * k,
+          (R() - 0.5) * 6 * k - (a ? a[0] * v * k : 0),
+          (a ? 2 * R() : q.out ? 5 + 5 * R() : 12 + 12 * R()) * k,
           (q.out * back * (12 + 16 * R()) + (R() - 0.5) * 5) * k,
           (0.8 + 0.9 * R()) * k,
           3.2 * k,
@@ -259,6 +262,18 @@ const RAID = (() => {
       shine(q.x, q.z + q.out * 12 * k, 46 * k, 0.6 * f);
     }
   }
+  /* From an open launcher a missile runs along the arm first and turns to where it is to go after that: at = where it would be
+     from a box, u: 0 … 1 of its way */
+  function along(aim, from, u, at) {
+    if (!aim) return at;
+    const w = clamp((u - 0.07) / 0.4, 0, 1),
+      k = w * w * (3 - 2 * w),
+      run = 14 * u * 10 + 1500 * u * u;
+    return at.map((v, i) => lerp(from[i] + aim[i] * run, v, k));
+  }
+  /* … its nose the way it flies */
+  const head = (b, p, q) =>
+    stand(b, ...p, Math.atan2(q[2] - p[2], q[0] - p[0]), Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])));
   /* what explosions have left in the air */
   function after(T, now, dt) {
     for (let i = later.length - 1; i >= 0; i--) {
@@ -339,15 +354,24 @@ const RAID = (() => {
         if (!s.hit && (sam || by)) {
           const u = (now - (s.t - SAM)) / SAM;
           if (u > 0 && u < 1) {
-            const from = by ? by.cells[i % by.cells.length] : side(R, B.boxes),
+            const c = by ? i % by.cells.length : 0,
+              from = by ? by.cells[c] : side(R, B.boxes),
+              aim = by && by.aim && by.aim[c],
               to = MISSION.missile(R, i, s.t - 0.01);
-            if (to) fired('l' + i, now, s.t - SAM, ...from, by ? 0 : R.side, by ? 1.5 : 1.2);
+            if (to) fired('l' + i, now, s.t - SAM, ...from, by ? 0 : R.side, by ? 1.5 : 1.2, aim);
             if (to) {
-              const v = u * u * (0.35 + 0.65 * u),
-                x = lerp(from[0], to.x, v),
-                y = lerp(from[1], to.y, v) + 150 * Math.sin(Math.PI * Math.min(1, u * 1.02)) * (1 - 0.3 * u),
-                z = lerp(from[2], to.z, v);
-              stand(body(used++), x, y, z, Math.atan2(to.z - from[2], to.x - from[0]), 1.2 * Math.cos(Math.PI * u));
+              const way = u => {
+                  const v = u * u * (0.35 + 0.65 * u);
+                  return along(aim, from, u, [
+                    lerp(from[0], to.x, v),
+                    lerp(from[1], to.y, v) + 150 * Math.sin(Math.PI * Math.min(1, u * 1.02)) * (1 - 0.3 * u),
+                    lerp(from[2], to.z, v),
+                  ]);
+                },
+                [x, y, z] = way(u);
+              if (aim) head(body(used++), [x, y, z], way(Math.min(1, u + 0.01)));
+              else
+                stand(body(used++), x, y, z, Math.atan2(to.z - from[2], to.x - from[0]), 1.2 * Math.cos(Math.PI * u));
               /* its smoke, a puff every few meters since the last frame */
               const o = seen['s' + i] || from,
                 /* (close together while it is slow and near by) */
@@ -559,6 +583,15 @@ const RAID = (() => {
           for (let k = 0; k < 4; k++)
             T.puff(p[0], p[1], p[2], 8 * (T.rnd() - 0.5), 2, 8 * (T.rnd() - 0.5), 2.4, 2.5, SOOT);
           T.point(p[0], p[1] + 3, p[2], 0xffc070, 2600, 160);
+          /* (before there were close-in guns: their rounds go off in black puffs round it) */
+          if (!c.ciws.length)
+            later.push({
+              at: now + 1 + T.rnd(),
+              soot: true,
+              x: q.x + 60 * (T.rnd() - 0.5),
+              y: q.y + 12 * T.rnd(),
+              z: q.z + 60 * (T.rnd() - 0.5),
+            });
         }
     }
   }
@@ -589,15 +622,23 @@ const RAID = (() => {
     for (let k = 0; k < 2; k++) {
       const u = (now - at - 1.8 * k) / AWAY;
       if (u <= 0 || u >= 1) continue;
-      const from = by.cells[(k * 3) % by.cells.length],
+      const c = (k * 3) % by.cells.length,
+        from = by.cells[c],
+        aim = by.aim && by.aim[c],
         out = Math.sign(from[2] || 1),
-        far = 3800 * u * u,
-        x = from[0] + far * 0.55,
-        y = from[1] + 60 * Math.min(1, u * 5) + 620 * u * u,
-        z = from[2] + out * far * 0.8,
+        way = u => {
+          const far = 3800 * u * u;
+          return along(aim, from, u * 1.5, [
+            from[0] + far * 0.55,
+            from[1] + 60 * Math.min(1, u * 5) + 620 * u * u,
+            from[2] + out * far * 0.8,
+          ]);
+        },
+        [x, y, z] = way(u),
         n = dt ? Math.min(10, Math.ceil((40 + 900 * u) * dt * 0.6)) : 0;
-      fired('w' + at + k, now, at + 1.8 * k, ...from, 0, 1.6);
-      stand(body(used++), x, y, z, Math.atan2(out * 0.8, 0.55), u < 0.12 ? 1.4 : 0.35);
+      fired('w' + at + k, now, at + 1.8 * k, ...from, 0, 1.6, aim);
+      if (aim) head(body(used++), [x, y, z], way(u + 0.01));
+      else stand(body(used++), x, y, z, Math.atan2(out * 0.8, 0.55), u < 0.12 ? 1.4 : 0.35);
       for (let i = 0; i < n; i++) {
         TRAIL.life = 4 + 3 * T.rnd();
         T.puff(x - 3 * i, y - i, z - 3 * out * i, T.rnd() - 0.5, 0, T.rnd() - 0.5, 3, 2.4, TRAIL);

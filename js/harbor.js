@@ -5,13 +5,7 @@
    `HARBOR.sink(sea, half)`: another ship lies there — where the water is in her frame, half her breadth.
    Nothing is read before it is wanted (port.glb, 2.2 MB, and a near model of 2 MB for each kind of escort). */
 const HARBOR = (() => {
-  const PORT = 'assets/models/port.glb?v=3',
-    NEAR = {
-      destroyer: 'assets/models/destroyer_near.glb?v=1',
-      cruiser: 'assets/models/cruiser_near.glb?v=1',
-      frigate: 'assets/models/frigate_near.glb?v=1',
-      supply: 'assets/models/supply_near.glb?v=1',
-    };
+  const PORT = 'assets/models/port.glb?v=3';
   /* m between her side and the quay, for the rafts */
   const GAP = 2.6;
   /* the harbor's water: how high its waves are, of the open sea's */
@@ -38,8 +32,10 @@ const HARBOR = (() => {
     ropes = null,
     level = null,
     half = 0;
-  const near = {},
-    berthed = [];
+  const near = {};
+  /* those at the pier, for each kind of carrier; and now */
+  const piers = {};
+  let berthed = [];
 
   function make(where) {
     scene = where;
@@ -89,19 +85,20 @@ const HARBOR = (() => {
   /* who lies at the i-th berth: the i-th that sails with her */
   function moor(i) {
     const [kind, name, no] = FLEET.SHIPS[i],
+      url = DECK.era.three.escorts.near[kind],
       at = port.nodes['berth' + (i + 1)];
     if (!at || berthed[i]) return;
-    if (!near[kind]) {
-      near[kind] = { g: null };
-      GLB.load(NEAR[kind]).then(
+    if (!near[url]) {
+      near[url] = { g: null };
+      GLB.load(url).then(
         g => {
           for (const k in g.materials) for (const m of g.materials[k]) FLEET.haze(m);
-          near[kind].g = g;
+          near[url].g = g;
         },
         e => console.warn('no ' + kind, e)
       );
     }
-    const file = near[kind].g;
+    const file = near[url].g;
     if (!file) return;
     const g = GLB.copy(file, { own: ['names'] }),
       B = port.extras['berth' + (i + 1)],
@@ -131,6 +128,11 @@ const HARBOR = (() => {
     if (!seen) return;
     /* (another scene laid behind it sets the sea anew) */
     if (SEA.amp !== CALM) SEA.amp = CALM;
+    const hers = (piers[DECK.era.id] = piers[DECK.era.id] || []);
+    if (hers !== berthed) {
+      for (const g of berthed) if (g) g.root.visible = false;
+      berthed = hers;
+    }
     for (let i = 0; i < 4; i++) {
       if (i < n) moor(i);
       if (berthed[i]) berthed[i].root.visible = i < n;

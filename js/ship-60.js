@@ -132,6 +132,32 @@ DECK.add({
     turrets: true,
     boxes: [],
     smoke: [154.8, 20.6, 24.9],
+    /* whom it sails with (js/fleet.js, js/harbor.js) */
+    escorts: {
+      ships: [
+        ['destroyer', 'HOLLIN', 22],
+        ['frigate', 'WENDRY', 84],
+        ['cruiser', 'ASTREY', 19],
+        ['destroyer', 'EBBING', 24],
+        ['destroyer', 'OLVENA', 27],
+        ['supply', 'BRISKA', 43],
+        ['frigate', 'ALDMARK', 88],
+        ['cruiser', 'OMBRA', 21],
+      ],
+      far: {
+        destroyer: 'assets/models/destroyer60.glb?v=1',
+        cruiser: 'assets/models/cruiser60.glb?v=1',
+        frigate: 'assets/models/frigate60.glb?v=1',
+        supply: 'assets/models/supply60.glb?v=1',
+      },
+      near: {
+        destroyer: 'assets/models/destroyer60_near.glb?v=1',
+        cruiser: 'assets/models/cruiser60_near.glb?v=1',
+        frigate: 'assets/models/frigate60_near.glb?v=1',
+        supply: 'assets/models/supply60_near.glb?v=1',
+      },
+      arms: 18,
+    },
     paint: {
       f4b: {
         half: 8.875,

@@ -113,7 +113,14 @@ function file(name) {
       at = g.bin.slice((v.byteOffset || 0) + (a.byteOffset || 0)).slice(0, n * 4);
     return new Float32Array(at);
   };
-  return { GLB, J, bin: g.bin, bytes: raw.length, nodes, lo, hi, tris, scene, poses: scene.poses, floats };
+  const whole = i => {
+    const a = J.accessors[i],
+      v = J.bufferViews[a.bufferView],
+      K = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array }[a.componentType],
+      at = g.bin.slice((v.byteOffset || 0) + (a.byteOffset || 0));
+    return new K(at.slice(0, a.count * K.BYTES_PER_ELEMENT));
+  };
+  return { GLB, J, bin: g.bin, bytes: raw.length, nodes, lo, hi, tris, scene, poses: scene.poses, floats, whole };
 }
 
 /* the part `names` as GLB.write takes it — the uv of its plates, read out of the file — and what a word shows:
@@ -1182,7 +1189,7 @@ function shades(F, name) {
 test('the words a model shows are not in the baked shadows', () => {
   /* a plate lies a few millimeters off the skin, and the bake once found every one of them in the dark: the
      F-35C's light number read as nearly black */
-  const escorts = ['destroyer', 'cruiser', 'frigate', 'supply'].flatMap(k => [k, k + '_near']),
+  const escorts = ['destroyer', 'cruiser', 'frigate', 'supply'].flatMap(k => [k, k + '_near', k + '60', k + '60_near']),
     all = [
       'fa18e',
       'fa18f',
@@ -1558,6 +1565,11 @@ test('the escorts: the water on y = 0, aerials that turn, the places they fire f
       cruiser: [173, '58', 'KELVARY', 2, 2, 8, 2],
       frigate: [135, '74', 'MERROW', 1, 1, 4, 1],
       supply: [230, '12', 'ORLEN', 0, 2, 0, 1],
+      /* those of the 1960s have no close-in gun; a cell is an arm of a launcher */
+      destroyer60: [133, '22', 'HOLLIN', 2, 0, 2, 2],
+      cruiser60: [163, '19', 'ASTREY', 0, 0, 4, 2],
+      frigate60: [119, '84', 'WENDRY', 2, 0, 0, 2],
+      supply60: [200, '43', 'BRISKA', 0, 0, 0, 1],
     },
     said = {};
   for (const name of Object.keys(SHIPS).flatMap(k => [k, k + '_near'])) {
@@ -1648,8 +1660,28 @@ test('the escorts: the water on y = 0, aerials that turn, the places they fire f
     close(N.port.at[2], -N.starboard.at[2], 0.01, 'the side lamps');
     expect(N.stern.at[0], name).toBeLessThan(2);
     for (const k in N) if (k !== 'mast') expect(N[k].at[1], k).toBeLessThan(N.mast.at[1] + 0.01);
+    /* her skin is outside out: a side looks away from the middle line, the deck up (one hull came out inside out
+       and was seen through) */
+    for (const p of N.hull.prims) {
+      const m = F.J.materials[p.material].name,
+        k = /^e_(hull|side|boot|foul)$/.test(m) ? 2 : m === 'e_deck' ? 1 : 0;
+      if (!k) continue;
+      const P = F.floats(p.attributes.POSITION),
+        I = F.whole(p.indices);
+      let right = 0,
+        wrong = 0;
+      for (let i = 0; i < I.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map(q => P.subarray(I[i + q] * 3, I[i + q] * 3 + 3)),
+          [s, t] = [(k + 1) % 3, (k + 2) % 3],
+          area = (b[s] - a[s]) * (c[t] - a[t]) - (b[t] - a[t]) * (c[s] - a[s]),
+          out = k === 1 ? area : area * (a[2] + b[2] + c[2]);
+        if (out > 0) right += Math.abs(area);
+        else wrong += Math.abs(area);
+      }
+      expect(wrong / (right + wrong), `${name}: ${m} is inside out`).toBeLessThan(0.1);
+    }
     /* a gun's muzzle is ahead of everything that stands on her but the bow itself; the supply ship has none */
-    if (guns) expect(N.gun1.at[0], name).toBeGreaterThan(N.cell1.at[0]);
+    if (guns && cells) expect(N.gun1.at[0], name).toBeGreaterThan(N.cell1.at[0]);
     /* her number and her name are the game's to write */
     const T = words(F);
     expect(T.shown('number'), name).toBe(no);

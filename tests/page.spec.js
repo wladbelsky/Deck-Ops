@@ -2734,3 +2734,49 @@ test('the colors of another ship in 3D: its own squadrons, name and number; lett
   ]);
   expect(errors).toEqual([]);
 });
+
+test('the escorts of another ship in 3D: of its time, a missile runs along its launcher first; today’s are gone with today’s ship', async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60 * 1000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  const errors = await open(page, 'noloop&seed=5&gl=webgl2&missions=1&ship=60');
+  await page.click('#card-go');
+  await page.evaluate(() => (PREFS.set('quality', 'low'), __t.view(true)));
+  await page.evaluate(() => ((__t.G.S.fleet.n = 3), (__t.G.S.missions.calls.length = 0)));
+  const seen = () =>
+    page.evaluate(() => (__t.render(), FLEET.company.map(c => [c.i, c.ciws.length, c.guns.length, c.cells.length])));
+  /* a missile destroyer, an old one with guns, a cruiser; none has a close-in gun */
+  await expect.poll(seen, { timeout: 100000 }).toEqual([
+    [0, 0, 2, 2],
+    [1, 0, 2, 0],
+    [2, 0, 0, 4],
+  ]);
+  /* one that the ship has no missile for: an escort's goes up, off its arm toward its end of the ship */
+  const way = await page.evaluate(() => {
+    const S = __t.G.S,
+      out = [];
+    while (S.t < 5) SIM.tick(S);
+    MISSION.raid(S, S.t + 14, 1);
+    const s = S.raid.shots[0];
+    Object.assign(s, { hit: false, sam: false, off: null, t: s.at - 1250 / 270 });
+    while (S.t < s.t - 0.2) {
+      SIM.tick(S);
+      if (S.t < s.t - 5.7) continue;
+      __t.render();
+      out.push(RAID.count());
+    }
+    const c = FLEET.company[0];
+    return {
+      shots: Math.max(...out.map(q => q.shots)),
+      bodies: Math.max(...out.map(q => q.bodies)),
+      aim: c.aim[0],
+      cell: c.cells[0][0] - c.x,
+    };
+  });
+  expect(way.shots).toBe(1);
+  expect(way.bodies).toBeGreaterThan(1);
+  expect(Math.sign(way.aim[0])).toBe(Math.sign(way.cell));
+  expect(way.aim[1]).toBeGreaterThan(0.25);
+  expect(errors).toEqual([]);
+});
