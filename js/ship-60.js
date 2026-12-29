@@ -10,7 +10,7 @@ DECK.add({
   three: {
     ship: 'assets/models/ship60.glb?v=1',
     decor: 'assets/models/hangar60.glb?v=1',
-    armory: 'assets/models/ordnance60.glb?v=3',
+    armory: 'assets/models/ordnance60.glb?v=4',
     craft: {
       f4b: 'assets/models/f4b.glb?v=4',
       a4e: 'assets/models/a4e.glb?v=1',
@@ -18,7 +18,7 @@ DECK.add({
       ea6a: 'assets/models/ea6a.glb?v=6',
       e1b: 'assets/models/e1b.glb?v=1',
       ka3b: 'assets/models/ka3b.glb?v=1',
-      sh3a: 'assets/models/sh3a.glb?v=1',
+      sh3a: 'assets/models/sh3a.glb?v=2',
     },
     model: { sh3: 'sh3a' },
     stores: {
@@ -27,6 +27,7 @@ DECK.add({
       a4e: { strike: 'strike', ship: 'bombs', guns: 'strike', tanker: 'tanker', fighter: 'clean', else: 'strike' },
       a6a: { strike: 'strike', ship: 'heavy', guns: 'strike', tanker: 'ferry', fighter: 'clean', else: 'strike' },
       ea6a: { harm: 'jamming', else: 'escort' },
+      sh3a: { torpedo: 'torpedo', else: 'clean' },
     },
     points: {
       f4b: {

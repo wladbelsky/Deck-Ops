@@ -409,11 +409,21 @@ test('the F-4B: its size, outer wings that fold up, two seats, stores of its own
   expect(N.rail2R.extras.roll).toBe(-90);
   expect(N.rail1L.extras.roll).toBe(-90);
   expect(N.wellR.at[0]).toBeLessThan(N.cheekR.at[0] - 3);
-  for (const k of ['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600', 'jampod', 'buddy60']) {
+  for (const k of ['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600', 'jampod', 'buddy60', 'torpedo']) {
     expect(ord.nodes[k].extras.hang, k).toHaveLength(2);
     expect(ord.nodes[k].extras.axis, k).toEqual([1, 0, 0]);
   }
-  expect(ord.scene.show).toEqual(['sparrow', 'winder', 'mk82', 'bombs3', 'tank370', 'tank600', 'jampod', 'buddy60']);
+  expect(ord.scene.show).toEqual([
+    'sparrow',
+    'winder',
+    'mk82',
+    'bombs3',
+    'tank370',
+    'tank600',
+    'jampod',
+    'buddy60',
+    'torpedo',
+  ]);
   /* nothing of them moves: they lie in their cradles, on the deck */
   expect(ord.tris).toBeLessThan(6000);
   expect(ord.bytes).toBeLessThan(5e5);
@@ -966,7 +976,7 @@ test('the SH-3A: the mast at the origin, five blades and a tail that fold, a doo
       }
       return out;
     };
-  whole(F, 'sh3a');
+  whole(F, 'sh3a', file('ordnance60.glb'));
   expect(F.tris).toBeLessThan(25000);
   /* the frame is a helicopter's: the mast at the origin, its shaft leaning a little forward. 16.69 m of
      fuselage, the nose 5.09 m ahead of the mast; 5.13 m to the top of the rotor head's dome */
@@ -1034,9 +1044,10 @@ test('the SH-3A: the mast at the origin, five blades and a tail that fold, a doo
   expect(span(still('body'), 1)[0]).toBeLessThan(0.02);
   for (const k of ['glass', 'crew', 'names']) expect(N[k], k).toBeTruthy();
   expect(F.scene.show).toEqual(['crew']);
-  /* it hunts with what is inside it: nothing hangs under it */
-  expect((F.scene.hard || []).length).toBe(0);
-  expect(Object.keys(F.scene.loadouts || {}).length).toBe(0);
+  /* a torpedo under either stub, when it hunts */
+  expect(F.scene.hard).toEqual(['strutL', 'strutR']);
+  expect(F.scene.loadouts.torpedo).toEqual({ strut: 'torpedo' });
+  expect(F.scene.armory).toBe('ordnance60');
   expect(words(F).shown('number')).toBe('52');
   expect(words(F).shown('squadron').trim()).toBe('DIPPERS');
 });
