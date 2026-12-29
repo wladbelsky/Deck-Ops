@@ -2,6 +2,7 @@
 /* Today's ship: 333 m, four catapults, four elevators at the deck's edge. Pure.
    **The pattern for every other one** — a ship's file says:
    - `id` (what a state, a deployment and a save know it by: never change it), `name`; `called`: what is written on its model until it is named; `three`: how it is drawn in 3D;
+   - `sounds`: what it has of its own in place of a usual sound, by the kinds of js/sound.js;
    - `deck(make)` → her deck (js/deck.js);
    - `hangar`: her bays along the ship — how many, where the first is, how far apart; `more`: over which length they are
      spread out once there are more of them;

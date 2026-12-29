@@ -822,7 +822,7 @@ begins on the **plan**, not in 3D.
 
 ## The sound (11.1 and 11.2 built 2026-12-29 on the second PC, on the branch `sound`)
 - **Real recordings only**, cut out of videos made on real carriers (DVIDS, public domain), of Wikimedia Commons (CC BY) and
-  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 53 files, 5.8 MB.
+  BigSoundBank (CC0). `assets/audio/SOURCES.md` names each: **a new sound wants its line there** (a test). 55 files, 5.8 MB.
 - **Sites that ask programs to stay away are left alone**: Freesound and OpenGameArt altogether; BigSoundBank's files are
   downloaded by the user by hand.
 - `tools/sound/build.py [names]`: which seconds of which source, how it is filtered, how loud; the sources are in
@@ -858,11 +858,15 @@ begins on the **plan**, not in 3D.
   and the breath of a flame that catches (`fuel_fire`); no crackling wood.
 - **The engines run up for seven seconds before a stroke** (`runUp`; the user missed them), if it is really about to go.
 - **Alarms and clicks have a bus of their own** (`calls`): an alarm stops the clock and with it the deck, but has to be heard.
-  Two electronic alarms made by build.py, one for missiles, one for fire (the Navy's recorded gong was "a church bell" to the
-  user; a hi-lo siren for the fire was "an ambulance": now a low horn; an alarm runs down with an echo, cut off it sounded broken), a boatswain's pipe for the others (not as a shift or a lesson begins: the user did not like it, 2026-12-29).
+  Electronic alarms made by build.py, one for missiles, one for fire (the Navy's recorded gong was "a church bell" to the
+  user; a hi-lo siren for the fire was "an ambulance": now a low horn; an alarm runs down with an echo, cut off it sounded broken), a
+  buzzer for emergency fuel, a man overboard and an aircraft lost, ZZ in Morse code (the user's idea; lower and hoarser on the ship of the 1960s: `sounds` in a ship's file) for whatever else stops the clock: an urgent mission (`TOLD`).
+  There was a boatswain's pipe, also as a shift began: the user did not like it (2026-12-29).
 - **Chosen by the user out of several, 2026-12-29**: the menu's press (`click2`: a small switch, 0.09 s; an industrial switch that hummed
   for a quarter of a second was "strange") and a collision (`crash`: a container set down and a fork lift's metal, 0.8 s, short and
   dull; steel bars that fall rang). What is sent to listen to must not repeat or go on in silence: they took it for the sound itself.
+- **A helicopter's blades** (`blades` in build.py; the user: "no sound of blades at all"): the camera had evened the beat out under the
+  turbine's whine and the rotor was as quiet as the sea; its own beat is brought out again and it carries 190 m.
 - **What happens once is read ahead** (`ONCE`, as the deck begins to be heard; the guns when an attack is dealt): the first
   launch was silent when its file was only asked for as it went.
 - **No number of a ship is in js/sound.js**: `DECK.of(S)` first, then her length (`DECK.BOW`), guns (`RAID.guns()`), missile boxes

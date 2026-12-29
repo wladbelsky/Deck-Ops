@@ -6,6 +6,7 @@ DECK.add({
   id: '60',
   name: '1960s carrier',
   called: { name: 'Halvard', number: 54 },
+  sounds: { call: 'call60' },
 
   three: {
     ship: 'assets/models/ship60.glb?v=1',

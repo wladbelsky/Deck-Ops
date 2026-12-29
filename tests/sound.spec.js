@@ -217,13 +217,50 @@ test('an attack on the ship: her guns, missiles, every blast once, and the alarm
       n,
       kinds: [...kinds],
       alarm: S.alarm,
-      still: { pipe: SOUND.played.pipe - (before.pipe || 0), crash: SOUND.played.crash - (before.crash || 0) },
+      still: { buzz: SOUND.played.buzz - (before.buzz || 0), crash: SOUND.played.crash - (before.crash || 0) },
     };
   });
   expect(r.n).toMatchObject({ sam: 1, boom: 2, blast: 1, whoop: 1 });
   expect(r.n.gun).toBeGreaterThan(1);
   expect(r.kinds).toContain('power');
-  expect(r.still).toEqual({ pipe: 1, crash: 1 });
+  expect(r.still).toEqual({ buzz: 1, crash: 1 });
+});
+
+test('an urgent mission is called in Morse code, on each ship by a radio of its time; an emergency has a buzzer', async ({
+  page,
+}) => {
+  await open(page, 'sound=1');
+  await begin(page);
+  for (const [era, call] of [
+    ['now', 'call'],
+    ['60', 'call60'],
+  ]) {
+    const played = await page.evaluate(async era => {
+      const G = __t.G,
+        S = SIM.create(SCENARIO.day(3, 2, 0, era)),
+        /* (each file is read when it is first asked for) */
+        told = async text => {
+          const was = { ...SOUND.played };
+          for (let i = 0; i < 60; i++) {
+            S.alarm++;
+            S.log.push({ t: S.t, text, tone: 'bad' });
+            SOUND.frame(G, false);
+            const n = Object.keys(SOUND.played).filter(k => SOUND.played[k] > (was[k] || 0));
+            if (n.length) return n;
+            await new Promise(r => setTimeout(r, 50));
+          }
+          return [];
+        };
+      Object.assign(G, { S, card: null, paused: true });
+      SOUND.frame(G, false);
+      return [
+        DECK.of(S) && DECK.era.id,
+        await told('INTERCEPT: two aircraft'),
+        await told('EMERGENCY FUEL: 204 lands'),
+      ];
+    }, era);
+    expect(played).toEqual([era, [call], ['buzz']]);
+  }
 });
 
 test('the ship of the 1960s has single guns and no missiles of her own; a torpedo is heard only where it hits', async ({

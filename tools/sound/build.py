@@ -32,8 +32,8 @@ LOOPS = {
     "power": ("dvids_300482", 151.0, 177.5, dict(x=2.5, hp=45, db=-17)),
     # the Hawkeye's two turboprops
     "props": ("dvids_948606", 14.0, 28.2, dict(x=2.0, hp=60, db=-21)),
-    # a Seahawk with its rotor turning, close by
-    "rotor": ("dvids_792432", 22.0, 46.0, dict(x=2.0, hp=35, db=-20)),
+    # a Seahawk with its rotor turning, close by, its blades brought out again (`blades`)
+    "rotor": ("made:blades", 0, 0, dict(x=0.35, hp=35, db=-20)),
     # a diesel fork lift: a tug
     "tug": ("WWS_Forklifttruck", 44.0, 57.3, dict(x=1.5, hp=70, db=-23)),
     # an aircraft elevator on its way, from the hangar
@@ -90,8 +90,10 @@ SHOTS = {
     # the alarms are electronic on a ship of today, and so are these: out of her loudspeakers (`alarm`)
     "whoop": ("made:whoop", 0, 0, dict(a=0.03, r=2.2, at=0, hp=300, db=-18, tail=0.5, t60=3.4, even=True)),
     "horn": ("made:horn", 0, 0, dict(a=0.02, r=0.1, at=0, hp=120, db=-18, tail=0.5, t60=3.4, even=True)),
-    # the call on a boatswain's pipe
-    "pipe": ("Pipegeneralcall", 0.0, 4.7, dict(a=0.01, r=0.4, at=0, hp=700, db=-20)),
+    # an urgent mission: ZZ in Morse code, the Navy's sign for a message that goes before all others; an aircraft or a man in distress: a buzzer
+    "call": ("made:call", 0, 0, dict(a=0.004, r=0.05, at=0, hp=200, db=-19)),
+    "call60": ("made:call60", 0, 0, dict(a=0.004, r=0.05, at=0, hp=200, db=-19)),
+    "buzz": ("made:buzz", 0, 0, dict(a=0.004, r=0.3, at=0, hp=150, db=-18, tail=0.3, t60=1.3, even=True)),
     # the page's own clicks
     "click1": ("MECHClik_Switch 5", 0.17, 0.34, dict(a=0.002, r=0.06, at=0, hp=200, db=-24)),
     "click2": ("made:tumbler", 0, 0, dict(a=0.001, r=0.045, at=0, hp=60, db=-20)),
@@ -111,6 +113,47 @@ def alarm(tones):
     n = int(1.9 * SR)
     x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 1.5
     return np.stack([x, x], 1)
+
+
+def speaker(x, lo=300, hi=3600):
+    """As it comes out of a loudspeaker on a bulkhead."""
+    x = sosfiltfilt(butter(2, [lo, hi], "bp", fs=SR, output="sos"), np.tanh(1.3 * x / np.abs(x).max()))
+    return np.stack([x, x], 1)
+
+
+CODE = {"Z": "--..", "X": "-..-", "D": "-..", "O": "---"}
+
+
+def morse(text, dot, f, rough=0.0):
+    """Letters in Morse code out of a radio receiver: a dash is three dots long, the noise of the air opens before the first
+    and closes after the last. `rough`: how much of a buzzer there is in the tone, as an old transmitter had."""
+    on = []
+    for c in text:
+        for q in CODE[c]:
+            on += [1] * (1 if q == "." else 3) + [0]
+        on += [0, 0]
+    lead, gate = int(0.09 * SR), np.repeat(on[:-3], int(dot * SR)).astype(float)
+    gate = np.concatenate([np.zeros(lead), gate, np.zeros(int(0.12 * SR))])
+    # (a key that opens in some milliseconds: cut hard, each dot begins with a crack)
+    w = np.hanning(int(0.007 * SR))
+    gate = np.convolve(gate, w / w.sum(), "same")
+    k = np.arange(len(gate)) / SR
+    tone = np.sin(2 * np.pi * f * k) + rough * sum(np.sin(2 * np.pi * f * h * k) / h for h in (2, 3, 4, 5))
+    # (a signal from far off never holds quite still)
+    tone *= 1 + 0.08 * np.sin(2 * np.pi * 2.3 * k)
+    air = sosfiltfilt(butter(2, [500, 2600], "bp", fs=SR, output="sos"), np.random.default_rng(5).standard_normal(len(k)))
+    air = air / air.std() * 0.05 * np.minimum(1, np.minimum(k / 0.03, (k[-1] - k) / 0.09))
+    return speaker(tone * gate + air * (1 - 0.5 * gate), 320, 3000)
+
+
+def beeps(times, f, on, off, rough=0.0):
+    """Short even tones; `rough`: Hz at which they are chopped, as a ship's telephone growls."""
+    k = np.arange(int(on * SR)) / SR
+    x = sum(np.sin(2 * np.pi * f * h * k) / h for h in (1, 2, 3, 5))
+    if rough:
+        x = x * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * rough * k)))
+    x = x * np.minimum(1, np.minimum(k, on - k) / 0.006)
+    return speaker(np.tile(np.concatenate([x, np.zeros(int(off * SR))]), times))
 
 
 def horn(times):
@@ -195,6 +238,27 @@ def leaving(at, seed):
     return np.stack([x, x], 1)
 
 
+def blades():
+    """A helicopter whose blades are heard: they beat 17 times a second in the recording as on the real one, but the video
+    camera evened them out under the turbine's whine (the user: "no sound of blades at all"). Each beat is made as much
+    louder than what is between as it was before, from the recording's own swell; the whine is put back."""
+    x = read("dvids_792432", 22.0, 46.0).mean(1)
+    flt = lambda y, f, kind, n=2: sosfiltfilt(butter(n, f, kind, fs=SR, output="sos"), y)
+    swell = np.maximum(flt(np.abs(flt(x, [60, 1500], "bp")), 45, "lp"), 0)
+    r = swell / np.maximum(flt(swell, 5, "lp"), 1e-6)
+    beat = np.clip(r, 0.35, 2.2) ** 2.6
+    low, mid = flt(x, 380, "lp"), flt(x, [380, 1800], "bp")
+    y = 1.5 * low * beat + 1.0 * mid * beat + 0.3 * flt(x, 1800, "hp") * beat**0.4
+    y = np.tanh(y / (3.2 * y.std()))
+    # (the loop's end lies on its beginning beat on beat)
+    n = int(0.35 * SR)
+    e = flt(np.abs(y), 45, "lp")
+    ends = range(len(y) - int(0.13 * SR), len(y) - 200, 40)
+    end = max(ends, key=lambda q: np.corrcoef(e[:n], e[q - n : q])[0, 1])
+    y = y[:end]
+    return np.stack([y, y], 1)
+
+
 def fuel_fire():
     """Burning jet fuel: the roar of an engine without its whine, that swells and falls as flames do, the hiss of
     burning gasoline over it, and again and again the breath of a flame that catches."""
@@ -267,12 +331,17 @@ def tumbler():
 
 
 MADE = {
+    "blades": blades,
     "crash": collide,
     "tumbler": tumbler,
     "ocean": ocean,
     "fuel_fire": fuel_fire,
     "whoop": lambda: alarm([(0.85, 480, 1150), (0.05, 480, 480)] * 5),
     "horn": lambda: horn(3),
+    "call": lambda: morse("ZZ", 0.052, 780),
+    # (the same from a transmitter of the 1960s)
+    "call60": lambda: morse("ZZ", 0.06, 560, 0.8),
+    "buzz": lambda: beeps(2, 392, 0.34, 0.12),
     "gun1": lambda: phalanx(4.4, 44.0, 1),
     "gun2": lambda: phalanx(3.4, 44.8, 2),
     "gun3": lambda: phalanx(3.9, 44.4, 3),

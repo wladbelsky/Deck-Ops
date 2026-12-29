@@ -30,7 +30,8 @@ const SOUND = (() => {
       idle35: { most: 2, half: 55, vol: 0.62 },
       power: { most: 3, half: 170, vol: 1.1 },
       props: { most: 2, half: 65, vol: 0.65 },
-      rotor: { most: 2, half: 75, vol: 0.6 },
+      /* (heard from far off, before it is seen) */
+      rotor: { most: 2, half: 190, vol: 1.1 },
       tug: { most: 2, half: 22, vol: 0.35 },
       lift: { most: 2, half: 40, vol: 0.45 },
       fire: { most: 1, half: 70, vol: 2 },
@@ -59,7 +60,9 @@ const SOUND = (() => {
       crash: { of: ['crash'], half: 90, vol: 2.4, call: true },
       whoop: { of: ['whoop'], flat: 0.4, call: true },
       horn: { of: ['horn'], flat: 0.4, call: true },
-      pipe: { of: ['pipe'], flat: 0.35, call: true },
+      call: { of: ['call'], flat: 0.4, call: true },
+      call60: { of: ['call60'], flat: 0.4, call: true },
+      buzz: { of: ['buzz'], flat: 0.4, call: true },
       click: { of: ['click1'], flat: 0.35, call: true },
       press: { of: ['click2'], flat: 0.3, call: true },
       wave: { of: ['wave1', 'wave2', 'wave3', 'wave4'], half: 90, vol: 0.35, air: true },
@@ -452,7 +455,13 @@ const SOUND = (() => {
     }
   }
   /* the alarms: whatever the state counts one up for, at any speed and with the clock stopped by it */
-  const told = { S: null, alarm: 0, crunches: 0 };
+  const told = { S: null, alarm: 0, crunches: 0 },
+    /* (whatever else stops the clock is an urgent mission) */
+    TOLD = [
+      [/^(MISSILES|TORPEDOES)/, 'whoop'],
+      [/^FIRE/, 'horn'],
+      [/^(EMERGENCY FUEL|MAN OVERBOARD|AIRCRAFT LOST)/, 'buzz'],
+    ];
   function alarms(S) {
     if (told.S !== S) {
       Object.assign(told, { S, alarm: S.alarm, crunches: S.score.crunches });
@@ -465,7 +474,8 @@ const SOUND = (() => {
     }
     if (S.alarm > told.alarm) {
       const l = S.log.filter(l => l.tone === 'bad').pop();
-      once(l && /^(MISSILES|TORPEDOES)/.test(l.text) ? 'whoop' : l && /^FIRE/.test(l.text) ? 'horn' : 'pipe', null, 0);
+      const kind = (TOLD.find(([re]) => l && re.test(l.text)) || [0, 'call'])[1];
+      once((DECK.era.sounds || {})[kind] || kind, null, 0);
     }
     told.alarm = S.alarm;
     told.crunches = S.score.crunches;

@@ -46,15 +46,9 @@ named here. `rough` has a wind of our own under it, the waves a hull of our own;
 | `rain` | Rain on a veranda and thunder | ezwa |
 | `thunder1`, `thunder2`, `thunder3` | a thunder; Rain thunder steps | U.S. National Park Service; ezwa |
 
-## Wikimedia Commons, public domain and CC0
-
-| Files | Recording | By | License |
-|---|---|---|---|
-| `pipe` | [Pipegeneralcall.ogg](https://commons.wikimedia.org/wiki/File:Pipegeneralcall.ogg) | Seloloving | CC0 |
-
 ## Our own
 
-`whoop` and `horn`, two electronic alarms, are made by `tools/sound/build.py`.
+`whoop`, `horn` and `buzz`, three electronic alarms, and `call` and `call60`, two letters in Morse code, are made by `tools/sound/build.py`.
 
 ## BigSoundBank, CC0
 
