@@ -1076,13 +1076,16 @@ test('the hangar of the 1960s’ ship: its furniture inside it, clear of the doo
   const mid = D.lifts.find(l => l.y0 < 0 && l.y1 > 0),
     doors = D.lifts.filter(l => l !== mid);
   expect(doors.length).toBe(2);
+  /* (one `expect` for all of them: one for each corner took minutes) */
+  const wrong = [];
   for (const k of ['walls', 'stores', 'works', 'truck'])
     for (const [x, y, z] of pos(F, N[k])) {
       const inPit = x > mid.x0 && x < mid.x1 && z > mid.y0 && z < mid.y1,
         low = y < S.hangar + 3.5,
         atDoor = doors.some(l => x > l.x0 + 0.3 && x < l.x1 - 0.3 && (l.y1 < 0 ? z < -12.6 : z > 12.6));
-      expect(inPit || (low && atDoor), `${k} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+      if (inPit || (low && atDoor)) wrong.push(`${k} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     }
+  expect(wrong.slice(0, 5)).toEqual([]);
 });
 
 test('the tractor, the deck crew, the weapons: their sizes, their parts, their colors', () => {

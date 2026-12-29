@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=66` (`models.html` has its own: `v=39`).
+change the user will look at. Current: `v=67` (`models.html` has its own: `v=39`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -640,6 +640,7 @@ Few words: an icon (`ICON(name)`, `js/icons.js`), a bar, a time; the whole sente
 - **Nothing left to launch or land** (`SIM.quiet` → '', 'wait', 'end'; `#skip`, `skip` in `js/main.js`; the user, 2026-12-28: the
   deck was in order and the shift did not end — it waited for calls nobody knew of): a button plays on as fast as it goes until
   something comes up, or ends the shift where nothing can.
+  On a telephone the button is in the bar above, never over the deck (the user, 2026-12-29: they were still parking aircraft).
 - **When the game stops by itself it says why in large letters** (`#why`, `stop` in `js/main.js`; the user, 2026-12-28: "I am
   always lost why it paused"): the sign, the name, what to do, a button that selects the aircraft, Continue. It stays until
   the game goes on or the deck is clicked. A new alarm: one line of the radio with the tone `bad` and a colon, `S.alarm++`,

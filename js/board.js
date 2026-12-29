@@ -401,7 +401,8 @@ const BOARD = (() => {
     g.strokeStyle = r ? (r.ok ? COL.ok : COL.bad) : COL.edge;
     g.strokeRect(x, y, w, h);
     label(
-      `HANGAR  ${n} of ${S.bays}` + (r ? (r.ok ? ', click to send it here' : ', full') : ', repairs only'),
+      `HANGAR  ${n} of ${S.bays}` +
+        (r ? (r.ok ? `, ${TOUCH.used ? 'tap' : 'click'} to send it here` : ', full') : ', repairs only'),
       x + 6,
       y - Math.max(7, k * 2.2),
       Math.max(10, k * 2.6),

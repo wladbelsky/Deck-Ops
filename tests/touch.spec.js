@@ -670,3 +670,41 @@ test.describe(() => {
     }
   });
 });
+
+for (const [w, h] of [
+  [794, 357],
+  [760, 260],
+])
+  test.describe(`${w} × ${h}`, () => {
+    test.use({ viewport: { width: w, height: h } });
+    test(`the button that ends the shift is in the bar and covers nothing, ${w} × ${h}`, async ({ page }) => {
+      await page.goto('/index.html?noloop&seed=1&view=board&touch&missions=1');
+      const seen = await page.evaluate(() => {
+        MENU.close();
+        const { G } = __t;
+        G.card = null;
+        G.S.score.points = 12850;
+        G.S.score.max = 13550;
+        SIM.quiet = () => 'end';
+        __t.render();
+        const box = q => document.querySelector(q).getBoundingClientRect(),
+          b = box('#skip'),
+          clear = q => {
+            const r = box(q);
+            return r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom;
+          },
+          mid = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        G.map = true;
+        __t.render();
+        const m = box('#skip');
+        return {
+          over: ['#score', '#open-map', '#pace', '#dock'].filter(q => !clear(q)),
+          bar: b.bottom <= box('#top').bottom + 1,
+          tall: b.height,
+          pressed: !!mid.closest('#skip'),
+          stays: m.top === b.top && m.left === b.left,
+        };
+      });
+      expect(seen).toEqual({ over: [], bar: true, tall: 40, pressed: true, stays: true });
+    });
+  });

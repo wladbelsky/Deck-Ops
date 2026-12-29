@@ -395,10 +395,25 @@ main:has(#map:not([hidden])) #skip {
   top: auto;
   bottom: 60px;
 }
-.phone #skip {
-  top: 84px;
-  padding: 4px 5px 4px 12px;
-  font-size: 13.5px;
+/* (in the bar, left of its three buttons: over the deck it was in the way of who still puts the aircraft in order) */
+.phone #skip,
+.phone main:has(#map:not([hidden])) #skip {
+  top: 3px;
+  right: calc(var(--r) + 168px);
+  bottom: auto;
+  left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  transform: none;
+}
+.phone #skip span {
+  display: none;
+}
+.phone #skip b {
+  box-sizing: border-box;
+  height: 40px;
 }
 /* why the game has stopped by itself: nobody should have to look for it */
 #why {

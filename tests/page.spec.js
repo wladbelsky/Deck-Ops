@@ -1830,11 +1830,14 @@ test('an aircraft that is painted again while it is being painted has the later 
     await Promise.all([dress('gray', 'none'), dress('crimson', 'splinter')]);
     let red = 0,
       dark = 0;
-    const out = { hull: null };
+    const out = { hull: null },
+      met = new Set();
     DECK3D.scene.traverse(o => {
       const l = o.isMesh && o.material.userData && o.material.userData.livery,
         cv = l && l.value.image;
-      if (!(cv instanceof HTMLCanvasElement)) return;
+      /* (each picture once: read anew for every part that wears it they took gigabytes, and the browser died) */
+      if (!(cv instanceof HTMLCanvasElement) || met.has(cv)) return;
+      met.add(cv);
       const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
       let r = 0,
         k = 0,
