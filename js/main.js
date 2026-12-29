@@ -755,7 +755,7 @@ const GAME = (() => {
     seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 99999),
     /* what the main menu says of the one there is */
     says() {
-      const C = SAVE.tour();
+      const C = CAMPAIGN.mend(SAVE.tour());
       return !C
         ? ''
         : C.op.name.replace('Operation ', '') +

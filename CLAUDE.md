@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=69` (`models.html` has its own: `v=39`).
+change the user will look at. Current: `v=70` (`models.html` has its own: `v=39`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1741,12 +1741,14 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
       special one of its own (covering the landing at its hour, an evacuation by helicopters, ships of a convoy to be
       guarded, …). The user took all ten
       (2026-12-28), **with several names for each kind, and one of three to choose**: Windbreaker (a landing: four aircraft
-      overhead at its hour), Safe Harbor (an evacuation by helicopters), Long Rope (a convoy through a strait), Glass
+      overhead at its hour), Safe Harbor (rescue teams in an unstable region: fighters over their camp), Long Rope (a convoy through a strait), Glass
       Ceiling (a no-fly zone, relieved in the air), Broken Lantern (air defenses: one great night strike), Iron Tide (a
-      fleet: find the flagship), Quiet Bridge (a truce: hardly a strike, always an alert), Warm Hands (after an
-      earthquake: medevac and supplies), Lost Shepherd (a crew to bring home), Last Light (cover a retreat: CAS after
+      fleet: find the flagship), Quiet Bridge (a truce: hardly a strike, always an alert), Safe Passage (pirates:
+      ships under attack, then a strike on their base), Lost Shepherd (a crew to bring home), Last Light (cover a retreat: CAS after
       CAS). Places of our own: Tarsk Islands, Orlen Strait, Cape Merrow, Sable Coast, Republic of Kelvary; the enemy
-      is "the coastal forces", "the northern fleet".
+      is "the coastal forces", "the northern fleet". **The wing is strike aircraft, so every operation is played with them** (the user,
+      2026-12-29: evacuating a city and bringing help by two helicopters looked odd; the rescuers and the pirates took their
+      places; `OPERATION.mend` gives a deployment that is under way the new one).
     **After 9.4, before the words are read over (9.6): 9.5, what stays between deployments** (the user, 2026-12-28).
     Surely wanted: **the aircraft and the ship can be customized** (skins: the livery is a layer of its own already;
     numbers, squadrons' and the ship's names are written by the game). Perhaps a little management of resources and

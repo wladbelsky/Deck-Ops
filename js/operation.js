@@ -42,7 +42,8 @@ const OPERATION = (() => {
     ];
   /* a kind of operation: `names` it may have; `hard` from … to: where it is offered; `say`: its sentences, one of each
      list is taken ({place}, {town}, {enemy} are filled in); `likes`: how much more often a launch has such a mission;
-     `calls`, `lifts`: what the urgent calls and the helicopters' are, in turn; `task`: the special one */
+     `calls`, `lifts`: what the urgent calls and the helicopters' are, in turn; `at`: what its missions are sent against, where
+     that is not the usual (`TARGETS`); `task`: the special one */
   const KINDS = {
     landing: {
       aim: 'Support a landing',
@@ -80,43 +81,48 @@ const OPERATION = (() => {
         calls: [{ kind: 'cover', n: 4, at: 0.42, for: 600 }],
       },
     },
-    evacuation: {
-      aim: 'Evacuate a city',
-      names: ['Safe Harbor', 'Long Table', 'Open Door', 'White Ferry', 'Homeward'],
+    /* (the user, 2026-12-29: a carrier's wing is strike aircraft, and an evacuation and an airlift by its two helicopters looked odd:
+       these two took their places) */
+    rescuers: {
+      aim: 'Protect a rescue team',
+      names: ['Safe Harbor', 'Warm Hands', 'Steady Light', 'Good Neighbor', 'Open Door'],
       hard: [0, 2],
       say: [
         [
-          '{town} is surrounded, with thousands of civilians inside.',
-          '{enemy} have cut the last road out of {town}.',
-          'The airport at {town} has been shelled and is closed.',
+          'An earthquake has destroyed {town}. Rescue teams are digging in the ruins.',
+          'A dam has burst above {town}. Rescue teams are searching for survivors.',
+          'A hurricane has hit {place}. Rescue teams are already on the ground.',
         ],
         [
-          'The only way out is by sea.',
-          'Helicopters are the only way out.',
-          'Eight hundred people are waiting to be picked up.',
+          'There has been a war in the region for years.',
+          '{enemy} control the roads in the area.',
+          'Armed groups are robbing the aid trucks.',
         ],
         [
-          'Get them out before {enemy} take the city.',
-          'Keep {enemy} away from the landing zones.',
-          'Protect the helicopters that carry them.',
+          'Keep fighters over the rescue camp.',
+          'Keep {enemy} away from the rescue camp.',
+          'Watch the roads and stop every attack on the camp.',
         ],
         [
-          'Children and the wounded go first.',
-          'We stay until the last of them is aboard.',
-          'Every flight saves lives.',
+          'If the camp is not safe, the teams will have to leave.',
+          'When they call for help, answer fast.',
+          'Every quiet day saves lives.',
         ],
       ],
-      likes: { escort: 2.5, patrol: 2, recon: 1.5 },
-      calls: ['cas', 'intercept'],
-      lifts: ['medevac', 'evac', 'evac'],
+      likes: { patrol: 3, recon: 2, escort: 1.5, strike: 0.8 },
+      calls: ['cas', 'cas', 'intercept'],
+      lifts: ['medevac', 'airlift', 'boats'],
+      at: {
+        station: ['the rescue camp'],
+        cas: ['a rescue team under fire', 'an aid convoy under fire', 'guards at the camp', 'a surrounded village'],
+      },
       task: {
-        name: 'Last day in the city',
-        says: 'The helicopters fly trip after trip. Keep spots clear for them.',
+        name: 'Over the camp',
+        says: 'Keep two fighters over the camp while the survivors are brought out.',
         calls: [
-          { kind: 'evac', n: 1, at: 0.2, for: 300, back: 120 },
-          { kind: 'evac', n: 1, at: 0.33, for: 300, back: 120 },
-          { kind: 'evac', n: 1, at: 0.46, for: 300, back: 120 },
-          { kind: 'evac', n: 1, at: 0.59, for: 300, back: 120 },
+          { kind: 'station', n: 2, at: 0.18, for: 330 },
+          { kind: 'cas', n: 2, at: 0.35, for: 400 },
+          { kind: 'station', n: 2, at: 0.52, for: 330 },
         ],
       },
     },
@@ -189,6 +195,7 @@ const OPERATION = (() => {
       likes: { patrol: 3.5, escort: 1.5, sead: 1.2 },
       calls: ['intercept', 'intercept', 'cas'],
       lifts: ['medevac', 'boats'],
+      at: { station: ['the zone'] },
       task: {
         name: 'Unbroken patrol',
         says: 'Each pair of fighters stays until the next pair is on its way.',
@@ -308,39 +315,48 @@ const OPERATION = (() => {
         ],
       },
     },
-    relief: {
-      aim: 'Bring help',
-      names: ['Warm Hands', 'Clean Water', 'Good Neighbor', 'Dry Blanket', 'Bright Morning'],
-      hard: [0, 1],
+    pirates: {
+      aim: 'Stop the pirates',
+      names: ['Safe Passage', 'Long Net', 'Clean Sweep', 'Fair Wind', 'Morning Watch'],
+      hard: [0, 2],
       say: [
-        ['An earthquake has destroyed {town}.', 'A hurricane has cut off {place}.', 'A dam has burst above {town}.'],
         [
-          'Forty thousand people have no clean water.',
-          'The hospital is still standing but has no power.',
-          'All roads are blocked, and the airport is closed.',
+          'Pirates have captured four ships near {place}.',
+          'Pirates are attacking ships in {strait}.',
+          'Pirates control the coast near {town}.',
         ],
         [
-          'Fly in supplies and fly out the wounded.',
-          'Water comes first, then doctors and medicine.',
-          'Our helicopters are the only link to the outside.',
+          'They are holding the crews for ransom.',
+          'Merchant ships no longer dare to sail there.',
+          'They have fast boats, missiles and hideouts along the coast.',
         ],
         [
-          'Every flight counts.',
-          'Armed looters are out there, so stay alert.',
-          'Armed groups are taking advantage, so keep patrols up.',
+          'Find their hideouts and destroy their boats.',
+          'Hit their boats and fuel depots, shift by shift.',
+          'Patrol the shipping lanes and sink every boat that attacks.',
+        ],
+        [
+          'A strike on their main base will finish the job.',
+          'Once we find their main base, we destroy it.',
+          'It ends with a strike on their main base.',
         ],
       ],
-      likes: { patrol: 2, recon: 4, strike: 0.3 },
-      calls: ['intercept'],
-      lifts: ['airlift', 'medevac', 'airlift'],
+      likes: { antiship: 3, recon: 2, patrol: 1.5, strike: 1.3, sead: 0.3 },
+      calls: ['cas'],
+      lifts: ['boats', 'boats', 'medevac'],
+      at: {
+        cas: ['a tanker under attack', 'a freighter under attack', 'a boarding team under fire'],
+        antiship: ['two missile boats', 'four fast boats', 'a supply boat', 'a mother ship', 'an armed trawler'],
+        strike: ['a boat yard', 'a fuel depot', 'an ammunition dump', 'a radio mast', 'a pier', 'a warehouse'],
+        recon: ['the harbor', 'the coast road', 'a hidden bay', 'the islands', 'a fishing village'],
+        wave: ['the pirate base'],
+      },
       task: {
-        name: 'Airlift',
-        says: 'Supplies go out without a break. Keep spots clear for the helicopters.',
+        name: 'The pirate base',
+        says: 'Save a ship under attack, then strike the pirate base with three aircraft.',
         calls: [
-          { kind: 'airlift', n: 1, at: 0.15, for: 300, back: 120 },
-          { kind: 'airlift', n: 1, at: 0.28, for: 300, back: 120 },
-          { kind: 'medevac', n: 1, at: 0.41, for: 300, back: 120 },
-          { kind: 'airlift', n: 1, at: 0.54, for: 300, back: 120 },
+          { kind: 'cas', n: 2, at: 0.17, for: 400 },
+          { kind: 'wave', n: 3, at: 0.42, for: 660 },
         ],
       },
     },
@@ -402,7 +418,7 @@ const OPERATION = (() => {
       ],
       likes: { strike: 2.5, escort: 2, sead: 1.5 },
       calls: ['cas', 'cas', 'intercept'],
-      lifts: ['medevac', 'medevac', 'boats'],
+      lifts: ['medevac', 'evac', 'boats'],
       task: {
         name: 'The rearguard',
         says: 'Calls for support keep coming. Keep aircraft armed for CAS.',
@@ -444,19 +460,20 @@ const OPERATION = (() => {
     patrol: ['the northern sector', 'the southern sector', 'the shipping lane', 'the coast'],
     medevac: ['a sailor with a broken back', 'a burned engineer', 'two wounded marines', 'an injured pilot'],
     boats: ['four boats', 'six boats', 'three boats'],
-    evac: ['a school', 'the hospital roof', 'the stadium', 'the harbor wall'],
-    airlift: ['water', 'a field hospital', 'generators', 'blankets', 'doctors'],
+    evac: ['a field hospital', 'a cut-off platoon', 'a damaged convoy'],
+    airlift: ['doctors', 'medicine', 'generators', 'search dogs'],
     cover: ['the beach'],
     wave: ['the radar line'],
     flagship: ['the flagship'],
-    station: ['the convoy', 'the zone'],
+    station: ['the convoy'],
   };
   const one = (list, o) => list[Math.floor(chance(o) * list.length)];
   /* → '' or something like "a fuel depot near Olvena" */
   function target(kind, o, op) {
-    const T = TARGETS[kind];
+    /* (an operation may have its own: `at`) */
+    const own = op && KINDS[op.kind] && KINDS[op.kind].at,
+      T = (own && own[kind]) || TARGETS[kind];
     if (!T) return '';
-    if (kind === 'station') return op && op.kind === 'nofly' ? T[1] : T[0];
     const what = one(T, o);
     return ['strike', 'sead', 'recon', 'cas', 'evac', 'airlift'].includes(kind)
       ? `${what} near ${one(TOWNS, o)}`
@@ -501,5 +518,8 @@ const OPERATION = (() => {
     while (out.length < 3 && pool.length) out.push(make(pool.splice(Math.floor(chance(o) * pool.length), 1)[0], o));
     return out;
   }
-  return { KINDS, NORTH, PLACES, TOWNS, TARGETS, offer, make, target };
+  /* one that is no longer among them, of a deployment that is under way: another in its place, always the same for it */
+  const GONE = { evacuation: 'rescuers', relief: 'pirates' };
+  const mend = op => (KINDS[op.kind] ? op : make(GONE[op.kind] || 'convoy', { rs: op.seed | 0 }));
+  return { KINDS, NORTH, PLACES, TOWNS, TARGETS, offer, make, mend, target };
 })();

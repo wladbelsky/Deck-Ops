@@ -3598,3 +3598,35 @@ test('an order given to one that is landing holds: the crews do not undo it, and
   expect(SIM.order(S, 0, 'HANGAR').ok).toBe(false);
   expect(S.ac[0].after).toBe('S200');
 });
+
+/* (the user: an evacuation and an airlift look odd on a ship full of strike aircraft) */
+test('every operation is played with the jets, and one that is no more is given another in its place', () => {
+  const { OPERATION, CAMPAIGN, SIM, MISSION } = FAST;
+  for (const [kind, K] of Object.entries(OPERATION.KINDS)) {
+    const jets = K.task.calls.filter(c => MISSION.KINDS[c.kind].only !== 'mh60s').length;
+    expect([kind, jets / K.task.calls.length >= 0.5]).toEqual([kind, true]);
+    /* what is told of a mission belongs to the operation */
+    for (const what in K.at || {})
+      for (let i = 0; i < 20; i++) {
+        const t = OPERATION.target(what, { rs: i * 77 + 5 }, { kind });
+        expect(
+          K.at[what].some(x => t.startsWith(x)),
+          `${kind} ${what}: ${t}`
+        ).toBe(true);
+      }
+  }
+  const offered = new Set();
+  for (let seed = 1; seed < 80; seed++) for (const op of OPERATION.offer(seed, 0)) offered.add(op.kind);
+  expect([...offered].sort()).toEqual(['convoy', 'nofly', 'pirates', 'rescuers', 'truce']);
+  /* a deployment that was begun with one of the old: on with another, the same whenever it is read, all else as it was */
+  const C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 4 }), 4, 0);
+  C.at = 1;
+  C.op = { ...C.op, kind: 'relief', name: 'Operation Clean Water' };
+  const text = JSON.stringify(C),
+    A = CAMPAIGN.mend(JSON.parse(text)),
+    B = CAMPAIGN.mend(JSON.parse(text));
+  expect(A).toEqual(B);
+  expect([A.op.kind, A.op.aim, A.at]).toEqual(['pirates', 'Stop the pirates', 1]);
+  expect(CAMPAIGN.mend(JSON.parse(JSON.stringify(A)))).toEqual(A);
+  expect(SIM.create(CAMPAIGN.shift(A)).events.length).toBeGreaterThan(0);
+});

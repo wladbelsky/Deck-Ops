@@ -8,13 +8,13 @@ const VOYAGE = (() => {
   /* what an operation looks like: the sign of what it is about */
   const SIGN = {
     landing: 'cover',
-    evacuation: 'evac',
+    rescuers: 'medevac',
     convoy: 'antiship',
     nofly: 'patrol',
     blind: 'sead',
     fleet: 'flagship',
     truce: 'escort',
-    relief: 'airlift',
+    pirates: 'boats',
     crew: 'rescue',
     retreat: 'cas',
   };

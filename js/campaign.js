@@ -598,6 +598,7 @@ const CAMPAIGN = (() => {
     if (C && C.funds === undefined) Object.assign(C, { funds: 0, earned: 0, up: {}, escorts: 0 });
     if (C && !C.merits) C.merits = {};
     if (C) for (const w of C.wing) if (w.sorties === undefined) w.sorties = w.shifts || 0;
+    if (C) C.op = OPERATION.mend(C.op);
     if (C && C.trust === undefined) Object.assign(C, { hull: 100, trust: C.ready, cause: '' });
     return C;
   }
