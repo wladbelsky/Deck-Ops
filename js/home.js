@@ -384,6 +384,18 @@ const HOME = (() => {
       number: H ? (H.number % 99) + 1 : E.called.number,
     };
   }
+  /* what there is to say of all the ships there were, of one kind (`era`) or of any: { tours, won, lost, row }; `ships`: those there are */
+  function career(ships, era) {
+    const mine = o => !era || (o.era || 'now') === era,
+      gone = ships.reduce((all, H) => (H.fleet.length > all.length ? H.fleet : all), []).filter(mine),
+      here = ships.filter(H => mine(H) && !H.sunk);
+    return {
+      tours: gone.reduce((n, f) => n + f.tours, 0) + here.reduce((n, H) => n + H.log.length, 0),
+      won: gone.reduce((n, f) => n + f.won, 0) + here.reduce((n, H) => n + wins(H), 0),
+      lost: gone.filter(f => f.end === 'sunk').length,
+      row: Math.max(0, ...ships.map(H => (H.tally && H.tally.best) || 0)),
+    };
+  }
   const record = (H, end) => ({
     name: H.name,
     number: H.number,
@@ -554,6 +566,7 @@ const HOME = (() => {
     return true;
   }
   return {
+    career,
     done,
     deeds,
     wearAll,

@@ -134,8 +134,8 @@ const HARBOR = (() => {
       berthed = hers;
     }
     for (let i = 0; i < 4; i++) {
-      if (i < n) moor(i);
-      if (berthed[i]) berthed[i].root.visible = i < n;
+      if (i + 1 <= n) moor(i);
+      if (berthed[i]) berthed[i].root.visible = i + 1 <= n;
     }
     /* the cranes swing over the quay and back */
     ['crane1', 'crane2', 'crane3'].forEach((k, i) => {

@@ -944,6 +944,9 @@ const UI = (() => {
       return (
         `<h1>Shift over</h1><h3>${c.points} of ${c.max} points, ${clockText(S.t)}</h3>` +
         (G.C ? VOYAGE.after(G.C) : '') +
+        (G.records.length
+          ? `<p class="par">New record: ${G.records.map(r => `${r.name} <b>${r.value}</b>`).join(', ')}</p>`
+          : '') +
         '<table>' +
         line(c.onTime, 'launched on time', 100) +
         line(c.late, 'launched late', 50) +

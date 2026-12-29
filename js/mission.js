@@ -868,11 +868,14 @@ const MISSION = (() => {
     const q = all.sort((a, b) => near(a) - near(b))[0];
     return { i: q.i, x: q.x, z: q.z, sinks: roll(S) < ESCORT.sinks };
   }
+  function stopped(S, s) {
+    if (!s.torp) S.score.stopped = (S.score.stopped || 0) + 1;
+    SIM.say(S, s.torp ? 'Torpedo missed' : 'Missile shot down', 'ok');
+  }
   function taken(S, s) {
     const F = S.fleet;
     /* (it has been sunk by another in the meantime: this one finds nothing) */
-    if (F.hits.some(h => h.i === s.off.i && h.sunk))
-      return SIM.say(S, s.torp ? 'Torpedo missed' : 'Missile shot down', 'ok');
+    if (F.hits.some(h => h.i === s.off.i && h.sunk)) return stopped(S, s);
     F.hits.push({ i: s.off.i, t: S.t, sunk: s.off.sinks });
     if (s.off.sinks) {
       S.escorts--;
@@ -1007,7 +1010,7 @@ const MISSION = (() => {
         const s = R.shots[R.i++];
         if (s.off) taken(S, s);
         else if (s.hit) strike(S, s);
-        else SIM.say(S, s.torp ? 'Torpedo missed' : 'Missile shot down', 'ok');
+        else stopped(S, s);
       }
       if (R.i >= R.shots.length && S.t > R.shots[R.shots.length - 1].t + 8) S.raid = null;
     }

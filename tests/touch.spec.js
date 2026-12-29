@@ -589,6 +589,45 @@ for (const [w, h] of [
       await go('[data-do="deeds"]', '.deeds');
       await look('achievements');
       await go('[data-do="back"]', '[data-do="tour"]');
+      await page.evaluate(() => {
+        const o = () => ({
+            shifts: 14,
+            time: 91000,
+            points: 41000,
+            max: 60000,
+            onTime: 140,
+            late: 12,
+            missed: 7,
+            landed: 151,
+            best: 100,
+            most: 26,
+            row: 44,
+            tasks: 88,
+            done: 61,
+            types: {},
+          }),
+          T = { ships: { now: o(), 60: o() }, last: [] };
+        for (const [id, all] of [
+          ['now', DECK.ship('now')],
+          ['60', DECK.ship('60')],
+        ])
+          for (const t in all.port.wing) T.ships[id].types[t] = 12;
+        for (let i = 0; i < 20; i++)
+          T.last.push({
+            era: i % 2 ? '60' : 'now',
+            mode: i % 3 ? 'shift' : 'tour',
+            hard: i % 4,
+            points: 210 * i,
+            max: 4200,
+            off: 12,
+          });
+        SAVE.stats(T);
+      });
+      await go('[data-do="stats"]', '.stats');
+      await look('statistics');
+      await page.tap('[data-stat="60"]');
+      await look('statistics of one ship');
+      await go('[data-do="back"]', '[data-do="tour"]');
       await look('main');
       await go('[data-do="tour"]', '[data-do="launch"]');
       await look('new ship');

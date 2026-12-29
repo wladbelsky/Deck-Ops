@@ -638,6 +638,7 @@ test('the main menu: a shift is dealt as it is asked for, paused, left and gone 
     /Single shift/,
     'Lessons',
     /Achievements/,
+    'Statistics',
     /How to play/,
     /Settings/,
   ]);
@@ -1599,11 +1600,17 @@ test('in port: the quay behind the menu, with the escorts there are and her own 
     MENU.draw();
   });
   await expect.poll(async () => (await frame()).moored, { timeout: 110000 }).toBe(2);
-  /* her colors are looked at out at sea */
+  /* its colors are looked at there, the ship's and an aircraft's (the user found it strange that it put to sea for that) */
   await page.evaluate(() => MENU.open('looks'));
-  const sea = await frame();
-  expect(sea.port).toBe(false);
-  expect(sea.way).toBeGreaterThan(5);
+  expect(await frame()).toMatchObject({ port: true, moored: 2 });
+  await page.click('[data-part="e2d"]');
+  const one = await frame();
+  expect(one).toMatchObject({ port: true, way: 0 });
+  expect(one.ac[0]).toBe('e2d');
+  /* the film behind the main menu is at sea */
+  await page.evaluate(() => MENU.open('main'));
+  await expect.poll(async () => (await frame()).port, { timeout: 60000 }).toBe(false);
+  expect((await frame()).way).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
 
@@ -2790,5 +2797,32 @@ test('the escorts of another ship in 3D: of its time, a missile runs along its l
   expect(way.bodies).toBeGreaterThan(1);
   expect(Math.sign(way.aim[0])).toBe(Math.sign(way.cell));
   expect(way.aim[1]).toBeGreaterThan(0.25);
+  expect(errors).toEqual([]);
+});
+
+test('statistics: a shift that is over is on the page of the main menu, once', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=3&hard=0&view=board&missions=1');
+  await page.evaluate(() => (MENU.open('main'), MENU.open('stats')));
+  await expect(page.locator('#menu .hello')).toContainText('Finish a shift');
+  await page.evaluate(() => (MENU.open('main'), MENU.open('new')));
+  await page.click('#card-go');
+  const S = await page.evaluate(() => {
+    const S = __t.G.S;
+    for (let n = 0; !S.over && n < 40000; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    for (let i = 0; i < 4; i++) __t.render();
+    return { off: S.score.onTime + S.score.late, landed: S.score.traps };
+  });
+  await expect(page.locator('#card')).toContainText('Shift over');
+  await page.evaluate(() => MENU.open('main'));
+  await page.click('[data-do="stats"]');
+  await expect(page.locator('.stats .big li').nth(0)).toHaveText('1shift');
+  await expect(page.locator('.stats .big li').nth(2)).toHaveText(S.off + 'launches');
+  await expect(page.locator('.stats .big li').nth(3)).toHaveText(S.landed + 'landings');
+  await expect(page.locator('.stats .bars u')).toHaveCount(1);
+  /* (one kind of ship was sailed: there is nothing to choose) */
+  await expect(page.locator('[data-stat]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

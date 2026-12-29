@@ -12,6 +12,8 @@ const GAME = (() => {
     SPEEDS = [1, 2, 4, 8];
   const G = {
     S: null,
+    /* what of the shift that is over was better than ever (js/stats.js) */
+    records: [],
     /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
     C: null,
     seed: 1,
@@ -98,11 +100,20 @@ const GAME = (() => {
     if (query.has('north')) sc.wx.north = true;
     return sc;
   }
+  /* a shift that is over is counted (js/stats.js); C: the deployment it belongs to */
+  function count(S, C) {
+    if (G.school) return;
+    const T = SAVE.stats();
+    C = C || G.C;
+    G.records = STATS.add(T, S, { mode: C ? 'tour' : 'shift', hard: C ? C.hard : G.hard });
+    SAVE.stats(T);
+  }
   function shift(seed) {
     G.school = null;
     G.seed = seed;
     G.S = SIM.create(deal(seed));
     G.par = null;
+    G.records = [];
     /* (did the player give an order: only then is the handler's score something to compare with) */
     G.played = false;
     alarms = hits = 0;
@@ -220,6 +231,7 @@ const GAME = (() => {
     }
     if (S.over && !G.card) {
       G.card = 'end';
+      count(S);
       /* the handler plays the same day, a little every frame: its score is what the player's is set against */
       if (G.C) {
         CAMPAIGN.close(G.C, S);
@@ -966,7 +978,11 @@ const GAME = (() => {
         k = SAVE.kept(true);
       if (C) {
         /* (a shift that was left in the middle: what has happened in it has happened) */
-        if (k && C.state === 'running') CAMPAIGN.close(C, k.load());
+        if (k && C.state === 'running') {
+          const S = k.load();
+          CAMPAIGN.close(C, S);
+          count(S, C);
+        }
         const H = TOUR.home();
         TOUR.news = HOME.take(H, C);
         SAVE.ship(H);

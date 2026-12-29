@@ -4255,3 +4255,48 @@ test('the people at a catapult: called in, hooked up, thrown off, and nobody sta
     expect([...seen.near]).toEqual(expect.arrayContaining(['hook', 'ok']));
   }
 });
+
+test('the statistics: a shift is counted once it is over, records are told, and each ship has its own', () => {
+  const { SIM, SCENARIO, HANDLER, STATS, DECK } = load({ fast: true }),
+    T = STATS.create();
+  const play = (seed, era, night) => {
+    const sc = SCENARIO.tasks(SCENARIO.day(seed, 2, 1, era));
+    if (night) sc.wx = { ...(sc.wx || { sea: 0, squalls: [] }), night: true };
+    const S = SIM.create(sc);
+    for (let n = 0; !S.over && n < 40000; n++) {
+      if (n % 5 === 0) HANDLER.play(S);
+      SIM.tick(S);
+    }
+    return S;
+  };
+  /* one that was ended before anything had flown is none */
+  expect(STATS.add(T, SIM.create(SCENARIO.day(1, 2, 0)), { mode: 'shift', hard: 0 })).toEqual([]);
+  expect(T).toEqual(STATS.create());
+  const a = play(3, 'now'),
+    b = play(4, '60', true);
+  STATS.add(T, a, { mode: 'shift', hard: 1 });
+  STATS.add(T, b, { mode: 'tour', hard: 1 });
+  const N = STATS.sum(T, 'now'),
+    off = a.score.onTime + a.score.late;
+  expect([N.shifts, N.onTime + N.late, N.landed, N.points]).toEqual([1, off, a.score.traps, a.score.points]);
+  /* everybody who took off is known by the type */
+  expect(Object.values(N.types).reduce((n, k) => n + k, 0)).toBe(off);
+  expect([N.night, STATS.sum(T, '60').night]).toEqual([0, b.score.onTime + b.score.late]);
+  expect(STATS.sum(T).shifts).toBe(2);
+  expect(STATS.sum(T).best).toBe(Math.max(N.best, STATS.sum(T, '60').best));
+  /* kept as text and read again, a number it lacks is a nought */
+  const U = JSON.parse(JSON.stringify(T));
+  delete U.ships.now.stopped;
+  expect(STATS.sum(U)).toEqual(STATS.sum(T));
+  /* a record is worth a word once there are some shifts to compare with; twenty are kept one by one */
+  for (let i = 0; i < 25; i++) expect(STATS.add(T, a, { mode: 'shift', hard: 1 })).toEqual([]);
+  expect(T.last.length).toBe(20);
+  a.row.best = 999;
+  expect(STATS.add(T, a, { mode: 'shift', hard: 1 })).toEqual([
+    { name: 'landings in a row, no wave-off', value: '999' },
+  ]);
+  /* the page of each says no word that is missing */
+  for (const era of ['', ...DECK.list])
+    expect(STATS.page(T, era, () => ({ tours: 1, won: 1, lost: 0, row: 3 }))).not.toMatch(/undefined|NaN|null/);
+  expect(STATS.page(STATS.create(), '', () => ({ tours: 0, won: 0, lost: 0, row: 0 }))).toContain('Finish a shift');
+});

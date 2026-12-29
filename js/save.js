@@ -15,7 +15,9 @@ const SAVE = (() => {
     AT = 'deckops.at',
     /* the deck as it was before the last press, until that has gone well; what is left of one that has not */
     BOX = 'deckops.box',
-    REPORT = 'deckops.report';
+    REPORT = 'deckops.report',
+    /* the numbers of all the shifts (js/stats.js) */
+    NUMBERS = 'deckops.stats';
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -156,6 +158,10 @@ const SAVE = (() => {
     /* the player's ship: read (null: there is none yet), or kept; `id`: the one of that kind */
     ship(H, id) {
       return H === undefined ? read(of(SHIP, id)) : write(of(SHIP, id), H);
+    },
+    /* the numbers of all the shifts: read, or kept */
+    stats(T) {
+      return T ? write(NUMBERS, T) : { ...STATS.create(), ...read(NUMBERS) };
     },
     /* the kinds the player has a ship of */
     ships: () => DECK.list.filter(id => read(of(SHIP, id))),

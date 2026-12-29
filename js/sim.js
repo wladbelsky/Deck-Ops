@@ -241,6 +241,8 @@ const SIM = (() => {
       escorts: sc.escorts || 0,
       /* landings since the last one that was waved off, and the most there were (js/home.js counts them for an achievement) */
       row: { now: sc.row || 0, best: sc.row || 0 },
+      /* launches by type (js/stats.js) */
+      sorties: {},
       /* which of them there are to be seen (js/mission.js, `fleet`): in a single shift two that only sail along */
       fleet: { n: sc.escorts === undefined ? 2 : sc.escorts, hits: [] },
       special: sc.special || null,
@@ -279,6 +281,7 @@ const SIM = (() => {
         /* what the missions brought; hits on the ship; aircraft shot down (js/mission.js) */
         mission: 0,
         hits: 0,
+        stopped: 0,
         down: 0,
         points: 0,
         max: 0,
@@ -1494,6 +1497,7 @@ const SIM = (() => {
     S.score[late ? 'late' : 'onTime']++;
     ev.score[late ? 'late' : 'onTime']++;
     say(S, `${a.modex} took off` + (late ? ' (late)' : ''), 'ok');
+    S.sorties[a.type] = (S.sorties[a.type] || 0) + 1;
     MISSION.launched(S, a);
   }
   /* can a helicopter come down there: a spot that is free, with room for the rotor */
@@ -1651,6 +1655,7 @@ const SIM = (() => {
           a.at = null;
           /* (whatever was asked of it before it flew is done with; what is asked while it comes in is not: the crews once undid it) */
           a.mine = false;
+          S.sorties[a.type] = (S.sorties[a.type] || 0) + 1;
           MISSION.launched(S, a);
         }
         break;
@@ -1859,6 +1864,7 @@ const SIM = (() => {
     /* (whose deck it is: there was one ship only) */
     if (!S.era) S.era = 'now';
     if (!S.fleet) S.fleet = { n: S.escorts === undefined ? 2 : S.escorts, hits: [] };
+    if (!S.sorties) S.sorties = {};
     if (S.row) return S;
     S.row = { now: 0, best: 0 };
     /* (each landing ended in an error for want of it: whoever is down is listed for its next launch) */
