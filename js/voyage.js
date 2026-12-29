@@ -54,7 +54,7 @@ const VOYAGE = (() => {
       last = pts[n - 1];
     return (
       `<svg class="track" viewBox="0 0 ${W} ${H}"><path class="land" d="${land}Z"/>` +
-      `<text class="place" x="${W / 2}" y="6.5">${cap(C.op.place)}</text>` +
+      `<text class="place" x="${W / 2}" y="6.5">${cap(OPERATION.where(C.op))}</text>` +
       way([port, ...pts], 'way') +
       (done ? way([port, ...pts.slice(0, Math.min(n, done + (C.state === 'running' ? 1 : 0)))], 'way been') : '') +
       `<path class="way home ${C.state === 'transit' || C.state === 'won' ? 'been' : ''}" d="M${f1(last[0])} ${f1(last[1])}C${f1(last[0])} ${H - 4} 110 ${H + 6} ${port[0]} ${port[1]}"/>` +

@@ -33,6 +33,8 @@ const OPERATION = (() => {
       'Karstow',
       'Ebbing',
     ],
+    STRAITS = ['the Orlen Strait', 'the Narrows of Vesna', 'the Hadrin Channel'],
+    NARROWS = 'the Varn Narrows',
     ENEMY = [
       'the coastal forces',
       'the northern forces',
@@ -494,10 +496,10 @@ const OPERATION = (() => {
         place,
         town: north ? one(NORTHERN, cold) : town,
         enemy: one(ENEMY, o),
-        strait: one(['the Orlen Strait', 'the Narrows of Vesna', 'the Hadrin Channel'], o),
+        strait: one(STRAITS, o),
       };
     /* (a place is not told twice in one breath: the town and the strait are others) */
-    if (north) fill.strait = 'the Varn Narrows';
+    if (north) fill.strait = NARROWS;
     return {
       kind,
       north,
@@ -521,5 +523,18 @@ const OPERATION = (() => {
   /* one that is no longer among them, of a deployment that is under way: another in its place, always the same for it */
   const GONE = { evacuation: 'rescuers', relief: 'pirates' };
   const mend = op => (KINDS[op.kind] ? op : make(GONE[op.kind] || 'convoy', { rs: op.seed | 0 }));
-  return { KINDS, NORTH, PLACES, TOWNS, TARGETS, offer, make, mend, target };
+  /* the place its text speaks of, for the map under it: the first that is named there (a town or a strait may be told of alone) */
+  const NAMES = [...PLACES, ...NORTH, ...STRAITS, NARROWS, ...TOWNS, ...NORTHERN].sort((a, b) => b.length - a.length);
+  function where(op) {
+    const text = op.text.join(' ').toLowerCase();
+    let best = op.place,
+      at = Infinity;
+    for (const name of NAMES) {
+      const i = text.search(new RegExp(`\\b${name.toLowerCase()}\\b`));
+      /* (the longer name first: Vesna is in the Vesna Archipelago too) */
+      if (i >= 0 && i < at) [best, at] = [name, i];
+    }
+    return best;
+  }
+  return { KINDS, NORTH, PLACES, TOWNS, TARGETS, offer, make, mend, target, where };
 })();

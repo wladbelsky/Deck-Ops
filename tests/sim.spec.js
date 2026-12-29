@@ -3630,3 +3630,26 @@ test('every operation is played with the jets, and one that is no more is given 
   expect(CAMPAIGN.mend(JSON.parse(JSON.stringify(A)))).toEqual(A);
   expect(SIM.create(CAMPAIGN.shift(A)).events.length).toBeGreaterThan(0);
 });
+
+test('the map of a deployment is named after a place its text speaks of', () => {
+  const { OPERATION } = FAST;
+  for (const kind in OPERATION.KINDS)
+    for (let i = 1; i < 60; i++) {
+      const op = OPERATION.make(kind, { rs: i * 991 }),
+        name = OPERATION.where(op),
+        text = op.text.join(' ').toLowerCase();
+      /* (a few name no place at all: then it is where the operation is) */
+      if (name === op.place) continue;
+      expect(text, `${kind} ${i}`).toContain(name.toLowerCase());
+      expect(
+        text.includes(op.place.toLowerCase()) && text.indexOf(op.place.toLowerCase()) < text.indexOf(name.toLowerCase())
+      ).toBe(false);
+    }
+  const op = { place: 'the Gulf of Ombra' };
+  const at = text => OPERATION.where({ ...op, text: [text] });
+  expect(at('Pirates are attacking ships in the Hadrin Channel.')).toBe('the Hadrin Channel');
+  expect(at('Two pilots are hiding near the Vesna Archipelago.')).toBe('the Vesna Archipelago');
+  expect(at('Pirates control the coast near Vesna.')).toBe('Vesna');
+  expect(at('The harbor at Port Sable is in enemy hands.')).toBe('Port Sable');
+  expect(at('An enemy fleet left port during the night.')).toBe('the Gulf of Ombra');
+});
