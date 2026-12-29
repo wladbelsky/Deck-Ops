@@ -2401,3 +2401,53 @@ test('a deployment left with an earlier version of the game goes on from the men
   await expect(page.locator('#flash')).not.toContainText('Error');
   expect(errors).toEqual([]);
 });
+
+/* (the user: "one of the aircraft flies without a target") */
+test('on the map every flight goes to something, all through a day', async ({ page }) => {
+  await page.goto('/index.html?noloop&view=board&seed=1&missions=1');
+  const seen = await page.evaluate(() => {
+    const lost = [],
+      kinds = new Set();
+    let flights = 0;
+    for (const [seed, n, hard] of [
+      [1, 2, 0],
+      [4, 2, 1],
+      [6, 3, 2],
+      [9, 3, 3],
+    ]) {
+      const S = SIM.create(SCENARIO.tasks(SCENARIO.day(seed, n, hard)));
+      for (let i = 0; !S.over; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+        if (i % 150) continue;
+        MAP.show(S, true, null);
+        const svg = document.querySelector('#map svg'),
+          num = (e, k) => Number(e.getAttribute(k)),
+          signs = [...svg.querySelectorAll('.aim circle:first-child')].map(e => [num(e, 'cx'), num(e, 'cy')]),
+          /* (a threat that comes in: they meet it somewhere on its way) */
+          threat = [...svg.querySelectorAll('.line.bad')].map(e =>
+            e
+              .getAttribute('d')
+              .match(/-?[\d.]+/g)
+              .map(Number)
+          );
+        for (const e of svg.querySelectorAll('.jet')) {
+          const [, , x, y] = e.previousElementSibling
+              .getAttribute('d')
+              .match(/-?[\d.]+/g)
+              .map(Number),
+            name = e.textContent.split(':')[0];
+          flights++;
+          kinds.add(name);
+          if (signs.some(q => Math.hypot(q[0] - x, q[1] - y) < 0.2)) continue;
+          if (threat.some(q => Math.abs(q[0] * y - q[1] * x) / Math.max(1, Math.hypot(q[0], q[1])) < 1)) continue;
+          lost.push(`${seed}: ${name} at ${clockText(S.t)}`);
+        }
+      }
+    }
+    return { lost: lost.slice(0, 8), n: lost.length, flights, kinds: [...kinds].sort() };
+  });
+  expect(seen.flights).toBeGreaterThan(500);
+  expect(seen.kinds.length, seen.kinds.join()).toBeGreaterThan(6);
+  expect(seen.lost, `${seen.n} of ${seen.flights}`).toEqual([]);
+});

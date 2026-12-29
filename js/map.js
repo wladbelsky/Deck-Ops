@@ -85,6 +85,18 @@ const MAP = (() => {
     out.push('<path class="ring" d="M-150 0H150M0 -110V110"/><text class="north" y="-98">N</text>');
     const mine = sel === null ? null : MISSION.of(S, S.ac[sel]),
       flights = [];
+    /* Where somebody flies there is a sign, for as long as they do (the user saw an aircraft on its way to nothing: the E-2D of a
+       launch that was over). `heads`: the missions flown to, those that are supported among them. One tanker and one E-2D are
+       enough: the present launch's, or whichever is out */
+    const heads = new Set(),
+      one = {};
+    for (const m of M) {
+      if (m.kind === 'alert5') continue;
+      const out = flightAt(S, m);
+      if (out) heads.add(m.with || m.id);
+      if (m.kind === 'tanker' || m.kind === 'aew')
+        if (m.ev === S.plan.n || (out && (one[m.kind] || m).ev !== S.plan.n)) one[m.kind] = m;
+    }
     for (const m of M) {
       if (m.kind === 'alert5') continue;
       const k = MISSION.KINDS[m.kind],
@@ -94,9 +106,8 @@ const MAP = (() => {
         fly = flightAt(S, m);
       if (fly) flights.push([m, fly, x, y]);
       /* support goes where the flight it supports goes: that one carries the sign */
-      /* (one tanker and one E-2D are enough: the present launch's) */
-      if ((m.kind === 'tanker' || m.kind === 'aew') && m.ev !== S.plan.n) continue;
-      if (m.with || (m.state === 'done' && !fly && S.t > (m.gone.length ? m.at : ev.close) + 90)) continue;
+      if ((m.kind === 'tanker' || m.kind === 'aew') && one[m.kind] !== m) continue;
+      if (m.with || (m.state === 'done' && !heads.has(m.id) && S.t > (m.gone.length ? m.at : ev.close) + 90)) continue;
       const tone =
         m.state === 'done' ? { success: 'ok', partial: 'warn', failed: 'bad' }[m.result] : k.urgent ? 'bad' : '';
       const says =

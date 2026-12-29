@@ -138,7 +138,7 @@ The first twelve are **pure** (no DOM, no clock, no `Math.random`, no `Date` —
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=67` (`models.html` has its own: `v=39`).
+change the user will look at. Current: `v=68` (`models.html` has its own: `v=39`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -432,7 +432,8 @@ No local Node: everything runs in the Playwright Docker image.
 - **Shot down** (state `lost`): never at `hard` 0. −200, a hit −300; a mission's points in `KINDS`.
 - **The page**: the launch list has a column for each mission (red line: urgent; a red sign: it still wants SEAD or an
   escort); with an aircraft chosen the missions it can fly are green, and a click assigns it. The end card says how
-  each went. **The map** (M): the coast and the targets are made from the seed (`MISSION.spot`, `threat`, `coast`).
+  each went. **The map** (M; a sign stands wherever
+  somebody flies to, for as long as they do): the coast and the targets are made from the seed (`MISSION.spot`, `threat`, `coast`).
 - Not done: an escort does nothing by itself; the handler does not move aircraft
   between missions; the map does not show who waits to land.
 
