@@ -1093,7 +1093,10 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
   const aimed = await page.evaluate(() => {
     const turned = [];
     DECK3D.scene.traverse(
-      o => /^(mount_|gun\d)/.test(o.name) && turned.push([o.name, o.position.z, 2 * Math.asin(o.quaternion.y)])
+      o =>
+        /^(mount_|gun\d)/.test(o.name) &&
+        o.children.some(c => c.isMesh) &&
+        turned.push([o.name, o.position.z, 2 * Math.asin(o.quaternion.y)])
     );
     return {
       far: turned.filter(q => q[0][0] === 'm' && Math.abs(q[2]) > 0.15).length,
@@ -1101,7 +1104,8 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
       on: FLEET.company.flatMap(c => [...c.guns, ...c.ciws]).filter(p => p.on).length,
     };
   });
-  expect(aimed.far).toBeGreaterThan(3);
+  /* (two escorts sail with a single shift) */
+  expect(aimed.far).toBeGreaterThan(1);
   expect(aimed.on).toBeGreaterThan(0);
   expect(aimed.own.length).toBe(4);
   expect(aimed.own.some(q => q[0] && q[1])).toBe(true);
@@ -2951,7 +2955,7 @@ test('the escorts of another ship in 3D: of its time, a missile runs along its l
     [1, 0, 2, 0],
     [2, 0, 0, 4],
   ]);
-  /* one that the ship has no missile for: an escort's goes up, off its arm toward its end of the ship */
+  /* one that the ship has no missile for: an escort's goes up, off its arm, which has turned to where that comes from */
   const way = await page.evaluate(() => {
     const S = __t.G.S,
       out = [];
@@ -2965,17 +2969,19 @@ test('the escorts of another ship in 3D: of its time, a missile runs along its l
       __t.render();
       out.push(RAID.count());
     }
-    const c = FLEET.company[0];
+    const c = FLEET.company[0],
+      p = MISSION.missile(S.raid, 0, S.t);
     return {
       shots: Math.max(...out.map(q => q.shots)),
       bodies: Math.max(...out.map(q => q.bodies)),
       aim: c.aim[0],
-      cell: c.cells[0][0] - c.x,
+      to: [p.x - c.cells[0][0], p.z - c.cells[0][2]],
     };
   });
   expect(way.shots).toBe(1);
   expect(way.bodies).toBeGreaterThan(1);
-  expect(Math.sign(way.aim[0])).toBe(Math.sign(way.cell));
+  const far = Math.hypot(...way.to) * Math.hypot(way.aim[0], way.aim[2]);
+  expect((way.aim[0] * way.to[0] + way.aim[2] * way.to[1]) / far).toBeGreaterThan(0.9);
   expect(way.aim[1]).toBeGreaterThan(0.25);
   expect(errors).toEqual([]);
 });

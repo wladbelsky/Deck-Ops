@@ -60,7 +60,7 @@ test('no place of a ship is named outside its own file', () => {
   for (const f of files)
     read('js/' + f)
       .replace(/\n  (first|cycle)\(seed\) \{[\s\S]*?\n  \},/g, m => m.replace(/[^\n]/g, ''))
-      .split('\n')
+      .split(/\r?\n/)
       .forEach((l, i) => NAME.test(l) && !/at: 'K1',$/.test(l) && bad.push(`${f}:${i + 1} ${l.trim()}`));
   expect(bad).toEqual([]);
 });
