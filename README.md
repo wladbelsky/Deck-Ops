@@ -1,5 +1,7 @@
 # Deck Ops
 
+[![tests](https://github.com/wladbelsky/Deck-Ops/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/wladbelsky/Deck-Ops/actions/workflows/tests.yml)
+
 **Run the flight deck of an aircraft carrier.** Launch on time, bring everybody back, and keep the landing area clear while you do it.
 
 [**Play it in the browser**](https://wladbelsky.github.io/Deck-Ops/) (free, nothing to install, computer or phone)
