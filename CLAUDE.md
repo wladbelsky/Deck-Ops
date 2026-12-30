@@ -753,6 +753,9 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   then on a spot hung the page). **What the user met was a shift
   kept by an earlier version**: it had no `S.row`, and every landing threw. `SIM.mend(S)` gives such a state what it lacks: any
   field a state gains and the rules read without asking goes there, and `tests/support/old-shift.json` is played on in a test.
+- **Pictures and films of the 3D deck** (`README.md`, `docs/pictures`): drawn frame by frame by a script in the page. three.js counts its frames in
+  `requestAnimationFrame` and draws the shadows once a count: a script that switches that off, or a page in a tab behind another, has the shadows of its first frame for ever
+  (the user saw it, 2026-12-30). Collect the callbacks and call them before every picture. 1920 × 1080, high graphics.
 - **The speed test** (`js/speed.js`, 14.1; Settings of the main menu, not of a paused shift): `SPEED.SCENES`, ten of them, 2 s to settle and 5 s
   measured each: the plan, then today's ship by day, on deck, at night, in the rain, in snow, in port, the 1960s' by day and in the rain, and the first over again (a
   phone that is hot is slower). They are drawn by the game's own `render`, lists and all, with no limit of the frame rate; `measure` in
