@@ -140,10 +140,15 @@ const RAIN = (() => {
       if (m.transparent || m.userData.soaked) continue;
       m.userData.soaked = true;
       const base = m.colorNode || S.materialColor,
+        /* (a model whose plain parts are one says at every corner whether it gets wet: GLB.fuse) */
+        its = m.userData.wets,
+        own = m.roughnessNode || S.materialRoughness,
+        damp = its ? wet.mul(its) : wet,
+        lying = white && its ? white.mul(its) : white,
         /* (what is rough drinks it and goes dark; what shines already hardly changes) */
-        drinks = S.smoothstep(0.35, 0.85, S.materialRoughness);
-      let dark = wet.mul(drinks).mul(0.42),
-        rough = S.mix(S.materialRoughness, S.materialRoughness.mul(0.36).add(0.03), wet);
+        drinks = S.smoothstep(0.35, 0.85, own);
+      let dark = damp.mul(drinks).mul(0.42),
+        rough = S.mix(own, own.mul(0.36).add(0.03), damp);
       if (pool) {
         dark = dark.add(pool.mul(0.16));
         rough = S.mix(rough, S.float(0.06), pool);
@@ -152,9 +157,9 @@ const RAIN = (() => {
         m.normalNode = flat.add(lean).normalize();
       }
       let color = S.vec4(base).rgb.mul(dark.oneMinus());
-      if (white) {
-        color = S.mix(color, cold === 'craft' ? S.vec3(0.88, 0.92, 0.96) : S.vec3(0.7, 0.75, 0.8), white);
-        rough = S.mix(rough, S.float(0.92), white);
+      if (lying) {
+        color = S.mix(color, cold === 'craft' ? S.vec3(0.88, 0.92, 0.96) : S.vec3(0.7, 0.75, 0.8), lying);
+        rough = S.mix(rough, S.float(0.92), lying);
       }
       m.colorNode = S.vec4(color, 1);
       m.roughnessNode = rough;

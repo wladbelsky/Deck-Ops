@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → speed → icons → signs → raid → board → touch → map → ui → glb → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -111,6 +111,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/surge.js` | `SURGE`: a shift with no end: its next launches, incidents, replacements, and when it is over. **Pure**; read "Surge" below |
 | `js/sandbox.js` | `SANDBOX`: a shift with no plan, points or end, and its buttons. **Pure**; read "The sandbox" below |
 | `js/daily.js` | `DAILY`: the shift of the day, out of the date, and what was made of it. **Pure**; read "The daily shift" below |
+| `js/speed.js` | `SPEED`: the speed test of Settings: ten fixed scenes, what a frame of each takes, the page and the text of it. The numbers are pure; read "The speed test" below |
 | `js/icons.js` | `ICON(name, cls)` → svg: the small signs of the interface, 20 × 20 about the middle, in the color of the words |
 | `js/signs.js` | `SIGNS`: what an aircraft shows over itself on deck, and where it is served. **Pure** |
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
@@ -145,7 +146,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=94` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=95` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -740,6 +741,13 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   then on a spot hung the page). **What the user met was a shift
   kept by an earlier version**: it had no `S.row`, and every landing threw. `SIM.mend(S)` gives such a state what it lacks: any
   field a state gains and the rules read without asking goes there, and `tests/support/old-shift.json` is played on in a test.
+- **The speed test** (`js/speed.js`, 14.1; Settings of the main menu, not of a paused shift): `SPEED.SCENES`, ten of them, 2 s to settle and 5 s
+  measured each: the plan, then today's ship by day, on deck, at night, in the rain, in snow, in port, the 1960s' by day and in the rain, and the first over again (a
+  phone that is hot is slower). They are drawn by the game's own `render`, lists and all, with no limit of the frame rate; `measure` in
+  `js/main.js` puts the shift there was back. The graphics card is asked for its own time (`DECK3D.gpu`: a clock of WebGPU's, or
+  how long the frame took to finish). The report (`SPEED.text`, "Copy the report") is kept as `deckops.speed`, scene by scene, so
+  that a page that is lost still has one. `?size=1920x1080` draws so many pixels whatever the window is: two machines compared.
+  Serve a work tree on another port to measure it: another port has a store of its own.
 - **Settings** (`PREFS`): graphics (`DECK3D.quality`: low 0.7 of the pixels, shadows 1024², a third of the rain;
   medium 1, 2048²; high up to 2, 4096²), **the frame limit** (30 / 60 / 120 / none; 60 to begin with), the view a
   shift opens in, the text's size (`--zoom`), the handler's hints, full screen.
@@ -1922,6 +1930,15 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   at night 35–43 dry, 33–41 in the rain (23–25 ms on the card at the worst).
   By day the clustered lighting costs next to nothing (0.3 ms). To be won, if wanted: fewer draw calls (small
   parts of an aircraft merged, no shadow from what is tiny), a cheaper sea.
+- **Faster** (14.1, 2026-12-30). What was found with the speed test (below) on the UHD 770, medium graphics, 1920 × 1080:
+  - The processor's time was nearly all draw calls, 2300 a frame: an aircraft had up to 100 pieces, a figure 18, each drawn once more
+    for the shadows. `GLB.fuse` makes one mesh of all the plain pieces of a part (color, roughness, metal, glow in its corners), when a file is
+    read; the ship is left as it is. 1200 calls, 17 → 11 ms, the same picture to the pixel (compared by day, night, in rain, in snow). A material
+    that is to be found by its name later must be named in `fuse`'s options or have a picture; what is `DRY` stays dry by the corner.
+  - Frames piled up at the graphics card: 10 ms, 90, 10, 50 … at the same fps. The next one waits while more than one is under way
+    (`DECK3D.late`, asked in `js/main.js`): 30, 40, 30, 30.
+  - Tried and left: no smoothing of edges (−1 ms by day, −6 at night in the rain, but it shows), a smaller format of the picture (−1 ms, and it breaks
+    what is half transparent). Next, if a phone wants it: a model as one mesh with bones (1200 → some 400 calls); fewer pixels when it gets slow.
 - **Not done**: the teams' work is not said over an aircraft; the wind is not shown;
   a tractor does not go round one that is under way, nor round a deflector that is up; below nothing is
   towed (the aircraft roll by themselves) and two that are rolled at once may pass through each other;

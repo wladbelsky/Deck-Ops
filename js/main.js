@@ -259,7 +259,7 @@ const GAME = (() => {
   }
   function render() {
     V.mark = COACH.update(G);
-    if (!NOLOOP || query.has('firsts')) FIRSTS.update(G);
+    if ((!NOLOOP || query.has('firsts')) && !SPEED.on) FIRSTS.update(G);
     const S = G.S;
     if (!G.paused || G.card) G.why = null;
     const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
@@ -808,7 +808,7 @@ const GAME = (() => {
   let kept = 0;
   function keep() {
     const S = G.S;
-    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school) return false;
+    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school || SPEED.on) return false;
     kept = performance.now();
     const { events, hard, sky, rain, seed, played, daily, own } = G;
     return SAVE.keep(S, {
@@ -876,7 +876,7 @@ const GAME = (() => {
     ...more,
   });
   function press(e) {
-    if (NOLOOP || G.card || !G.S) return;
+    if (NOLOOP || G.card || !G.S || SPEED.on) return;
     const on = e.target.closest('[data-id], button, canvas') || e.target;
     SAVE.box(box({ at: [e.clientX, e.clientY], on: on.id || on.outerHTML.slice(0, 120) }), G.S);
     pressed = performance.now();
@@ -892,6 +892,55 @@ const GAME = (() => {
     a.download = 'deck-ops-report.txt';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  /* the speed test (js/speed.js): its shifts take the place of the one there is, which is put back afterwards */
+  function measure() {
+    if (SPEED.on) return null;
+    const was = { ...G },
+      had = [crunches, alarms, hits],
+      size = (query.get('size') || '').match(/^(\d+)x(\d+)$/);
+    if (size) DECK3D.fix([Number(size[1]), Number(size[2])]);
+    return SPEED.run({
+      version: box().v,
+      load: era => view3d(true, era),
+      put(S, q) {
+        Object.assign(G, { S, C: null, school: null, card: null, paused: false, three: !q.plan, below: false });
+        Object.assign(G, { sel: null, group: [], hover: null, hint: false, map: false, why: null, tab: 0 });
+        G.rev++;
+        [crunches, alarms, hits] = [S.score.crunches, S.alarm, S.score.hits];
+        V.port = q.port ? 0.5 : 0;
+        if (MENU.page) {
+          MENU.close();
+          REEL.stop();
+          UI.card(null);
+        }
+        shown();
+        if (q.cam) DECK3D.cam(...q.cam);
+      },
+      /* (as `draw` does it) */
+      owed: 0,
+      step(dt) {
+        this.owed += dt;
+        while (this.owed >= SIM.DT) {
+          tick();
+          this.owed -= SIM.DT;
+        }
+        G.part = this.owed / SIM.DT;
+        G.paused = false;
+        V.run += dt;
+      },
+      render,
+      done() {
+        DECK3D.fix(null);
+        V.port = 0;
+        Object.assign(G, was);
+        [crunches, alarms, hits] = had;
+        G.rev++;
+        openMenu('main');
+        MENU.open('settings');
+        MENU.open('speed');
+      },
+    });
   }
   /* ---- the deployment (js/campaign.js): what its pages in the menu ask for ---- */
   const TOUR = {
@@ -1201,6 +1250,7 @@ const GAME = (() => {
       if (G.sel !== null && G.S.ac[G.sel].state !== 'hangar') send('HANGAR', e.shiftKey || G.queue);
     });
     window.addEventListener('keydown', e => {
+      if (SPEED.on) return e.code === 'Escape' && SPEED.stop();
       if (LOADING.on) return;
       if (MENU.page) return MENU.key(e);
       if (G.card) return;
@@ -1370,6 +1420,7 @@ const GAME = (() => {
       restart: () => (G.school ? lesson(G.school.i) : closeCard(G.seed)),
       lesson,
       report,
+      measure,
       end() {
         closeCard();
         SIM.end(G.S);
@@ -1433,6 +1484,7 @@ const GAME = (() => {
     SAVE.boxed();
     shift(Number(query.get('seed')) || 1);
     wire();
+    document.querySelector('#speed button').addEventListener('click', SPEED.stop);
     apply();
     for (const { era, H } of TOUR.kinds()) TOUR.clothe(H ? HOME.mend(H) : HOME.create(era));
     COACH.told = TOUR.taught;
@@ -1469,9 +1521,11 @@ const GAME = (() => {
       }
     };
     const draw = now => {
+      /* (the speed test draws its own frames) */
+      if (SPEED.on) return (last = now);
       /* the limit of the frame rate: a frame that comes too soon is let go by */
       const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
-      if (now < due - 1.5) return;
+      if (now < due - 1.5 || DECK3D.late()) return;
       due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;

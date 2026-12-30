@@ -1653,6 +1653,95 @@ test('what the camera says never lies under the menu: every page, small and tall
   expect(seen).toBeGreaterThan(60);
 });
 
+test('the speed test plays its scenes, keeps the report and puts back what there was', async ({ page }) => {
+  await open(page, 'noloop&view=board');
+  await page.evaluate(() => {
+    /* (the 3D view is not drawn here: the plan is enough) */
+    SPEED.SCENES.length = 1;
+    MENU.open('main');
+    MENU.open('settings');
+  });
+  await page.click('[data-do="speed"]');
+  await expect(page.locator('#menu-body')).toContainText('about a minute');
+  await expect(page.locator('[data-do="copy"]')).toHaveCount(0);
+  const was = await page.evaluate(() => (window.__was = __t.G.S).t);
+  await page.click('[data-do="measure"]');
+  await expect(page.locator('#speed')).toBeVisible();
+  await expect(page.locator('#speed p')).toContainText('1 of 1');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('[data-do="copy"]')).toBeVisible({ timeout: 40000 });
+  await expect(page.locator('#speed')).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S === __was, __t.G.S.t, __t.G.card, MENU.page])).toEqual([
+    true,
+    was,
+    'menu',
+    'speed',
+  ]);
+  const R = await page.evaluate(() => SAVE.read('deckops.speed'));
+  expect(R.scenes.length).toBe(1);
+  expect(R.scenes[0].fps).toBeGreaterThan(1);
+  expect(R.stopped).toBe(false);
+  /* stopped by hand: there is nothing measured yet, and the report there was is not lost */
+  await page.click('[data-do="measure"]');
+  await page.click('#speed button');
+  await expect(page.locator('[data-do="copy"]')).toBeVisible();
+  /* not over a shift that waits */
+  await page.evaluate(() => (MENU.close(), __t.menu('pause'), MENU.open('settings')));
+  await expect(page.locator('[data-do="speed"]')).toHaveCount(0);
+});
+
+test('the plain pieces of a model become one a part: nothing is lost, and a shirt still takes its color', async ({
+  page,
+}) => {
+  await open(page, 'noloop&view=board');
+  const [crew, jet] = await page.evaluate(async () => {
+    const of = g => {
+      let meshes = 0,
+        tris = 0,
+        most = 0;
+      g.root.traverse(o => {
+        const plain = o.children.filter(
+          c => c.isMesh && !c.material.map && !c.material.transparent && !c.material.colorNode
+        );
+        most = Math.max(most, plain.length);
+        if (!o.isMesh) return;
+        meshes++;
+        tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      });
+      return { meshes, tris, names: Object.keys(g.materials), plain: most };
+    };
+    const out = [];
+    for (const [url, opt] of [
+      ['assets/models/crew.glb', { dye: 'shirt' }],
+      [DECK.eras.now.three.craft.fa18e, { dry: /lamp/ }],
+    ]) {
+      const g = await GLB.load(url),
+        was = of(g);
+      GLB.fuse(g, opt);
+      const copy = GLB.copy(g, { mats: ['shirt'] });
+      GLB.tint(copy, 'shirt', 0x204060);
+      out.push({
+        was,
+        is: of(g),
+        nodes: Object.keys(copy.nodes).length === Object.keys(g.nodes).length,
+        tint: opt.dye && [copy, g].map(q => q.materials.shirt[0].color.getHex()),
+      });
+    }
+    return out;
+  });
+  expect(crew.is.tris).toBe(crew.was.tris);
+  expect(crew.was.meshes).toBeGreaterThan(crew.is.meshes * 1.5);
+  expect(crew.is.names).toEqual(['shirt']);
+  expect(crew.nodes).toBe(true);
+  expect(crew.tint[0]).toBe(0x204060);
+  expect(crew.tint[1]).not.toBe(0x204060);
+  expect(jet.is.tris).toBe(jet.was.tris);
+  expect(jet.was.meshes).toBeGreaterThan(jet.is.meshes * 1.3);
+  /* (its skin, its glass, its number stay what they are) */
+  for (const n of ['paint', 'glass', 'marks']) expect(jet.is.names).toContain(n);
+  expect(jet.is.names).toContain('plain');
+});
+
 test('the signs in the bar say what they are when the mouse is over them, and lead where they show', async ({
   page,
 }) => {

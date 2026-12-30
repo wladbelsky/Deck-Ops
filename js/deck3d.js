@@ -314,6 +314,9 @@ const DECK3D = (() => {
     /* (she asks the lights only for the sun's shadow: the lamps on deck are nothing to her) */
     sea.material.lightsNode = THREE.TSL.lights([sun]);
     sea.position.set(166, level, 0);
+    /* (the sea after the ship, the sky after the sea: what is hidden is not worked out) */
+    sea.renderOrder = 0.5;
+    dome.renderOrder = 0.6;
     scene.add(sea);
   }
   function hullOf(K) {
@@ -2343,12 +2346,70 @@ const DECK3D = (() => {
     course(S, true);
   }
 
+  /* ---- what a frame takes, for the speed test (js/speed.js) ---- */
+  /* drawn so large whatever the window is: [w, h] in pixels, or null */
+  let fixed = null;
+  function fix(size) {
+    if (!size && !fixed) return;
+    fixed = size;
+    if (!renderer || size) return;
+    renderer.setPixelRatio(ratio());
+    camera.aspect = 0;
+  }
+  function timed(on) {
+    const b = renderer && renderer.backend;
+    if (b && b.isWebGPUBackend) b.trackTimestamp = on && renderer.hasFeature('timestamp-query');
+  }
+  /* → ms of the graphics card for the last frame it has finished, or null. Where it has no clock: how long it took to finish */
+  async function gpu() {
+    const b = renderer && renderer.backend;
+    if (!b || !b.isWebGPUBackend) return null;
+    if (b.trackTimestamp) {
+      const [a, c] = await Promise.all(['render', 'compute'].map(k => renderer.resolveTimestampsAsync(k)));
+      return a ? a + (c || 0) : null;
+    }
+    const t = performance.now();
+    await b.device.queue.onSubmittedWorkDone();
+    return performance.now() - t;
+  }
+  /* The frames the graphics card has not finished yet. When it is slower than the screen they pile up: two are shown at once and
+     then none for a while, which looks slower than it is. So the next one waits (js/main.js) */
+  let flying = 0,
+    sent = 0;
+  const landed = () => (flying = Math.max(0, flying - 1)),
+    /* (a card that says nothing for half a second is not waited for) */
+    late = () => flying > 1 && performance.now() - sent < 500;
+  /* what the last frame was made of, and with what */
+  function told() {
+    if (!renderer) return {};
+    const b = renderer.backend,
+      i = renderer.info.render,
+      about = (b.device && b.device.adapterInfo) || {},
+      gl = b.gl && b.gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      calls: i.drawCalls,
+      tris: i.triangles,
+      size: [canvas.width, canvas.height],
+      api: b.isWebGPUBackend ? 'WebGPU' : 'WebGL 2',
+      card: gl
+        ? b.gl.getParameter(gl.UNMASKED_RENDERER_WEBGL)
+        : [about.vendor, about.architecture, about.description].filter(Boolean).join(' '),
+    };
+  }
+
   /* ---- the camera ---- */
   function look() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return false;
-    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
+    if (fixed) {
+      if (canvas.width !== fixed[0] || canvas.height !== fixed[1]) {
+        renderer.setPixelRatio(1);
+        renderer.setSize(...fixed, false);
+        camera.aspect = fixed[0] / fixed[1];
+        camera.updateProjectionMatrix();
+      }
+    } else if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -2485,7 +2546,13 @@ const DECK3D = (() => {
   }
   const files = {};
   /* a file, read once whoever asks for it */
-  const read = (k, url) => files[k] || (files[k] = GLB.load(url).then(g => (T[k] = g)));
+  const read = (k, url) =>
+    files[k] ||
+    (files[k] = GLB.load(url).then(g => {
+      /* (the ship's parts are found by their materials: js/paint.js, js/rain.js) */
+      if (!/^ship/.test(k)) GLB.fuse(g, { dye: k === 'crew' ? 'shirt' : '', dry: DRY, but: ['harm'] });
+      return (T[k] = g);
+    }));
   function start(cv, o) {
     o = o || {};
     const id = o.era || 'now';
@@ -2712,6 +2779,11 @@ const DECK3D = (() => {
     lanterns(S);
     LAMPS.end();
     renderer.render(scene, camera);
+    if (clustered && !still) {
+      flying++;
+      sent = performance.now();
+      renderer.backend.device.queue.onSubmittedWorkDone().then(landed, landed);
+    }
     return true;
   }
 
@@ -2735,6 +2807,11 @@ const DECK3D = (() => {
     },
     has: era => !!kits[era] && kits[era].ready,
     quality,
+    fix,
+    timed,
+    late,
+    gpu,
+    told,
     dress,
     turn,
     pan,

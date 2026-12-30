@@ -4262,6 +4262,49 @@ test('the people at a catapult: called in, hooked up, thrown off, and nobody sta
   }
 });
 
+test('the speed test: what the frames come to, what is said of it, and the text that is sent', () => {
+  const { SPEED, DECK } = load({ fast: true });
+  expect(SPEED.mid([])).toBe(null);
+  expect(SPEED.mid([5, 1, 3])).toBe(3);
+  /* (one long frame among twenty is the slow one, not the middle one) */
+  const q = SPEED.sum({ gaps: [...Array(19).fill(20), 120], cpu: [9, 11, 10], gpu: [], calls: 1200, tris: 5e5 });
+  expect(q).toMatchObject({ fps: 40, slow: 120, cpu: 10, gpu: null, calls: 1200 });
+  const say = (quality, ...fps) => SPEED.verdict({ quality, scenes: fps.map(f => ({ fps: f })) });
+  expect(say('high', 60, 45)).toBe('Runs well.');
+  expect(say('medium', 60, 30)).toBe('Runs well with medium graphics.');
+  expect(say('high', 60, 22)).toContain('Try medium');
+  expect(say('medium', 60, 22)).toContain('Try low');
+  expect(say('low', 60, 22)).toBe('Slow in the heaviest scenes.');
+  expect(say('low', 60, 11)).toContain('2D plan');
+  /* (the plan is always quick: it says nothing of the 3D view) */
+  expect(SPEED.verdict({ quality: 'low', scenes: [{ plan: true, fps: 60 }] })).toBe('');
+  const R = {
+    version: '95',
+    quality: 'low',
+    agent: 'A browser',
+    cores: 8,
+    window: [800, 360],
+    dpr: 2.625,
+    size: [560, 252],
+    api: 'WebGPU',
+    card: '',
+    loads: [{ era: '60', sec: 2.34 }],
+    scenes: [{ name: 'Night', era: 'now', ...q }],
+    stopped: true,
+  };
+  const text = SPEED.text(R);
+  expect(text).toContain('Drawn 560 x 252, window 800 x 360');
+  expect(text).toContain('Ship 60: ready in 2.3 s');
+  expect(text).toMatch(/now Night +40 +120 +10 +- +1200 +500/);
+  expect(text).toContain('Stopped before the end');
+  expect(SPEED.page(null)).toContain('about a minute');
+  expect(SPEED.page(R)).toContain(DECK.ship('now').name);
+  /* every scene is of a ship there is; the last is one of the first over again */
+  for (const s of SPEED.SCENES) expect(DECK.list).toContain(s.era);
+  const last = SPEED.SCENES[SPEED.SCENES.length - 1];
+  expect(SPEED.SCENES.find(s => s.name === 'Day' && s.era === last.era).cam).toEqual(last.cam);
+});
+
 test('the statistics: a shift is counted once it is over, records are told, and each ship has its own', () => {
   const { SIM, SCENARIO, HANDLER, STATS, DECK } = load({ fast: true }),
     T = STATS.create();

@@ -372,6 +372,95 @@ const GLB = (() => {
     return typeof livery === 'string' ? picture(livery).then(put) : put(livery);
   }
 
+  /* ---- fewer pieces ----
+     A model has a mesh for every material of every part: a wheel is a tire, a hub, steel, paint. Those with nothing but a color
+     are made one mesh a part, with one material for the whole model: the color, how rough and how metal it is and what it
+     glows go into the corners. It looks the same and is drawn (and drawn into the shadows) in half the calls or fewer.
+     `opt.dye`: the material that is given another color later (GLB.tint): the common one bears its name, and only its corners
+     take the color; `opt.dry`: names (a RegExp) of what does not get wet (js/rain.js); `opt.but`: parts left as they are */
+  function fuse(g, opt) {
+    const T = THREE.TSL,
+      { dye, dry, but } = { but: [], ...opt },
+      plain = m =>
+        m.isMeshStandardNodeMaterial &&
+        !m.isMeshPhysicalNodeMaterial &&
+        !m.transparent &&
+        !m.alphaTest &&
+        m.side === THREE.FrontSide &&
+        !['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'colorNode'].some(k => m[k]),
+      parts = [];
+    const walk = o => {
+      if (but.includes(o.name)) return;
+      const all = o.children.filter(c => c.isMesh && plain(c.material));
+      if (all.length) parts.push([o, all]);
+      for (const c of o.children) if (!c.isMesh) walk(c);
+    };
+    walk(g.root);
+    if (!parts.length) return g;
+    const glows = parts.some(([, all]) => all.some(m => m.material.emissive.getHex() && m.material.emissiveIntensity)),
+      one = new THREE.MeshStandardNodeMaterial({ name: dye || 'plain' }),
+      kind = T.varying(T.attribute('kind', 'vec4')),
+      tone = T.varying(T.attribute('tone', 'vec3'));
+    /* (kind: rough, metal, does it get wet, does it take the color) */
+    one.colorNode = T.vec4(dye ? tone.mul(T.mix(T.vec3(1), T.materialColor, kind.w)) : tone, 1);
+    one.roughnessNode = kind.x;
+    one.metalnessNode = kind.y;
+    if (glows) one.emissiveNode = T.varying(T.attribute('glow', 'vec3'));
+    one.userData.wets = kind.z;
+    for (const [o, all] of parts) {
+      let n = 0,
+        k = 0;
+      for (const m of all) {
+        n += m.geometry.attributes.position.count;
+        k += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count;
+      }
+      const at = new Float32Array(n * 3),
+        normal = new Float32Array(n * 3),
+        color = new Float32Array(n * 3),
+        glow = glows && new Float32Array(n * 3),
+        what = new Uint8Array(n * 4),
+        index = n > 65535 ? new Uint32Array(k) : new Uint16Array(k);
+      let v = 0,
+        i = 0;
+      for (const mesh of all) {
+        const { position: P, normal: N, color: C } = mesh.geometry.attributes,
+          ix = mesh.geometry.index,
+          m = mesh.material,
+          dyed = !!dye && m.name === dye,
+          own = dyed ? [1, 1, 1] : m.color.toArray(),
+          light = m.emissive.toArray().map(c => c * m.emissiveIntensity),
+          q = [m.roughness, m.metalness, dry && dry.test(m.name) ? 0 : 1, dyed ? 1 : 0].map(c => Math.round(c * 255));
+        if (dyed) one.color.copy(m.color);
+        for (let j = 0; j < (ix ? ix.count : P.count); j++) index[i++] = v + (ix ? ix.getX(j) : j);
+        for (let j = 0; j < P.count; j++, v++) {
+          at.set([P.getX(j), P.getY(j), P.getZ(j)], v * 3);
+          normal.set([N.getX(j), N.getY(j), N.getZ(j)], v * 3);
+          color.set(m.vertexColors && C ? [own[0] * C.getX(j), own[1] * C.getY(j), own[2] * C.getZ(j)] : own, v * 3);
+          if (glow) glow.set(light, v * 3);
+          what.set(q, v * 4);
+        }
+        o.remove(mesh);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+      geo.setAttribute('tone', new THREE.BufferAttribute(color, 3));
+      geo.setAttribute('kind', new THREE.BufferAttribute(what, 4, true));
+      if (glow) geo.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      const mesh = new THREE.Mesh(geo, one);
+      mesh.castShadow = mesh.receiveShadow = true;
+      o.add(mesh);
+    }
+    g.materials = {};
+    g.root.traverse(o => {
+      if (!o.isMesh) return;
+      const same = g.materials[o.material.name] || (g.materials[o.material.name] = []);
+      if (!same.includes(o.material)) same.push(o.material);
+    });
+    return g;
+  }
+
   /* ---- one more of the same ----
      A copy with a tree of its own that shares the file's geometry and materials: twenty aircraft of one type
      are one file read once. `own` names the parts whose geometry is copied too (`names`: an aircraft of its
@@ -426,6 +515,7 @@ const GLB = (() => {
     arm,
     tint,
     skin,
+    fuse,
     copy,
   };
 })();

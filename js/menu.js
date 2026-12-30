@@ -885,8 +885,23 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      /* (it plays shifts of its own: not over one that waits) */
+      ((from[0] || page) === 'pause'
+        ? ''
+        : '<div class="pick by-app"><label>Speed test</label><div><button data-do="speed">Open</button></div></div>') +
       `<p class="version">Version ${version()}</p>` +
       back,
+    /* how fast this device draws the game (js/speed.js) */
+    speed: () => {
+      const R = SPEED.last();
+      return (
+        SPEED.page(R) +
+        `<div class="ask"><button class="go" data-do="measure">${R ? 'Run again' : 'Start'}</button>` +
+        (R ? '<button data-do="copy">Copy the report</button>' : '') +
+        '</div>' +
+        back
+      );
+    },
     /* the lessons one plays: the first that is not done yet is offered */
     school: () => COACH.page() + back,
     rules() {
@@ -982,6 +997,13 @@ const MENU = (() => {
     commission: () => ((draft = null), page === 'commission' ? draw() : open('commission')),
     install: () => APP.install(),
     report: () => api.report(),
+    speed: () => open('speed'),
+    measure: () => void api.measure(),
+    copy: () =>
+      navigator.clipboard
+        .writeText(SPEED.text(SPEED.last()))
+        .then(() => UI.flash('Report copied'))
+        .catch(() => UI.flash('The browser does not allow copying')),
     harden: () => open('harden'),
     hardened: () => (api.tour.port('harden'), goBack()),
     launch: () => {
