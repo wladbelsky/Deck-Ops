@@ -1690,6 +1690,29 @@ test('the speed test plays its scenes, keeps the report and puts back what there
   await expect(page.locator('[data-do="speed"]')).toHaveCount(0);
 });
 
+test('the 3D deck keeps the aircraft of a shift that is over for the next one: nothing piles up', async ({ page }) => {
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  const seen = await page.evaluate(async () => {
+    await DECK3D.start(document.getElementById('deck3d'), { era: 'now', still: true, webgl: true });
+    document.getElementById('deck3d').hidden = false;
+    const all = new Set(),
+      out = [];
+    for (const seed of [3, 4, 3, 4]) {
+      const S = SIM.create(SCENARIO.day(seed, 2, 0, 'now'));
+      DECK3D.draw(S, { part: 1, group: [], foul: [] });
+      DECK3D.scene.traverse(o => o.isMesh && all.add(o.uuid));
+      const one = S.ac.find(a => SIM.onDeck(a)),
+        p = DECK3D.at(one.id);
+      out.push([all.size, Math.hypot(p.x - one.x, p.z - one.y) < 3]);
+    }
+    return out;
+  });
+  expect(seen[2][0]).toBe(seen[1][0]);
+  expect(seen[3][0]).toBe(seen[1][0]);
+  expect(seen.every(q => q[1])).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('the plain pieces of a model become one a part: nothing is lost, and a shirt still takes its color', async ({
   page,
 }) => {

@@ -259,12 +259,20 @@ const GLB = (() => {
      store's nose — an aircraft that stands nose high on its wheels, as the A-4E does). The stores are parts of another
      file, the armory (assets/models/ordnance.glb), and each says where it is held (`hang`: along and up from its
      origin). A copy that shares the store's geometry is hung; no store takes off what hangs there */
+  /* (what has hung there once is kept: point → { store: … }) */
+  const hung = new WeakMap();
   function hang(g, point, armory, store) {
     const at = g.nodes[point];
     if (!at) return null;
     for (const c of at.children.filter(c => c.userData.store)) at.remove(c);
     const from = store && armory && armory.nodes[store];
     if (!from) return null;
+    if (!hung.has(at)) hung.set(at, new Map());
+    const kept = hung.get(at);
+    if (kept.has(from)) {
+      at.add(kept.get(from));
+      return kept.get(from);
+    }
     const H = armory.extras[store].hang || [0, 0];
     const held = new THREE.Group();
     held.name = point + ':' + store;
@@ -282,6 +290,7 @@ const GLB = (() => {
       held.add(copy);
     }
     at.add(held);
+    kept.set(from, held);
     return held;
   }
   /* a whole set: { a hard point, or its kind (the name without its side): the store } */

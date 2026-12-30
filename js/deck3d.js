@@ -448,13 +448,12 @@ const DECK3D = (() => {
       if (e && e.axis) ease(o, k, P[k] !== undefined ? P[k] : P[kind(k)] || 0, rate, dt);
     }
   }
-  function gone(o) {
-    scene.remove(o.g.root);
-    /* (the plates of its words are its own: the rest is the file's) */
-    if (o.g.nodes.names)
-      o.g.nodes.names.traverse(m => {
-        if (m.isMesh) m.geometry.dispose();
-      });
+  /* An aircraft that is taken off the scene is kept for the next one of its kind. (three.js never lets go of a mesh whose material is
+     shared with others: every shift, those behind the main menu too, left 2 to 4 MB behind) */
+  const spare = {};
+  function gone(p) {
+    scene.remove(p.g.root);
+    (spare[p.like] = spare[p.like] || []).push(p);
   }
   function put(o, x, y, z, h) {
     const r = o.g.root;
@@ -797,7 +796,16 @@ const DECK3D = (() => {
   function plane(a) {
     let p = planes.get(a.id);
     if (p) return p;
-    p = thing(T[M.model[a.type] || a.type], { own: ['names'] });
+    const like = [kit.id, a.type, mine(kit) ? 'own' : '', a.modex === undefined ? '' : 'no'].join(),
+      old = spare[like] && spare[like].pop();
+    if (old) {
+      /* (nothing of the one it was but its shapes) */
+      const { g, rest, flame, code, crest } = old;
+      p = { g, rest, cur: {}, ...(flame && { flame }), ...(code && { code }), ...(crest && { crest }) };
+      for (const m of [...(flame || []), code, crest]) if (m) m.visible = false;
+      scene.add(g.root);
+    } else p = thing(T[M.model[a.type] || a.type], { own: ['names'] });
+    p.like = like;
     p.helo = !!a.helo;
     /* (the player's own: js/sim.js has it take off and land) */
     p.heli = SIM.heli(a);
@@ -2389,6 +2397,8 @@ const DECK3D = (() => {
     return {
       calls: i.drawCalls,
       tris: i.triangles,
+      /* (shapes and pictures the card holds: they must not grow from shift to shift) */
+      held: [renderer.info.memory.geometries, renderer.info.memory.textures],
       size: [canvas.width, canvas.height],
       api: b.isWebGPUBackend ? 'WebGPU' : 'WebGL 2',
       card: gl

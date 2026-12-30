@@ -1937,6 +1937,10 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     that is to be found by its name later must be named in `fuse`'s options or have a picture; what is `DRY` stays dry by the corner.
   - Frames piled up at the graphics card: 10 ms, 90, 10, 50 … at the same fps. The next one waits while more than one is under way
     (`DECK3D.late`, asked in `js/main.js`): 30, 40, 30, 30.
+  - Every shift that was drawn, also those behind the main menu, left 2 to 4 MB behind: three.js holds on to a mesh that is taken off
+    the scene while its material is still in use. An aircraft that goes is kept for the next of its kind (`gone`, `spare` in `js/deck3d.js`),
+    a store that hung on a point stays with it (`GLB.hang`). 180 shifts in a row: 310–380 MB, before that 1130 and growing. **Do not
+    make and drop meshes with shared materials**: keep them and hide them.
   - Tried and left: no smoothing of edges (−1 ms by day, −6 at night in the rain, but it shows), a smaller format of the picture (−1 ms, and it breaks
     what is half transparent). Next, if a phone wants it: a model as one mesh with bones (1200 → some 400 calls); fewer pixels when it gets slow.
 - **Not done**: the teams' work is not said over an aircraft; the wind is not shown;
@@ -2264,6 +2268,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     where they have a real pattern. The A-6A, the EA-6A, the A-4E, the E-1B and the KA-3B were made that way already; the SH-3A too, but from a drawing with
     no dimensions: a better one would be worth a second look.
 14. **The finish** — performance on both PCs, the app (PWA), the README and a trailer; then, if wanted,
-    a desktop build for a store. **Near its end every text of the game is read through once more** (the user, 2026-12-29), when nothing new is
+    a desktop build for a store. **Before the release (when the game is called finished) the speed test is hidden or taken out of Settings** (the user,
+    2026-12-30). **Near its end every text of the game is read through once more** (the user, 2026-12-29), when nothing new is
     to come: all the lessons played on both kinds of page, How to play, the tips of the first time, the menu, the radio, the end cards; against
     "The words" and against what the game does by then.

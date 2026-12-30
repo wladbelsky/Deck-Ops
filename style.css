@@ -5650,6 +5650,9 @@ body {
   color: var(--bg);
   font-weight: 600;
 }
+#menu.p-speed .ask button + button {
+  margin-top: 14px;
+}
 #menu .speeds {
   border-collapse: collapse;
   width: 100%;
