@@ -1690,6 +1690,39 @@ test('the speed test plays its scenes, keeps the report and puts back what there
   await expect(page.locator('[data-do="speed"]')).toHaveCount(0);
 });
 
+test('a ship that is lost is seen to go down; the film can be left, and the shift there was is as it was', async ({
+  page,
+}) => {
+  /* (drawn without a graphics card: a small picture, and time for it) */
+  test.setTimeout(4 * 60 * 1000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  await page.evaluate(() => {
+    window.__was = [__t.G.S, __t.G.card, __t.G.three];
+    window.__done = null;
+    __t.founder({ name: 'Meridian', era: 'now', escorts: 2 }).then(r => (window.__done = r));
+  });
+  await expect(page.locator('#film')).toBeVisible({ timeout: 90000 });
+  await expect(page.locator('#menu')).toBeHidden();
+  /* (it lies over) */
+  await page.waitForFunction(() => DECK3D.scene.children.some(o => o.rotation && o.rotation.x > 0.05), null, {
+    timeout: 90000,
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#film')).toBeHidden();
+  await page.waitForFunction(() => window.__done !== null);
+  expect(
+    await page.evaluate(() => [__done, __t.G.S === __was[0], __t.G.card === __was[1], __t.G.three === __was[2]])
+  ).toEqual([true, true, true, true]);
+  /* … and the ship floats again */
+  const upright = await page.evaluate(() => {
+    DECK3D.draw(__t.G.S, { part: 1, group: [], foul: [] });
+    return DECK3D.scene.children.every(o => !o.rotation || o.name || Math.abs(o.rotation.x) < 0.05 || !o.isGroup);
+  });
+  expect(upright).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D deck keeps the aircraft of a shift that is over for the next one: nothing piles up', async ({ page }) => {
   const errors = await open(page, 'noloop&view=board&gl=webgl2');
   const seen = await page.evaluate(async () => {

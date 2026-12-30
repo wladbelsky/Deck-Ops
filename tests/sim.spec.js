@@ -4294,6 +4294,34 @@ test('the people at a catapult: called in, hooked up, thrown off, and nobody sta
   }
 });
 
+test('a ship that is lost goes down steadily, by the stern, and is gone before the film ends', () => {
+  const { LOSS, DECK } = load({ fast: true });
+  let was = LOSS.pose(0);
+  expect([Math.abs(was.y), was.gone]).toEqual([0, false]);
+  for (let t = 0.5; t <= LOSS.ALL; t += 0.5) {
+    const q = LOSS.pose(t);
+    /* (never up again, and with no jump) */
+    expect(q.y).toBeLessThanOrEqual(was.y);
+    expect(q.pitch).toBeGreaterThanOrEqual(was.pitch);
+    expect(q.roll).toBeGreaterThanOrEqual(was.roll);
+    expect(was.y - q.y).toBeLessThan(12);
+    was = q;
+  }
+  /* nothing of either ship is over the water when it is taken away: its bow stands highest */
+  const q = LOSS.pose(LOSS.DOWN);
+  for (const era of DECK.list) {
+    DECK.use(era);
+    expect(DECK.BOW * 0.55 * Math.sin(q.pitch) + 20 * Math.cos(q.pitch) + q.y, era).toBeLessThan(0);
+  }
+  DECK.use('now');
+  expect(q.gone).toBe(true);
+  expect([3, 15, 30].map(LOSS.says)).toEqual([
+    'The fires could not be stopped',
+    'The crew has left the ship',
+    'Lost at sea',
+  ]);
+});
+
 test('the speed test: what the frames come to, what is said of it, and the text that is sent', () => {
   const { SPEED, DECK } = load({ fast: true });
   expect(SPEED.mid([])).toBe(null);

@@ -1718,10 +1718,13 @@ const DECK3D = (() => {
     }
   }
   /* ---- the ship's own parts ---- */
-  /* An aircraft without a launch bar is thrown by a wire rope, the bridle: from the shuttle back to two points under it */
+  /* An aircraft without a launch bar is thrown by a wire rope, the bridle: from the shuttle back to two points under it. At the end of
+     the track it lets go, flies on ahead of the bow and falls into the sea */
+  const loose = {};
   function bridle(id, on) {
     const at = on && M.points[on.type].bridle,
-      p = at && planes.get(on.id);
+      p = at && planes.get(on.id),
+      key = kit.id + id;
     let two = kit.bridles[id];
     if (!two) {
       if (!at) return;
@@ -1732,21 +1735,76 @@ const DECK3D = (() => {
         return m;
       });
     }
+    const L = loose[key];
+    if (!on && L) {
+      if (L.t === null) L.t = now;
+      const u = now - L.t,
+        /* (the wind and the water have it soon) */
+        run = L.v * (u - 0.12 * u * u),
+        y = 0.6 + 1.5 * u - 4.9 * u * u;
+      if (u >= 0 && u < 4 && y > level) {
+        two.forEach((m, i) => {
+          const a = (i ? 3.4 : 2.7) * u,
+            back = L.len * Math.cos(a),
+            up = L.len * Math.sin(a);
+          m.visible = true;
+          lay(
+            m,
+            L.x + run * Math.cos(L.h),
+            y,
+            L.z + run * Math.sin(L.h),
+            L.h,
+            -back,
+            up,
+            (i ? 1 : -1) * (L.side + 0.6 * u)
+          );
+        });
+        return;
+      }
+      if (u >= 0 && u < 4 && gdt)
+        for (let i = 0; i < 9; i++)
+          puff(
+            L.x + run * Math.cos(L.h) + 2 * rnd(),
+            level + 0.4,
+            L.z + run * Math.sin(L.h) + 2 * rnd(),
+            2 * rnd() - 1,
+            3 + 4 * rnd(),
+            2 * rnd() - 1,
+            0.5,
+            1.2,
+            STEAM
+          );
+      delete loose[key];
+    } else if (on) delete loose[key];
     const seen = !!p && p.seen && Math.abs(p.at.y) < 0.2 && !overCut(p.at);
     two.forEach((m, i) => {
       m.visible = seen;
       if (!seen) return;
       const c = Math.cos(p.at.h),
         s = Math.sin(p.at.h),
-        side = (i ? 1 : -1) * at[2],
         from = M.points[on.type].bar;
-      axis.set(at[0] - from, at[1] - 0.2, side);
-      const len = axis.length();
-      m.position.set(p.at.x + from * c, 0.2, p.at.z + from * s);
-      spot.set(axis.x * c - axis.z * s, axis.y, axis.x * s + axis.z * c).divideScalar(len);
-      m.quaternion.setFromUnitVectors(AHEAD, spot);
-      m.scale.x = len;
+      lay(m, p.at.x + from * c, 0.2, p.at.z + from * s, p.at.h, at[0] - from, at[1] - 0.2, (i ? 1 : -1) * at[2]);
     });
+    if (seen && on.state === 'stroke')
+      loose[key] = {
+        t: null,
+        x: p.at.x + M.points[on.type].bar * Math.cos(p.at.h),
+        z: p.at.z + M.points[on.type].bar * Math.sin(p.at.h),
+        h: p.at.h,
+        v: (2 * DECK.cats[id].len) / SIM.K.STROKE,
+        len: Math.hypot(at[0] - M.points[on.type].bar, at[1]),
+        side: at[2],
+      };
+  }
+  /* a rope from (x, y, z) to so far ahead, up and to starboard of it, for one that heads h */
+  function lay(m, x, y, z, h, ahead, up, side) {
+    const c = Math.cos(h),
+      s = Math.sin(h),
+      len = Math.hypot(ahead, up, side);
+    m.position.set(x, y, z);
+    spot.set(ahead * c - side * s, up, ahead * s + side * c).divideScalar(len);
+    m.quaternion.setFromUnitVectors(AHEAD, spot);
+    m.scale.x = len;
   }
   const AHEAD = new THREE.Vector3(1, 0, 0);
   /* guns that turn: at whatever comes in on their side, else as they are stowed (a pose's number is the bearing, port positive) */
@@ -1810,12 +1868,43 @@ const DECK3D = (() => {
     }
     if (M.turrets) turrets(S, dt);
     if (M.smoke && gdt) funnel();
-    CATCREW.draw(S, now, dt, GANG);
+    if (lost) CATCREW.clear();
+    else CATCREW.draw(S, now, dt, GANG);
     deice(S, dt);
     turned += dt;
     ease(ship, 'radar', (turned * 36) % 360);
     ease(ship, 'radar2', (turned * 90) % 360);
   }
+
+  /* ---- a ship that goes down (js/loss.js): it turns about where it floats, the water is still ---- */
+  let lost = null;
+  const under3 = new THREE.Vector3();
+  function founder(L) {
+    const r = ship.g.root;
+    if (!L) {
+      if (lost) {
+        r.position.set(0, 0, 0);
+        r.rotation.set(0, 0, 0);
+        r.visible = true;
+        SEA.ship({ speed: WAY });
+        FLEET.calm = false;
+        lost = null;
+      }
+      return;
+    }
+    if (!lost) SEA.ship({ speed: 0 });
+    FLEET.calm = true;
+    lost = L;
+    const q = LOSS.pose(L.t),
+      x = DECK.BOW * 0.45;
+    r.visible = !q.gone;
+    r.rotation.set(q.roll, 0, q.pitch);
+    under3.set(x, level, 0).applyEuler(r.rotation);
+    r.position.set(x - under3.x, level + q.y - under3.y, -under3.z);
+    r.updateMatrixWorld(true);
+  }
+  const aboard3 = (x, y, z) => r3.set(x, y, z).applyMatrix4(ship.g.root.matrixWorld),
+    r3 = new THREE.Vector3();
 
   /* ---- the ship's course: the sun, the sea's run and her wake are where it puts them ---- */
   /* The scene is the ship's frame, so a ship that turns is a world that turns about her (the user: "when she
@@ -2531,15 +2620,18 @@ const DECK3D = (() => {
     );
   }
 
-  /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops, how many
+  /* how fine it is drawn: pixels of the picture to one of the screen (at most; `phone`: there three or four of its own are one), the shadows' picture, the drops, how many
      escorts are seen */
   const FINE = {
-    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35, crew: 2 },
-    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7, crew: 4 },
-    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8, ice: 1, crew: 4 },
+    low: { ratio: 0.7, phone: 1, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35, crew: 2 },
+    medium: { ratio: 1, phone: 1.5, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7, crew: 4 },
+    high: { ratio: 2, phone: 2, shadow: 4096, drops: 1, ships: 8, ice: 1, crew: 4 },
   };
   let level3 = 'high';
-  const ratio = () => Math.min(FINE[level3].ratio, (window.devicePixelRatio || 1) * Math.min(1, FINE[level3].ratio));
+  const ratio = () => {
+    const most = PREFS.phone ? FINE[level3].phone : FINE[level3].ratio;
+    return Math.min(most, (window.devicePixelRatio || 1) * Math.min(1, most));
+  };
   function quality(name) {
     if (!FINE[name] || name === level3) return;
     level3 = name;
@@ -2792,6 +2884,7 @@ const DECK3D = (() => {
     else course(S);
     weather(S);
     open(!!(V && V.below));
+    founder((V && V.lost) || null);
     aircraft(S, dt);
     vessel(S, dt);
     wires(S);
@@ -2804,6 +2897,7 @@ const DECK3D = (() => {
     /* (the lights are seen on a clear night) */
     NORTH.draw(under.north && !HARBOR.seen, under.night ? (1 - under.gloom) ** 2 : 0, now);
     RAID.draw(S, now, gdt, fight);
+    if (lost) LOSS.smoke(fight, aboard3, lost.t, gdt, level);
     if (dt) SEA.step(dt);
     if (!look()) return false;
     shift((V && V.aside) || 0);

@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → speed → icons → signs → raid → board → touch → map → ui → glb → herd → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → deck3d → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → speed → icons → signs → raid → board → touch → map → ui → glb → herd → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → loss → deck3d → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -137,6 +137,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/lamps.js` | `LAMPS`: the lights of a night shift. `LAMPS.lighting()` — three.js's clustered lighting, put on the renderer when it draws with WebGPU; `make(scene, clustered)`, `night(on)`; every frame `begin(eye)`, then whatever carries a lamp asks: `point(x, y, z, hex, power, reach)`, `beam(…)`, `dot(…)` (only the glow that is seen), then `end()`; `count` for the tests |
 | `js/rain.js` | `RAIN`: a squall. `RAIN.at(wx, t)` → `{ fall, wet, gloom }`, 0 … 1 each — **pure**, a function of the time alone; `soak(mats, noise, outside)` makes materials that get wet (with `noise`: water stands on them), `make(scene)` the drops and the fog, `show(W, veil, light, time)` every frame |
 | `js/catcrew.js` | `CATCREW`: the people at a catapult and their signals: `plan(S, id, t, bar)` → `[{ who, x, z, h, act }]` or null (**pure**), `draw(S, now, dt, T)`, `clear()`, `wands(dot)`, `few(n)`, `seen(id)` for the tests |
+| `js/loss.js` | `LOSS`: a ship that is lost for good goes down: how it lies at any second (**pure**), its fires and the film |
 | `js/raid.js` | `RAID`: the attack on the ship in 3D. `RAID.guns()` → [[x, y, z]] in the deck's frame, out of the ship's file (`three.guns`, `boxes`); the escorts have their own (`FLEET.company`); `make(scene, missile)`, `draw(S, now, dt, T)`, `clear()`, `count()` for the tests |
 | `js/deck3d.js` | `DECK3D`: the game drawn in 3D, and what is under the pointer there — read "The game in 3D" below. `start(canvas, { webgl, still, progress, tags })` → a promise (once), `draw(S, V)`, `pick(S, px, py)` → `{ ac }` \| `{ place }` \| null, `dragged()`, `screen(x, y, z)`, `where(S, a)` → `{ x, y, z, h, pitch }` or null (where the rules have it), `at(id)` → `{ x, y, z, h }` or null (where it is drawn: also what the rules do not follow — the climb off a catapult, a pass that came to nothing), `cam(az, el, d, x, z)`, `C` (the camera), `ready`, `scene` |
 | `js/lessons.js` | `LESSONS.all`: "How to play" — a leaf is `{ name, says, draw() }`: a drawing that moves (SVG, in meters, 160 × 76; what moves carries a mark that `LESSONS.start(el)` turns into the page's own animations — SVG's own stood still for five seconds in Chrome) and a line or two |
@@ -147,7 +148,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=98` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=99` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -490,7 +491,7 @@ The user: "make the ships and eras modular, so that more can easily be added lat
     - Found on the way: since the models were made to drawings, special liveries had painted only the foot of the fins
       (they took the first four points of `fin` for its corners): `corners` and `piece` now.
   - The SH-3A carries two torpedoes when it is armed for a submarine hunt, and nothing for a rescue (`stores` in its ship's file, 2026-12-29).
-  - **Not done**: nothing is dropped when the bridle lets go, the frame has not been
+  - **Not done**: the frame has not been
     measured with this ship.
 - **The player has a ship of each kind** (12.4, built 2026-12-29; `port` in the ship's file: whom a new one sails with, prices, whom
   the command lends, how many find room, names, who stands on deck in port).
@@ -721,7 +722,9 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   training gone) and the command repairs nothing for free. **Deeds, merits, colors and names of the squadrons go over to the
   next ship**; `H.fleet` is the list of earlier ships, shown on that page. Two deeds more: five stars on an aircraft, a win
   with permadeath on. A deployment abandoned in the middle of a shift is closed with what has happened in it (`TOUR.end`),
-  so nobody leaves to undo a hit or a loss. Not done: the sinking is told on the last page, not seen.
+  so nobody leaves to undo a hit or a loss. **It is seen to go down** (14.2, `js/loss.js`): 45 s between the last shift's end card and the page that tells of it, to be left
+  with a click, Esc, Space or Enter; `founder` in `js/main.js` puts a state of its own in the shift's place, `founder` in `js/deck3d.js` turns the ship about where it floats
+  and stops the sea, the escorts lie still (`FLEET.calm`). Not where there is no 3D view, nor under `?noloop` (`__t.founder(H)` there).
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →
@@ -873,7 +876,8 @@ begins on the **plan**, not in 3D.
   the left — a button for each panel that says the most of it: launches, landings, crews, wind, radio, hints —, one panel
   slid out at a time (`G.drawer`, `data-drawer` on the body), and `#hand` along the foot with all of the selected aircraft
   (`UI.strip`). Incidents that can wait are a sign and a time. A shift asks for the full screen and lies on its side
-  (`whole` in `js/main.js`). It begins with low graphics, 30 fps and the plan (`js/save.js`).
+  (`whole` in `js/main.js`). It begins with medium graphics, 30 fps and the plan (`js/save.js`); on a telephone (`PREFS.phone`) 1, 1.5 and 2 pixels are drawn for one of
+  the page (`phone` in `FINE`, `js/deck3d.js`): the iQOO holds 60 with all three (14.1).
 - **The menu (T4)**: a page has the whole width, its title stays at the top with what it leads to and the way back beside it;
   choices in two columns, a lesson's words beside its picture. `#menu` carries `p-<page>` for the styles. **Colors** has a
   narrow panel with the ship or the aircraft in the middle of what is free (`beside` in `js/menu.js`), and reads the 3D

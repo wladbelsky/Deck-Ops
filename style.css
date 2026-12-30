@@ -5676,3 +5676,51 @@ body {
   padding-top: 8px;
   color: var(--dim);
 }
+
+/* ---- a ship that goes down (14.2) ---- */
+#film {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border: solid #05080b;
+  border-width: 7vh 0;
+  transition: background 1s;
+}
+#film[hidden] {
+  display: none;
+}
+#film.dark {
+  background: #05080b;
+}
+#film > div {
+  padding: 0 20px 5vh;
+  text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+#film b {
+  display: block;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 2s;
+}
+#film.end b {
+  opacity: 1;
+}
+#film p {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  color: #dfe6ec;
+  font-size: 18px;
+}
+#film button {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+}

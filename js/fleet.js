@@ -38,6 +38,8 @@ const FLEET = (() => {
   }
   /* the carrier's own height over the water is another: another ship */
   const sink = sea => (level = sea);
+  /* they lie still about one that goes down (js/loss.js) */
+  let calm = false;
   function make(where, sea) {
     scene = where;
     level = sea;
@@ -197,7 +199,7 @@ const FLEET = (() => {
       for (let k = 1; s.g.nodes['radar' + k]; k++) s.g.nodes['radar' + k].rotation.y = now * (k % 2 ? 1.3 : -2.1) + q.i;
       const W = s.wake,
         P = W.mesh.geometry.attributes.position;
-      W.mesh.visible = !(q.sunk && since > 0);
+      W.mesh.visible = !calm && !(q.sunk && since > 0);
       W.mesh.position.set(s.x, level, s.z);
       W.rows.forEach((r, i) => {
         const off = r.x < 0 ? bent(-r.x) : 0;
@@ -253,6 +255,9 @@ const FLEET = (() => {
       return mine().ships;
     },
     company,
+    set calm(v) {
+      calm = v;
+    },
     haze,
     make,
     sink,

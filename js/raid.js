@@ -697,6 +697,8 @@ const RAID = (() => {
     mesh.geometry.setDrawRange(0, n * 6);
   }
   return {
+    /* (js/loss.js) */
+    blast: (T, x, y, z, r) => burst(T, x, y, z, r, true),
     guns: () => battery().guns,
     /* m from the ship at which its guns open up */
     open: TR.open,

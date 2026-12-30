@@ -432,9 +432,13 @@ test.describe(() => {
     await expect(page.locator('#turn')).toBeVisible();
     expect(await page.evaluate(() => __t.G.paused)).toBe(true);
   });
-  test('a telephone begins with low graphics, 30 frames and the plan; what is chosen holds', async ({ page }) => {
+  test('a telephone begins with medium graphics, 30 frames and the plan; what is chosen holds', async ({ page }) => {
     await page.goto('/index.html?noloop');
-    expect(await page.evaluate(() => [PREFS.now.quality, PREFS.now.fps, PREFS.now.view])).toEqual(['low', 30, 'board']);
+    expect(await page.evaluate(() => [PREFS.now.quality, PREFS.now.fps, PREFS.now.view])).toEqual([
+      'medium',
+      30,
+      'board',
+    ]);
     await page.evaluate(() => PREFS.set('quality', 'high'));
     await page.reload();
     expect(await page.evaluate(() => [PREFS.now.quality, PREFS.now.fps])).toEqual(['high', 30]);

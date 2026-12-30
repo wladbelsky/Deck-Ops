@@ -808,7 +808,7 @@ const GAME = (() => {
   let kept = 0;
   function keep() {
     const S = G.S;
-    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school || SPEED.on) return false;
+    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school || SPEED.on || LOSS.on) return false;
     kept = performance.now();
     const { events, hard, sky, rain, seed, played, daily, own } = G;
     return SAVE.keep(S, {
@@ -941,6 +941,51 @@ const GAME = (() => {
         MENU.open('speed');
       },
     });
+  }
+  /* a ship that is lost for good goes down (js/loss.js) → a promise; at once where there is nothing to see it with */
+  function founder(H) {
+    const was = { ...G },
+      S = SIM.create({
+        era: H.era,
+        seed: 1,
+        open: true,
+        events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
+        aircraft: [],
+        limit: 1e9,
+      });
+    S.wx = { night: false, sea: 1, squalls: [] };
+    S.fleet.n = H.escorts || 0;
+    S.tugs = 0;
+    for (const k in S.crew) S.crew[k] = [];
+    if (!has3d(H.era)) return Promise.resolve(false);
+    Object.assign(G, { S, card: 'film', three: true, paused: true, sel: null, group: [], hover: null, below: false });
+    UI.card(null);
+    MENU.close();
+    REEL.stop();
+    document.body.classList.add('menu');
+    const back = () => {
+      document.body.classList.remove('menu');
+      Object.assign(G, was);
+      G.rev++;
+    };
+    return view3d(true, H.era)
+      .then(on => {
+        if (!on) return false;
+        shown();
+        return LOSS.play({
+          name: H.name,
+          frame(t, dt) {
+            S.t += dt;
+            const u = clamp(t / LOSS.ALL, 0, 1);
+            DECK3D.cam(-152 + 46 * u, 7 + 5 * u, 560 - 90 * u, DECK.BOW * (0.46 + 0.1 * u), 0);
+            DECK3D.draw(S, { part: 1, bare: true, group: [], foul: [], sel: null, hover: null, lost: { t } });
+          },
+        }).then(() => true);
+      })
+      .then(
+        r => (back(), r),
+        e => (console.warn(e), back(), false)
+      );
   }
   /* ---- the deployment (js/campaign.js): what its pages in the menu ask for ---- */
   const TOUR = {
@@ -1089,7 +1134,11 @@ const GAME = (() => {
     /* from the end card to the next briefing, or to the end of it */
     on() {
       TOUR.next();
-      openMenu(G.C.state === 'won' || G.C.state === 'lost' ? 'over' : 'brief');
+      const C = G.C,
+        go = () => openMenu(C.state === 'won' || C.state === 'lost' ? 'over' : 'brief');
+      if (C.state === 'lost' && C.cause === 'hull' && C.perma && !NOLOOP)
+        founder({ ...TOUR.home(), escorts: C.escorts }).then(go);
+      else go();
     },
     learn(what) {
       if (G.C) return CAMPAIGN.learn(G.C, what) && TOUR.changed();
@@ -1251,6 +1300,7 @@ const GAME = (() => {
     });
     window.addEventListener('keydown', e => {
       if (SPEED.on) return e.code === 'Escape' && SPEED.stop();
+      if (LOSS.on) return /^(Escape|Space|Enter)$/.test(e.code) && LOSS.skip();
       if (LOADING.on) return;
       if (MENU.page) return MENU.key(e);
       if (G.card) return;
@@ -1485,6 +1535,7 @@ const GAME = (() => {
     shift(Number(query.get('seed')) || 1);
     wire();
     document.querySelector('#speed button').addEventListener('click', SPEED.stop);
+    document.getElementById('film').addEventListener('click', LOSS.skip);
     apply();
     for (const { era, H } of TOUR.kinds()) TOUR.clothe(H ? HOME.mend(H) : HOME.create(era));
     COACH.told = TOUR.taught;
@@ -1521,8 +1572,8 @@ const GAME = (() => {
       }
     };
     const draw = now => {
-      /* (the speed test draws its own frames) */
-      if (SPEED.on) return (last = now);
+      /* (the speed test draws its own frames, and so does the film of a ship that is lost) */
+      if (SPEED.on || LOSS.on) return (last = now);
       /* the limit of the frame rate: a frame that comes too soon is let go by */
       const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
       if (now < due - 1.5 || DECK3D.late()) return;
@@ -1565,6 +1616,7 @@ const GAME = (() => {
     par,
     keep,
     lesson,
+    founder,
     menu: openMenu,
     /* the deck in 3D (true) or the board: a promise of which it is once it is there */
     view: view3d,
