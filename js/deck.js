@@ -78,13 +78,16 @@ const DECK = (() => {
       out[id] = [];
       return nodes[id];
     };
-    const link = (a, b) => {
+    /* `side`: a way for when the usual one is shut; how long a way ought to take is not measured by it (ROUTE.ideal) */
+    let sides = false;
+    const link = (a, b, side) => {
+      if (side) sides = true;
       const A = nodes[a],
         B = nodes[b],
         len = Math.hypot(B.x - A.x, B.y - A.y),
         dir = Math.atan2(B.y - A.y, B.x - A.x);
-      out[a].push({ to: b, dir, len });
-      out[b].push({ to: a, dir: wrap(dir + Math.PI), len });
+      out[a].push({ to: b, dir, len, side: !!side });
+      out[b].push({ to: a, dir: wrap(dir + Math.PI), len, side: !!side });
       edges.push([a, b]);
     };
     const kit = {
@@ -167,6 +170,8 @@ const DECK = (() => {
           nodes,
           out,
           edges,
+          /* is there a side way on it */
+          sides,
           cats,
           /* the catapults on the bow and on the waist, by number; the places on the track of each bow one */
           bow: bow_,

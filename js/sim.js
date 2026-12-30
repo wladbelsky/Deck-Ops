@@ -39,8 +39,8 @@ const SIM = (() => {
     /* s between two tries of an order that waits; the longest shift */
     RETRY: 0.5,
     /* a way may be this many times longer than over an empty deck, and this many seconds more */
-    DETOUR: 1.25,
-    SLACK: 15,
+    DETOUR: ROUTE.LONG.times,
+    SLACK: ROUTE.LONG.slack,
     LIMIT: 20 * 60,
     /* s ahead a collision is seen coming */
     WARN: 12,
@@ -763,7 +763,7 @@ const SIM = (() => {
        it only stand there (the user, 2026-12-29: shown a green way, the aircraft stood "blocked" for ever) */
     let by = null;
     const way = g => {
-      const m = ROUTE.plan(S, a, g);
+      const m = ROUTE.plan(S, a, g, { side: !!given });
       if (m && m.total <= K.DETOUR * ROUTE.ideal(S, a, g) + K.SLACK) return m;
       if (!given) return null;
       const r = round(S, a, g, m);
@@ -2409,7 +2409,7 @@ const SIM = (() => {
           const isFree = free(S, P.id, a);
           if (!isFree && P.kind !== 'cat') continue;
           if (!seen) res[P.id] = { ok: true, later: true };
-          else res[P.id] = { ok: isFree && !!ROUTE.arrive(S, a, seen, P.id), wait: !isFree };
+          else res[P.id] = { ok: isFree && !!ROUTE.arrive(S, a, seen, P.id, { side: true }), wait: !isFree };
         }
       };
     /* one under way: where it could turn to from where it is now */
@@ -2441,7 +2441,7 @@ const SIM = (() => {
       /* it would turn there from where it is, if a way can begin now */
       if (a.move.to === to) return null;
       const r = halted(S, a, () => {
-        const mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
+        const mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to, { side: true })) : null;
         return mv && { mv, ok: true, by: [], meet: ROUTE.meet(S, a, mv), lift, noTug: mv.tug && tugsFree(S) < 1 };
       });
       if (r && !r.noTug) return r;
@@ -2455,7 +2455,7 @@ const SIM = (() => {
       return mv ? { mv, ok: true, by: [], meet: null, later: true, lift } : null;
     }
     if (a.at === to) return null;
-    let mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
+    let mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to, { side: true })) : null;
     if (mv)
       return {
         mv,

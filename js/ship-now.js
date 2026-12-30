@@ -367,6 +367,8 @@ DECK.add({
 
     /* --- crossings between the lanes --- */
     link('K1', 'T128');
+    /* (a second way to the pack: with somebody on Street 2 there is no room to turn at T128, and it was a long way round) */
+    link('K1', 'T113', true);
     link('T', 'T168');
     link('T', 'J2');
     link('T186', 'J2');

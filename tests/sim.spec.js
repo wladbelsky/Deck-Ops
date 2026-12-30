@@ -4164,40 +4164,72 @@ test('an order whose short way is shut by somebody who only stands there takes t
       [
         { at: 'E3', event: 2, fuel: 1 },
         { at: 'S128', type: 'mh60s' },
-        { at: 'S168', event: 1 },
+        { at: 'P108', event: 1 },
         { at: 'S98', event: 1 },
       ],
       null,
       { open: true }
     ),
     a = S.ac[0],
-    pv = SIM.preview(S, 0, 'F77');
+    pv = SIM.preview(S, 0, 'K1');
   /* what is shown is what will be done: a longer way, and round whom */
   expect(pv.ok).toBe(true);
-  expect(pv.round.by.map(o => o.id)).toEqual([1]);
+  expect(pv.round.by.map(o => o.id)).toEqual([1, 2]);
   expect(pv.round.stays).toBe(true);
+  /* it goes past, turns right round and comes back: that is drawn, or its way only seems to end */
+  const back = ROUTE.turns(pv.mv);
+  expect(back.length).toBe(1);
+  expect(Math.round((Math.abs(back[0].d) * 180) / Math.PI)).toBe(180);
+  const { arc, head } = ROUTE.loop(back[0], 3);
+  for (let k = 0; k < arc.length; k += 2)
+    expect(Math.hypot(arc[k] - back[0].x, arc[k + 1] - back[0].y)).toBeCloseTo(3, 6);
+  expect(head.length).toBe(6);
   /* (a handler who only asks is not sent round) */
-  expect(SIM.check(S, 0, 'F77').ok).toBe(false);
-  SIM.order(S, 0, 'F77');
+  expect(SIM.check(S, 0, 'K1').ok).toBe(false);
+  SIM.order(S, 0, 'K1');
   run(S, 200);
-  expect([a.at, a.order]).toEqual(['F77', null]);
+  expect([a.at, a.order]).toEqual(['K1', null]);
   /* the one in the way is to leave: it is waited for, and the player is told for whom */
   const R = deck(
     [
       { at: 'E3', event: 2, fuel: 1 },
       { at: 'S128', type: 'mh60s' },
-      { at: 'S168', event: 1 },
+      { at: 'P108', event: 1 },
       { at: 'S98', event: 1 },
     ],
     null,
     { open: true }
   );
-  R.ac[1].order = { to: 'S221', n: 1, why: 'occupied', hold: true };
-  SIM.order(R, 0, 'F77');
+  R.ac[2].order = { to: 'S221', n: 1, why: 'occupied', hold: true };
+  SIM.order(R, 0, 'K1');
   run(R, 3);
-  expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1]]);
-  expect(SIM.preview(R, 0, 'F77').round.stays).toBe(false);
+  expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1, 2]]);
+  expect(SIM.preview(R, 0, 'K1').round.stays).toBe(false);
 });
+test('somebody on Street 2 no longer sends an aircraft a long way round to the pack: there is a second way', () => {
+  const S = deck(
+      [
+        { at: 'S98', event: 1 },
+        { at: 'S128', type: 'mh60s' },
+      ],
+      null,
+      { open: true }
+    ),
+    a = S.ac[0],
+    pv = SIM.preview(S, 0, 'K1');
+  expect([pv.ok, pv.round]).toEqual([true, null]);
+  expect(ROUTE.turns(pv.mv)).toEqual([]);
+  expect(pv.mv.total).toBeLessThan(ROUTE.ideal(S, a, 'K1'));
+  /* it is for the player's orders: a handler who only asks goes by the usual ways, or its whole day would be another one */
+  expect(SIM.check(S, 0, 'K1').ok).toBe(false);
+  SIM.order(S, 0, 'K1');
+  run(S, 60);
+  expect([a.at, a.order]).toEqual(['K1', null]);
+  /* where the usual way is free it is taken, though the second is shorter */
+  const R = deck([{ at: 'S98', event: 1 }], null, { open: true });
+  expect(SIM.preview(R, 0, 'K1').mv.segs.some(s => s.b === 'T128')).toBe(true);
+});
+
 test('the landing area is not clear while somebody is still on it, though it will be in time', () => {
   const S = deck(
     [

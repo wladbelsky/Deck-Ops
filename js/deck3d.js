@@ -1947,6 +1947,15 @@ const DECK3D = (() => {
     for (const [a, b, c] of sh.tris) tri(p[a * 2], p[a * 2 + 1], p[b * 2], p[b * 2 + 1], p[c * 2], p[c * 2 + 1]);
   }
 
+  /* where a way turns right round: an arrow that goes round */
+  function backs(mv, w) {
+    for (const t of ROUTE.turns(mv)) {
+      const q = ROUTE.loop(t, 3.4);
+      line(q.arc, w);
+      tri(...q.head);
+    }
+  }
+
   /* ---- words over the scene: a layer of the page over the canvas ---- */
   /* where a point of the scene is on the canvas, in CSS pixels from its corner; null: behind the eye */
   function screen(x, y, z) {
@@ -2128,6 +2137,7 @@ const DECK3D = (() => {
         const P = DECK.nodes[a.move.to];
         tint(role, 0.4);
         line(ROUTE.trace(a.move), 0.35);
+        backs(a.move, 0.35);
         if (P) line(outline(a.type, 0, P.x, P.y, P.h).pts, 0.25, true, [1, 1]);
       } else if (a.order && DECK.nodes[a.order.to]) {
         const P = DECK.nodes[a.order.to];
@@ -2150,6 +2160,7 @@ const DECK3D = (() => {
         tr = ROUTE.trace(pv.mv);
       tint(c, 0.95);
       line(tr, 0.6, false, pv.ok ? null : [2, 1.6]);
+      backs(pv.mv, 0.6);
       for (const o of pv.meet ? [pv.meet.with] : pv.round ? pv.round.by : pv.by || [])
         line(outline(o.type, o.spread, o.x, o.y, o.h, 1.18).pts, 0.5, true);
       if ((pv.meet || pv.noTug || (pv.round && pv.round.by.length)) && tr.length > 1)

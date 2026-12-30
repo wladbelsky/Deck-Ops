@@ -544,6 +544,9 @@ const BOARD = (() => {
         g.globalAlpha = 0.35;
         g.lineWidth = 1.5;
         g.stroke();
+        backs(a.move, COL[SIM.role(a)]);
+        g.strokeStyle = COL[SIM.role(a)];
+        g.lineWidth = 1.5;
         shape(a.type, P.x, P.y, P.h, 0);
         g.setLineDash([3, 3]);
         g.stroke();
@@ -571,6 +574,7 @@ const BOARD = (() => {
       g.setLineDash(pv.ok ? [] : [6, 5]);
       g.stroke();
       g.setLineDash([]);
+      backs(pv.mv, c);
       for (const o of pv.meet ? [pv.meet.with] : pv.round ? pv.round.by : pv.by) {
         shape(o.type, o.x, o.y, o.h, o.spread, 1.18);
         g.strokeStyle = c;
@@ -595,6 +599,20 @@ const BOARD = (() => {
         g.fillRect(x - w / 2, y - size * 0.75, w, size * 1.5);
         label(text, x, y, size, COL.ink, 'center', true);
       }
+    }
+  }
+
+  /* where a way turns right round and comes back along itself: an arrow that goes round, or the line only seems to end there */
+  function backs(mv, color) {
+    for (const t of ROUTE.turns(mv)) {
+      const q = ROUTE.loop(t, Math.max(7 / k, 3.2));
+      path(q.arc, true);
+      g.strokeStyle = color;
+      g.lineWidth = 2.5;
+      g.stroke();
+      path(q.head);
+      g.fillStyle = color;
+      g.fill();
     }
   }
 
