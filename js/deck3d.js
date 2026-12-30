@@ -2310,9 +2310,11 @@ const DECK3D = (() => {
       if (p.cut || (a.state === 'hangar' && !xray)) continue;
       /* (first whether the ray comes anywhere near it: its triangles are asked only then) */
       if (ray.distanceSqToPoint(spot.set(p.at.x, p.at.y + 2.4, p.at.z)) > 144) continue;
-      const hit = caster.intersectObject(p.g.root, true)[0];
-      if (hit && hit.distance < bd) {
-        bd = hit.distance;
+      /* (its shapes, and what is still a mesh of its own: glass, words) */
+      const hit = caster.intersectObject(p.g.root, true)[0],
+        far = Math.min(HERD.hit(caster, p.g), hit ? hit.distance : Infinity);
+      if (far < bd) {
+        bd = far;
         best = a.id;
       }
     }

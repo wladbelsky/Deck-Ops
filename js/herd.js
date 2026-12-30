@@ -9,7 +9,7 @@
    `join(g, { dry, dye, each })` → a model like `g` to make copies of (GLB.copy); `g` itself is left as it was read. dry: names (a RegExp)
    of what does not get wet (js/rain.js); dye: the material that every copy has in a color of its own (`g.hue` of the copy); each: every
    part is a shape of its own (stores, which are hung one by one).
-   `adopt(g)`: a copy is made ready (js/deck3d.js, `thing`). Glass and words stay meshes: they are see-through, or each its own. */
+   `hit(caster, g)`: where a ray meets a copy (a click). `adopt(g)`: a copy is made ready (js/deck3d.js, `thing`). Glass and words stay meshes: they are see-through, or each its own. */
 const HERD = (() => {
   /* numbers of the picture: four a point; a block is one point of what is said of the whole (color, snow), then three a part */
   const W = 1024,
@@ -196,6 +196,7 @@ const HERD = (() => {
     else {
       sort(found, out.root);
       out.parts = parts.map(p => p.name);
+      out.solid = found.map(([m, i]) => [m.geometry, m.material, i]);
     }
     out.materials = {};
     out.root.traverse(o => {
@@ -208,9 +209,32 @@ const HERD = (() => {
   /* a copy of a model that was joined: its stand-ins know whose they are */
   function adopt(g, of) {
     if (!of.parts) return;
-    const team = { g, list: of.parts.map(n => g.nodes[n] || g.root), at: -1, who: -1 };
+    const team = { g, list: of.parts.map(n => g.nodes[n] || g.root), at: -1, who: -1, solid: of.solid };
+    g.team = team;
     for (const o of g.root.children) if (o.isMesh && o.geometry.userData.herd) o.team = team;
   }
+
+  /* where a ray meets a copy, m from its origin (Infinity: nowhere): the shapes know nothing of where their parts are, so the pieces of
+     the file are asked, each where its part is now */
+  let piece = null;
+  function hit(caster, g) {
+    if (!g.team) return Infinity;
+    piece = piece || new THREE.Mesh();
+    const out = [];
+    for (const [geometry, material, i] of g.team.solid) {
+      const n = g.team.list[i];
+      if (!shown(n, g.root)) continue;
+      piece.geometry = geometry;
+      piece.material = material;
+      piece.matrixWorld.copy(n.matrixWorld);
+      piece.raycast(caster, out);
+    }
+    return out.reduce((d, q) => Math.min(d, q.distance), Infinity);
+  }
+  const shown = (n, root) => {
+    for (let q = n; q && q !== root; q = q.parent) if (!q.visible) return false;
+    return true;
+  };
 
   /* ---- a frame ---- */
   function point(a, b, c, d) {
@@ -246,9 +270,7 @@ const HERD = (() => {
       root = team.g.root;
     point(hue ? hue.r : 1, hue ? hue.g : 1, hue ? hue.b : 1, frost);
     for (const n of team.list) {
-      let seen = true;
-      for (let q = n; q && q !== root; q = q.parent) if (!q.visible) seen = false;
-      if (seen) matrix(n.matrixWorld);
+      if (shown(n, root)) matrix(n.matrixWorld);
       else for (let i = 0; i < 3; i++) point(0, 0, 0, 0);
     }
     return team.who;
@@ -334,5 +356,5 @@ const HERD = (() => {
       }
     tex.needsUpdate = true;
   }
-  return { join, adopt, muster, W, H, count: () => ({ seen: seen.length, used, packs: packs.size }) };
+  return { join, adopt, hit, muster, W, H, count: () => ({ seen: seen.length, used, packs: packs.size }) };
 })();

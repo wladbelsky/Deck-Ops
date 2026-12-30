@@ -147,7 +147,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=96` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=97` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1942,6 +1942,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     - A color of one's own: `g.hue` (the deck's people); snow: `host.frost`. Another such thing wants room in the block's first point.
     - Glass, words, the letters and crests on the fins stay meshes of their own. So does the ship: what lies flat on her deck throws no shadow (`NOSHADE`).
     - Who stands `REACH` m out of the picture is not drawn.
+    - A ray does not meet the shapes: a click asks `HERD.hit`.
     - `scene.matrixWorldAutoUpdate` is off: `HERD.muster` works the matrices out, last thing before the frame.
   - Frames piled up at the graphics card: 10 ms, 90, 10, 50 … at the same fps. The next one waits while more than one is under way
     (`DECK3D.late`, asked in `js/main.js`): 30, 40, 30, 30.
