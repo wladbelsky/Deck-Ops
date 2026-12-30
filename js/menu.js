@@ -392,6 +392,8 @@ const REEL = (() => {
   const dark = on => document.getElementById('menu-dark').classList.toggle('on', on);
 
   return {
+    /* (js/main.js: what stands on a deck that goes down) */
+    parked,
     /* begin with another day, on a shot of the ship */
     begin() {
       deal();

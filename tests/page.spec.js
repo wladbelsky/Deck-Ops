@@ -1715,14 +1715,15 @@ test('a ship that is lost is seen to go down; the film can be left, and the shif
   await page.setViewportSize({ width: 640, height: 360 });
   const errors = await open(page, 'noloop&view=board&gl=webgl2');
   await page.evaluate(() => {
+    window.__H = HOME.create('now');
     window.__was = [__t.G.S, __t.G.card, __t.G.three];
     window.__done = null;
-    __t.founder({ name: 'Meridian', era: 'now', escorts: 2 }).then(r => (window.__done = r));
+    __t.founder({ ...__H, escorts: 2 }).then(r => (window.__done = r));
   });
   await expect(page.locator('#film')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#menu')).toBeHidden();
   /* (it lies over) */
-  await page.waitForFunction(() => DECK3D.scene.children.some(o => o.rotation && o.rotation.x > 0.05), null, {
+  await page.waitForFunction(() => DECK3D.scene.children.some(o => o.rotation && o.rotation.x < -0.05), null, {
     timeout: 90000,
   });
   await page.keyboard.press('Escape');
