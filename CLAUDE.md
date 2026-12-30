@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=101` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=102` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -935,6 +935,7 @@ begins on the **plan**, not in 3D.
   charges set off in a wood, with their own roll. They go out by a bus of their own (`heavy`) and push the rest down for a
   moment (`big`, `dip`); the limiter only holds what is left. Leave quiet between the blows.
 - **The close-in guns fire nearly without a pause** while a missile is within their range (`RAID.open`), and are still in the moment there is none (`cease`).
+  Guns are 30 % quieter since 2026-12-30 (the user, with the music under them): `gun`, `cannon`, `round` in `ONCE`.
 - **Make the thing be heard, not its machine** (the user heard "metal scraping" and "one strange repeated sound"): the launcher's
   signal and the breech's clank are cut out; the close-in gun is made of the recording in which its 76 rounds a second are
   heard, over as many short reports (`phalanx`). `record.js` prints what was begun when.

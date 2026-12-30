@@ -52,10 +52,10 @@ const SOUND = (() => {
       ignite: { of: ['ignite'], half: 60, vol: 1.2 },
       skid: { of: ['skid'], half: 60, vol: 1 },
       sam: { of: ['sam1', 'sam2'], half: 240, vol: 0.8, big: 0.7 },
-      gun: { of: ['burst1', 'burst2', 'burst3'], half: 200, vol: 0.75, big: 0.6 },
+      gun: { of: ['burst1', 'burst2', 'burst3'], half: 200, vol: 0.53, big: 0.6 },
       /* (a ship with single large guns: a shot now and then from each) */
-      cannon: { of: ['round1', 'round2'], half: 200, vol: 1.3, big: 0.6 },
-      round: { of: ['round1', 'round2'], half: 420, vol: 0.75, big: 0.8 },
+      cannon: { of: ['round1', 'round2'], half: 200, vol: 0.9, big: 0.6 },
+      round: { of: ['round1', 'round2'], half: 420, vol: 0.53, big: 0.8 },
       blast: { of: ['blast1', 'blast2', 'blast3'], half: 330, vol: 2, big: 0.25 },
       /* (under water: the same, lower and duller) */
       torpedo: { of: ['blast1', 'blast2', 'blast3'], half: 330, vol: 2, big: 0.25, rate: 0.66 },
