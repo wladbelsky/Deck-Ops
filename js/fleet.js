@@ -147,13 +147,32 @@ const FLEET = (() => {
     GLB.number(g, no);
     GLB.write(g, 'ship', name);
     g.root.updateMatrixWorld(true);
+    const points = {};
     for (const k in g.extras) {
       const what = g.extras[k] && g.extras[k].point;
       if (!what) continue;
-      const p = g.nodes[k].getWorldPosition(new THREE.Vector3()).toArray();
+      const p = (points[k] = g.nodes[k].getWorldPosition(new THREE.Vector3()).toArray());
       if (what === 'lamp') at.lamp[k] = p;
       else if (at[what]) at[what].push(p);
     }
+    /* what aims: { node, bearing (rad, as it lies in the file: 0 the bow, more to port), carries: [[a point, where it is from the axis at rest]], turn } */
+    const mounts = Object.keys(g.nodes)
+      .filter(k => /^mount_/.test(k))
+      .map(k => {
+        const node = g.nodes[k],
+          o = node.getWorldPosition(new THREE.Vector3());
+        return {
+          node,
+          cell: /cell/.test(k),
+          rate: /ciws/.test(k) ? RATE.near : RATE.far,
+          arc: /gun/.test(k) ? ARC.far : ARC.near,
+          bearing: g.extras[k].bearing * DEG,
+          x: o.x,
+          z: o.z,
+          turn: 0,
+          carries: g.extras[k].carries.map(n => [points[n], points[n][0] - o.x, points[n][2] - o.z]),
+        };
+      });
     g.root.traverse(o => o.isMesh && (o.castShadow = o.receiveShadow = false));
     g.root.rotation.order = 'YZX';
     const len = file.scene.length,
@@ -162,9 +181,64 @@ const FLEET = (() => {
     scene.add(g.root, w.mesh);
     /* (a missile on the arm of an open launcher leaves along it: up and away from the middle of the ship) */
     if (up) at.aim = at.cell.map(p => [Math.sign(p[0] - len / 2) * Math.cos(up), Math.sin(up), 0]);
-    return (ships[i] = { g, at, len, wake: w, i, x: 0, y: 0, z: 0, roll: 0 });
+    return (ships[i] = { g, at, mounts, up, len, wake: w, i, x: 0, y: 0, z: 0, roll: 0 });
   }
 
+  /* ---- the guns, the close-in guns and the launchers turn at what comes ---- */
+  /* rad a second; how far a main gun and what stands higher turn from where they are stowed (behind that is the ship's own house) */
+  const RATE = { near: 100 * DEG, far: 40 * DEG },
+    ARC = { near: 150 * DEG, far: 118 * DEG };
+  /* the missiles there are now (js/mission.js), and where the escorts' own two go when they meet a threat alone (js/raid.js, `sail`) */
+  function threats(S, now) {
+    const R = S.raid,
+      out = [];
+    if (R && R.told)
+      R.shots.forEach((s, i) => {
+        const p = s.torp ? null : MISSION.missile(R, i, now);
+        if (p) out.push(p);
+      });
+    return out;
+  }
+  function aim(s, list, S, now, sec) {
+    const shot = S.fleet && S.fleet.shot,
+      alone = shot !== undefined && shot !== null && now > shot - 5 && now < shot + 6;
+    let q = null,
+      best = Infinity;
+    for (const p of list) {
+      const d = Math.hypot(p.x - s.x - s.len / 2, p.z - s.z);
+      if (d < best) {
+        best = d;
+        q = p;
+      }
+    }
+    for (const m of s.mounts) {
+      const x = s.x + m.x,
+        z = s.z + m.z,
+        to = q || (m.cell && alone ? { x: x + 550, z: z + 800 } : null),
+        off = to ? wrap(-Math.atan2(to.z - z, to.x - x) - m.bearing) : 0,
+        can = !!to && Math.abs(off) < m.arc,
+        want = can ? off : 0,
+        step = m.rate * sec,
+        was = m.turn;
+      m.turn = Math.abs(want - was) <= step ? want : was + Math.sign(want - was) * step;
+      const on = can && Math.abs(want - m.turn) < 0.12;
+      for (const c of m.carries) c[0].on = on;
+      if (m.turn === was) continue;
+      m.node.rotation.y = m.turn;
+      const c = Math.cos(m.turn),
+        k = Math.sin(m.turn);
+      for (const [p, ox, oz] of m.carries) {
+        p[0] = m.x + ox * c + oz * k;
+        p[2] = m.z - ox * k + oz * c;
+        /* (a missile leaves along the arm) */
+        const n = m.cell && s.at.aim ? s.at.cell.indexOf(p) : -1;
+        if (n >= 0) {
+          const b = m.bearing + m.turn;
+          s.at.aim[n] = [Math.cos(b) * Math.cos(s.up), Math.sin(s.up), -Math.sin(b) * Math.cos(s.up)];
+        }
+      }
+    }
+  }
   /* dt: s of what moves by itself; sec: of the game, for smoke */
   function draw(S, h, now, dt, T, sec) {
     const hers = (fleets[DECK.era.id] = fleets[DECK.era.id] || []);
@@ -175,7 +249,8 @@ const FLEET = (() => {
     }
     run += dt * WAY;
     foam.userData.run.value = run % 16830;
-    const list = MISSION.fleet(S, h).slice(0, most),
+    const coming = threats(S, now),
+      list = MISSION.fleet(S, h).slice(0, most),
       here = new Set();
     company.length = 0;
     for (const q of list) {
@@ -206,7 +281,9 @@ const FLEET = (() => {
         for (let k = 0; k < 3; k++) P.array[(i * 3 + k) * 3 + 2] = (k - 1) * r.half + off;
       });
       P.needsUpdate = true;
-      const X = p => [s.x + p[0], s.y + p[1], s.z + p[2]];
+      if (!(q.sunk && since > 0)) aim(s, coming, S, now, sec);
+      /* (`on`: it is trained on what comes; one that does not turn always is) */
+      const X = p => Object.assign([s.x + p[0], s.y + p[1], s.z + p[2]], { on: p.on !== false });
       if (!(q.sunk && since > 0))
         company.push({
           i: q.i,

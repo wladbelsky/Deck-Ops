@@ -1165,6 +1165,17 @@ const DECK3D = (() => {
   let hitAt = -9;
   const fight = {
     puff,
+    /* where the muzzle of the ship's n-th gun is now: [x, y, z], out of where it is with the gun at rest */
+    muzzle(n, p) {
+      const k = 'gun' + (n + 1),
+        o = ship.rest[k],
+        E = ship.g.extras[k];
+      if (!o || !E || E.bearing === undefined) return p;
+      const a = (ship.cur[k] || 0) * DEG,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      return [o.x + (p[0] - o.x) * c + (p[2] - o.z) * s, p[1], o.z - (p[0] - o.x) * s + (p[2] - o.z) * c];
+    },
     rnd: () => rnd(),
     point: (x, y, z, hex, power, reach) => flashes.push([x, y, z, hex, power, reach]),
     /* the glare round a fire at night, r m across, k times as bright: by day nobody sees one */
@@ -1820,8 +1831,10 @@ const DECK3D = (() => {
     for (let n = 1; ship.g.nodes['gun' + n]; n++) {
       const at = ship.rest['gun' + n],
         aims = q && q.z * at.z > 0,
-        want = aims ? -Math.atan2(q.z - at.z, q.x - at.x) / DEG : poses['gun' + n] || 0;
-      ease(ship, 'gun' + n, want, 45, dt);
+        /* (a file may say how it lies there: `bearing`, else it is the bow's) */
+        lies = ship.g.extras['gun' + n].bearing,
+        want = aims ? wrap(-Math.atan2(q.z - at.z, q.x - at.x) - (lies || 0) * DEG) / DEG : poses['gun' + n] || 0;
+      ease(ship, 'gun' + n, want, lies === undefined ? 45 : 100, dt);
     }
   }
   /* what comes out of the funnel, blown aft */
@@ -1866,7 +1879,7 @@ const DECK3D = (() => {
       else ease(ship, 'shuttle' + id, rest, RATE.shuttle, dt);
       bridle(id, on);
     }
-    if (M.turrets) turrets(S, dt);
+    turrets(S, dt);
     if (M.smoke && gdt) funnel();
     if (lost) CATCREW.clear();
     else CATCREW.draw(S, now, dt, GANG);

@@ -1089,6 +1089,23 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
   const near = await at(-1.5, 8);
   expect(near.rounds).toBeGreaterThan(20);
   expect(near.bodies).toBeGreaterThan(0);
+  /* what aims has turned at it: the escorts' guns, and the ship's own on that side alone */
+  const aimed = await page.evaluate(() => {
+    const turned = [];
+    DECK3D.scene.traverse(
+      o => /^(mount_|gun\d)/.test(o.name) && turned.push([o.name, o.position.z, 2 * Math.asin(o.quaternion.y)])
+    );
+    return {
+      far: turned.filter(q => q[0][0] === 'm' && Math.abs(q[2]) > 0.15).length,
+      own: turned.filter(q => q[0][0] === 'g').map(q => [q[1] < 0, Math.abs(q[2]) > 0.02]),
+      on: FLEET.company.flatMap(c => [...c.guns, ...c.ciws]).filter(p => p.on).length,
+    };
+  });
+  expect(aimed.far).toBeGreaterThan(3);
+  expect(aimed.on).toBeGreaterThan(0);
+  expect(aimed.own.length).toBe(4);
+  expect(aimed.own.some(q => q[0] && q[1])).toBe(true);
+  expect(aimed.own.every(q => q[0] || !q[1])).toBe(true);
   const hit = await at(1, 12);
   expect(hit.embers).toBeGreaterThan(0);
   expect(await page.evaluate(() => __t.G.S.score.hits)).toBeGreaterThan(0);

@@ -349,8 +349,8 @@ const RAID = (() => {
           const u = (now - (s.t - SAM)) / SAM;
           if (u > 0 && u < 1) {
             const c = by ? i % by.cells.length : 0,
-              from = by ? by.cells[c] : side(R, B.boxes),
-              aim = by && by.aim && by.aim[c],
+              /* (as the arm lay when it left: it turns on meanwhile) */
+              [from, aim] = held('f' + i, () => (by ? [by.cells[c], by.aim && by.aim[c]] : [side(R, B.boxes), null])),
               to = MISSION.missile(R, i, s.t - 0.01);
             if (to) fired('l' + i, now, s.t - SAM, ...from, by ? 0 : R.side, by ? 1.5 : 1.2, aim);
             if (to) {
@@ -437,8 +437,9 @@ const RAID = (() => {
         const q = near[0];
         escorts(q, now, dt, T);
         if (q.d < TR.open)
-          for (const [x, y, z] of B.guns) {
-            if (z * R.side < 0) continue;
+          B.guns.forEach((g, n) => {
+            const [x, y, z] = T.muzzle(n, g);
+            if (z * R.side < 0) return;
             /* (single guns of a larger caliber: a shot now and then, with a flash and smoke) */
             if (B.turrets) shell([x, y, z], q, R, now, dt, T);
             else {
@@ -450,7 +451,7 @@ const RAID = (() => {
               T.puff(x + 0.5, y, z + R.side * 0.8, 0, 0, 0, 0.7 + 0.5 * T.rnd(), 0, WHITE);
               T.point(x, y + 1, z + R.side * 2, 0xffd08a, 60 + 60 * T.rnd(), 26);
             }
-          }
+          });
       }
     }
     used = sail(S, now, dt, T, used);
@@ -563,6 +564,7 @@ const RAID = (() => {
     for (const [d, c] of all) {
       if (d < 1300)
         for (const p of c.ciws) {
+          if (!p.on) continue;
           for (let n = 24 * dt + T.rnd(); n >= 1 && rounds.length < TR.max; n--) rounds.push(tracer(p, q, dt, T));
           WHITE.life = 0.07;
           T.puff(p[0], p[1], p[2], 0, 0, 0, 1.6 + T.rnd(), 0, WHITE);
@@ -570,7 +572,7 @@ const RAID = (() => {
         }
       if (d < 4000)
         for (const p of c.guns) {
-          if (T.rnd() > dt / 1.6) continue;
+          if (!p.on || T.rnd() > dt / 1.6) continue;
           WHITE.life = 0.14;
           T.puff(p[0], p[1], p[2], 0, 0, 0, 4, 9, WHITE);
           SOOT.life = 3;
@@ -617,9 +619,8 @@ const RAID = (() => {
       const u = (now - at - 1.8 * k) / AWAY;
       if (u <= 0 || u >= 1) continue;
       const c = (k * 3) % by.cells.length,
-        from = by.cells[c],
-        aim = by.aim && by.aim[c],
-        out = Math.sign(from[2] || 1),
+        [from, aim] = held('o' + at + k, () => [by.cells[c], by.aim && by.aim[c]]),
+        out = by.aim ? 1 : Math.sign(from[2] || 1),
         way = u => {
           const far = 3800 * u * u;
           return along(aim, from, u * 1.5, [
@@ -641,6 +642,7 @@ const RAID = (() => {
     }
     return used;
   }
+  const held = (key, f) => seen[key] || (seen[key] = f());
   const side = (R, list) => list.find(p => p[2] * R.side > 0) || list[0];
   /* where on deck the hit is felt */
   function place(S, s) {

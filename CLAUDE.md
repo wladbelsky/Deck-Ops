@@ -1167,7 +1167,8 @@ to last, the next build makes everything anew.
     `S.fleet.shot` says that they met a threat). A missile that an escort draws is dealt when the attack begins
     (`shot.off`), so it is seen to fly there; the ship burns, or falls astern and goes down. A single shift has two that
     only sail along; low graphics show four at most. The far files only: the near ones are for the port.
-  - Not done: the guns do not turn;
+  - What aims turns at what comes (14.2, `aim` in `js/fleet.js`: the mounts of "What aims is a part of its own"; `turrets` in `js/deck3d.js` for the carrier's): each at the missile nearest to
+    its ship, no further from where it is stowed than `ARC`; it fires once it is trained (`on` of a point of `FLEET.company`), out of where the muzzle is then. Not done:
     from afar no rails and no picture on their sides; from near by the rails are as thin as the carrier's (they
     fade a ship's length away), the decks are one plain color, nobody is aboard; the supply ship rides high and
     empty, and her hoses are stiff bights.
@@ -1190,7 +1191,7 @@ to last, the next build makes everything anew.
   - **A hull came out inside out** (the near destroyer: its near side was not drawn and one looked into it; the first
     thing seen was a second, mirrored number). Blender's own guess at the outside was wrong. `outside_out` in `escort.py`
     turns it, and a test asks of every escort that its sides look outward and its deck up.
-  - Not done: the turrets and the launchers do not turn; from afar no rails; nobody aboard.
+  - Not done: from afar no rails; nobody aboard.
 - **The port** (7.9, built 2026-12-28 on the second PC, a first cut: waits for the user): one model, seen
   behind the port's page. **The ship is not in it.**
   - **Its frame is the ship's own** — x from her stern (0) to her bow (333), z to starboard, her flight deck on
