@@ -94,6 +94,8 @@ const DECK3D = (() => {
   const DROP = { day: 0xd3dce1, night: 0x8f8c84, daySnow: 0xf6f9fb, nightSnow: 0xbdbcb8 };
   /* what no rain wets, by the material's name: it is under glass, or gives light itself */
   const DRY = /hangar|lamp|glass|screen|cockpit|seat|visor|strip|well|duct|skin|lips/,
+    /* of the ship: what lies flat on the deck, or shines, or is under water throws no shadow that is seen */
+    NOSHADE = /^(white|yellow|red|plate|track|pit|slot|cable|antifoul|boot|hangar_deck|lamp.*|glass.*)$/,
     /* the flight deck's own: water stands on them */
     FLAT = ['deck', 'white', 'yellow', 'red', 'plate', 'track', 'pit', 'slot'];
   /* the last of the approach: s before the wires from which an aircraft is seen, its speed over the deck (m/s:
@@ -273,6 +275,8 @@ const DECK3D = (() => {
   }
   function stage() {
     scene = new THREE.Scene();
+    /* (js/herd.js does it) */
+    scene.matrixWorldAutoUpdate = false;
     camera = new THREE.PerspectiveCamera(32, 1, 2, 9000);
     const sky = new THREE.SphereGeometry(6300, 32, 16);
     sky.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sky.attributes.position.count * 3), 3));
@@ -393,10 +397,14 @@ const DECK3D = (() => {
       if (FLAT.includes(name)) RAIN.soak(own[name], SEA.T.soft);
       else RAIN.soak(own[name], null, name === 'hull' || name === 'boot', true);
     }
+    K.file.root.traverse(o => {
+      if (o.isMesh && NOSHADE.test(o.material.name)) o.castShadow = false;
+    });
     /* (snow lies on an aircraft as it has caught it) */
     for (const k of names)
-      for (const name in T[k].materials)
-        if (!DRY.test(name)) RAIN.soak(T[k].materials[name], null, false, TYPES[k] ? 'craft' : false);
+      for (const g of [T[k].herd, T[k]])
+        for (const name in g.materials)
+          if (!DRY.test(name)) RAIN.soak(g.materials[name], null, false, TYPES[k] ? 'craft' : false);
   }
   function weather(S) {
     const W = RAIN.at(S.wx, now),
@@ -421,8 +429,10 @@ const DECK3D = (() => {
   /* ---- a model that stands in the scene ---- */
   /* one more of a model that was read: a tree of its own, where its parts rest and where they are now */
   function thing(tpl, opt) {
-    const g = opt === null ? tpl : GLB.copy(tpl, opt),
+    const of = tpl.herd || tpl,
+      g = opt === null ? tpl : GLB.copy(of, opt),
       rest = {};
+    HERD.adopt(g, of);
     for (const k in g.nodes) rest[k] = g.nodes[k].position.clone();
     scene.add(g.root);
     return { g, rest, cur: {} };
@@ -1016,7 +1026,7 @@ const DECK3D = (() => {
     if (load !== p.load) {
       const sets = p.g.scene.loadouts || {};
       if (p.g.nodes.pylons || Object.keys(sets).length)
-        GLB.arm(p.g, T[kit.armory], sets[load] || M.stores.all[load] || {});
+        GLB.arm(p.g, T[kit.armory].herd, sets[load] || M.stores.all[load] || {});
       p.load = load;
     }
   }
@@ -1325,8 +1335,8 @@ const DECK3D = (() => {
       if (!trio) {
         if (!p) return;
         trio = menders[i] = TRIO.map(() => {
-          const f = thing(T.crew, { mats: ['shirt'] });
-          GLB.tint(f.g, 'shirt', SHIRT.fix);
+          const f = thing(T.crew);
+          f.g.hue = new THREE.Color(SHIRT.fix);
           return f;
         });
       }
@@ -1549,8 +1559,8 @@ const DECK3D = (() => {
         }
         if (!trio) {
           trio = TRIO.map(() => {
-            const f = thing(T.crew, { mats: ['shirt'] });
-            GLB.tint(f.g, 'shirt', SHIRT[trade]);
+            const f = thing(T.crew);
+            f.g.hue = new THREE.Color(SHIRT[trade]);
             return f;
           });
           Object.assign(trio, { h: 0, w: 0, ax: 0, az: 0, ah: 0, job: null, load: 2, hose: null, tied: null, size: 1 });
@@ -1662,8 +1672,8 @@ const DECK3D = (() => {
       }
       if (!two)
         two = sprayers[id] = [1, -1].map(side => {
-          const f = thing(T.crew, { mats: ['shirt'] });
-          GLB.tint(f.g, 'shirt', SPRAY.shirt);
+          const f = thing(T.crew);
+          f.g.hue = new THREE.Color(SPRAY.shirt);
           f.side = side;
           f.steps = side > 0 ? 0 : 0.6;
           return f;
@@ -1769,8 +1779,8 @@ const DECK3D = (() => {
   /* what js/catcrew.js wants of here */
   const GANG = {
     make(shirt) {
-      const f = thing(T.crew, { mats: ['shirt'] });
-      GLB.tint(f.g, 'shirt', shirt);
+      const f = thing(T.crew);
+      f.g.hue = new THREE.Color(shirt);
       return f;
     },
     gait,
@@ -2560,7 +2570,8 @@ const DECK3D = (() => {
     files[k] ||
     (files[k] = GLB.load(url).then(g => {
       /* (the ship's parts are found by their materials: js/paint.js, js/rain.js) */
-      if (!/^ship/.test(k)) GLB.fuse(g, { dye: k === 'crew' ? 'shirt' : '', dry: DRY, but: ['harm'] });
+      if (!/^ship/.test(k))
+        g.herd = HERD.join(g, { dry: DRY, dye: k === 'crew' ? 'shirt' : '', each: /^(ordnance|weapons)/.test(k) });
       return (T[k] = g);
     }));
   function start(cv, o) {
@@ -2788,6 +2799,7 @@ const DECK3D = (() => {
     fogDraw(gdt);
     lanterns(S);
     LAMPS.end();
+    HERD.muster(scene, camera);
     renderer.render(scene, camera);
     if (clustered && !still) {
       flying++;

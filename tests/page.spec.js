@@ -1713,56 +1713,66 @@ test('the 3D deck keeps the aircraft of a shift that is over for the next one: n
   expect(errors).toEqual([]);
 });
 
-test('the plain pieces of a model become one a part: nothing is lost, and a shirt still takes its color', async ({
+test('many of the same are drawn at once: a model in a few shapes with nothing lost, each copy with its own place and color', async ({
   page,
 }) => {
-  await open(page, 'noloop&view=board');
-  const [crew, jet] = await page.evaluate(async () => {
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  const got = await page.evaluate(async () => {
     const of = g => {
       let meshes = 0,
-        tris = 0,
-        most = 0;
+        tris = 0;
       g.root.traverse(o => {
-        const plain = o.children.filter(
-          c => c.isMesh && !c.material.map && !c.material.transparent && !c.material.colorNode
-        );
-        most = Math.max(most, plain.length);
         if (!o.isMesh) return;
         meshes++;
         tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
       });
-      return { meshes, tris, names: Object.keys(g.materials), plain: most };
+      return { meshes, tris, names: Object.keys(g.materials), nodes: Object.keys(g.nodes).length };
     };
-    const out = [];
-    for (const [url, opt] of [
-      ['assets/models/crew.glb', { dye: 'shirt' }],
-      [DECK.eras.now.three.craft.fa18e, { dry: /lamp/ }],
+    const out = {};
+    for (const [k, url, opt] of [
+      ['crew', 'assets/models/crew.glb', { dye: 'shirt' }],
+      ['jet', DECK.eras.now.three.craft.fa18e, { dry: /lamp/ }],
+      ['stores', 'assets/models/ordnance.glb', { each: true }],
     ]) {
       const g = await GLB.load(url),
-        was = of(g);
-      GLB.fuse(g, opt);
-      const copy = GLB.copy(g, { mats: ['shirt'] });
-      GLB.tint(copy, 'shirt', 0x204060);
-      out.push({
-        was,
-        is: of(g),
-        nodes: Object.keys(copy.nodes).length === Object.keys(g.nodes).length,
-        tint: opt.dye && [copy, g].map(q => q.materials.shirt[0].color.getHex()),
-      });
+        was = of(g),
+        J = HERD.join(g, opt);
+      out[k] = { was, is: of(J), after: of(g), parts: J.parts && J.parts.length };
     }
+    /* the deck with a shift on it */
+    await DECK3D.start(document.getElementById('deck3d'), { era: 'now', still: true, webgl: true });
+    document.getElementById('deck3d').hidden = false;
+    const S = SIM.create(SCENARIO.day(3, 2, 0, 'now')),
+      look = () => (DECK3D.draw(S, { part: 1, group: [], foul: [] }), DECK3D.told().calls);
+    DECK3D.cam(-125, 32, 420, 166, 0);
+    out.calls = look();
+    out.n = HERD.count();
+    const on = S.ac.filter(a => SIM.onDeck(a)).length;
+    /* nobody stands out at sea: there nothing is drawn of them */
+    DECK3D.cam(90, 8, 30, -400, 600);
+    look();
+    out.away = HERD.count();
+    out.on = on;
     return out;
   });
-  expect(crew.is.tris).toBe(crew.was.tris);
-  expect(crew.was.meshes).toBeGreaterThan(crew.is.meshes * 1.5);
-  expect(crew.is.names).toEqual(['shirt']);
-  expect(crew.nodes).toBe(true);
-  expect(crew.tint[0]).toBe(0x204060);
-  expect(crew.tint[1]).not.toBe(0x204060);
-  expect(jet.is.tris).toBe(jet.was.tris);
-  expect(jet.was.meshes).toBeGreaterThan(jet.is.meshes * 1.3);
-  /* (its skin, its glass, its number stay what they are) */
-  for (const n of ['paint', 'glass', 'marks']) expect(jet.is.names).toContain(n);
-  expect(jet.is.names).toContain('plain');
+  const { crew, jet, stores } = got;
+  for (const q of [crew, jet, stores]) {
+    expect(q.is.tris).toBe(q.was.tris);
+    expect(q.is.nodes).toBe(q.was.nodes);
+    /* (the file as it was read is left alone: js/paint.js measures it) */
+    expect(q.after).toEqual(q.was);
+  }
+  expect(crew.is).toMatchObject({ meshes: 1, names: ['shirt'] });
+  expect(crew.parts).toBe(9);
+  /* paint, hubs, the rest; its glass and its number stay what they are */
+  expect(jet.is.names.sort()).toEqual(['glass', 'hub', 'marks', 'paint', 'plain']);
+  expect(jet.is.meshes).toBeLessThan(8);
+  expect(jet.was.meshes).toBeGreaterThan(50);
+  expect(got.on).toBeGreaterThan(5);
+  expect(got.n.seen).toBeGreaterThan(got.on * 3);
+  expect(got.calls).toBeLessThan(450);
+  expect(got.away.seen).toBe(0);
+  expect(errors).toEqual([]);
 });
 
 test('the signs in the bar say what they are when the mouse is over them, and lead where they show', async ({
