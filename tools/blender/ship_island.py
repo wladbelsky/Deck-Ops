@@ -8,6 +8,10 @@ IS = DK["island"]
 # the island's own walls, inside the place the deck keeps for it
 IX0, IX1, IZ0, IZ1 = IS["x0"] + 0.6, IS["x1"] - 0.6, IS["y0"] + 1.6, IS["y1"] - 0.4
 MAST = (151.5, 27.6)
+if not OWN:
+    # her close-in guns turn (`build_gear`): 0 is as the file has them, and they cast no baked shadow
+    POSES["ready"].update({"gun%d" % i: 0 for i in (1, 2, 3, 4)})
+    GHOSTS = tuple(GHOSTS) + ("gun1", "gun2", "gun3", "gun4")
 
 
 def house(m, x0, x1, z0, z1, y0, y1, c=0.7, dx=0.0, dz=0.0):
@@ -271,7 +275,7 @@ def hangar_lamps(m):
 
 
 def build_gear():
-    clear(["hull."])
+    clear(["hull.", "gun"])
     del SPONSONS[:]
     H, DK_, W = mat("hull"), mat("dark"), mat("dome")
     mat("glass_dark")
@@ -280,14 +284,22 @@ def build_gear():
     catwalks(m)
     lift_rails(m)
     # platforms at her quarters and bows with what defends her: a gun under its dome, a box of missiles
+    # (the guns turn: `gun1`… in the order they stand here, which is that of `three.guns` in js/ship-now.js; the drum
+    # each stands on stays the hull's. In the file they look out over her side, `bearing` says how: `mount` in escort.py)
+    hull = bpy.data.objects["hull"]
+    made = []
+
     def gun(x, y, z, sgn):
         m.use(H)
         m.tube((x, y, z), (x, y + 0.9, z), 0.95, 0.8, 12)
-        m.use(W)
-        m.tube((x, y + 0.9, z), (x, y + 2.5, z), 0.55, 0.55, 12)
-        m.ball((x, y + 2.5, z), 0.55, 0.55, 0.55, 12)
-        m.use(DK_)
-        m.tube((x, y + 1.3, z + 0.4 * sgn), (x + 0.3, y + 1.45, z + 2.0 * sgn), 0.11, 0.09, 8)
+        g = Mesh()
+        g.use(W)
+        g.tube((x, y + 0.9, z), (x, y + 2.5, z), 0.55, 0.55, 12)
+        g.ball((x, y + 2.5, z), 0.55, 0.55, 0.55, 12)
+        g.use(DK_)
+        g.tube((x, y + 1.3, z + 0.4 * sgn), (x + 0.3, y + 1.45, z + 2.0 * sgn), 0.11, 0.09, 8)
+        made.append("gun%d" % (len(made) + 1))
+        g.obj(made[-1], (x, y + 0.9, z), (0, 1, 0), hull, sharp=32)["bearing"] = -sgn * math.atan2(1.6, 0.3) / DEG
 
     def box_of(x, y, z, sgn):
         m.use(H)

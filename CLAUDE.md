@@ -148,7 +148,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=99` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=100` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1148,6 +1148,14 @@ to last, the next build makes everything anew.
     lights her (`js/raid.js`, the lamps): `gun1`… a main gun's muzzle, `ciws1`… a close-in gun's, `cell1`… where
     missiles leave (four a field), `stack1`… where smoke leaves, and the lamps `mast`, `port`, `starboard`,
     `stern`.
+  - **What aims is a part of its own** (2026-12-30, `mount` in `escort.py`, for 14.2): `mount_gun1`…, `mount_ciws1`…,
+    `mount_cell1`… (a launcher with two arms carries `cell1` and `cell2`: `mount_cell1`, `mount_cell3`), near and far, both
+    eras, a root like the radars; the pivot is on the upright axis at its foot, the ring or drum under it stays the
+    hull's. In the file it lies as it is stowed: `bearing` (degrees about the axis: 0 the bow, 180 the stern, more is to
+    port), `carries` (the points that go round with it; they are where they were). It casts no baked shadow. The cells of
+    today's ships are let into the deck and do not turn; nor do the boxes of rockets, the directors, `supply60`.
+    **Today's carrier** has `gun1`…`gun4` the same way, in the order of `three.guns`, children of `hull`; 0 (pose
+    `ready`) is as the file has them, out over her side, `bearing` ∓79.
   - **Names are places of the game's own** (`js/operation.js`): TARSK 31, KELVARY 58, MERROW 74, ORLEN 12.
   - **How many of each place a ship has differs** (the supply ship fires only her two close-in guns): ask the
     file — `tests/models.spec.js` has the counts (`SHIPS`).
