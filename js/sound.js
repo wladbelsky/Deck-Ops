@@ -60,6 +60,9 @@ const SOUND = (() => {
       /* (under water: the same, lower and duller) */
       torpedo: { of: ['blast1', 'blast2', 'blast3'], half: 330, vol: 2, big: 0.25, rate: 0.66 },
       boom: { of: ['boom1', 'boom2'], half: 480, vol: 1.3, big: 0.5 },
+      /* the film of a ship that is lost (js/loss.js), seen from far off: a fire that goes under, an aircraft that goes into the water */
+      hiss: { of: ['steam'], half: 260, vol: 1.1, rate: 0.8 },
+      splash: { of: ['wave1', 'wave2', 'wave3', 'wave4'], half: 260, vol: 0.6, rate: 0.9 },
       /* (these through `calls`: they are heard though the clock has stopped) */
       crash: { of: ['crash'], half: 90, vol: 2.4, call: true },
       whoop: { of: ['whoop'], flat: 0.4, call: true },
@@ -597,6 +600,53 @@ const SOUND = (() => {
     for (const [k, v] of loops) if (!keep.has(k) && !(SOUNDS[v.name].loop && k === v.name && vol > 0)) drop(k, v);
   }
 
+  /* a frame of the film of a ship that is lost (js/main.js, `founder`): what burns, the blasts, its aircraft, the water that closes over it.
+     No engines, no alarms: the ship is dead. The music (`lost`) is in front of all but the blasts. `H`: LOSS.heard() */
+  const FILM = { fire: 0.55, half: 200, sea: 0.16, wind: 0.05, water: 0.3 };
+  let splashed = 0;
+  function film(t, H) {
+    if (!allowed || !touched || !ctx || document.hidden) return;
+    const vol = PREFS.now.deck,
+      now = ctx.currentTime,
+      flat = gain => ({ gain });
+    was.S = told.S = null;
+    was.t = undefined;
+    listen(true);
+    dip = now < dip.until ? dip : { to: 1, until: 0 };
+    for (const b of [works, air]) b.gain.setTargetAtTime(vol * dip.to, now, dip.to < 1 ? 0.03 : FADE);
+    heavy.gain.setTargetAtTime(vol, now, FADE);
+    const keep = new Set();
+    if (vol > 0) {
+      for (const k of ['blast', 'boom', 'hiss', 'splash']) ONCE[k].of.forEach(sound);
+      const bed = (k, gain) => gain > 0.004 && (keep.add(k), hold(k, k, flat(gain), 1, 1, 0.8, air)),
+        /* it is loudest as the last of it goes under, and then there is only the sea */
+        closes = clamp((t - 17) / 14, 0, 1) * clamp((LOSS.DOWN + 3 - t) / 7, 0, 1);
+      bed('sea', FILM.sea);
+      bed('wind', FILM.wind);
+      bed('wash', FILM.water * closes);
+      bed('rough', 0.8 * FILM.water * closes);
+      H.fires
+        .map(f => ({ key: 'lost' + f.i, h: heard(f.p, FILM.half), k: f.k }))
+        .sort((a, b) => b.h.gain * b.k - a.h.gain * a.k)
+        .slice(0, 2)
+        .forEach(f => {
+          keep.add(f.key);
+          hold(f.key, 'fire', f.h, FILM.fire * f.k, 0.92, EASE, works);
+        });
+      for (const n of H.news) {
+        if (n.what === 'blast') {
+          once('blast', n.p, 0);
+          once('boom', n.p, -0.45, 0.8);
+        } else if (n.what === 'deep') once('torpedo', n.p, 0);
+        else if (n.what !== 'splash' || now - splashed > 0.2) {
+          if (n.what === 'splash') splashed = now;
+          once(n.what, n.p, 0);
+        }
+      }
+    }
+    for (const [k, v] of loops) if (!keep.has(k)) drop(k, v);
+  }
+
   if (allowed) {
     /* (a touch is a click to the browser only when the finger is lifted) */
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
@@ -619,6 +669,7 @@ const SOUND = (() => {
   return {
     heed: null,
     frame,
+    film,
     test,
     heard,
     listen,

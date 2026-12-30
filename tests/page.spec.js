@@ -1720,7 +1720,8 @@ test('a ship that is lost is seen to go down; the film can be left, and the shif
   /* (drawn without a graphics card: a small picture, and time for it) */
   test.setTimeout(4 * 60 * 1000);
   await page.setViewportSize({ width: 640, height: 360 });
-  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  const errors = await open(page, 'noloop&view=board&gl=webgl2&sound=1');
+  await page.mouse.click(5, 5);
   await page.evaluate(() => {
     window.__H = HOME.create('now');
     window.__was = [__t.G.S, __t.G.card, __t.G.three];
@@ -1733,6 +1734,8 @@ test('a ship that is lost is seen to go down; the film can be left, and the shif
   await page.waitForFunction(() => DECK3D.scene.children.some(o => o.rotation && o.rotation.x < -0.05), null, {
     timeout: 90000,
   });
+  /* (it is heard to burn) */
+  await page.waitForFunction(() => SOUND.now.some(v => v.name === 'fire'), null, { timeout: 90000 });
   await page.keyboard.press('Escape');
   await expect(page.locator('#film')).toBeHidden();
   await page.waitForFunction(() => window.__done !== null);

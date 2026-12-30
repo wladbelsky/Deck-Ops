@@ -4353,9 +4353,12 @@ test('a ship that goes down sheds its aircraft: one after another they slide, fa
         z: up * Math.sin(roll) + z * Math.cos(roll),
       };
     };
-    const slid = new Set();
+    const slid = new Set(),
+      told = [];
+    LOSS.heard();
     for (let t = 0; t < LOSS.ALL; t += 1 / 30) {
       LOSS.sweep(all, t, 1 / 30, { at: at(t), sea });
+      told.push(...LOSS.heard().news.map(n => n.what));
       for (const a of all) {
         if (a.mode === 'slides') {
           slid.add(a.id);
@@ -4376,6 +4379,8 @@ test('a ship that goes down sheds its aircraft: one after another they slide, fa
     expect(slid.size).toBe(all.length);
     expect(gone[gone.length - 1][1] - gone[0][1]).toBeGreaterThan(6);
     expect(gone[gone.length - 1][1]).toBeLessThan(LOSS.DOWN);
+    /* what there is to hear of it: each goes into the water once */
+    expect(told).toEqual(all.map(() => 'splash'));
   }
   DECK.use('now');
 });

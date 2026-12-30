@@ -393,3 +393,52 @@ test('the volumes are sliders: kept, and heard once as they are let go, as loud 
   await page.reload();
   expect(await page.evaluate(() => [PREFS.now.deck, PREFS.now.alarms])).toEqual([1, 0]);
 });
+
+test('the film of a lost ship: its fires, every blast, its aircraft and the water; nothing of it goes on afterwards', async ({
+  page,
+}) => {
+  await open(page, 'sound=1');
+  await begin(page);
+  /* (looked at from off its side, without a picture) */
+  await page.evaluate(() => (DECK3D.C.tgt = DECK3D.C.tgt || { x: 0, y: 0, z: 0 }) && DECK3D.cam(...LOSS.eye(10)));
+  const at = { x: 100, y: 0, z: 0 },
+    film = (t, fires, news) =>
+      page.evaluate(
+        ([t, fires, news]) => SOUND.film(t, { fires, news }),
+        [t, fires, news.map(what => ({ what, p: at }))]
+      ),
+    now = () => page.evaluate(() => SOUND.now.map(v => v.name).sort());
+  const fires = [0.6, 1, 0.8].map((k, i) => ({ i, k, p: at }));
+  /* (its files are asked for as it begins) */
+  await expect
+    .poll(async () => {
+      await film(0, fires, []);
+      return page.evaluate(() =>
+        SOUND.files.filter(f => /blast|boom|steam|wave|fire|sea|wind/.test(f.name)).every(f => f.ok)
+      );
+    })
+    .toBe(true);
+  await film(5, fires, ['blast']);
+  /* two of its fires, the sea and the wind */
+  expect(await now()).toEqual(['fire', 'fire', 'sea', 'wind']);
+  await film(15, fires, ['splash', 'splash']);
+  await film(19, fires, ['deep']);
+  /* all of it goes under, and the water closes over it */
+  await expect
+    .poll(async () => {
+      await film(30, [], []);
+      return now();
+    })
+    .toEqual(['rough', 'sea', 'wash', 'wind']);
+  await film(31, [], ['hiss']);
+  const played = await page.evaluate(() => SOUND.played);
+  /* (of two in the same moment one is heard) */
+  expect(played).toMatchObject({ blast: 1, boom: 1, splash: 1, torpedo: 1, hiss: 1 });
+  await film(43, [], []);
+  expect(await now()).toEqual(['sea', 'wind']);
+  /* turned off it is silent */
+  await page.evaluate(() => (PREFS.now.deck = 0));
+  await film(44, fires, ['blast']);
+  expect(await now()).toEqual([]);
+  expect(await page.evaluate(() => SOUND.played.blast)).toBe(1);
+});

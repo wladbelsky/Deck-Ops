@@ -978,6 +978,7 @@ const GAME = (() => {
             S.t += dt;
             DECK3D.cam(...LOSS.eye(t));
             DECK3D.draw(S, { part: 1, bare: true, group: [], foul: [], sel: null, hover: null, lost: { t } });
+            SOUND.film(t, LOSS.heard());
           },
         }).then(() => true);
       })

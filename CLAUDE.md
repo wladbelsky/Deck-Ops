@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=102` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=103` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -964,6 +964,10 @@ begins on the **plan**, not in 3D.
 - Settings: `PREFS.now.deck` and `PREFS.now.alarms`, anything from 0 to 1 (`LOUD` in js/save.js), are sliders (`slider` in js/menu.js; the
   user, 2026-12-29): as one is let go `SOUND.test(key)` plays a short sound as loud as it stands. The music's (`music`) is heard by itself; the voices' comes with them.
 - Under automation it is off; `?sound=1` turns it on.
+- **The film of a lost ship** (`SOUND.film(t, LOSS.heard())`, 14.3, 2026-12-30; `founder` in js/main.js calls it, `frame` is not called while `LOSS.on`):
+  js/loss.js says what there is to hear (fires that burn now, blasts, a fire that goes under, an aircraft that goes into the water), js/sound.js
+  only how. No new recordings, no alarms, no engines, and no chains as an aircraft breaks loose (the user: "coins poured from hand to hand", nobody knows what it is). Measured second by second: the fires lie at the level of the piano, the blasts 15 dB over it, and from
+  27 s on, with the name on the screen, the music is alone in front of the sea.
 - Not done: no sound of the crews (hoses, carts) nor of a fire being put out; behind the main menu only the sea; a
   helicopter's start is its loop turned slower; aircraft of the 1960s have the engines of today's (the E-1B's radials the
   Hawkeye's turboprops), and their bridle is not heard.
@@ -980,7 +984,7 @@ begins on the **plan**, not in 3D.
   asks for less than 0.06 of a bar. **A new piece of the theme wants its line in `GRID`**; it is measured, not guessed.
 - Played by elements of the page, not decoded whole (three minutes would take 60 MB); read when wanted, `V` is their version: raise it when a file changes, the
   game's own number does not matter. Not kept for offline before they have been heard.
-- The film of a lost ship (`LOSS`) has `lost.mp3`, as long as the film. Its other sounds are not made yet (14.3).
+- The film of a lost ship (`LOSS`) has `lost.mp3`, as long as the film. Its other sounds: `SOUND.film`, see "The sound".
 - How the takes are made (`tools/sound/music.py` and lists of jobs on the second PC) and all the user has said of each number is in that PC's memory.
 
 ## Statistics (13.1, built 2026-12-29)

@@ -2,7 +2,9 @@
 /* A ship that is lost for good is seen to go down (stage 14.2; permadeath, js/home.js): a short film between the last shift's end card and
    the page that tells of it. It burns, lies over, settles by the stern and is gone. It can be left at any moment, and is not shown where there is no 3D view.
    `LOSS.pose(t)` → { roll, pitch, y } (rad, m), `LOSS.eye(t)`, `LOSS.says(t)`, `LOSS.wing(S)` and `LOSS.sweep(…)` (its aircraft go over the side) are pure; `LOSS.smoke(T, at, t, dt, sea)`: fires, blasts and foam (js/deck3d.js
-   calls it; at(x, y, z): where a point of the ship is now); `LOSS.play(o)` → a promise: { name, frame(t, dt) }; `LOSS.skip()`. */
+   calls it; at(x, y, z): where a point of the ship is now); `LOSS.play(o)` → a promise: { name, frame(t, dt) }; `LOSS.skip()`.
+   `LOSS.heard()` → what there is to hear of it since it was last asked (js/sound.js, `film`): { fires: [{ i, p, k }] that burn now, news: [{ what:
+   'blast' | 'deep' (a blast under water) | 'hiss' (a fire goes under) | 'splash', p }] }. */
 const LOSS = (() => {
   /* s: until nothing of it is seen, and all of it */
   const DOWN = 38,
@@ -65,7 +67,15 @@ const LOSS = (() => {
     Object.values(DECK.lifts)
       .filter(l => l.y1 < 0)
       .map(l => [(l.x0 + l.x1) / 2, l.y0 + 9, l.x1 - l.x0]);
-  let last = -1;
+  let last = -1,
+    news = [],
+    burns = [];
+  const tell = (what, p) => news.push({ what, p: { x: p.x, y: p.y, z: p.z } });
+  function heard() {
+    const r = { fires: burns.filter(Boolean), news };
+    news = [];
+    return r;
+  }
   function smoke(T, at, t, dt, sea) {
     if (!dt) return;
     const R = T.rnd,
@@ -74,15 +84,19 @@ const LOSS = (() => {
     for (const [when, x, y, z, r] of BLASTS)
       if (last < when && t >= when) {
         const p = at(x * L, y, z);
+        tell(p.y > sea ? 'blast' : 'deep', p);
         if (p.y > sea) RAID.blast(T, p.x, p.y, p.z, r);
         T.shake();
       }
     last = t;
-    for (const [x, z, long, wide, k, from] of FIRES) {
+    for (const [i, [x, z, long, wide, k, from]] of FIRES.entries()) {
       if (t < from) continue;
       /* (it spreads) */
       const grown = 0.45 + 0.55 * ease(from, from + 12, t),
-        mid = at(x * L, 0, z);
+        mid = at(x * L, 0, z),
+        over = mid.y > sea;
+      if (burns[i] && !over) tell('hiss', mid);
+      burns[i] = over && { i, p: { x: mid.x, y: mid.y, z: mid.z }, k: k * grown };
       for (let n = 170 * k * grown * dt + R(); n >= 1; n--) {
         /* each flame stands on the deck where that is now, the small ones far out, the tall ones in the middle */
         const u = (R() + R() - 1) * grown,
@@ -218,6 +232,7 @@ const LOSS = (() => {
       if (a.p.y < sea + 0.5) {
         /* it does not vanish on the water: it lies there a moment, dips its nose and goes under */
         if (T) splash(T, a.p, sea, a.v ? 1 : 0.5);
+        tell('splash', a.p);
         a.v = a.v ? { x: a.v.x * 0.3, y: a.v.y * 0.22, z: a.v.z * 0.3 } : { x: 0, y: 0, z: 0 };
         a.mode = 'sinks';
         a.wet = 0;
@@ -276,6 +291,8 @@ const LOSS = (() => {
   function play(o) {
     if (on) return Promise.resolve();
     last = -1;
+    news = [];
+    burns = [];
     const el = document.getElementById('film'),
       text = el.querySelector('p'),
       name = el.querySelector('b');
@@ -316,6 +333,7 @@ const LOSS = (() => {
     smoke,
     wing,
     sweep,
+    heard,
     play,
     skip: () => on && (on.skip = true),
     get on() {
