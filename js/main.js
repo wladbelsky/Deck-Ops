@@ -950,7 +950,7 @@ const GAME = (() => {
         seed: 1,
         open: true,
         events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
-        aircraft: [],
+        aircraft: REEL.parked(H),
         limit: 1e9,
       });
     S.wx = { night: false, sea: 1, squalls: [] };
@@ -976,8 +976,7 @@ const GAME = (() => {
           name: H.name,
           frame(t, dt) {
             S.t += dt;
-            const u = clamp(t / LOSS.ALL, 0, 1);
-            DECK3D.cam(-152 + 46 * u, 7 + 5 * u, 560 - 90 * u, DECK.BOW * (0.46 + 0.1 * u), 0);
+            DECK3D.cam(...LOSS.eye(t));
             DECK3D.draw(S, { part: 1, bare: true, group: [], foul: [], sel: null, hover: null, lost: { t } });
           },
         }).then(() => true);

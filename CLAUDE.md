@@ -148,7 +148,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=99` (`models.html` has its own: `v=43`).
+change the user will look at. Current: `v=100` (`models.html` has its own: `v=43`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -724,7 +724,8 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   with permadeath on. A deployment abandoned in the middle of a shift is closed with what has happened in it (`TOUR.end`),
   so nobody leaves to undo a hit or a loss. **It is seen to go down** (14.2, `js/loss.js`): 45 s between the last shift's end card and the page that tells of it, to be left
   with a click, Esc, Space or Enter; `founder` in `js/main.js` puts a state of its own in the shift's place, `founder` in `js/deck3d.js` turns the ship about where it floats
-  and stops the sea, the escorts lie still (`FLEET.calm`). Not where there is no 3D view, nor under `?noloop` (`__t.founder(H)` there).
+  and stops the sea, the escorts lie still (`FLEET.calm`). It leans toward who looks at it, or its deck is not seen and the fire seems to hang over it (the user, 2026-12-30); the
+  flames are tongues (`tall` of a puff) that stand on the deck where it is; its aircraft (`REEL.parked`) let go one after another, slide and fall over the side (`LOSS.wing`, `LOSS.sweep`). Not where there is no 3D view, nor under `?noloop` (`__t.founder(H)` there).
 
 ## The menu (8.1, built 2026-12-28)
 - **The game opens with it** (`G.card` = `'menu'`; `'pause'` over a shift that waits, `'end'` the end card): main →

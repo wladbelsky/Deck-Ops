@@ -4303,7 +4303,8 @@ test('a ship that is lost goes down steadily, by the stern, and is gone before t
     /* (never up again, and with no jump) */
     expect(q.y).toBeLessThanOrEqual(was.y);
     expect(q.pitch).toBeGreaterThanOrEqual(was.pitch);
-    expect(q.roll).toBeGreaterThanOrEqual(was.roll);
+    /* (to port, toward who looks at it) */
+    expect(q.roll).toBeLessThanOrEqual(was.roll);
     expect(was.y - q.y).toBeLessThan(12);
     was = q;
   }
@@ -4320,6 +4321,63 @@ test('a ship that is lost goes down steadily, by the stern, and is gone before t
     'The crew has left the ship',
     'Lost at sea',
   ]);
+});
+
+test('a ship that goes down sheds its aircraft: one after another they slide, fall over the side and are gone', () => {
+  const { LOSS, DECK, SIM, GEOM } = load({ fast: true });
+  for (const era of DECK.list) {
+    DECK.use(era);
+    const S = SIM.create({
+        era,
+        seed: 1,
+        open: true,
+        events: [{ open: 1e9, close: 1e9 }],
+        aircraft: DECK.era.port.laid
+          .filter((_, i) => i % 2 === 0)
+          .map((at, i) => ({ modex: 100 + i, type: DECK.era.wing.plan, at, event: 0 })),
+      }),
+      all = LOSS.wing(S),
+      sea = -18,
+      under = {},
+      gone = [];
+    expect(all.length).toBeGreaterThan(5);
+    /* (the ship turned about where it floats, as js/deck3d.js does it) */
+    const at = t => (x, y, z) => {
+      const { roll, pitch, y: dy } = LOSS.pose(t),
+        X = x - DECK.BOW * 0.45,
+        Y = y - sea,
+        up = X * Math.sin(pitch) + Y * Math.cos(pitch);
+      return {
+        x: X * Math.cos(pitch) - Y * Math.sin(pitch) + DECK.BOW * 0.45,
+        y: up * Math.cos(roll) - z * Math.sin(roll) + sea + dy,
+        z: up * Math.sin(roll) + z * Math.cos(roll),
+      };
+    };
+    const slid = new Set();
+    for (let t = 0; t < LOSS.ALL; t += 1 / 30) {
+      LOSS.sweep(all, t, 1 / 30, { at: at(t), sea });
+      for (const a of all) {
+        if (a.mode === 'slides') {
+          slid.add(a.id);
+          expect(GEOM.inside(DECK.outline, a.x, a.z)).toBe(true);
+        }
+        if (a.mode === 'sinks') under[a.id] = under[a.id] || t;
+        if (a.mode === 'gone' && !gone.some(g => g[0] === a.id)) {
+          gone.push([a.id, t]);
+          /* (not on the water: under it, some seconds after it has touched it) */
+          expect(a.p.y).toBeLessThan(sea - 12);
+          expect(t - under[a.id]).toBeGreaterThan(3);
+        }
+      }
+      if (t < 6) expect(all.every(a => a.mode === 'stands')).toBe(true);
+    }
+    /* nobody is left, nobody vanished where it stood, and they did not go all at once */
+    expect(gone.length, era).toBe(all.length);
+    expect(slid.size).toBe(all.length);
+    expect(gone[gone.length - 1][1] - gone[0][1]).toBeGreaterThan(6);
+    expect(gone[gone.length - 1][1]).toBeLessThan(LOSS.DOWN);
+  }
+  DECK.use('now');
 });
 
 test('the speed test: what the frames come to, what is said of it, and the text that is sent', () => {

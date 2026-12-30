@@ -176,7 +176,7 @@ const DECK3D = (() => {
   const CART = { at: [5.9, -4.7], behind: 2.4 };
   /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its color, how thick
      it is, for how long it lasts (s; set anew for each), and whether it gives light itself */
-  const PUFF = { max: 1500 },
+  const PUFF = { max: 2800 },
     STEAM = { life: 3, hex: 0xf2f5f7, a: 0.32, rough: 0.5 },
     TIRES = { life: 2, hex: 0x9ea6ae, a: 0.32 },
     FIRE = { life: 1, hex: 0x19191b, a: 1, heat: 0.8, rough: 1 },
@@ -1090,7 +1090,8 @@ const DECK3D = (() => {
   }
   /* one more puff at (x, y, z), going (vx, vy, vz) m/s, r m across and growing `grow` m/s; o: { life (s), hex,
      a (how thick), glow (it gives light itself), heat (0 … 1: a flame, which cools to the soot `hex`), rough (0 soft …
-     1 ragged), drag (a second: how soon it is slowed), quick (it is there at once) } */
+     1 ragged), drag (a second: how soon it is slowed), quick (it is there at once), tall (a tongue: so many times as high as it is wide, and it
+     stands on its point), fall (water: m/s² it comes down) } */
   function puff(x, y, z, vx, vy, vz, r, grow, o) {
     if (puffs.length >= PUFF.max) return;
     hue.set(o.hex);
@@ -1100,6 +1101,8 @@ const DECK3D = (() => {
     q.rough = o.rough || 0;
     q.drag = o.drag || 0;
     q.quick = o.quick ? 30 : 6;
+    q.tall = o.tall || 0;
+    q.fall = o.fall || 0;
     q.n = rnd() * 17;
     q.cr = hue.r * k;
     q.cg = hue.g * k;
@@ -1123,6 +1126,7 @@ const DECK3D = (() => {
       q.x += q.vx * dt;
       q.y += q.vy * dt;
       q.z += q.vz * dt;
+      q.vy -= q.fall * dt;
       q.r += q.grow * dt;
       if (q.drag) {
         const k = Math.exp(-q.drag * dt);
@@ -1139,12 +1143,13 @@ const DECK3D = (() => {
       /* (it comes quickly and goes slowly) */
       const f = q.t / q.life,
         al = q.a * Math.min(1, f * q.quick) * (q.rough ? 1 - f * f : 1 - f);
+      const high = q.tall ? q.r * q.tall : 0;
       for (let c = 0; c < 6; c++) {
         const sx = CORNER[c * 2] * q.r,
-          sy = CORNER[c * 2 + 1] * q.r,
+          sy = high ? 0 : CORNER[c * 2 + 1] * q.r,
           i = n * 6 + c;
         P[i * 3] = q.x + e[0] * sx + e[4] * sy;
-        P[i * 3 + 1] = q.y + e[1] * sx + e[5] * sy;
+        P[i * 3 + 1] = q.y + e[1] * sx + e[5] * sy + (high ? (CORNER[c * 2 + 1] + 0.8) * high : 0);
         P[i * 3 + 2] = q.z + e[2] * sx + e[6] * sy;
         K[i * 4] = q.cr;
         K[i * 4 + 1] = q.cg;
@@ -1888,11 +1893,14 @@ const DECK3D = (() => {
         r.visible = true;
         SEA.ship({ speed: WAY });
         FLEET.calm = false;
-        lost = null;
+        lost = adrift = null;
       }
       return;
     }
-    if (!lost) SEA.ship({ speed: 0 });
+    if (!lost || L.t < lost.t) {
+      SEA.ship({ speed: 0 });
+      adrift = null;
+    }
     FLEET.calm = true;
     lost = L;
     const q = LOSS.pose(L.t),
@@ -1902,6 +1910,31 @@ const DECK3D = (() => {
     under3.set(x, level, 0).applyEuler(r.rotation);
     r.position.set(x - under3.x, level + q.y - under3.y, -under3.z);
     r.updateMatrixWorld(true);
+  }
+  /* its aircraft: on the deck as that lies, down it, and over the side. (They have been put on an upright deck just before: `aircraft`) */
+  let adrift = null;
+  const face = new THREE.Quaternion(),
+    UP3 = new THREE.Vector3(0, 1, 0),
+    OVER = new THREE.Vector3(1, 0, 0),
+    ACROSS = new THREE.Vector3(0, 0, 1);
+  function overboard(S) {
+    adrift = adrift || LOSS.wing(S);
+    LOSS.sweep(adrift, lost.t, gdt, { at: aboard3, sea: level, T: fight });
+    const lies = ship.g.root.quaternion;
+    for (const a of adrift) {
+      const p = planes.get(a.id);
+      if (!p) continue;
+      const r = p.g.root;
+      r.visible = a.mode !== 'gone';
+      r.position.set(a.p.x, a.p.y, a.p.z);
+      face.setFromAxisAngle(UP3, -a.h);
+      if (a.mode === 'stands' || a.mode === 'slides') a.lies = lies.clone();
+      r.quaternion.copy(a.lies).multiply(face);
+      /* (its nose is its own +x) */
+      if (a.dip) r.quaternion.multiply(face.setFromAxisAngle(ACROSS, -a.dip));
+      /* (it goes over in the air, about the ship's length) */
+      if (a.spin) r.quaternion.premultiply(face.setFromAxisAngle(OVER, -a.spin));
+    }
   }
   const aboard3 = (x, y, z) => r3.set(x, y, z).applyMatrix4(ship.g.root.matrixWorld),
     r3 = new THREE.Vector3();
@@ -2897,7 +2930,10 @@ const DECK3D = (() => {
     /* (the lights are seen on a clear night) */
     NORTH.draw(under.north && !HARBOR.seen, under.night ? (1 - under.gloom) ** 2 : 0, now);
     RAID.draw(S, now, gdt, fight);
-    if (lost) LOSS.smoke(fight, aboard3, lost.t, gdt, level);
+    if (lost) {
+      LOSS.smoke(fight, aboard3, lost.t, gdt, level);
+      overboard(S);
+    }
     if (dt) SEA.step(dt);
     if (!look()) return false;
     shift((V && V.aside) || 0);
