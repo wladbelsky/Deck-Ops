@@ -59,7 +59,7 @@ const HOME = (() => {
         far: H => Object.keys(UP).reduce((n, k) => n + (H.up[k] || 0), 0),
       },
       /* (told by the page: js/main.js, `taught`) */
-      school: { name: 'Complete all lessons', of: 5, far: H => H.lessons || 0 },
+      school: { name: 'Complete all lessons', of: 6, far: H => H.lessons || 0 },
       week: { name: 'Finish seven daily shifts', of: 7, far: H => (H.daily ? H.daily.done : 0) },
       beat: { name: 'Beat the handler on a daily shift', ok: H => !!H.daily && H.daily.beat > 0 },
       surge: { name: 'Launch 50 aircraft in a Surge', of: 50, far: H => H.surge || 0 },

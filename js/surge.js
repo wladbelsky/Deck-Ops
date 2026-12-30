@@ -39,21 +39,28 @@ const SURGE = (() => {
   }
   /* the next launch: two are always seen ahead */
   function wave(S) {
-    const U = S.surge,
-      E = plain(S),
+    const E = plain(S),
       last = E[E.length - 1],
-      n = S.events.length + 1,
       k = E.length + 1,
       cycle = gap(k),
       open = last.open + cycle,
-      close = open + Math.min(PACE.most, Math.round(cycle * PACE.part)),
+      close = open + Math.min(PACE.most, Math.round(cycle * PACE.part));
+    S.surge.wave = k;
+    if (last.back === null) last.back = close + 60;
+    make(S, S.surge, { k, open, close, level: level(k) });
+    trouble(S, S.surge, { k, open, cycle });
+  }
+  /* a launch, with its missions and who flies them. U: the stream of chance; k: its number; level: 0 … 3 */
+  function make(S, U, { k, open, close, level: grade }) {
+    const n = S.events.length + 1,
       r = m => Math.floor(chance(U) * m),
       ev = {
         n,
         open,
         close,
         end: close + PACE.grace,
-        back: null,
+        /* (the next one says when: it comes home after that; nobody follows in a sandbox) */
+        back: S.box ? close + 420 : null,
         tanker: null,
         give: 0,
         called: false,
@@ -62,8 +69,6 @@ const SURGE = (() => {
         /* (which launch it is for the player: urgent ones have numbers in between) */
         no: k,
       };
-    U.wave = k;
-    if (last.back === null) last.back = close + 60;
     S.events.push(ev);
     /* who can be ready for it, the best for each mission first */
     const pool = S.ac.filter(a => !a.helo && !SIM.heli(a) && !['lost', 'diverted'].includes(a.state) && !a.spare);
@@ -108,7 +113,7 @@ const SURGE = (() => {
       ev.tanker = tk[0].id;
       ev.give = TYPES[tk[0].type].give || SIM.K.GIVE;
     }
-    const ways = WAYS[level(k)],
+    const ways = WAYS[grade],
       way = ways[r(ways.length)].split(', ').map(x => x.split(' ')),
       all = [];
     let with_ = null;
@@ -130,11 +135,17 @@ const SURGE = (() => {
     const hit = f => all[r(all.length)] && f(all[r(all.length)].sorties[n]);
     if (all.length) {
       hit(s => (s.gripe = { kind: 'minor', what: SCENARIO.MINOR[r(SCENARIO.MINOR.length)] }));
-      if (chance(U) < 0.25 + 0.1 * level(k))
+      if (chance(U) < 0.25 + 0.1 * grade)
         hit(s => (s.gripe = { kind: 'major', what: SCENARIO.MAJOR[r(SCENARIO.MAJOR.length)] }));
-      if (chance(U) < 0.12 * level(k)) hit(s => (s.tire = true));
-      if (chance(U) < 0.15 * level(k)) hit(s => (s.hung = 1));
+      if (chance(U) < 0.12 * grade) hit(s => (s.tire = true));
+      if (chance(U) < 0.15 * grade) hit(s => (s.hung = 1));
     }
+  }
+  /* … and what goes wrong about that time */
+  function trouble(S, U, { k, open, cycle }) {
+    const r = m => Math.floor(chance(U) * m),
+      n = S.events.length,
+      W = DECK.era.wing;
     const cats = Object.keys(DECK.cats),
       lifts = Object.keys(DECK.lifts),
       woes = ['cat', 'lift', 'dud', 'fire', 'mob'];
@@ -191,5 +202,5 @@ const SURGE = (() => {
     if (U.why) SIM.end(S);
   }
   const begin = seed => ({ rs: (seed | 0) * 6007 + 71, wave: 2, hull: 100, gone: {}, why: '' });
-  return { MOST, PACE, begin, step, missed, launched, hull, over, gap };
+  return { MOST, PACE, begin, make, step, missed, launched, hull, over, gap };
 })();

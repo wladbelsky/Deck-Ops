@@ -64,7 +64,7 @@ def build_houses():
 
 
 def build_weapons():
-    clear(["hull.weapons"])
+    clear(["hull.weapons", "mount_"])
     P = paints()
     m = Mesh()
     g = [single(m, P, 117.5, D(117.5) + 0.1), single(m, P, 41.0, 7.75, 180)]

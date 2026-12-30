@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const load = require('./support/pure.js');
-const { SIM, SCHOOL, SAVE } = load({ fast: true });
+const { SIM, SCHOOL, SAVE, MISSION, HOME } = load({ fast: true });
 
 const LONG = 1800;
 /* A pupil who does only what is pointed at, a second after it is: every lesson can be played to its end so */
@@ -31,6 +31,8 @@ function pupil(i, slip) {
       else if (m.ui === 'delta') SIM.marshal(S, !S.marshal);
       else if (m.ui === 'first') SIM.prefer(S, a.id);
       else if (m.ui === 'below') SIM.order(S, a.id, 'HANGAR');
+      else if (m.ui === 'strike') MISSION.assign(S, a.id, 1);
+      else if (m.ui === 'spare') SIM.spare(S, a.id);
     }
     for (let k = 0; k < 5; k++) SIM.tick(S);
     const r = SCHOOL.check(R, S, { sel, speed: 1 });
@@ -48,6 +50,8 @@ function pupil(i, slip) {
 }
 
 test('every lesson can be played by doing what it points at, with no collision', () => {
+  /* (the achievement asks for all there are) */
+  expect(HOME.DEEDS.school.of).toBe(SCHOOL.LIST.length);
   SCHOOL.LIST.forEach((L, i) => {
     const r = pupil(i);
     expect([L.id, r.over, r.n, r.seen]).toEqual([L.id, true, L.steps.length, []]);
@@ -304,9 +308,9 @@ test('all lessons done: an achievement of the ship, also of one made later, and 
     SAVE.ship(HOME.create());
     const said = SCHOOL.LIST.map((_, i) => end(i)),
       H = HOME.mend(SAVE.ship());
-    return [said, H.deeds.school, HOME.open(H, 'emblem', 'boss', 'fa18e'), end(4)];
+    return [said, H.deeds.school, HOME.open(H, 'emblem', 'boss', 'fa18e'), end(5)];
   });
-  expect(got).toEqual([[false, false, false, false, true], true, true, false]);
+  expect(got).toEqual([[false, false, false, false, false, true], true, true, false]);
   /* there was no ship yet: the first one has it */
   await page.evaluate(() => localStorage.removeItem('deckops.ship'));
   await page.evaluate(() => __t.menu('commission'));
@@ -318,7 +322,7 @@ test('all lessons done: an achievement of the ship, also of one made later, and 
 test('the last lesson points at nothing until the player is stuck', async ({ page }) => {
   await open(page, 'view=board');
   const seen = await page.evaluate(() => {
-    __t.lesson(4);
+    __t.lesson(5);
     const { G } = __t,
       ring = () => (__t.render(), __t.render(), document.getElementById('coach-ring').hidden),
       out = [ring()];
@@ -460,7 +464,7 @@ for (const [name, q, width, height] of [
               const c = r.getBoundingClientRect(),
                 b = document
                   .elementsFromPoint(c.left + c.width / 2, c.top + c.height / 2)
-                  .map(e => e.closest('button, [data-id]'))
+                  .map(e => e.closest('button, [data-id], [data-mission]'))
                   .find(Boolean);
               if (!b) return `${i}/${R.n}: nothing to press in the ring`;
               b.click();
@@ -483,6 +487,7 @@ for (const [name, q, width, height] of [
         [true, '', 'line delta'],
         [true, '', name === 'a mouse' ? 'first below' : 'queue first below'],
         [true, '', 'line delta'],
+        [true, '', 'strike spare'],
         [true, '', 'wind below'],
       ]);
       expect(errors).toEqual([]);

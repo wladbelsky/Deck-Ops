@@ -700,6 +700,7 @@ test('the settings hold: the text, the limit of the frame rate, the view the gam
     taps: 2,
     deck: 0.7,
     alarms: 0.7,
+    music: 0.6,
     tips: true,
     ask: true,
   });
@@ -1091,6 +1092,27 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
   const near = await at(-1.5, 8);
   expect(near.rounds).toBeGreaterThan(20);
   expect(near.bodies).toBeGreaterThan(0);
+  /* what aims has turned at it: the escorts' guns, and the ship's own on that side alone */
+  const aimed = await page.evaluate(() => {
+    const turned = [];
+    DECK3D.scene.traverse(
+      o =>
+        /^(mount_|gun\d)/.test(o.name) &&
+        o.children.some(c => c.isMesh) &&
+        turned.push([o.name, o.position.z, 2 * Math.asin(o.quaternion.y)])
+    );
+    return {
+      far: turned.filter(q => q[0][0] === 'm' && Math.abs(q[2]) > 0.15).length,
+      own: turned.filter(q => q[0][0] === 'g').map(q => [q[1] < 0, Math.abs(q[2]) > 0.02]),
+      on: FLEET.company.flatMap(c => [...c.guns, ...c.ciws]).filter(p => p.on).length,
+    };
+  });
+  /* (two escorts sail with a single shift) */
+  expect(aimed.far).toBeGreaterThan(1);
+  expect(aimed.on).toBeGreaterThan(0);
+  expect(aimed.own.length).toBe(4);
+  expect(aimed.own.some(q => q[0] && q[1])).toBe(true);
+  expect(aimed.own.every(q => q[0] || !q[1])).toBe(true);
   const hit = await at(1, 12);
   expect(hit.embers).toBeGreaterThan(0);
   expect(await page.evaluate(() => __t.G.S.score.hits)).toBeGreaterThan(0);
@@ -1653,6 +1675,162 @@ test('what the camera says never lies under the menu: every page, small and tall
     }
   }
   expect(seen).toBeGreaterThan(60);
+});
+
+test('the speed test plays its scenes, keeps the report and puts back what there was', async ({ page }) => {
+  await open(page, 'noloop&view=board');
+  await page.evaluate(() => {
+    /* (the 3D view is not drawn here: the plan is enough) */
+    SPEED.SCENES.length = 1;
+    MENU.open('main');
+    MENU.open('settings');
+  });
+  await page.click('[data-do="speed"]');
+  await expect(page.locator('#menu-body')).toContainText('about a minute');
+  await expect(page.locator('[data-do="copy"]')).toHaveCount(0);
+  const was = await page.evaluate(() => (window.__was = __t.G.S).t);
+  await page.click('[data-do="measure"]');
+  await expect(page.locator('#speed')).toBeVisible();
+  await expect(page.locator('#speed p')).toContainText('1 of 1');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('[data-do="copy"]')).toBeVisible({ timeout: 40000 });
+  await expect(page.locator('#speed')).toBeHidden();
+  expect(await page.evaluate(() => [__t.G.S === __was, __t.G.S.t, __t.G.card, MENU.page])).toEqual([
+    true,
+    was,
+    'menu',
+    'speed',
+  ]);
+  const R = await page.evaluate(() => SAVE.read('deckops.speed'));
+  expect(R.scenes.length).toBe(1);
+  expect(R.scenes[0].fps).toBeGreaterThan(1);
+  expect(R.stopped).toBe(false);
+  /* stopped by hand: there is nothing measured yet, and the report there was is not lost */
+  await page.click('[data-do="measure"]');
+  await page.click('#speed button');
+  await expect(page.locator('[data-do="copy"]')).toBeVisible();
+  /* not over a shift that waits */
+  await page.evaluate(() => (MENU.close(), __t.menu('pause'), MENU.open('settings')));
+  await expect(page.locator('[data-do="speed"]')).toHaveCount(0);
+});
+
+test('a ship that is lost is seen to go down; the film can be left, and the shift there was is as it was', async ({
+  page,
+}) => {
+  /* (drawn without a graphics card: a small picture, and time for it) */
+  test.setTimeout(4 * 60 * 1000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  await page.evaluate(() => {
+    window.__H = HOME.create('now');
+    window.__was = [__t.G.S, __t.G.card, __t.G.three];
+    window.__done = null;
+    __t.founder({ ...__H, escorts: 2 }).then(r => (window.__done = r));
+  });
+  await expect(page.locator('#film')).toBeVisible({ timeout: 90000 });
+  await expect(page.locator('#menu')).toBeHidden();
+  /* (it lies over) */
+  await page.waitForFunction(() => DECK3D.scene.children.some(o => o.rotation && o.rotation.x < -0.05), null, {
+    timeout: 90000,
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#film')).toBeHidden();
+  await page.waitForFunction(() => window.__done !== null);
+  expect(
+    await page.evaluate(() => [__done, __t.G.S === __was[0], __t.G.card === __was[1], __t.G.three === __was[2]])
+  ).toEqual([true, true, true, true]);
+  /* … and the ship floats again */
+  const upright = await page.evaluate(() => {
+    DECK3D.draw(__t.G.S, { part: 1, group: [], foul: [] });
+    return DECK3D.scene.children.every(o => !o.rotation || o.name || Math.abs(o.rotation.x) < 0.05 || !o.isGroup);
+  });
+  expect(upright).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('the 3D deck keeps the aircraft of a shift that is over for the next one: nothing piles up', async ({ page }) => {
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  const seen = await page.evaluate(async () => {
+    await DECK3D.start(document.getElementById('deck3d'), { era: 'now', still: true, webgl: true });
+    document.getElementById('deck3d').hidden = false;
+    const all = new Set(),
+      out = [];
+    for (const seed of [3, 4, 3, 4]) {
+      const S = SIM.create(SCENARIO.day(seed, 2, 0, 'now'));
+      DECK3D.draw(S, { part: 1, group: [], foul: [] });
+      DECK3D.scene.traverse(o => o.isMesh && all.add(o.uuid));
+      const one = S.ac.find(a => SIM.onDeck(a)),
+        p = DECK3D.at(one.id);
+      out.push([all.size, Math.hypot(p.x - one.x, p.z - one.y) < 3]);
+    }
+    return out;
+  });
+  expect(seen[2][0]).toBe(seen[1][0]);
+  expect(seen[3][0]).toBe(seen[1][0]);
+  expect(seen.every(q => q[1])).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('many of the same are drawn at once: a model in a few shapes with nothing lost, each copy with its own place and color', async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  const got = await page.evaluate(async () => {
+    const of = g => {
+      let meshes = 0,
+        tris = 0;
+      g.root.traverse(o => {
+        if (!o.isMesh) return;
+        meshes++;
+        tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      });
+      return { meshes, tris, names: Object.keys(g.materials), nodes: Object.keys(g.nodes).length };
+    };
+    const out = {};
+    for (const [k, url, opt] of [
+      ['crew', 'assets/models/crew.glb', { dye: 'shirt' }],
+      ['jet', DECK.eras.now.three.craft.fa18e, { dry: /lamp/ }],
+      ['stores', 'assets/models/ordnance.glb', { each: true }],
+    ]) {
+      const g = await GLB.load(url),
+        was = of(g),
+        J = HERD.join(g, opt);
+      out[k] = { was, is: of(J), after: of(g), parts: J.parts && J.parts.length };
+    }
+    /* the deck with a shift on it */
+    await DECK3D.start(document.getElementById('deck3d'), { era: 'now', still: true, webgl: true });
+    document.getElementById('deck3d').hidden = false;
+    const S = SIM.create(SCENARIO.day(3, 2, 0, 'now')),
+      look = () => (DECK3D.draw(S, { part: 1, group: [], foul: [] }), DECK3D.told().calls);
+    DECK3D.cam(-125, 32, 420, 166, 0);
+    out.calls = look();
+    out.n = HERD.count();
+    const on = S.ac.filter(a => SIM.onDeck(a)).length;
+    /* nobody stands out at sea: there nothing is drawn of them */
+    DECK3D.cam(90, 8, 30, -400, 600);
+    look();
+    out.away = HERD.count();
+    out.on = on;
+    return out;
+  });
+  const { crew, jet, stores } = got;
+  for (const q of [crew, jet, stores]) {
+    expect(q.is.tris).toBe(q.was.tris);
+    expect(q.is.nodes).toBe(q.was.nodes);
+    /* (the file as it was read is left alone: js/paint.js measures it) */
+    expect(q.after).toEqual(q.was);
+  }
+  expect(crew.is).toMatchObject({ meshes: 1, names: ['shirt'] });
+  expect(crew.parts).toBe(9);
+  /* paint, hubs, the rest; its glass and its number stay what they are */
+  expect(jet.is.names.sort()).toEqual(['glass', 'hub', 'marks', 'paint', 'plain']);
+  expect(jet.is.meshes).toBeLessThan(8);
+  expect(jet.was.meshes).toBeGreaterThan(50);
+  expect(got.on).toBeGreaterThan(5);
+  expect(got.n.seen).toBeGreaterThan(got.on * 3);
+  expect(got.calls).toBeLessThan(450);
+  expect(got.away.seen).toBe(0);
+  expect(errors).toEqual([]);
 });
 
 test('the signs in the bar say what they are when the mouse is over them, and lead where they show', async ({
@@ -2780,7 +2958,7 @@ test('the escorts of another ship in 3D: of its time, a missile runs along its l
     [1, 0, 2, 0],
     [2, 0, 0, 4],
   ]);
-  /* one that the ship has no missile for: an escort's goes up, off its arm toward its end of the ship */
+  /* one that the ship has no missile for: an escort's goes up, off its arm, which has turned to where that comes from */
   const way = await page.evaluate(() => {
     const S = __t.G.S,
       out = [];
@@ -2794,17 +2972,19 @@ test('the escorts of another ship in 3D: of its time, a missile runs along its l
       __t.render();
       out.push(RAID.count());
     }
-    const c = FLEET.company[0];
+    const c = FLEET.company[0],
+      p = MISSION.missile(S.raid, 0, S.t);
     return {
       shots: Math.max(...out.map(q => q.shots)),
       bodies: Math.max(...out.map(q => q.bodies)),
       aim: c.aim[0],
-      cell: c.cells[0][0] - c.x,
+      to: [p.x - c.cells[0][0], p.z - c.cells[0][2]],
     };
   });
   expect(way.shots).toBe(1);
   expect(way.bodies).toBeGreaterThan(1);
-  expect(Math.sign(way.aim[0])).toBe(Math.sign(way.cell));
+  const far = Math.hypot(...way.to) * Math.hypot(way.aim[0], way.aim[2]);
+  expect((way.aim[0] * way.to[0] + way.aim[2] * way.to[1]) / far).toBeGreaterThan(0.9);
   expect(way.aim[1]).toBeGreaterThan(0.25);
   expect(errors).toEqual([]);
 });
@@ -2938,5 +3118,53 @@ test('surge: chosen beside the other shifts, played, left and gone on with, and 
   await expect(page.locator('.surge .tries')).toContainText(String(n));
   await page.click('[data-mode="shift"]');
   expect(await page.evaluate(() => [!!__t.G.S.surge, __t.G.seed])).toEqual([false, 6]);
+  expect(errors).toEqual([]);
+});
+
+test('the sandbox: its aircraft are chosen, its buttons work, and nothing of it is counted', async ({ page }) => {
+  const errors = await open(page, 'noloop&seed=6&view=board');
+  await page.evaluate(() => MENU.open('main'));
+  await page.click('[data-do="new"]');
+  await page.click('[data-mode="box"]');
+  await expect(page.locator('.by-wing small')).toHaveText('20 of 24');
+  await page.click('[data-less="fa18f"]');
+  await page.click('[data-more="f35c"]');
+  await page.click('[data-more="f35c"]');
+  await expect(page.locator('.by-wing small')).toHaveText('21 of 24');
+  await page.click('#card-go');
+  expect(await page.evaluate(() => __t.G.S.ac.filter(a => a.type === 'f35c').length)).toBe(2);
+  await expect(page.locator('#score')).toContainText('Sandbox');
+  const names = await page.locator('#launch-list.box button').count();
+  expect(names).toBe(await page.evaluate(() => Object.keys(SANDBOX.ACTS).length));
+  /* (no name is cut) */
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('#launch-list.box button')]
+        .filter(b => b.scrollWidth > b.clientWidth + 1)
+        .map(b => b.textContent)
+    )
+  ).toEqual([]);
+  await page.evaluate(() => (__t.step(2), __t.render()));
+  await page.click('[data-box="fire"]');
+  expect(await page.evaluate(() => [!!__t.G.S.fire, !!__t.G.why])).toEqual([true, false]);
+  await page.click('[data-box="clear"]');
+  expect(await page.evaluate(() => !!__t.G.S.fire)).toBe(false);
+  /* a planned launch has a tab beside the buttons */
+  await page.click('[data-box="plan"]');
+  await page.click('#launch-head [data-ev]:nth-of-type(2)');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#launch-list .flight').first()).toBeVisible();
+  await page.click('#launch-head [data-ev="0"]');
+  await page.evaluate(() => __t.render());
+  await expect(page.locator('#launch-list.box')).toBeVisible();
+  await page.evaluate(() => (__t.keep(), __t.menu('main')));
+  await expect(page.locator('[data-do="continue"]')).toContainText('sandbox');
+  await page.click('[data-do="continue"]');
+  expect(await page.evaluate(() => [!!__t.G.S.box, __t.G.box])).toEqual([true, true]);
+  await page.evaluate(() => {
+    SIM.end(__t.G.S);
+    __t.render();
+  });
+  expect(await page.evaluate(() => SAVE.stats())).toEqual({ ships: {}, last: [] });
   expect(errors).toEqual([]);
 });

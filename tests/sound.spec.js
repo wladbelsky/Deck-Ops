@@ -386,7 +386,7 @@ test('the volumes are sliders: kept, and heard once as they are let go, as loud 
   expect(await page.evaluate(() => PREFS.now.alarms)).toBe(0);
   await page.waitForTimeout(200);
   expect(await heard()).toEqual([]);
-  expect(await page.locator('.slide output').last().textContent()).toBe('Off');
+  expect(await page.locator('output[for="loud-alarms"]').textContent()).toBe('Off');
   /* the keys up and down go on to the next line */
   await page.keyboard.press('ArrowUp');
   expect(await page.evaluate(() => document.activeElement.dataset.loud)).toBe('deck');

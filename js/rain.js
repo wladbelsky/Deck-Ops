@@ -78,7 +78,8 @@ const RAIN = (() => {
       wet = outside ? u.wet : u.wet.mul(S.smoothstep(-3, -1, p.y));
     let pool = null,
       ring = null,
-      white = null;
+      white = null,
+      each = null;
     if (noise) {
       const q = p.xz,
         n = S.texture(noise, q.div(53))
@@ -124,6 +125,11 @@ const RAIN = (() => {
         .mul(0.8);
     } else if (cold) {
       const up = S.smoothstep(0.35, 0.85, S.normalWorld.y),
+        lies = much =>
+          up
+            .mul(much)
+            .mul(S.smoothstep(-3, -1, p.y))
+            .mul(0.86),
         much =
           cold === 'craft'
             ? S.uniform(0).onObjectUpdate(({ object }) => {
@@ -131,19 +137,23 @@ const RAIN = (() => {
                 return h && h.frost ? h.frost : 0;
               })
             : u.lie;
-      white = up
-        .mul(much)
-        .mul(S.smoothstep(-3, -1, p.y))
-        .mul(0.86);
+      white = lies(much);
+      if (cold === 'craft') each = lies;
     }
     for (const m of mats) {
       if (m.transparent || m.userData.soaked) continue;
       m.userData.soaked = true;
       const base = m.colorNode || S.materialColor,
+        /* (a model whose plain parts are one says at every corner whether it gets wet, and of many drawn at once each has its own snow: js/herd.js) */
+        its = m.userData.wets,
+        own = m.roughnessNode || S.materialRoughness,
+        damp = its ? wet.mul(its) : wet,
+        snow = each && m.userData.frost ? each(m.userData.frost) : white,
+        lying = snow && its ? snow.mul(its) : snow,
         /* (what is rough drinks it and goes dark; what shines already hardly changes) */
-        drinks = S.smoothstep(0.35, 0.85, S.materialRoughness);
-      let dark = wet.mul(drinks).mul(0.42),
-        rough = S.mix(S.materialRoughness, S.materialRoughness.mul(0.36).add(0.03), wet);
+        drinks = S.smoothstep(0.35, 0.85, own);
+      let dark = damp.mul(drinks).mul(0.42),
+        rough = S.mix(own, own.mul(0.36).add(0.03), damp);
       if (pool) {
         dark = dark.add(pool.mul(0.16));
         rough = S.mix(rough, S.float(0.06), pool);
@@ -152,9 +162,9 @@ const RAIN = (() => {
         m.normalNode = flat.add(lean).normalize();
       }
       let color = S.vec4(base).rgb.mul(dark.oneMinus());
-      if (white) {
-        color = S.mix(color, cold === 'craft' ? S.vec3(0.88, 0.92, 0.96) : S.vec3(0.7, 0.75, 0.8), white);
-        rough = S.mix(rough, S.float(0.92), white);
+      if (lying) {
+        color = S.mix(color, cold === 'craft' ? S.vec3(0.88, 0.92, 0.96) : S.vec3(0.7, 0.75, 0.8), lying);
+        rough = S.mix(rough, S.float(0.92), lying);
       }
       m.colorNode = S.vec4(color, 1);
       m.roughnessNode = rough;

@@ -5569,3 +5569,220 @@ body {
     line-height: 1.2;
   }
 }
+
+/* ---- the sandbox (13.4) ---- */
+#launch-list.box {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+#launch-list.box .act {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+#launch-list.box button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #33424e;
+  border-radius: 2px;
+  background: #16222b;
+  color: #dbe6ee;
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#launch-list.box button:hover {
+  border-color: var(--launch);
+}
+#launch-list.box .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+#launch-list.box .off button {
+  color: #5b6a76;
+}
+.phone #launch-list.box {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.phone #launch-list.box button,
+.fingers #launch-list.box button {
+  height: 40px;
+  font-size: 13px;
+}
+#menu .by-wing label small {
+  display: block;
+  font-size: 12px;
+  text-transform: none;
+}
+#menu .by-wing ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#menu .by-wing li {
+  display: grid;
+  grid-template-columns: 1fr 30px 22px 30px;
+  align-items: center;
+  gap: 4px;
+  color: #c9d3db;
+  font-size: 14.5px;
+}
+#menu .by-wing b {
+  color: #fff;
+  text-align: center;
+}
+#menu .by-wing button {
+  justify-content: center;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+}
+#menu .by-wing button:disabled {
+  opacity: 0.35;
+}
+.phone #menu.p-new .aim,
+.phone #menu .by-wing {
+  grid-column: 1 / -1;
+}
+.phone #menu .by-wing ul {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.phone #menu .by-wing li {
+  grid-template-columns: 1fr 42px 20px 42px;
+}
+.phone #menu .by-wing button {
+  height: 40px;
+}
+
+/* what hangs under the selected aircraft: at the right, beside where it stands */
+#info .at .load {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: #dbe6ee;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#info .at .load b {
+  font-weight: 400;
+}
+#info .at .load s {
+  color: var(--dim);
+}
+#info .at .load .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--dim);
+}
+#info .at .load.off b {
+  color: var(--warn);
+}
+
+/* ---- the speed test (14.1) ---- */
+#speed {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+#speed[hidden] {
+  display: none;
+}
+#speed p {
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 6px;
+  background: rgba(232, 237, 242, 0.94);
+  color: var(--bg);
+  font-weight: 600;
+}
+#menu.p-speed .ask button + button {
+  margin-top: 14px;
+}
+#menu .speeds {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0 16px;
+  font-size: 14px;
+}
+#menu .speeds th {
+  font-weight: 400;
+  text-align: left;
+}
+#menu .speeds td {
+  width: 23%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#menu .speeds tr:first-child td {
+  color: var(--dim);
+  font-size: 12px;
+}
+#menu .speeds .of th {
+  padding-top: 8px;
+  color: var(--dim);
+}
+
+/* ---- a ship that goes down (14.2) ---- */
+#film {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border: solid #05080b;
+  border-width: 7vh 0;
+  transition: background 1s;
+}
+#film[hidden] {
+  display: none;
+}
+#film.dark {
+  background: #05080b;
+}
+#film > div {
+  padding: 0 20px 5vh;
+  text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+#film b {
+  display: block;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 2s;
+}
+#film.end b {
+  opacity: 1;
+}
+#film p {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  color: #dfe6ec;
+  font-size: 18px;
+}
+#film button {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+}

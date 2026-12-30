@@ -61,7 +61,7 @@ def build_houses():
 
 
 def build_weapons():
-    clear(["hull.weapons"])
+    clear(["hull.weapons", "mount_"])
     P = paints()
     m = Mesh()
     # the launchers, and the houses that slope to them

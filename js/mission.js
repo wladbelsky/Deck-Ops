@@ -277,10 +277,23 @@ const MISSION = (() => {
   function load(a, kind) {
     const want = KINDS[kind].load;
     if (a.load === want) return;
+    /* (what comes off it first: told until the new ones are on) */
+    if (a.arm > 0) a.had = a.load;
     a.load = want;
     /* (what carries no weapons has nothing to wait for) */
     a.arm = TYPES.arms(a.type, want) ? 0 : 1;
   }
+  /* weapons in a word or two, as the player reads them ('': it carries none) */
+  const LOADS = {
+    fighter: 'Air-to-air',
+    strike: 'Bombs',
+    ship: 'Anti-ship',
+    harm: 'Anti-radar',
+    guns: 'Guns',
+    torpedo: 'Torpedoes',
+    tanker: 'Fuel pods',
+  };
+  const weapons = load => (wing().loads && wing().loads[load]) || LOADS[load] || '';
   const can = (S, a) =>
     !a.helo &&
     !a.burn &&
@@ -410,6 +423,7 @@ const MISSION = (() => {
   function book(S, a, m) {
     const busy =
       a.event &&
+      !S.events[a.event - 1].box &&
       (!SIM.flown(a) ||
         ['stroke', 'spool', 'airborne', 'inbound', 'hover', 'final', 'rollout', 'trapped', 'settle'].includes(a.state));
     a.plan = (a.plan || (a.event ? [a.event] : [])).concat(m.ev);
@@ -592,6 +606,8 @@ const MISSION = (() => {
 
   /* ---- urgent missions: a launch of their own ---- */
   /* the aircraft that could go soonest: on alert, else fit and on deck, else whoever is nearest to it */
+  /* listed for nothing (a free flight of the sandbox can wait) */
+  const idle = (S, a) => !a.event || (!!S.events[a.event - 1].box && !SIM.flown(a));
   function pick(S, kind, n) {
     const want = KINDS[kind].load,
       sees = dark(S, kind),
@@ -609,7 +625,7 @@ const MISSION = (() => {
         a =>
           can(S, a) &&
           suits(kind, a.type) > 0 &&
-          !a.event &&
+          idle(S, a) &&
           a.state !== 'inbound' &&
           a.state !== 'hover' &&
           a.state !== 'final' &&
@@ -1070,6 +1086,7 @@ const MISSION = (() => {
     best,
     only,
     called,
+    weapons,
     word,
     dark,
     eyes,

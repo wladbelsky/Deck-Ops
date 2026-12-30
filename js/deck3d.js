@@ -94,6 +94,8 @@ const DECK3D = (() => {
   const DROP = { day: 0xd3dce1, night: 0x8f8c84, daySnow: 0xf6f9fb, nightSnow: 0xbdbcb8 };
   /* what no rain wets, by the material's name: it is under glass, or gives light itself */
   const DRY = /hangar|lamp|glass|screen|cockpit|seat|visor|strip|well|duct|skin|lips/,
+    /* of the ship: what lies flat on the deck, or shines, or is under water throws no shadow that is seen */
+    NOSHADE = /^(white|yellow|red|plate|track|pit|slot|cable|antifoul|boot|hangar_deck|lamp.*|glass.*)$/,
     /* the flight deck's own: water stands on them */
     FLAT = ['deck', 'white', 'yellow', 'red', 'plate', 'track', 'pit', 'slot'];
   /* the last of the approach: s before the wires from which an aircraft is seen, its speed over the deck (m/s:
@@ -174,7 +176,7 @@ const DECK3D = (() => {
   const CART = { at: [5.9, -4.7], behind: 2.4 };
   /* steam, smoke and flames: how many puffs there may be at once, and what each kind is — its color, how thick
      it is, for how long it lasts (s; set anew for each), and whether it gives light itself */
-  const PUFF = { max: 1500 },
+  const PUFF = { max: 2800 },
     STEAM = { life: 3, hex: 0xf2f5f7, a: 0.32, rough: 0.5 },
     TIRES = { life: 2, hex: 0x9ea6ae, a: 0.32 },
     FIRE = { life: 1, hex: 0x19191b, a: 1, heat: 0.8, rough: 1 },
@@ -273,6 +275,8 @@ const DECK3D = (() => {
   }
   function stage() {
     scene = new THREE.Scene();
+    /* (js/herd.js does it) */
+    scene.matrixWorldAutoUpdate = false;
     camera = new THREE.PerspectiveCamera(32, 1, 2, 9000);
     const sky = new THREE.SphereGeometry(6300, 32, 16);
     sky.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sky.attributes.position.count * 3), 3));
@@ -314,6 +318,9 @@ const DECK3D = (() => {
     /* (she asks the lights only for the sun's shadow: the lamps on deck are nothing to her) */
     sea.material.lightsNode = THREE.TSL.lights([sun]);
     sea.position.set(166, level, 0);
+    /* (the sea after the ship, the sky after the sea: what is hidden is not worked out) */
+    sea.renderOrder = 0.5;
+    dome.renderOrder = 0.6;
     scene.add(sea);
   }
   function hullOf(K) {
@@ -390,10 +397,14 @@ const DECK3D = (() => {
       if (FLAT.includes(name)) RAIN.soak(own[name], SEA.T.soft);
       else RAIN.soak(own[name], null, name === 'hull' || name === 'boot', true);
     }
+    K.file.root.traverse(o => {
+      if (o.isMesh && NOSHADE.test(o.material.name)) o.castShadow = false;
+    });
     /* (snow lies on an aircraft as it has caught it) */
     for (const k of names)
-      for (const name in T[k].materials)
-        if (!DRY.test(name)) RAIN.soak(T[k].materials[name], null, false, TYPES[k] ? 'craft' : false);
+      for (const g of [T[k].herd, T[k]])
+        for (const name in g.materials)
+          if (!DRY.test(name)) RAIN.soak(g.materials[name], null, false, TYPES[k] ? 'craft' : false);
   }
   function weather(S) {
     const W = RAIN.at(S.wx, now),
@@ -418,8 +429,10 @@ const DECK3D = (() => {
   /* ---- a model that stands in the scene ---- */
   /* one more of a model that was read: a tree of its own, where its parts rest and where they are now */
   function thing(tpl, opt) {
-    const g = opt === null ? tpl : GLB.copy(tpl, opt),
+    const of = tpl.herd || tpl,
+      g = opt === null ? tpl : GLB.copy(of, opt),
       rest = {};
+    HERD.adopt(g, of);
     for (const k in g.nodes) rest[k] = g.nodes[k].position.clone();
     scene.add(g.root);
     return { g, rest, cur: {} };
@@ -445,13 +458,12 @@ const DECK3D = (() => {
       if (e && e.axis) ease(o, k, P[k] !== undefined ? P[k] : P[kind(k)] || 0, rate, dt);
     }
   }
-  function gone(o) {
-    scene.remove(o.g.root);
-    /* (the plates of its words are its own: the rest is the file's) */
-    if (o.g.nodes.names)
-      o.g.nodes.names.traverse(m => {
-        if (m.isMesh) m.geometry.dispose();
-      });
+  /* An aircraft that is taken off the scene is kept for the next one of its kind. (three.js never lets go of a mesh whose material is
+     shared with others: every shift, those behind the main menu too, left 2 to 4 MB behind) */
+  const spare = {};
+  function gone(p) {
+    scene.remove(p.g.root);
+    (spare[p.like] = spare[p.like] || []).push(p);
   }
   function put(o, x, y, z, h) {
     const r = o.g.root;
@@ -794,7 +806,16 @@ const DECK3D = (() => {
   function plane(a) {
     let p = planes.get(a.id);
     if (p) return p;
-    p = thing(T[M.model[a.type] || a.type], { own: ['names'] });
+    const like = [kit.id, a.type, mine(kit) ? 'own' : '', a.modex === undefined ? '' : 'no'].join(),
+      old = spare[like] && spare[like].pop();
+    if (old) {
+      /* (nothing of the one it was but its shapes) */
+      const { g, rest, flame, code, crest } = old;
+      p = { g, rest, cur: {}, ...(flame && { flame }), ...(code && { code }), ...(crest && { crest }) };
+      for (const m of [...(flame || []), code, crest]) if (m) m.visible = false;
+      scene.add(g.root);
+    } else p = thing(T[M.model[a.type] || a.type], { own: ['names'] });
+    p.like = like;
     p.helo = !!a.helo;
     /* (the player's own: js/sim.js has it take off and land) */
     p.heli = SIM.heli(a);
@@ -1005,7 +1026,7 @@ const DECK3D = (() => {
     if (load !== p.load) {
       const sets = p.g.scene.loadouts || {};
       if (p.g.nodes.pylons || Object.keys(sets).length)
-        GLB.arm(p.g, T[kit.armory], sets[load] || M.stores.all[load] || {});
+        GLB.arm(p.g, T[kit.armory].herd, sets[load] || M.stores.all[load] || {});
       p.load = load;
     }
   }
@@ -1069,7 +1090,8 @@ const DECK3D = (() => {
   }
   /* one more puff at (x, y, z), going (vx, vy, vz) m/s, r m across and growing `grow` m/s; o: { life (s), hex,
      a (how thick), glow (it gives light itself), heat (0 … 1: a flame, which cools to the soot `hex`), rough (0 soft …
-     1 ragged), drag (a second: how soon it is slowed), quick (it is there at once) } */
+     1 ragged), drag (a second: how soon it is slowed), quick (it is there at once), tall (a tongue: so many times as high as it is wide, and it
+     stands on its point), fall (water: m/s² it comes down) } */
   function puff(x, y, z, vx, vy, vz, r, grow, o) {
     if (puffs.length >= PUFF.max) return;
     hue.set(o.hex);
@@ -1079,6 +1101,8 @@ const DECK3D = (() => {
     q.rough = o.rough || 0;
     q.drag = o.drag || 0;
     q.quick = o.quick ? 30 : 6;
+    q.tall = o.tall || 0;
+    q.fall = o.fall || 0;
     q.n = rnd() * 17;
     q.cr = hue.r * k;
     q.cg = hue.g * k;
@@ -1102,6 +1126,7 @@ const DECK3D = (() => {
       q.x += q.vx * dt;
       q.y += q.vy * dt;
       q.z += q.vz * dt;
+      q.vy -= q.fall * dt;
       q.r += q.grow * dt;
       if (q.drag) {
         const k = Math.exp(-q.drag * dt);
@@ -1118,12 +1143,13 @@ const DECK3D = (() => {
       /* (it comes quickly and goes slowly) */
       const f = q.t / q.life,
         al = q.a * Math.min(1, f * q.quick) * (q.rough ? 1 - f * f : 1 - f);
+      const high = q.tall ? q.r * q.tall : 0;
       for (let c = 0; c < 6; c++) {
         const sx = CORNER[c * 2] * q.r,
-          sy = CORNER[c * 2 + 1] * q.r,
+          sy = high ? 0 : CORNER[c * 2 + 1] * q.r,
           i = n * 6 + c;
         P[i * 3] = q.x + e[0] * sx + e[4] * sy;
-        P[i * 3 + 1] = q.y + e[1] * sx + e[5] * sy;
+        P[i * 3 + 1] = q.y + e[1] * sx + e[5] * sy + (high ? (CORNER[c * 2 + 1] + 0.8) * high : 0);
         P[i * 3 + 2] = q.z + e[2] * sx + e[6] * sy;
         K[i * 4] = q.cr;
         K[i * 4 + 1] = q.cg;
@@ -1144,6 +1170,17 @@ const DECK3D = (() => {
   let hitAt = -9;
   const fight = {
     puff,
+    /* where the muzzle of the ship's n-th gun is now: [x, y, z], out of where it is with the gun at rest */
+    muzzle(n, p) {
+      const k = 'gun' + (n + 1),
+        o = ship.rest[k],
+        E = ship.g.extras[k];
+      if (!o || !E || E.bearing === undefined) return p;
+      const a = (ship.cur[k] || 0) * DEG,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      return [o.x + (p[0] - o.x) * c + (p[2] - o.z) * s, p[1], o.z - (p[0] - o.x) * s + (p[2] - o.z) * c];
+    },
     rnd: () => rnd(),
     point: (x, y, z, hex, power, reach) => flashes.push([x, y, z, hex, power, reach]),
     /* the glare round a fire at night, r m across, k times as bright: by day nobody sees one */
@@ -1314,8 +1351,8 @@ const DECK3D = (() => {
       if (!trio) {
         if (!p) return;
         trio = menders[i] = TRIO.map(() => {
-          const f = thing(T.crew, { mats: ['shirt'] });
-          GLB.tint(f.g, 'shirt', SHIRT.fix);
+          const f = thing(T.crew);
+          f.g.hue = new THREE.Color(SHIRT.fix);
           return f;
         });
       }
@@ -1538,8 +1575,8 @@ const DECK3D = (() => {
         }
         if (!trio) {
           trio = TRIO.map(() => {
-            const f = thing(T.crew, { mats: ['shirt'] });
-            GLB.tint(f.g, 'shirt', SHIRT[trade]);
+            const f = thing(T.crew);
+            f.g.hue = new THREE.Color(SHIRT[trade]);
             return f;
           });
           Object.assign(trio, { h: 0, w: 0, ax: 0, az: 0, ah: 0, job: null, load: 2, hose: null, tied: null, size: 1 });
@@ -1651,8 +1688,8 @@ const DECK3D = (() => {
       }
       if (!two)
         two = sprayers[id] = [1, -1].map(side => {
-          const f = thing(T.crew, { mats: ['shirt'] });
-          GLB.tint(f.g, 'shirt', SPRAY.shirt);
+          const f = thing(T.crew);
+          f.g.hue = new THREE.Color(SPRAY.shirt);
           f.side = side;
           f.steps = side > 0 ? 0 : 0.6;
           return f;
@@ -1697,10 +1734,13 @@ const DECK3D = (() => {
     }
   }
   /* ---- the ship's own parts ---- */
-  /* An aircraft without a launch bar is thrown by a wire rope, the bridle: from the shuttle back to two points under it */
+  /* An aircraft without a launch bar is thrown by a wire rope, the bridle: from the shuttle back to two points under it. At the end of
+     the track it lets go, flies on ahead of the bow and falls into the sea */
+  const loose = {};
   function bridle(id, on) {
     const at = on && M.points[on.type].bridle,
-      p = at && planes.get(on.id);
+      p = at && planes.get(on.id),
+      key = kit.id + id;
     let two = kit.bridles[id];
     if (!two) {
       if (!at) return;
@@ -1711,21 +1751,76 @@ const DECK3D = (() => {
         return m;
       });
     }
+    const L = loose[key];
+    if (!on && L) {
+      if (L.t === null) L.t = now;
+      const u = now - L.t,
+        /* (the wind and the water have it soon) */
+        run = L.v * (u - 0.12 * u * u),
+        y = 0.6 + 1.5 * u - 4.9 * u * u;
+      if (u >= 0 && u < 4 && y > level) {
+        two.forEach((m, i) => {
+          const a = (i ? 3.4 : 2.7) * u,
+            back = L.len * Math.cos(a),
+            up = L.len * Math.sin(a);
+          m.visible = true;
+          lay(
+            m,
+            L.x + run * Math.cos(L.h),
+            y,
+            L.z + run * Math.sin(L.h),
+            L.h,
+            -back,
+            up,
+            (i ? 1 : -1) * (L.side + 0.6 * u)
+          );
+        });
+        return;
+      }
+      if (u >= 0 && u < 4 && gdt)
+        for (let i = 0; i < 9; i++)
+          puff(
+            L.x + run * Math.cos(L.h) + 2 * rnd(),
+            level + 0.4,
+            L.z + run * Math.sin(L.h) + 2 * rnd(),
+            2 * rnd() - 1,
+            3 + 4 * rnd(),
+            2 * rnd() - 1,
+            0.5,
+            1.2,
+            STEAM
+          );
+      delete loose[key];
+    } else if (on) delete loose[key];
     const seen = !!p && p.seen && Math.abs(p.at.y) < 0.2 && !overCut(p.at);
     two.forEach((m, i) => {
       m.visible = seen;
       if (!seen) return;
       const c = Math.cos(p.at.h),
         s = Math.sin(p.at.h),
-        side = (i ? 1 : -1) * at[2],
         from = M.points[on.type].bar;
-      axis.set(at[0] - from, at[1] - 0.2, side);
-      const len = axis.length();
-      m.position.set(p.at.x + from * c, 0.2, p.at.z + from * s);
-      spot.set(axis.x * c - axis.z * s, axis.y, axis.x * s + axis.z * c).divideScalar(len);
-      m.quaternion.setFromUnitVectors(AHEAD, spot);
-      m.scale.x = len;
+      lay(m, p.at.x + from * c, 0.2, p.at.z + from * s, p.at.h, at[0] - from, at[1] - 0.2, (i ? 1 : -1) * at[2]);
     });
+    if (seen && on.state === 'stroke')
+      loose[key] = {
+        t: null,
+        x: p.at.x + M.points[on.type].bar * Math.cos(p.at.h),
+        z: p.at.z + M.points[on.type].bar * Math.sin(p.at.h),
+        h: p.at.h,
+        v: (2 * DECK.cats[id].len) / SIM.K.STROKE,
+        len: Math.hypot(at[0] - M.points[on.type].bar, at[1]),
+        side: at[2],
+      };
+  }
+  /* a rope from (x, y, z) to so far ahead, up and to starboard of it, for one that heads h */
+  function lay(m, x, y, z, h, ahead, up, side) {
+    const c = Math.cos(h),
+      s = Math.sin(h),
+      len = Math.hypot(ahead, up, side);
+    m.position.set(x, y, z);
+    spot.set(ahead * c - side * s, up, ahead * s + side * c).divideScalar(len);
+    m.quaternion.setFromUnitVectors(AHEAD, spot);
+    m.scale.x = len;
   }
   const AHEAD = new THREE.Vector3(1, 0, 0);
   /* guns that turn: at whatever comes in on their side, else as they are stowed (a pose's number is the bearing, port positive) */
@@ -1741,8 +1836,10 @@ const DECK3D = (() => {
     for (let n = 1; ship.g.nodes['gun' + n]; n++) {
       const at = ship.rest['gun' + n],
         aims = q && q.z * at.z > 0,
-        want = aims ? -Math.atan2(q.z - at.z, q.x - at.x) / DEG : poses['gun' + n] || 0;
-      ease(ship, 'gun' + n, want, 45, dt);
+        /* (a file may say how it lies there: `bearing`, else it is the bow's) */
+        lies = ship.g.extras['gun' + n].bearing,
+        want = aims ? wrap(-Math.atan2(q.z - at.z, q.x - at.x) - (lies || 0) * DEG) / DEG : poses['gun' + n] || 0;
+      ease(ship, 'gun' + n, want, lies === undefined ? 45 : 100, dt);
     }
   }
   /* what comes out of the funnel, blown aft */
@@ -1758,8 +1855,8 @@ const DECK3D = (() => {
   /* what js/catcrew.js wants of here */
   const GANG = {
     make(shirt) {
-      const f = thing(T.crew, { mats: ['shirt'] });
-      GLB.tint(f.g, 'shirt', shirt);
+      const f = thing(T.crew);
+      f.g.hue = new THREE.Color(shirt);
       return f;
     },
     gait,
@@ -1787,14 +1884,73 @@ const DECK3D = (() => {
       else ease(ship, 'shuttle' + id, rest, RATE.shuttle, dt);
       bridle(id, on);
     }
-    if (M.turrets) turrets(S, dt);
+    turrets(S, dt);
     if (M.smoke && gdt) funnel();
-    CATCREW.draw(S, now, dt, GANG);
+    if (lost) CATCREW.clear();
+    else CATCREW.draw(S, now, dt, GANG);
     deice(S, dt);
     turned += dt;
     ease(ship, 'radar', (turned * 36) % 360);
     ease(ship, 'radar2', (turned * 90) % 360);
   }
+
+  /* ---- a ship that goes down (js/loss.js): it turns about where it floats, the water is still ---- */
+  let lost = null;
+  const under3 = new THREE.Vector3();
+  function founder(L) {
+    const r = ship.g.root;
+    if (!L) {
+      if (lost) {
+        r.position.set(0, 0, 0);
+        r.rotation.set(0, 0, 0);
+        r.visible = true;
+        SEA.ship({ speed: WAY });
+        FLEET.calm = false;
+        lost = adrift = null;
+      }
+      return;
+    }
+    if (!lost || L.t < lost.t) {
+      SEA.ship({ speed: 0 });
+      adrift = null;
+    }
+    FLEET.calm = true;
+    lost = L;
+    const q = LOSS.pose(L.t),
+      x = DECK.BOW * 0.45;
+    r.visible = !q.gone;
+    r.rotation.set(q.roll, 0, q.pitch);
+    under3.set(x, level, 0).applyEuler(r.rotation);
+    r.position.set(x - under3.x, level + q.y - under3.y, -under3.z);
+    r.updateMatrixWorld(true);
+  }
+  /* its aircraft: on the deck as that lies, down it, and over the side. (They have been put on an upright deck just before: `aircraft`) */
+  let adrift = null;
+  const face = new THREE.Quaternion(),
+    UP3 = new THREE.Vector3(0, 1, 0),
+    OVER = new THREE.Vector3(1, 0, 0),
+    ACROSS = new THREE.Vector3(0, 0, 1);
+  function overboard(S) {
+    adrift = adrift || LOSS.wing(S);
+    LOSS.sweep(adrift, lost.t, gdt, { at: aboard3, sea: level, T: fight });
+    const lies = ship.g.root.quaternion;
+    for (const a of adrift) {
+      const p = planes.get(a.id);
+      if (!p) continue;
+      const r = p.g.root;
+      r.visible = a.mode !== 'gone';
+      r.position.set(a.p.x, a.p.y, a.p.z);
+      face.setFromAxisAngle(UP3, -a.h);
+      if (a.mode === 'stands' || a.mode === 'slides') a.lies = lies.clone();
+      r.quaternion.copy(a.lies).multiply(face);
+      /* (its nose is its own +x) */
+      if (a.dip) r.quaternion.multiply(face.setFromAxisAngle(ACROSS, -a.dip));
+      /* (it goes over in the air, about the ship's length) */
+      if (a.spin) r.quaternion.premultiply(face.setFromAxisAngle(OVER, -a.spin));
+    }
+  }
+  const aboard3 = (x, y, z) => r3.set(x, y, z).applyMatrix4(ship.g.root.matrixWorld),
+    r3 = new THREE.Vector3();
 
   /* ---- the ship's course: the sun, the sea's run and her wake are where it puts them ---- */
   /* The scene is the ship's frame, so a ship that turns is a world that turns about her (the user: "when she
@@ -1924,6 +2080,15 @@ const DECK3D = (() => {
   function fill(sh) {
     const p = sh.pts;
     for (const [a, b, c] of sh.tris) tri(p[a * 2], p[a * 2 + 1], p[b * 2], p[b * 2 + 1], p[c * 2], p[c * 2 + 1]);
+  }
+
+  /* where a way turns right round: an arrow that goes round */
+  function backs(mv, w) {
+    for (const t of ROUTE.turns(mv)) {
+      const q = ROUTE.loop(t, 3.4);
+      line(q.arc, w);
+      tri(...q.head);
+    }
   }
 
   /* ---- words over the scene: a layer of the page over the canvas ---- */
@@ -2107,6 +2272,7 @@ const DECK3D = (() => {
         const P = DECK.nodes[a.move.to];
         tint(role, 0.4);
         line(ROUTE.trace(a.move), 0.35);
+        backs(a.move, 0.35);
         if (P) line(outline(a.type, 0, P.x, P.y, P.h).pts, 0.25, true, [1, 1]);
       } else if (a.order && DECK.nodes[a.order.to]) {
         const P = DECK.nodes[a.order.to];
@@ -2129,6 +2295,7 @@ const DECK3D = (() => {
         tr = ROUTE.trace(pv.mv);
       tint(c, 0.95);
       line(tr, 0.6, false, pv.ok ? null : [2, 1.6]);
+      backs(pv.mv, 0.6);
       for (const o of pv.meet ? [pv.meet.with] : pv.round ? pv.round.by : pv.by || [])
         line(outline(o.type, o.spread, o.x, o.y, o.h, 1.18).pts, 0.5, true);
       if ((pv.meet || pv.noTug || (pv.round && pv.round.by.length)) && tr.length > 1)
@@ -2289,9 +2456,11 @@ const DECK3D = (() => {
       if (p.cut || (a.state === 'hangar' && !xray)) continue;
       /* (first whether the ray comes anywhere near it: its triangles are asked only then) */
       if (ray.distanceSqToPoint(spot.set(p.at.x, p.at.y + 2.4, p.at.z)) > 144) continue;
-      const hit = caster.intersectObject(p.g.root, true)[0];
-      if (hit && hit.distance < bd) {
-        bd = hit.distance;
+      /* (its shapes, and what is still a mesh of its own: glass, words) */
+      const hit = caster.intersectObject(p.g.root, true)[0],
+        far = Math.min(HERD.hit(caster, p.g), hit ? hit.distance : Infinity);
+      if (far < bd) {
+        bd = far;
         best = a.id;
       }
     }
@@ -2343,12 +2512,72 @@ const DECK3D = (() => {
     course(S, true);
   }
 
+  /* ---- what a frame takes, for the speed test (js/speed.js) ---- */
+  /* drawn so large whatever the window is: [w, h] in pixels, or null */
+  let fixed = null;
+  function fix(size) {
+    if (!size && !fixed) return;
+    fixed = size;
+    if (!renderer || size) return;
+    renderer.setPixelRatio(ratio());
+    camera.aspect = 0;
+  }
+  function timed(on) {
+    const b = renderer && renderer.backend;
+    if (b && b.isWebGPUBackend) b.trackTimestamp = on && renderer.hasFeature('timestamp-query');
+  }
+  /* → ms of the graphics card for the last frame it has finished, or null. Where it has no clock: how long it took to finish */
+  async function gpu() {
+    const b = renderer && renderer.backend;
+    if (!b || !b.isWebGPUBackend) return null;
+    if (b.trackTimestamp) {
+      const [a, c] = await Promise.all(['render', 'compute'].map(k => renderer.resolveTimestampsAsync(k)));
+      return a ? a + (c || 0) : null;
+    }
+    const t = performance.now();
+    await b.device.queue.onSubmittedWorkDone();
+    return performance.now() - t;
+  }
+  /* The frames the graphics card has not finished yet. When it is slower than the screen they pile up: two are shown at once and
+     then none for a while, which looks slower than it is. So the next one waits (js/main.js) */
+  let flying = 0,
+    sent = 0;
+  const landed = () => (flying = Math.max(0, flying - 1)),
+    /* (a card that says nothing for half a second is not waited for) */
+    late = () => flying > 1 && performance.now() - sent < 500;
+  /* what the last frame was made of, and with what */
+  function told() {
+    if (!renderer) return {};
+    const b = renderer.backend,
+      i = renderer.info.render,
+      about = (b.device && b.device.adapterInfo) || {},
+      gl = b.gl && b.gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      calls: i.drawCalls,
+      tris: i.triangles,
+      /* (shapes and pictures the card holds: they must not grow from shift to shift) */
+      held: [renderer.info.memory.geometries, renderer.info.memory.textures],
+      size: [canvas.width, canvas.height],
+      api: b.isWebGPUBackend ? 'WebGPU' : 'WebGL 2',
+      card: gl
+        ? b.gl.getParameter(gl.UNMASKED_RENDERER_WEBGL)
+        : [about.vendor, about.architecture, about.description].filter(Boolean).join(' '),
+    };
+  }
+
   /* ---- the camera ---- */
   function look() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return false;
-    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
+    if (fixed) {
+      if (canvas.width !== fixed[0] || canvas.height !== fixed[1]) {
+        renderer.setPixelRatio(1);
+        renderer.setSize(...fixed, false);
+        camera.aspect = fixed[0] / fixed[1];
+        camera.updateProjectionMatrix();
+      }
+    } else if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -2437,15 +2666,18 @@ const DECK3D = (() => {
     );
   }
 
-  /* how fine it is drawn: pixels of the picture to one of the screen (at most), the shadows' picture, the drops, how many
+  /* how fine it is drawn: pixels of the picture to one of the screen (at most; `phone`: there three or four of its own are one), the shadows' picture, the drops, how many
      escorts are seen */
   const FINE = {
-    low: { ratio: 0.7, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35, crew: 2 },
-    medium: { ratio: 1, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7, crew: 4 },
-    high: { ratio: 2, shadow: 4096, drops: 1, ships: 8, ice: 1, crew: 4 },
+    low: { ratio: 0.7, phone: 1, shadow: 1024, drops: 0.35, ships: 4, ice: 0.35, crew: 2 },
+    medium: { ratio: 1, phone: 1.5, shadow: 2048, drops: 0.7, ships: 8, ice: 0.7, crew: 4 },
+    high: { ratio: 2, phone: 2, shadow: 4096, drops: 1, ships: 8, ice: 1, crew: 4 },
   };
   let level3 = 'high';
-  const ratio = () => Math.min(FINE[level3].ratio, (window.devicePixelRatio || 1) * Math.min(1, FINE[level3].ratio));
+  const ratio = () => {
+    const most = PREFS.phone ? FINE[level3].phone : FINE[level3].ratio;
+    return Math.min(most, (window.devicePixelRatio || 1) * Math.min(1, most));
+  };
   function quality(name) {
     if (!FINE[name] || name === level3) return;
     level3 = name;
@@ -2485,7 +2717,14 @@ const DECK3D = (() => {
   }
   const files = {};
   /* a file, read once whoever asks for it */
-  const read = (k, url) => files[k] || (files[k] = GLB.load(url).then(g => (T[k] = g)));
+  const read = (k, url) =>
+    files[k] ||
+    (files[k] = GLB.load(url).then(g => {
+      /* (the ship's parts are found by their materials: js/paint.js, js/rain.js) */
+      if (!/^ship/.test(k))
+        g.herd = HERD.join(g, { dry: DRY, dye: k === 'crew' ? 'shirt' : '', each: /^(ordnance|weapons)/.test(k) });
+      return (T[k] = g);
+    }));
   function start(cv, o) {
     o = o || {};
     const id = o.era || 'now';
@@ -2691,6 +2930,7 @@ const DECK3D = (() => {
     else course(S);
     weather(S);
     open(!!(V && V.below));
+    founder((V && V.lost) || null);
     aircraft(S, dt);
     vessel(S, dt);
     wires(S);
@@ -2703,6 +2943,10 @@ const DECK3D = (() => {
     /* (the lights are seen on a clear night) */
     NORTH.draw(under.north && !HARBOR.seen, under.night ? (1 - under.gloom) ** 2 : 0, now);
     RAID.draw(S, now, gdt, fight);
+    if (lost) {
+      LOSS.smoke(fight, aboard3, lost.t, gdt, level);
+      overboard(S);
+    }
     if (dt) SEA.step(dt);
     if (!look()) return false;
     shift((V && V.aside) || 0);
@@ -2711,7 +2955,13 @@ const DECK3D = (() => {
     fogDraw(gdt);
     lanterns(S);
     LAMPS.end();
+    HERD.muster(scene, camera);
     renderer.render(scene, camera);
+    if (clustered && !still) {
+      flying++;
+      sent = performance.now();
+      renderer.backend.device.queue.onSubmittedWorkDone().then(landed, landed);
+    }
     return true;
   }
 
@@ -2735,6 +2985,11 @@ const DECK3D = (() => {
     },
     has: era => !!kits[era] && kits[era].ready,
     quality,
+    fix,
+    timed,
+    late,
+    gpu,
+    told,
     dress,
     turn,
     pan,

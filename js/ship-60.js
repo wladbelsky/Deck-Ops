@@ -147,15 +147,15 @@ DECK.add({
         ['cruiser', 'OMBRA', 21],
       ],
       far: {
-        destroyer: 'assets/models/destroyer60.glb?v=1',
-        cruiser: 'assets/models/cruiser60.glb?v=1',
-        frigate: 'assets/models/frigate60.glb?v=1',
+        destroyer: 'assets/models/destroyer60.glb?v=2',
+        cruiser: 'assets/models/cruiser60.glb?v=2',
+        frigate: 'assets/models/frigate60.glb?v=2',
         supply: 'assets/models/supply60.glb?v=1',
       },
       near: {
-        destroyer: 'assets/models/destroyer60_near.glb?v=1',
-        cruiser: 'assets/models/cruiser60_near.glb?v=1',
-        frigate: 'assets/models/frigate60_near.glb?v=1',
+        destroyer: 'assets/models/destroyer60_near.glb?v=2',
+        cruiser: 'assets/models/cruiser60_near.glb?v=2',
+        frigate: 'assets/models/frigate60_near.glb?v=2',
         supply: 'assets/models/supply60_near.glb?v=1',
       },
       arms: 18,
@@ -542,6 +542,8 @@ DECK.add({
   },
 
   wing: {
+    /* (its weapons where they are called otherwise: js/mission.js, `LOADS`) */
+    loads: { harm: 'Jamming pods' },
     jets: ['a4e', 'f4b', 'a6a', 'ea6a'],
     plan: 'f4b',
     numbers: { a4e: [300], f4b: [200, 10], a6a: [500, 4], ea6a: [600, 2] },

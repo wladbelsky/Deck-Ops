@@ -22,6 +22,9 @@ const GAME = (() => {
     own: null,
     /* a shift with no end (js/surge.js) */
     surge: false,
+    /* a sandbox (js/sandbox.js), and the aircraft that were chosen for it: { [kind of ship]: { type: how many } } */
+    box: false,
+    wing: {},
     /* what of the shift that is over was better than ever (js/stats.js) */
     records: [],
     /* the deployment this shift belongs to (js/campaign.js); null: a single shift */
@@ -99,6 +102,12 @@ const GAME = (() => {
     /* (a deployment deals its own) */
     if (G.C) return CAMPAIGN.shift(G.C);
     if (G.surge) return SCENARIO.surge(seed, era || G.era);
+    if (G.box)
+      return SCENARIO.sandbox(seed, era || G.era, {
+        wing: G.wing[era || G.era],
+        night: G.sky === 'night',
+        rain: G.rain === 'rain' || G.rain === 'snow' ? G.rain : '',
+      });
     let sc = SCENARIO[KIND](seed, G.events, G.hard, era || G.era);
     /* (?missions=0: the plain launches of the first stages) */
     if (KIND === 'day' && query.get('missions') !== '0') sc = SCENARIO.tasks(sc);
@@ -113,7 +122,7 @@ const GAME = (() => {
   }
   /* a shift that is over is counted (js/stats.js); C: the deployment it belongs to */
   function count(S, C) {
-    if (G.school) return;
+    if (G.school || S.box) return;
     const T = SAVE.stats();
     C = C || G.C;
     G.records = STATS.add(T, S, {
@@ -141,7 +150,9 @@ const GAME = (() => {
       if (!G.own) G.own = mine(G);
       G.daily = null;
       G.surge = what === 'surge';
-      if (G.surge) G.seed = Number(query.get('seed')) || 1 + Math.floor(Math.random() * 9999);
+      G.box = what === 'box';
+      if (G.box) Object.assign(G, { sky: 'day', rain: 'clear' });
+      else if (G.surge) G.seed = Number(query.get('seed')) || 1 + Math.floor(Math.random() * 9999);
       else {
         const q = DAILY.of(today());
         Object.assign(G, mine(q), { daily: q.n });
@@ -152,7 +163,7 @@ const GAME = (() => {
   const alone = () => {
     Object.assign(G, G.own);
     G.daily = G.own = null;
-    G.surge = false;
+    G.surge = G.box = false;
   };
   function shift(seed) {
     if (G.C && G.own) alone();
@@ -248,7 +259,7 @@ const GAME = (() => {
   }
   function render() {
     V.mark = COACH.update(G);
-    if (!NOLOOP || query.has('firsts')) FIRSTS.update(G);
+    if ((!NOLOOP || query.has('firsts')) && !SPEED.on) FIRSTS.update(G);
     const S = G.S;
     if (!G.paused || G.card) G.why = null;
     const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
@@ -262,7 +273,8 @@ const GAME = (() => {
       G.why[0].head = 'COLLISION ON DECK';
     }
     /* so does what cannot wait: a fire, a man overboard, an alert, emergency fuel */
-    if (S.alarm > alarms && G.school) alarms = S.alarm;
+    /* (in a sandbox the player has asked for it) */
+    if (S.alarm > alarms && (G.school || S.box)) alarms = S.alarm;
     else if (S.alarm > alarms) {
       const n = S.alarm - alarms;
       alarms = S.alarm;
@@ -284,7 +296,7 @@ const GAME = (() => {
         CAMPAIGN.close(G.C, S);
         SAVE.tour(G.C);
       }
-      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school && !S.surge)
+      if (G.played && KIND === 'day' && !G.par && !G.C && !G.school && !S.surge && !S.box)
         G.par = { S: SIM.create(deal(G.seed, S.era)), done: false };
       if (!NOLOOP || G.C) SAVE.drop(!!G.C);
       UI.card('end', S, G);
@@ -597,7 +609,7 @@ const GAME = (() => {
     if (document.body.dataset.drawer !== open) document.body.dataset.drawer = open;
     if (!on) return;
     const S = G.S,
-      ev = S.events[S.plan.n - 1],
+      ev = S.plan.box || (S.box && S.plan.hold) ? null : S.events[S.plan.n - 1],
       wait = ev && S.t < ev.open ? ev.open - S.t : 0,
       wod = S.ship ? SIM.wod(S) : null,
       b = (id, icon, text, tone, title) =>
@@ -796,7 +808,7 @@ const GAME = (() => {
   let kept = 0;
   function keep() {
     const S = G.S;
-    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school) return false;
+    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school || SPEED.on || LOSS.on) return false;
     kept = performance.now();
     const { events, hard, sky, rain, seed, played, daily, own } = G;
     return SAVE.keep(S, {
@@ -813,7 +825,16 @@ const GAME = (() => {
       points: S.score.points,
       launched: S.surge ? SURGE.launched(S) : 0,
       three: G.three,
-      says: G.surge && !G.C ? 'Surge' : daily && !G.C ? 'daily shift' : S.wx && S.wx.night ? 'night' : '',
+      says:
+        G.box && !G.C
+          ? 'sandbox'
+          : G.surge && !G.C
+            ? 'Surge'
+            : daily && !G.C
+              ? 'daily shift'
+              : S.wx && S.wx.night
+                ? 'night'
+                : '',
     });
   }
   function resumeKept(tour) {
@@ -831,7 +852,7 @@ const GAME = (() => {
     }
     const { events, hard, sky, rain, seed, played } = k.about;
     Object.assign(G, { events, hard, sky, rain, era: S.era || 'now' });
-    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null, surge: !!S.surge });
+    Object.assign(G, { daily: k.about.daily || null, own: k.about.own || null, surge: !!S.surge, box: !!S.box });
     shift(seed);
     G.S = S;
     /* (what was learned or switched since it was left) */
@@ -855,7 +876,7 @@ const GAME = (() => {
     ...more,
   });
   function press(e) {
-    if (NOLOOP || G.card || !G.S) return;
+    if (NOLOOP || G.card || !G.S || SPEED.on) return;
     const on = e.target.closest('[data-id], button, canvas') || e.target;
     SAVE.box(box({ at: [e.clientX, e.clientY], on: on.id || on.outerHTML.slice(0, 120) }), G.S);
     pressed = performance.now();
@@ -871,6 +892,99 @@ const GAME = (() => {
     a.download = 'deck-ops-report.txt';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  /* the speed test (js/speed.js): its shifts take the place of the one there is, which is put back afterwards */
+  function measure() {
+    if (SPEED.on) return null;
+    const was = { ...G },
+      had = [crunches, alarms, hits],
+      size = (query.get('size') || '').match(/^(\d+)x(\d+)$/);
+    if (size) DECK3D.fix([Number(size[1]), Number(size[2])]);
+    return SPEED.run({
+      version: box().v,
+      load: era => view3d(true, era),
+      put(S, q) {
+        Object.assign(G, { S, C: null, school: null, card: null, paused: false, three: !q.plan, below: false });
+        Object.assign(G, { sel: null, group: [], hover: null, hint: false, map: false, why: null, tab: 0 });
+        G.rev++;
+        [crunches, alarms, hits] = [S.score.crunches, S.alarm, S.score.hits];
+        V.port = q.port ? 0.5 : 0;
+        if (MENU.page) {
+          MENU.close();
+          REEL.stop();
+          UI.card(null);
+        }
+        shown();
+        if (q.cam) DECK3D.cam(...q.cam);
+      },
+      /* (as `draw` does it) */
+      owed: 0,
+      step(dt) {
+        this.owed += dt;
+        while (this.owed >= SIM.DT) {
+          tick();
+          this.owed -= SIM.DT;
+        }
+        G.part = this.owed / SIM.DT;
+        G.paused = false;
+        V.run += dt;
+      },
+      render,
+      done() {
+        DECK3D.fix(null);
+        V.port = 0;
+        Object.assign(G, was);
+        [crunches, alarms, hits] = had;
+        G.rev++;
+        openMenu('main');
+        MENU.open('settings');
+        MENU.open('speed');
+      },
+    });
+  }
+  /* a ship that is lost for good goes down (js/loss.js) → a promise; at once where there is nothing to see it with */
+  function founder(H) {
+    const was = { ...G },
+      S = SIM.create({
+        era: H.era,
+        seed: 1,
+        open: true,
+        events: [{ open: Infinity, close: Infinity, end: Infinity, back: null, hold: true }],
+        aircraft: REEL.parked(H),
+        limit: 1e9,
+      });
+    S.wx = { night: false, sea: 1, squalls: [] };
+    S.fleet.n = H.escorts || 0;
+    S.tugs = 0;
+    for (const k in S.crew) S.crew[k] = [];
+    if (!has3d(H.era)) return Promise.resolve(false);
+    Object.assign(G, { S, card: 'film', three: true, paused: true, sel: null, group: [], hover: null, below: false });
+    UI.card(null);
+    MENU.close();
+    REEL.stop();
+    document.body.classList.add('menu');
+    const back = () => {
+      document.body.classList.remove('menu');
+      Object.assign(G, was);
+      G.rev++;
+    };
+    return view3d(true, H.era)
+      .then(on => {
+        if (!on) return false;
+        shown();
+        return LOSS.play({
+          name: H.name,
+          frame(t, dt) {
+            S.t += dt;
+            DECK3D.cam(...LOSS.eye(t));
+            DECK3D.draw(S, { part: 1, bare: true, group: [], foul: [], sel: null, hover: null, lost: { t } });
+          },
+        }).then(() => true);
+      })
+      .then(
+        r => (back(), r),
+        e => (console.warn(e), back(), false)
+      );
   }
   /* ---- the deployment (js/campaign.js): what its pages in the menu ask for ---- */
   const TOUR = {
@@ -1019,7 +1133,11 @@ const GAME = (() => {
     /* from the end card to the next briefing, or to the end of it */
     on() {
       TOUR.next();
-      openMenu(G.C.state === 'won' || G.C.state === 'lost' ? 'over' : 'brief');
+      const C = G.C,
+        go = () => openMenu(C.state === 'won' || C.state === 'lost' ? 'over' : 'brief');
+      if (C.state === 'lost' && C.cause === 'hull' && C.perma && !NOLOOP)
+        founder({ ...TOUR.home(), escorts: C.escorts }).then(go);
+      else go();
     },
     learn(what) {
       if (G.C) return CAMPAIGN.learn(G.C, what) && TOUR.changed();
@@ -1180,6 +1298,8 @@ const GAME = (() => {
       if (G.sel !== null && G.S.ac[G.sel].state !== 'hangar') send('HANGAR', e.shiftKey || G.queue);
     });
     window.addEventListener('keydown', e => {
+      if (SPEED.on) return e.code === 'Escape' && SPEED.stop();
+      if (LOSS.on) return /^(Escape|Space|Enter)$/.test(e.code) && LOSS.skip();
       if (LOADING.on) return;
       if (MENU.page) return MENU.key(e);
       if (G.card) return;
@@ -1287,7 +1407,15 @@ const GAME = (() => {
     document.getElementById('log-list').addEventListener('click', e => e.currentTarget.classList.toggle('all'));
     document.getElementById('launch-head').addEventListener('click', e => {
       const b = e.target.closest('[data-ev]');
-      if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n ? 0 : Number(b.dataset.ev);
+      if (b) G.tab = Number(b.dataset.ev) === G.S.plan.n && !G.S.box ? 0 : Number(b.dataset.ev);
+    });
+    document.getElementById('launch-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-box]');
+      if (!b) return;
+      const text = SANDBOX.act(G.S, b.dataset.box, G.sel);
+      if (text) UI.flash(text);
+      G.rev++;
+      render();
     });
     /* a mission, with an aircraft chosen: it is put on that mission */
     document.getElementById('launch-list').addEventListener('click', e => {
@@ -1341,6 +1469,7 @@ const GAME = (() => {
       restart: () => (G.school ? lesson(G.school.i) : closeCard(G.seed)),
       lesson,
       report,
+      measure,
       end() {
         closeCard();
         SIM.end(G.S);
@@ -1404,6 +1533,8 @@ const GAME = (() => {
     SAVE.boxed();
     shift(Number(query.get('seed')) || 1);
     wire();
+    document.querySelector('#speed button').addEventListener('click', SPEED.stop);
+    document.getElementById('film').addEventListener('click', LOSS.skip);
     apply();
     for (const { era, H } of TOUR.kinds()) TOUR.clothe(H ? HOME.mend(H) : HOME.create(era));
     COACH.told = TOUR.taught;
@@ -1440,9 +1571,12 @@ const GAME = (() => {
       }
     };
     const draw = now => {
+      /* (the speed test draws its own frames, and so does the film of a ship that is lost) */
+      if (LOSS.on) MUSIC.frame(G, true);
+      if (SPEED.on || LOSS.on) return (last = now);
       /* the limit of the frame rate: a frame that comes too soon is let go by */
       const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
-      if (now < due - 1.5) return;
+      if (now < due - 1.5 || DECK3D.late()) return;
       due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -1470,6 +1604,7 @@ const GAME = (() => {
         if (!G.paused && now - kept > 10000) keep();
       }
       SOUND.frame(G, !!MENU.main);
+      MUSIC.frame(G, !!MENU.main);
     };
     requestAnimationFrame(frame);
   }
@@ -1483,6 +1618,7 @@ const GAME = (() => {
     par,
     keep,
     lesson,
+    founder,
     menu: openMenu,
     /* the deck in 3D (true) or the board: a promise of which it is once it is there */
     view: view3d,

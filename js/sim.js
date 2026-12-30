@@ -39,8 +39,8 @@ const SIM = (() => {
     /* s between two tries of an order that waits; the longest shift */
     RETRY: 0.5,
     /* a way may be this many times longer than over an empty deck, and this many seconds more */
-    DETOUR: 1.25,
-    SLACK: 15,
+    DETOUR: ROUTE.LONG.times,
+    SLACK: ROUTE.LONG.slack,
     LIMIT: 20 * 60,
     /* s ahead a collision is seen coming */
     WARN: 12,
@@ -183,6 +183,7 @@ const SIM = (() => {
       give: K.GIVE,
       called: false,
       hold: !!e.hold,
+      ...(e.over && { over: true }),
       score: { onTime: 0, late: 0, missed: 0 },
     }));
     const S = {
@@ -247,6 +248,8 @@ const SIM = (() => {
       sorties: {},
       /* a shift with no end (js/surge.js) */
       surge: sc.surge ? SURGE.begin(sc.seed) : null,
+      /* a sandbox (js/sandbox.js) */
+      box: sc.box ? SANDBOX.begin(sc.seed) : null,
       /* which of them there are to be seen (js/mission.js, `fleet`): in a single shift two that only sail along */
       fleet: { n: sc.escorts === undefined ? 2 : sc.escorts, hits: [] },
       special: sc.special || null,
@@ -760,7 +763,7 @@ const SIM = (() => {
        it only stand there (the user, 2026-12-29: shown a green way, the aircraft stood "blocked" for ever) */
     let by = null;
     const way = g => {
-      const m = ROUTE.plan(S, a, g);
+      const m = ROUTE.plan(S, a, g, { side: !!given });
       if (m && m.total <= K.DETOUR * ROUTE.ideal(S, a, g) + K.SLACK) return m;
       if (!given) return null;
       const r = round(S, a, g, m);
@@ -1270,8 +1273,11 @@ const SIM = (() => {
             a.hung = 0;
             say(S, `${a.modex}: weapon made safe`, 'ok');
           }
-        } else if (kind === 'arm') a.arm = Math.min(1, a.arm + (DT / K.ARM) * rate);
-        else {
+        } else if (kind === 'arm') {
+          a.arm = Math.min(1, a.arm + (DT / K.ARM) * rate);
+          /* (the steps add up to a hair less than one) */
+          if (a.arm >= 1 - 1e-6) a.had = '';
+        } else {
           a.down.left -= DT * rate;
           if (a.down.left <= 0) {
             a.down = null;
@@ -1328,7 +1334,7 @@ const SIM = (() => {
      an urgent flight, badly damaged, or there was none from the start — and one that had just landed stood idle) */
   const isSpare = a => a.spare && !GONE[a.state] && !(a.down && a.down.kind === 'major');
   function reserve(S) {
-    if (!S.missions || S.transit || S.ac.some(isSpare)) return;
+    if (!S.missions || S.transit || S.box || S.ac.some(isSpare)) return;
     const a = MISSION.reserve(S);
     if (!a) return;
     makeSpare(S, a);
@@ -1837,7 +1843,7 @@ const SIM = (() => {
      may still come up; 'end' — nothing will. (The user had the deck in order and the shift did not end: it waited for a call
      that nobody knew of.) */
   function quiet(S) {
-    if (S.surge || S.over || S.open || S.fire || S.mob > S.t || S.raid || S.helo) return '';
+    if (S.surge || S.box || S.over || S.open || S.fire || S.mob > S.t || S.raid || S.helo) return '';
     for (const a of S.ac) {
       if (a.state === 'lost' || a.state === 'diverted') continue;
       if (AIR[a.state] || away(S, a) || ['stroke', 'spool', 'settle'].includes(a.state) || a.at === 'T') return '';
@@ -1852,7 +1858,7 @@ const SIM = (() => {
   }
   function finished(S) {
     /* (that one says itself when it is over: js/surge.js) */
-    if (S.surge) return false;
+    if (S.surge || S.box) return false;
     if (S.t >= S.limit) return true;
     /* (the player puts the deck in order as long as they like) */
     if (S.transit) return packed(S).every(g => g.ok);
@@ -1899,6 +1905,7 @@ const SIM = (() => {
   /* when that one is back: with its launch's recovery, or by itself when it took off too late for that */
   const homeAt = (S, a) => {
     const ev = S.events[a.rec - 1];
+    if (ev && ev.box) return a.home || a.t0 + SANDBOX.STAY;
     return ev.called ? Math.max(ev.back, a.t0 + K.ALONE + K.CALL) : ev.back;
   };
   /* An event's aircraft are called into the stack: who flies again soonest first, the tanker last, a minute
@@ -1908,6 +1915,7 @@ const SIM = (() => {
     const so = (a.sorties && a.sorties[a.rec]) || {};
     a.fuel = so.fuel !== undefined ? so.fuel : 4.5;
     a.arm = TYPES.arms(a.type, a.load) ? 0 : 1;
+    a.had = '';
     a.gripe = so.gripe || null;
     a.tire = !!so.tire;
     a.hang = !!so.hung;
@@ -2032,10 +2040,10 @@ const SIM = (() => {
       recOf(S, stack[0]).size += stack.length;
       say(
         S,
-        `Recovery ${no(ev)}: ${stack.length} aircraft returning, ${stack[0].modex} lands at ${clockText(stack[0].eta)}`,
+        `${ev.box ? '' : `Recovery ${no(ev)}: `}${stack.length} aircraft returning, ${stack[0].modex} lands at ${clockText(stack[0].eta)}`,
         'warn'
       );
-      if (!tanker(S)) say(S, 'No tanker in the air for this recovery', 'warn');
+      if (!tanker(S) && !ev.box) say(S, 'No tanker in the air for this recovery', 'warn');
     }
   }
 
@@ -2349,6 +2357,7 @@ const SIM = (() => {
       frost(S);
       MISSION.step(S);
       if (S.surge) SURGE.step(S);
+      if (S.box) SANDBOX.step(S);
       airPlan(S);
       reserve(S);
       manUp(S);
@@ -2400,7 +2409,7 @@ const SIM = (() => {
           const isFree = free(S, P.id, a);
           if (!isFree && P.kind !== 'cat') continue;
           if (!seen) res[P.id] = { ok: true, later: true };
-          else res[P.id] = { ok: isFree && !!ROUTE.arrive(S, a, seen, P.id), wait: !isFree };
+          else res[P.id] = { ok: isFree && !!ROUTE.arrive(S, a, seen, P.id, { side: true }), wait: !isFree };
         }
       };
     /* one under way: where it could turn to from where it is now */
@@ -2432,7 +2441,7 @@ const SIM = (() => {
       /* it would turn there from where it is, if a way can begin now */
       if (a.move.to === to) return null;
       const r = halted(S, a, () => {
-        const mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
+        const mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to, { side: true })) : null;
         return mv && { mv, ok: true, by: [], meet: ROUTE.meet(S, a, mv), lift, noTug: mv.tug && tugsFree(S) < 1 };
       });
       if (r && !r.noTug) return r;
@@ -2446,7 +2455,7 @@ const SIM = (() => {
       return mv ? { mv, ok: true, by: [], meet: null, later: true, lift } : null;
     }
     if (a.at === to) return null;
-    let mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to)) : null;
+    let mv = free(S, to, a) ? fetch(S, a, ROUTE.plan(S, a, to, { side: true })) : null;
     if (mv)
       return {
         mv,
@@ -2561,6 +2570,8 @@ const SIM = (() => {
     /* the next aircraft due at the ramp, or null */
     next: due,
     arrive,
+    /* a fire is out at once */
+    douse: out,
     no,
   });
 })();

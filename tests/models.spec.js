@@ -1370,6 +1370,23 @@ test('the ship: the deck as the rules have it, elevators that go below, deflecto
   expect(W.shown('ship').trim()).toBe('ALBATROSS');
   expect(F.GLB.number(W.g, 12)).toBe(true);
   expect(W.shown('number')).toBe('12');
+  /* her close-in guns are parts that turn about an upright axis, in the order js/ship-now.js has them, over the water; in
+     the file they look out over her side */
+  const guns = DECK.ship('now').three.guns;
+  expect(Object.keys(N).filter(k => /^gun\d$/.test(k))).toHaveLength(guns.length);
+  guns.forEach(([sgn, x], i) => {
+    const k = 'gun' + (i + 1),
+      e = N[k].extras,
+      b = box(k);
+    expect(e.axis, k).toEqual([0, 1, 0]);
+    expect(S.poses.ready[k], k).toBe(0);
+    near(N[k].at[0], x, 0.01, k);
+    expect(Math.sign(N[k].at[2]), k).toBe(sgn);
+    expect(-sgn * e.bearing, k).toBeGreaterThan(60);
+    expect(-sgn * e.bearing, k).toBeLessThan(90);
+    expect(sgn > 0 ? b.hi[2] - N[k].at[2] : N[k].at[2] - b.lo[2], k).toBeGreaterThan(1.9);
+    near(b.lo[1], N[k].at[1], 0.05, k);
+  });
 });
 
 test('the ship of the 1960s: built on her own deck’s numbers, an elevator in the middle of the deck', () => {
@@ -1640,7 +1657,7 @@ test('the escorts: the water on y = 0, aerials that turn, the places they fire f
     const parts = Object.keys(N)
       .filter(k => N[k].prims.length)
       .sort();
-    const fixed = parts.filter(k => !/^radar\d$/.test(k));
+    const fixed = parts.filter(k => !/^(radar|mount_(gun|ciws|cell))\d$/.test(k));
     expect(fixed, name).toEqual(near ? ['hull', 'names', 'rails'] : ['hull', 'names']);
     if (near) {
       const R = F.J.materials[N.rails.prims[0].material];
@@ -1659,6 +1676,36 @@ test('the escorts: the water on y = 0, aerials that turn, the places they fire f
     expect(of('cell'), name).toEqual(row('cell', cells));
     expect(of('stack'), name).toEqual(row('stack', stacks));
     expect(of('lamp'), name).toEqual(['mast', 'port', 'starboard', 'stern']);
+    /* what aims turns about an upright axis at its foot: a mount for every gun, and for the two arms of a launcher one
+       (the cells of today's ships are let into the deck). In the file it lies as it is stowed: `bearing` says which way,
+       and the points it carries are ahead of it there */
+    const mounts = parts.filter(k => /^mount_/.test(k)),
+      arms = kind.endsWith('60') ? cells / 2 : 0;
+    expect(mounts, name).toEqual([
+      ...Array.from({ length: arms }, (_, i) => 'mount_cell' + (2 * i + 1)),
+      ...row('mount_ciws', ciws),
+      ...row('mount_gun', guns),
+    ]);
+    for (const k of mounts) {
+      const { axis, bearing, carries } = N[k].extras,
+        [x, y, z] = N[k].at,
+        t = (bearing * Math.PI) / 180;
+      expect(axis, k).toEqual([0, 1, 0]);
+      expect('mount_' + carries[0], k).toBe(k);
+      expect(carries.length, k).toBe(k.startsWith('mount_cell') ? 2 : 1);
+      for (const c of carries) {
+        const [a, b, d] = N[c].at,
+          along = (a - x) * Math.cos(t) - (d - z) * Math.sin(t),
+          across = (a - x) * Math.sin(t) + (d - z) * Math.cos(t);
+        expect(N[c].extras.point, c).toBeTruthy();
+        expect(along, `${name}: ${c}`).toBeGreaterThan(1.5);
+        expect(Math.abs(across), `${name}: ${c}`).toBeLessThan(1.6);
+        expect(b, `${name}: ${c}`).toBeGreaterThan(y);
+      }
+      /* nothing of it is below its foot, or it would turn through the deck */
+      for (const q of N[k].prims)
+        expect(F.J.accessors[q.attributes.POSITION].min[1], `${name}: ${k}`).toBeGreaterThan(-0.06);
+    }
     for (const k in N) {
       if (!N[k].extras.point) continue;
       expect(N[k].prims.length, k).toBe(0);
@@ -1707,7 +1754,9 @@ test('the escorts: the water on y = 0, aerials that turn, the places they fire f
         .filter(k => N[k].extras.point)
         .sort()
         .map(k => [k, N[k].extras.point, ...N[k].at.map(v => +v.toFixed(3))]),
-      turns: parts.filter(k => /^radar/.test(k)).map(k => [k, ...N[k].at.map(v => +v.toFixed(3))]),
+      turns: parts
+        .filter(k => /^(radar|mount_)/.test(k))
+        .map(k => [k, N[k].extras.bearing, N[k].extras.carries, ...N[k].at.map(v => +v.toFixed(3))]),
       poses: S.poses,
       waterline: W,
       length: S.length,

@@ -34,7 +34,7 @@ DECK.add({
      up; `paint`: where things are on each type's picture (below); `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
      missiles leave (js/raid.js): [side, x, m out of the edge]. */
   three: {
-    ship: 'assets/models/ship.glb?v=5',
+    ship: 'assets/models/ship.glb?v=6',
     decor: 'assets/models/hangar.glb?v=1',
     craft: {
       fa18e: 'assets/models/fa18e.glb?v=9',
@@ -140,16 +140,16 @@ DECK.add({
         ['cruiser', 'CORVIN', 59],
       ],
       far: {
-        destroyer: 'assets/models/destroyer.glb?v=1',
-        cruiser: 'assets/models/cruiser.glb?v=1',
-        frigate: 'assets/models/frigate.glb?v=1',
-        supply: 'assets/models/supply.glb?v=1',
+        destroyer: 'assets/models/destroyer.glb?v=2',
+        cruiser: 'assets/models/cruiser.glb?v=2',
+        frigate: 'assets/models/frigate.glb?v=2',
+        supply: 'assets/models/supply.glb?v=2',
       },
       near: {
-        destroyer: 'assets/models/destroyer_near.glb?v=1',
-        cruiser: 'assets/models/cruiser_near.glb?v=1',
-        frigate: 'assets/models/frigate_near.glb?v=1',
-        supply: 'assets/models/supply_near.glb?v=1',
+        destroyer: 'assets/models/destroyer_near.glb?v=2',
+        cruiser: 'assets/models/cruiser_near.glb?v=2',
+        frigate: 'assets/models/frigate_near.glb?v=2',
+        supply: 'assets/models/supply_near.glb?v=2',
       },
     },
     /* The player's colors (js/paint.js, js/special.js): where things are on a type's picture and on its body, in meters — s aft of the
@@ -368,6 +368,8 @@ DECK.add({
 
     /* --- crossings between the lanes --- */
     link('K1', 'T128');
+    /* (a second way to the pack: with somebody on Street 2 there is no room to turn at T128, and it was a long way round) */
+    link('K1', 'T113', true);
     link('T', 'T168');
     link('T', 'J2');
     link('T186', 'J2');

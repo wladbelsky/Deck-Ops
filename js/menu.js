@@ -392,6 +392,8 @@ const REEL = (() => {
   const dark = on => document.getElementById('menu-dark').classList.toggle('on', on);
 
   return {
+    /* (js/main.js: what stands on a deck that goes down) */
+    parked,
     /* begin with another day, on a shot of the ship */
     begin() {
       deal();
@@ -565,7 +567,7 @@ const MENU = (() => {
           ? item(
               'continue',
               'Continue',
-              `${clockText(k.t)} · ${k.launched ? k.launched + ' launched' : k.points + ' points'}${k.sky ? ' · ' + k.sky : ''}`,
+              `${clockText(k.t)}${k.sky === 'sandbox' ? '' : ' · ' + (k.launched ? k.launched + ' launched' : k.points + ' points')}${k.sky ? ' · ' + k.sky : ''}`,
               'first'
             )
           : '') +
@@ -595,10 +597,12 @@ const MENU = (() => {
       '<h2>Paused</h2>' +
       item('resume', 'Resume', '', 'first') +
       /* (in a deployment what has happened has happened) */
-      (api.G.C ? '' : item('restart', api.G.school ? 'Restart lesson' : 'Restart shift')) +
+      (api.G.C
+        ? ''
+        : item('restart', api.G.school ? 'Restart lesson' : api.G.box ? 'Restart sandbox' : 'Restart shift')) +
       item('rules', 'How to play') +
       item('settings', 'Settings') +
-      (api.G.school ? '' : item('end', 'End shift')) +
+      (api.G.school || api.G.box ? '' : item('end', 'End shift')) +
       item('leave', 'Main menu', api.G.school ? '' : 'progress will be saved'),
     commission() {
       const T = api.tour,
@@ -714,12 +718,47 @@ const MENU = (() => {
           ['shift', 'Custom'],
           ['daily', 'Daily'],
           ['surge', 'Surge'],
+          ['box', 'Sandbox'],
         ]
           .map(
             ([v, w]) =>
-              `<button data-mode="${v}" class="${v === (G.daily ? 'daily' : G.surge ? 'surge' : 'shift') ? 'on' : ''}">${w}</button>`
+              `<button data-mode="${v}" class="${v === (G.daily ? 'daily' : G.surge ? 'surge' : G.box ? 'box' : 'shift') ? 'on' : ''}">${w}</button>`
           )
           .join('')}</div></div>`;
+      if (G.box) {
+        const W = DECK.ship(G.era).port.wing,
+          have = G.wing[G.era] || SANDBOX.wing(G.era),
+          n = Object.values(have).reduce((a, b) => a + b, 0);
+        return (
+          '<h2>New shift</h2>' +
+          modes +
+          '<p class="aim">No plan, no points, no end. Put an aircraft on a catapult and it goes. Incidents and missions come at a button.</p>' +
+          row(
+            'Ship',
+            'era',
+            G.era,
+            DECK.list.map(id => [id, DECK.ship(id).name])
+          ) +
+          row('Time', 'sky', G.sky, [
+            ['day', ICON.day + 'Day'],
+            ['night', ICON.night + 'Night'],
+          ]) +
+          row('Weather', 'rain', G.rain, [
+            ['clear', ICON.clear + 'Clear'],
+            ['rain', ICON.rain + 'Rain'],
+            ['snow', ICON.snow + 'Snow'],
+          ]) +
+          `<div class="pick by-wing"><label>Aircraft<small>${n} of ${SANDBOX.most(G.era)}</small></label><ul>` +
+          Object.keys(W)
+            .map(
+              t =>
+                `<li><span>${TYPES[t].name}</span><button data-less="${t}"${have[t] ? '' : ' disabled'}>−</button><b>${have[t] || 0}</b><button data-more="${t}"${n < SANDBOX.most(G.era) ? '' : ' disabled'}>+</button></li>`
+            )
+            .join('') +
+          `</ul></div>${go}` +
+          back
+        );
+      }
       if (G.surge) {
         const best = STATS.surge(SAVE.stats(), G.era);
         return (
@@ -825,6 +864,7 @@ const MENU = (() => {
       ]) +
       slider('Deck sounds', 'deck', PREFS.now.deck) +
       slider('Alarms, clicks', 'alarms', PREFS.now.alarms) +
+      slider('Music', 'music', PREFS.now.music) +
       row('Hints', 'hints', PREFS.now.hints, [
         [false, 'Off'],
         [true, 'On'],
@@ -856,8 +896,23 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      /* (it plays shifts of its own: not over one that waits) */
+      ((from[0] || page) === 'pause'
+        ? ''
+        : '<div class="pick by-app"><label>Speed test</label><div><button data-do="speed">Open</button></div></div>') +
       `<p class="version">Version ${version()}</p>` +
       back,
+    /* how fast this device draws the game (js/speed.js) */
+    speed: () => {
+      const R = SPEED.last();
+      return (
+        SPEED.page(R) +
+        `<div class="ask"><button class="go" data-do="measure">${R ? 'Run again' : 'Start'}</button>` +
+        (R ? '<button data-do="copy">Copy the report</button>' : '') +
+        '</div>' +
+        back
+      );
+    },
     /* the lessons one plays: the first that is not done yet is offered */
     school: () => COACH.page() + back,
     rules() {
@@ -940,7 +995,7 @@ const MENU = (() => {
     /* (dealt anew: what stands on deck may be a shift that was left) */
     new: () => (
       api.tour.leave(),
-      api.G.daily ? api.mode('daily') : api.G.surge ? api.mode('surge') : api.deal({}),
+      api.G.daily ? api.mode('daily') : api.G.surge ? api.mode('surge') : api.G.box ? api.mode('box') : api.deal({}),
       open('new')
     ),
     /* a deployment there is goes on; else one is chosen */
@@ -953,6 +1008,13 @@ const MENU = (() => {
     commission: () => ((draft = null), page === 'commission' ? draw() : open('commission')),
     install: () => APP.install(),
     report: () => api.report(),
+    speed: () => open('speed'),
+    measure: () => void api.measure(),
+    copy: () =>
+      navigator.clipboard
+        .writeText(SPEED.text(SPEED.last()))
+        .then(() => UI.flash('Report copied'))
+        .catch(() => UI.flash('The browser does not allow copying')),
     harden: () => open('harden'),
     hardened: () => (api.tour.port('harden'), goBack()),
     launch: () => {
@@ -1019,7 +1081,13 @@ const MENU = (() => {
       return DO.tour();
     }
     if (d.mode) api.mode(d.mode);
-    else if (d.stat !== undefined) whose = d.stat;
+    else if (d.less || d.more) {
+      const t = d.less || d.more,
+        have = { ...(api.G.wing[api.G.era] || SANDBOX.wing(api.G.era)) };
+      have[t] = Math.max(0, (have[t] || 0) + (d.more ? 1 : -1));
+      api.G.wing[api.G.era] = have;
+      api.deal({});
+    } else if (d.stat !== undefined) whose = d.stat;
     else if (d.op !== undefined) {
       api.tour.begin(level, Number(d.op));
       from = ['main'];

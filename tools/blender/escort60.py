@@ -56,9 +56,8 @@ def truss(m, P, x, y0, y1, a=2.2, b=0.7, lean=0.8, bays=5, yard=4.2):
 
 def single(m, P, x, y, turn=0.0):
     """One large gun in a round-shouldered house with a bubble on either side; gives its muzzle."""
+    footing(m, P, x, y, turn, 2.3, 0.3)
     q = Mesh()
-    q.use(P["plate"])
-    q.tube((0, -0.3, 0), (0, 0.3, 0), 2.3, n=16)
     q.use(P["hull"])
     house(q, -2.7, 1.9, 1.75, 0.3, 2.35, fore=0.8, aft=0.35, side=0.25, c=0.75)
     q.box((-0.7, 2.45, 0), 1.2, 0.14, 0.9)
@@ -71,14 +70,13 @@ def single(m, P, x, y, turn=0.0):
     q.use(P["plate"])
     q.tube((1.5, 1.35, 0), (3.4, 1.62, 0), 0.24, 0.17, n=8)
     q.tube((3.3, 1.6, 0), muzzle, 0.14, 0.1, n=8)
-    return _set(m, q, muzzle, x, y, turn)
+    return _set(q, muzzle, x, y, turn)
 
 
 def twin(m, P, x, y, turn=0.0):
     """Two guns in one house with straight walls and a sloping front; gives the starboard one's muzzle."""
+    footing(m, P, x, y, turn, 2.4, 0.3)
     q = Mesh()
-    q.use(P["plate"])
-    q.tube((0, -0.3, 0), (0, 0.3, 0), 2.4, n=16)
     q.use(P["hull"])
     house(q, -2.9, 2.3, 2.15, 0.3, 2.75, fore=1.3, aft=0.15, side=0.12, c=0.4)
     q.box((-1.5, 2.85, 0.9), 0.5, 0.2, 0.4)
@@ -86,23 +84,23 @@ def twin(m, P, x, y, turn=0.0):
     for sg in (1, -1):
         q.box((1.7, 1.5, sg * 0.75), 0.4, 0.55, 0.3)
         q.tube((1.6, 1.5, sg * 0.75), (6.0, 2.45, sg * 0.75), 0.16, 0.1, n=8)
-    return _set(m, q, (6.0, 2.45, 0.75), x, y, turn)
+    return _set(q, (6.0, 2.45, 0.75), x, y, turn)
 
 
-def _set(m, q, muzzle, x, y, turn):
+def _set(q, muzzle, x, y, turn):
+    """The house and its barrels: a part that turns (`mount`)."""
     q.v.append(muzzle)
     q.turn((0, 0, 0), (0, 1, 0), turn)
     q.move((x, y, 0))
     p = q.v.pop()
-    m.take(q)
+    mount("gun", q, (x, y + 0.3, 0), turn, 1)
     return p
 
 
 def arms(m, P, x, y, turn=0.0, up=18.0, loaded=True):
     """A launcher with two arms on a drum, a white missile on each; gives the two places a missile leaves from."""
+    footing(m, P, x, y, turn, 2.1, 0.45)
     q = Mesh()
-    q.use(P["plate"])
-    q.tube((0, -0.2, 0), (0, 0.45, 0), 2.1, n=16)
     q.use(P["hull"])
     q.tube((0, 0.4, 0), (0, 2.0, 0), 1.0, 0.8, n=12)
     q.box((0, 2.35, 0), 0.7, 0.5, 1.15)
@@ -124,7 +122,7 @@ def arms(m, P, x, y, turn=0.0, up=18.0, loaded=True):
     q.turn((0, 0, 0), (0, 1, 0), turn)
     q.move((x, y, 0))
     b, a = q.v.pop(), q.v.pop()
-    m.take(q)
+    mount("cell", q, (x, y + 0.45, 0), turn, 2)
     return [a, b]
 
 

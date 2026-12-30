@@ -3899,8 +3899,10 @@ test('at night the A-6A finds what others miss, on the ship of the 1960s only', 
   expect(FAST.DECK.use().wing.dark).toBe(undefined);
 });
 test('the operations of the 1960s: two of their own, nothing said in them that was not there yet', () => {
-  const { OPERATION: O, DECK: D, MISSION: K, SCENARIO: C, SIM: R } = FAST,
-    today = O.kinds();
+  const { OPERATION: O, DECK: D, MISSION: K, SCENARIO: C, SIM: R } = FAST;
+  /* (another test may have left another ship's deck) */
+  D.use('now');
+  const today = O.kinds();
   D.use('60');
   const kinds = O.kinds();
   expect(kinds.filter(k => !today.includes(k)).sort()).toEqual(['blockade', 'hunt']);
@@ -4162,40 +4164,72 @@ test('an order whose short way is shut by somebody who only stands there takes t
       [
         { at: 'E3', event: 2, fuel: 1 },
         { at: 'S128', type: 'mh60s' },
-        { at: 'S168', event: 1 },
+        { at: 'P108', event: 1 },
         { at: 'S98', event: 1 },
       ],
       null,
       { open: true }
     ),
     a = S.ac[0],
-    pv = SIM.preview(S, 0, 'F77');
+    pv = SIM.preview(S, 0, 'K1');
   /* what is shown is what will be done: a longer way, and round whom */
   expect(pv.ok).toBe(true);
-  expect(pv.round.by.map(o => o.id)).toEqual([1]);
+  expect(pv.round.by.map(o => o.id)).toEqual([1, 2]);
   expect(pv.round.stays).toBe(true);
+  /* it goes past, turns right round and comes back: that is drawn, or its way only seems to end */
+  const back = ROUTE.turns(pv.mv);
+  expect(back.length).toBe(1);
+  expect(Math.round((Math.abs(back[0].d) * 180) / Math.PI)).toBe(180);
+  const { arc, head } = ROUTE.loop(back[0], 3);
+  for (let k = 0; k < arc.length; k += 2)
+    expect(Math.hypot(arc[k] - back[0].x, arc[k + 1] - back[0].y)).toBeCloseTo(3, 6);
+  expect(head.length).toBe(6);
   /* (a handler who only asks is not sent round) */
-  expect(SIM.check(S, 0, 'F77').ok).toBe(false);
-  SIM.order(S, 0, 'F77');
+  expect(SIM.check(S, 0, 'K1').ok).toBe(false);
+  SIM.order(S, 0, 'K1');
   run(S, 200);
-  expect([a.at, a.order]).toEqual(['F77', null]);
+  expect([a.at, a.order]).toEqual(['K1', null]);
   /* the one in the way is to leave: it is waited for, and the player is told for whom */
   const R = deck(
     [
       { at: 'E3', event: 2, fuel: 1 },
       { at: 'S128', type: 'mh60s' },
-      { at: 'S168', event: 1 },
+      { at: 'P108', event: 1 },
       { at: 'S98', event: 1 },
     ],
     null,
     { open: true }
   );
-  R.ac[1].order = { to: 'S221', n: 1, why: 'occupied', hold: true };
-  SIM.order(R, 0, 'F77');
+  R.ac[2].order = { to: 'S221', n: 1, why: 'occupied', hold: true };
+  SIM.order(R, 0, 'K1');
   run(R, 3);
-  expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1]]);
-  expect(SIM.preview(R, 0, 'F77').round.stays).toBe(false);
+  expect([R.ac[0].state, R.ac[0].order.why, R.ac[0].order.by]).toEqual(['parked', 'blocked', [1, 2]]);
+  expect(SIM.preview(R, 0, 'K1').round.stays).toBe(false);
 });
+test('somebody on Street 2 no longer sends an aircraft a long way round to the pack: there is a second way', () => {
+  const S = deck(
+      [
+        { at: 'S98', event: 1 },
+        { at: 'S128', type: 'mh60s' },
+      ],
+      null,
+      { open: true }
+    ),
+    a = S.ac[0],
+    pv = SIM.preview(S, 0, 'K1');
+  expect([pv.ok, pv.round]).toEqual([true, null]);
+  expect(ROUTE.turns(pv.mv)).toEqual([]);
+  expect(pv.mv.total).toBeLessThan(ROUTE.ideal(S, a, 'K1'));
+  /* it is for the player's orders: a handler who only asks goes by the usual ways, or its whole day would be another one */
+  expect(SIM.check(S, 0, 'K1').ok).toBe(false);
+  SIM.order(S, 0, 'K1');
+  run(S, 60);
+  expect([a.at, a.order]).toEqual(['K1', null]);
+  /* where the usual way is free it is taken, though the second is shorter */
+  const R = deck([{ at: 'S98', event: 1 }], null, { open: true });
+  expect(SIM.preview(R, 0, 'K1').mv.segs.some(s => s.b === 'T128')).toBe(true);
+});
+
 test('the landing area is not clear while somebody is still on it, though it will be in time', () => {
   const S = deck(
     [
@@ -4258,6 +4292,135 @@ test('the people at a catapult: called in, hooked up, thrown off, and nobody sta
     expect([...seen.officer]).toEqual(expect.arrayContaining(['palm', 'wind', 'launch']));
     expect([...seen.near]).toEqual(expect.arrayContaining(['hook', 'ok']));
   }
+});
+
+test('a ship that is lost goes down steadily, by the stern, and is gone before the film ends', () => {
+  const { LOSS, DECK } = load({ fast: true });
+  let was = LOSS.pose(0);
+  expect([Math.abs(was.y), was.gone]).toEqual([0, false]);
+  for (let t = 0.5; t <= LOSS.ALL; t += 0.5) {
+    const q = LOSS.pose(t);
+    /* (never up again, and with no jump) */
+    expect(q.y).toBeLessThanOrEqual(was.y);
+    expect(q.pitch).toBeGreaterThanOrEqual(was.pitch);
+    /* (to port, toward who looks at it) */
+    expect(q.roll).toBeLessThanOrEqual(was.roll);
+    expect(was.y - q.y).toBeLessThan(12);
+    was = q;
+  }
+  /* nothing of either ship is over the water when it is taken away: its bow stands highest */
+  const q = LOSS.pose(LOSS.DOWN);
+  for (const era of DECK.list) {
+    DECK.use(era);
+    expect(DECK.BOW * 0.55 * Math.sin(q.pitch) + 20 * Math.cos(q.pitch) + q.y, era).toBeLessThan(0);
+  }
+  DECK.use('now');
+  expect(q.gone).toBe(true);
+  expect([3, 15, 30].map(LOSS.says)).toEqual([
+    'The fires could not be stopped',
+    'The crew has left the ship',
+    'Lost at sea',
+  ]);
+});
+
+test('a ship that goes down sheds its aircraft: one after another they slide, fall over the side and are gone', () => {
+  const { LOSS, DECK, SIM, GEOM } = load({ fast: true });
+  for (const era of DECK.list) {
+    DECK.use(era);
+    const S = SIM.create({
+        era,
+        seed: 1,
+        open: true,
+        events: [{ open: 1e9, close: 1e9 }],
+        aircraft: DECK.era.port.laid
+          .filter((_, i) => i % 2 === 0)
+          .map((at, i) => ({ modex: 100 + i, type: DECK.era.wing.plan, at, event: 0 })),
+      }),
+      all = LOSS.wing(S),
+      sea = -18,
+      under = {},
+      gone = [];
+    expect(all.length).toBeGreaterThan(5);
+    /* (the ship turned about where it floats, as js/deck3d.js does it) */
+    const at = t => (x, y, z) => {
+      const { roll, pitch, y: dy } = LOSS.pose(t),
+        X = x - DECK.BOW * 0.45,
+        Y = y - sea,
+        up = X * Math.sin(pitch) + Y * Math.cos(pitch);
+      return {
+        x: X * Math.cos(pitch) - Y * Math.sin(pitch) + DECK.BOW * 0.45,
+        y: up * Math.cos(roll) - z * Math.sin(roll) + sea + dy,
+        z: up * Math.sin(roll) + z * Math.cos(roll),
+      };
+    };
+    const slid = new Set();
+    for (let t = 0; t < LOSS.ALL; t += 1 / 30) {
+      LOSS.sweep(all, t, 1 / 30, { at: at(t), sea });
+      for (const a of all) {
+        if (a.mode === 'slides') {
+          slid.add(a.id);
+          expect(GEOM.inside(DECK.outline, a.x, a.z)).toBe(true);
+        }
+        if (a.mode === 'sinks') under[a.id] = under[a.id] || t;
+        if (a.mode === 'gone' && !gone.some(g => g[0] === a.id)) {
+          gone.push([a.id, t]);
+          /* (not on the water: under it, some seconds after it has touched it) */
+          expect(a.p.y).toBeLessThan(sea - 12);
+          expect(t - under[a.id]).toBeGreaterThan(3);
+        }
+      }
+      if (t < 6) expect(all.every(a => a.mode === 'stands')).toBe(true);
+    }
+    /* nobody is left, nobody vanished where it stood, and they did not go all at once */
+    expect(gone.length, era).toBe(all.length);
+    expect(slid.size).toBe(all.length);
+    expect(gone[gone.length - 1][1] - gone[0][1]).toBeGreaterThan(6);
+    expect(gone[gone.length - 1][1]).toBeLessThan(LOSS.DOWN);
+  }
+  DECK.use('now');
+});
+
+test('the speed test: what the frames come to, what is said of it, and the text that is sent', () => {
+  const { SPEED, DECK } = load({ fast: true });
+  expect(SPEED.mid([])).toBe(null);
+  expect(SPEED.mid([5, 1, 3])).toBe(3);
+  /* (one long frame among twenty is the slow one, not the middle one) */
+  const q = SPEED.sum({ gaps: [...Array(19).fill(20), 120], cpu: [9, 11, 10], gpu: [], calls: 1200, tris: 5e5 });
+  expect(q).toMatchObject({ fps: 40, slow: 120, cpu: 10, gpu: null, calls: 1200 });
+  const say = (quality, ...fps) => SPEED.verdict({ quality, scenes: fps.map(f => ({ fps: f })) });
+  expect(say('high', 60, 45)).toBe('Runs well.');
+  expect(say('medium', 60, 30)).toBe('Runs well with medium graphics.');
+  expect(say('high', 60, 22)).toContain('Try medium');
+  expect(say('medium', 60, 22)).toContain('Try low');
+  expect(say('low', 60, 22)).toBe('Slow in the heaviest scenes.');
+  expect(say('low', 60, 11)).toContain('2D plan');
+  /* (the plan is always quick: it says nothing of the 3D view) */
+  expect(SPEED.verdict({ quality: 'low', scenes: [{ plan: true, fps: 60 }] })).toBe('');
+  const R = {
+    version: '95',
+    quality: 'low',
+    agent: 'A browser',
+    cores: 8,
+    window: [800, 360],
+    dpr: 2.625,
+    size: [560, 252],
+    api: 'WebGPU',
+    card: '',
+    loads: [{ era: '60', sec: 2.34 }],
+    scenes: [{ name: 'Night', era: 'now', ...q }],
+    stopped: true,
+  };
+  const text = SPEED.text(R);
+  expect(text).toContain('Drawn 560 x 252, window 800 x 360');
+  expect(text).toContain('Ship 60: ready in 2.3 s');
+  expect(text).toMatch(/now Night +40 +120 +10 +- +1200 +500/);
+  expect(text).toContain('Stopped before the end');
+  expect(SPEED.page(null)).toContain('about a minute');
+  expect(SPEED.page(R)).toContain(DECK.ship('now').name);
+  /* every scene is of a ship there is; the last is one of the first over again */
+  for (const s of SPEED.SCENES) expect(DECK.list).toContain(s.era);
+  const last = SPEED.SCENES[SPEED.SCENES.length - 1];
+  expect(SPEED.SCENES.find(s => s.name === 'Day' && s.era === last.era).cam).toEqual(last.cam);
 });
 
 test('the statistics: a shift is counted once it is over, records are told, and each ship has its own', () => {
@@ -4514,4 +4677,95 @@ test('a mission nobody has flown says why: no such aircraft, nobody assigned, in
   const down = { kind: 'minor', left: 500, what: 'radio failure' };
   expect(why([jet('fa18f', { event: 1, down })], [0])).toBe('the aircraft was in repair');
   expect(why([jet('fa18f', { event: 1 })], [0])).toBe('not launched');
+});
+
+test('the sandbox: everybody finds room, whoever is on a catapult goes and comes back, every button does what it says', () => {
+  const { SIM, SCENARIO, SANDBOX, DECK, SAVE } = load({ fast: true });
+  const run = (S, sec) => {
+    for (let i = 0; i < sec * 10; i++) SIM.tick(S);
+    return S;
+  };
+  for (const era of DECK.list) {
+    const W = DECK.ship(era).port.wing,
+      S = SIM.create(SCENARIO.sandbox(3, era, {}));
+    expect(S.ac.length).toBe(Object.values(SANDBOX.wing(era)).reduce((n, k) => n + k, 0));
+    expect(new Set(S.ac.map(a => a.type)).size).toBe(Object.values(W).filter(w => w[0]).length);
+    expect(S.ac.filter(a => a.at && ['pack', 'bow'].includes(DECK.nodes[a.at].kind))).toEqual([]);
+    /* nobody stands in anybody, on the landing area or on a catapult's track, to begin with */
+    expect(S.ac.filter(a => a.state === 'hangar').length).toBeLessThanOrEqual(DECK.ship(era).hangar.bays);
+    run(S, 2);
+    expect(S.score.crunches).toBe(0);
+    /* a full one of a single type */
+    const first = Object.keys(W)[0],
+      full = SIM.create(SCENARIO.sandbox(3, era, { wing: { [first]: 99 } }));
+    expect(full.ac.length).toBe(SANDBOX.most(era));
+    SIM.steer(S, true);
+    run(S, 60);
+    const a = S.ac.find(
+      o => SIM.onDeck(o) && TYPES[o.type].jet && !o.modex.toString().startsWith('6') && SIM.check(S, o.id, 'C2').ok
+    );
+    SIM.order(S, a.id, 'C2');
+    for (let i = 0; i < 400 && a.state !== 'airborne'; i++) run(S, 1);
+    expect(a.state).toBe('airborne');
+    /* called home, with a tire that bursts */
+    expect(SANDBOX.can(S, 'tire', null)).toBe('');
+    SANDBOX.act(S, 'tire', a.id);
+    SANDBOX.act(S, 'home', null);
+    for (let i = 0; i < 700 && !a.dead; i++) run(S, 1);
+    expect([a.dead, a.at]).toEqual([true, 'T']);
+    SANDBOX.act(S, 'clear', null);
+    expect(a.dead).toBe(false);
+    /* it can fly again: it is listed for the next free flight */
+    run(S, 2);
+    expect([a.event > 0, SIM.flown(a)]).toEqual([true, false]);
+    /* each of them, one after another, with nothing selected; asking changes nothing */
+    for (const id in SANDBOX.ACTS) {
+      const was = SAVE.pack(S);
+      SANDBOX.can(S, id, null);
+      expect(SAVE.pack(S)).toBe(was);
+      expect(typeof SANDBOX.act(S, id, null)).toBe('string');
+      run(S, 3);
+    }
+    expect(S.fire || S.ac.some(o => o.down)).toBeTruthy();
+    expect(Object.keys(S.catDown).length).toBe(1);
+    /* it goes on for ever, also after it was kept */
+    const Q = run(SAVE.unpack(SAVE.pack(run(S, 1500))), 60);
+    expect(Q.over).toBe(false);
+  }
+});
+
+test('weapons: another mission with other weapons, and it is known what the aircraft had until the new ones are on', () => {
+  const { SIM, MISSION, DECK } = load({ fast: true });
+  DECK.use('now');
+  const S = SIM.create({
+      seed: 3,
+      open: true,
+      events: [{ open: 900, close: 1200, end: 1300, back: null }],
+      aircraft: [
+        { modex: 200, at: 'S168', event: 1, pilot: true, load: 'fighter' },
+        { modex: 201, at: 'S200', event: 1, pilot: true, load: 'strike' },
+      ],
+      missions: [
+        { kind: 'patrol', ev: 1, need: 1, ac: [0] },
+        { kind: 'strike', ev: 1, need: 1, ac: [1] },
+      ],
+      limit: 6000,
+    }),
+    [a, b] = S.ac;
+  expect(MISSION.assign(S, 0, 2).ok).toBe(true);
+  /* they change places: each is armed anew */
+  expect([a.load, a.had, a.arm, b.load, b.had]).toEqual(['strike', 'fighter', 0, 'fighter', 'strike']);
+  /* back again before anybody has touched it: still the same that came off */
+  MISSION.assign(S, 0, 1);
+  expect([a.load, a.had]).toEqual(['fighter', 'fighter']);
+  MISSION.assign(S, 0, 2);
+  for (let i = 0; i < 3000 && a.had; i++) SIM.tick(S);
+  expect([a.load, a.had, SIM.fit(a)]).toEqual(['strike', '', true]);
+  expect([MISSION.weapons('strike'), MISSION.weapons('harm'), MISSION.weapons('none')]).toEqual([
+    'Bombs',
+    'Anti-radar',
+    '',
+  ]);
+  DECK.use('60');
+  expect(MISSION.weapons('harm')).toBe('Jamming pods');
 });

@@ -168,8 +168,10 @@ const ROUTE = (() => {
 
   /* Every node and heading `me` can come to, and when: a map 'node|heading°|backing' → { n, h, t, prev, rev, turn,
      back, lead }. `back`: it has only backed straight out so far, and may go on tail first.
-     opt.free: as if the deck were empty. opt.from: { n, h, t } in place of where it stands now. */
+     opt.free: as if the deck were empty; opt.side: by the side ways, too. opt.from: { n, h, t } in place of where it stands now. */
   function search(S, me, opt) {
+    const side = !!(opt && opt.side),
+      found = side ? sided : usual;
     if (opt && (opt.free || opt.from)) return look(S, me, opt);
     /* asked again before anything has changed (a handler tries one place after another): the same answer */
     let sig = S.t + '|' + me.at + '|' + me.x + '|' + me.y + '|' + me.h + '|' + me.pilot + '|' + !!me.dead;
@@ -179,11 +181,12 @@ const ROUTE = (() => {
       else if (o.state === 'final' || o.state === 'rollout') sig += '|L' + o.lock;
     const c = found.get(me);
     if (c && c.sig === sig) return c.seen;
-    const seen = look(S, me, {});
+    const seen = look(S, me, { side });
     found.set(me, { sig, seen });
     return seen;
   }
-  const found = new WeakMap();
+  const usual = new WeakMap(),
+    sided = new WeakMap();
   function look(S, me, opt) {
     const T = TYPES[me.type],
       sc = scene(S, me, opt),
@@ -212,6 +215,7 @@ const ROUTE = (() => {
       const A = DECK.nodes[cur.n];
       for (const e of DECK.out[cur.n])
         for (let rev = 0; rev < 2; rev++) {
+          if (e.side && !opt.side) continue;
           const he = rev ? wrap(e.dir + Math.PI) : e.dir,
             d = wrap(he - cur.h),
             turn = Math.abs(d);
@@ -242,8 +246,19 @@ const ROUTE = (() => {
     return seen;
   }
 
-  /* the move that ends at the place `to`, out of what `search` found; null if there is none */
+  /* A way that is much longer than the straight one: more than so many times as long, and s besides */
+  const LONG = { times: 1.25, slack: 15 };
+  const long = (S, me, to, mv) => mv.total > LONG.times * ideal(S, me, to) + LONG.slack;
+  /* The move that ends at the place `to`, out of what `search` found; null if there is none. opt.side: by a side way (`link` in
+     js/deck.js), too, where the usual ones are shut or a long way round. That is for the player's orders: the handler plays by the usual
+     ways (js/handler.js: with one more it put the aircraft elsewhere, and those that had landed found no room at the edge) */
   function arrive(S, me, seen, to, opt) {
+    const mv = come(S, me, seen, to, opt);
+    if (!opt || !opt.side || !DECK.sides || (mv && !long(S, me, to, mv))) return mv;
+    const by = come(S, me, search(S, me, { side: true }), to, opt);
+    return by && (!mv || by.total < mv.total) ? by : mv;
+  }
+  function come(S, me, seen, to, opt) {
     opt = opt || {};
     const P = DECK.nodes[to],
       T = TYPES[me.type],
@@ -353,7 +368,9 @@ const ROUTE = (() => {
   return DECK.bound({
     START,
     NEAR,
+    LONG,
     ideal,
+    long,
     onDeck,
     poseAt,
     segAt,
@@ -362,7 +379,7 @@ const ROUTE = (() => {
     meet,
     /* a move of `me` to the place `to`, or null */
     plan(S, me, to, opt) {
-      return arrive(S, me, search(S, me, opt), to, opt);
+      return arrive(S, me, search(S, me, opt && opt.side ? null : opt), to, opt);
     },
     /* who stands or passes in a move's way right now: the aircraft it would meet */
     blockers(S, me, mv) {
@@ -376,6 +393,27 @@ const ROUTE = (() => {
           if (!by.includes(o) && GEOM.touch(mine, TYPES.foot(o.type, o.x, o.y, o.h, o.spread))) by.push(o);
       }
       return by;
+    },
+    /* where a move turns right round and goes back the way it came: [{ x, y, h0, d }] — on a drawing the two ways are one line */
+    turns(mv) {
+      const S = mv.segs;
+      return S.filter(
+        (s, i) =>
+          s.k === 'turn' && Math.abs(s.d) > 150 * DEG && i && S[i - 1].k === 'run' && S[i + 1] && S[i + 1].k === 'run'
+      ).map(({ x, y, h0, d }) => ({ x, y, h0, d }));
+    },
+    /* … drawn there as an arrow that goes round, of the radius r (m), or the line only seems to end: → { arc, head }, corners as `trace` gives them */
+    loop(t, r) {
+      const way = Math.sign(t.d) || 1,
+        sweep = way * Math.PI * 1.45,
+        /* (open where the way comes in and goes out) */
+        from = t.h0 + way * (Math.PI + 0.5),
+        at = (a, k) => [t.x + r * k * Math.cos(a), t.y + r * k * Math.sin(a)],
+        arc = [];
+      for (let i = 0; i <= 20; i++) arc.push(...at(from + (sweep * i) / 20, 1));
+      const a = from + sweep,
+        on = way * 0.62;
+      return { arc, head: [...at(a + on, 1.08), ...at(a - on * 0.12, 1.5), ...at(a - on * 0.12, 0.5)] };
     },
     /* the corners of a move, to draw it: [x0, y0, x1, y1, …] */
     trace(mv) {

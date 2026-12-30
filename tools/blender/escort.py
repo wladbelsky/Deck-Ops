@@ -11,6 +11,8 @@ see-through pictures (the part `rails`), windows of their own, doors, more of ev
 Both files say the same of themselves: the same parts, places and words.
 
 Parts (nodes of the file): `hull` — everything that does not move —, `radar1`… (they turn about their masts),
+`mount_gun1`…, `mount_ciws1`…, `mount_cell1`… (what aims: a turret, a close-in gun, a launcher with arms; the ring or
+the drum it stands on stays the hull's; `mount`),
 `names` (her number on either bow and her name across the stern, which the game writes anew: `number`, 2
 places; `ship`, 10), and from near by `rails`.
 
@@ -392,11 +394,36 @@ def stack(m, P, x0, x1, w, y0, y1, fore=1.2, aft=0.5, side=0.5, c=0.5):
     return ((a + b) / 2, y1 + 1.4, 0.0)
 
 
-def gun(m, P, x, y, turn=0.0):
-    """A main gun on its ring, looking forward (or turned about, in degrees); gives its muzzle."""
+def mount(kind, q, at, turn, muzzles):
+    """What aims is a part of its own, `mount_<kind><n>`: it turns about the upright axis at its foot. In the file it
+    lies as it is stowed; `bearing` says which way that is (degrees about the axis, 0: the bow, more: to port) and
+    `carries` which points go round with it — called after the first of them (a launcher's two arms are `cell1`
+    and `cell2`: `mount_cell1`). It casts no baked shadow: what it would shade is not under it once it has turned."""
+    global GHOSTS
+    head = "mount_" + kind
+    n = 1 + sum(len(ob["carries"]) for ob in coll(COLL).objects if ob.name.startswith(head))
+    ob = q.obj("%s%d" % (head, n), at, (0, 1, 0), sharp=30)
+    ob["bearing"] = float(turn % 360)
+    ob["carries"] = ["%s%d" % (kind, n + i) for i in range(muzzles)]
+    if ob.name not in GHOSTS:
+        GHOSTS = tuple(GHOSTS) + (ob.name,)
+    return ob
+
+
+def footing(m, P, x, y, turn, r, top):
+    """The ring a turret stands on: it stays the hull's."""
     q = Mesh()
     q.use(P["plate"])
-    q.tube((0, -0.3, 0), (0, 0.25, 0), 2.5, n=16)
+    q.tube((0, -0.3, 0), (0, top, 0), r, n=16)
+    q.turn((0, 0, 0), (0, 1, 0), turn)
+    q.move((x, y, 0))
+    m.take(q)
+
+
+def gun(m, P, x, y, turn=0.0):
+    """A main gun on its ring, looking forward (or turned about, in degrees); gives its muzzle."""
+    footing(m, P, x, y, turn, 2.5, 0.25)
+    q = Mesh()
     q.use(P["hull"])
     house(q, -2.3, 2.5, 1.9, 0.25, 2.55, fore=1.9, aft=0.5, side=0.55, c=0.55)
     q.use(P["dark"])
@@ -407,16 +434,17 @@ def gun(m, P, x, y, turn=0.0):
     q.turn((0, 0, 0), (0, 1, 0), turn)
     q.move((x, y, 0))
     muzzle = q.v.pop()
-    m.take(q)
+    mount("gun", q, (x, y + 0.25, 0), turn, 1)
     return muzzle
 
 
 def ciws(m, P, at, turn=0.0):
     """A close-in gun: a white drum on its mount, the barrels under it; `turn` degrees from dead ahead toward
     starboard. Gives its muzzle."""
+    m.use(P["plate"])
+    m.box(vadd(at, (0, 0.35, 0)), 0.95, 0.35, 0.95)
     q = Mesh()
     q.use(P["plate"])
-    q.box((0, 0.35, 0), 0.95, 0.35, 0.95)
     q.box((-0.1, 1.15, 0), 0.5, 0.5, 0.75)
     q.use(P["white"])
     q.tube((0.05, 1.5, 0), (0.05, 3.0, 0), 0.52, n=10)
@@ -427,7 +455,7 @@ def ciws(m, P, at, turn=0.0):
     q.turn((0, 0, 0), (0, 1, 0), -turn)
     q.move(at)
     muzzle = q.v.pop()
-    m.take(q)
+    mount("ciws", q, vadd(at, (0, 0.7, 0)), -turn, 1)
     return muzzle
 
 

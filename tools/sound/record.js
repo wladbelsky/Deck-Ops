@@ -142,6 +142,46 @@ const SCENES = {
     sec: 16,
     cam: [-130, 14, 60, 128, 30],
   },
+  /* the music under it: calm, a fire at 14 s, an attack at 26 s, quiet again from 50 s (sooner than in the game) */
+  music: {
+    wait: S => S.t > 5,
+    music: true,
+    act: S => {
+      const at = (s, f) => setTimeout(f, s * 1000);
+      Object.assign(MUSIC.HOLD, { battle: 0, low: 1 });
+      at(13, () => {
+        const a = S.ac.find(a => a.state === 'parked');
+        S.fire = { ac: a.id, t0: S.t, left: 500 };
+        S.alarm++;
+        SIM.say(S, 'FIRE: spot ' + a.at, 'bad');
+      });
+      at(25, () => {
+        const shot = (s, hit, sam) => ({
+          at: S.t + s,
+          t: S.t + s - (hit ? 0 : sam ? 4.63 : 1.56),
+          hit,
+          sam,
+          dx: 0,
+          b: 0.2,
+          what: '',
+          name: '',
+          id: '',
+        });
+        S.fire = null;
+        S.raid = {
+          t: S.t + 12,
+          side: 1,
+          x: 200,
+          shots: [shot(12, false, true), shot(16, false, false), shot(20, true, false)],
+          told: true,
+          i: 0,
+        };
+      });
+      at(49, () => (S.raid = S.fire = null));
+    },
+    sec: 72,
+    cam: [-120, 12, 150, 190, 0],
+  },
   plan: { wait: S => S.ac.find(a => a.state === 'ready' && !a.why), sec: 24, board: true },
 };
 
@@ -172,7 +212,7 @@ async function record(browser, name) {
     await page.waitForFunction(() => !__t.G.card, null, { timeout: 20000 });
   } else await page.mouse.click(5, 5);
   const data = await page.evaluate(
-    async ([wait, sec, cam, still, act, video]) => {
+    async ([wait, sec, cam, still, act, video, music]) => {
       const G = __t.G,
         ready = eval('(' + wait + ')');
       Object.assign(G, { card: null, paused: false, speed: 1 });
@@ -204,6 +244,11 @@ async function record(browser, name) {
         if (!G.paused) stopped = now;
         else if (now - stopped > 1300) G.paused = false;
         if (!video) SOUND.frame(G, false);
+        if (!video && music) {
+          MUSIC.frame(G, false);
+          const l = MUSIC.last;
+          if (l && l !== window.__last) (window.__turns = window.__turns || []).push((window.__last = l));
+        }
         setTimeout(loop, 15);
       };
       loop();
@@ -232,15 +277,17 @@ async function record(browser, name) {
         sound: btoa(s),
         once: SOUND.played,
         diary,
+        turns: music && window.__turns,
         now: SOUND.now.map(v => `${v.name} ${v.gain.toFixed(2)}`),
         bad: SOUND.files.filter(f => f.bad),
       };
     },
-    [String(Q.wait), Q.sec, Q.cam, Q.still, Q.act ? String(Q.act) : '', video]
+    [String(Q.wait), Q.sec, Q.cam, Q.still, Q.act ? String(Q.act) : '', video, !!Q.music]
   );
   fs.writeFileSync(path.join(out, name + '.webm'), Buffer.from(data.sound, 'base64'));
   await page.screenshot({ path: path.join(out, name + '.png') });
   console.log(name, data.diary.join(' | '));
+  if (data.turns) console.log(name, 'one piece for another (bars):', JSON.stringify(data.turns));
   console.log(name, JSON.stringify(data.once), data.now.join(', '), JSON.stringify(data.bad));
   await page.close();
 }

@@ -40,7 +40,9 @@ const SCHOOL = (() => {
   });
 
   const jet = (modex, at, more) => ({ modex, group: 'stay', at, pilot: true, ...more }),
-    flies = (modex, at) => jet(modex, at, { group: 'launch', event: 1, load: 'fighter' }),
+    flies = (modex, at, more) => jet(modex, at, { group: 'launch', event: 1, load: 'fighter', ...more }),
+    /* is it on that mission */
+    given = (S, kind, modex) => S.missions.list.some(m => m.kind === kind && m.ac.includes(by(S, modex).id)),
     FAR = 36000;
 
   const back = (modex, eta, miss) => ({ modex, group: 'recover', eta, fuel: 6, arm: 0.5, miss });
@@ -496,6 +498,109 @@ const SCHOOL = (() => {
         },
       ],
       end: 'Now you know what to do about a fire, a burst tire, a hung weapon and a catapult out of order.',
+    },
+    {
+      id: 'plan',
+      name: 'Changing the plan',
+      about: 'Another aircraft for a mission, and the spare',
+      sign: 'spare',
+      deal: () => ({
+        seed: 19,
+        open: true,
+        limit: FAR,
+        events: [{ open: FAR - 600, close: FAR - 300, end: FAR - 200, back: null }],
+        wind: { from: 40, kt: 14, base: 40, room: 3600 },
+        aircraft: [
+          flies(101, 'S221', {
+            type: 'fa18f',
+            load: 'strike',
+            down: { kind: 'major', left: 150, what: 'engine damage' },
+          }),
+          flies(102, 'S128', { type: 'fa18f', load: 'strike' }),
+          flies(201, 'S210'),
+          flies(202, 'S98'),
+          jet(103, 'S168', { type: 'fa18f', load: 'strike' }),
+          jet(203, 'S200', { spare: true, load: 'fighter' }),
+          jet(104, 'F56', { type: 'fa18f', load: 'strike' }),
+        ],
+        missions: [
+          { kind: 'strike', ev: 1, need: 2, ac: [0, 1] },
+          { kind: 'patrol', ev: 1, need: 2, ac: [2, 3] },
+        ],
+      }),
+      steps: [
+        {
+          says: () => '<b>101</b> has engine damage and will miss the launch. <b>103</b> is free. Select <b>103</b>.',
+          note: w =>
+            `${w.phone ? 'The launches button opens the list' : 'The list at the bottom left shows'} who flies which mission.`,
+          stop: true,
+          show: ['launch', 'wind', 'crews'],
+          begin(S) {
+            S.ship.fox = true;
+            openFor(S, 240, 1800);
+          },
+          mark: () => ({ ac: 103 }),
+          done: (S, u) => u.sel === 103 || given(S, 'strike', 103),
+        },
+        {
+          says: w =>
+            `The missions it can fly are green now. ${w.phone ? 'Open the launches and tap' : w.click} <b>Strike</b>: <b>103</b> takes the place of <b>101</b>.`,
+          note: () => 'If the mission needs other weapons, the crew has to rearm the aircraft first.',
+          stop: true,
+          mark: (S, u) => (u.sel === 103 ? { ui: 'strike' } : { ac: 103 }),
+          done: S => given(S, 'strike', 103),
+        },
+        {
+          says: w => `Now it is in the plan. Send <b>103</b> to <b>Cat 1</b>.${w.again}`,
+          /* (it gets there before the next one sets off: their ways cross) */
+          mark: send(103, 'C1'),
+          done: S => ['hookup', 'ready', 'stroke', 'airborne'].includes(by(S, 103).state),
+        },
+        {
+          says: () => 'Now <b>201</b> has a radio failure. <b>203</b> is the spare. Send it to <b>Cat 2</b>.',
+          note: () => 'On a catapult, the spare replaces an aircraft that is not ready.',
+          stop: true,
+          begin: S => (by(S, 201).down = { kind: 'minor', left: 900, what: 'radio failure' }),
+          mark: send(203, 'C2'),
+          done: S => goal(by(S, 203)) === 'C2',
+        },
+        {
+          says: () => 'Watch <b>203</b> take over the mission of <b>201</b>.',
+          look: [236, -9],
+          mark: () => ({ ac: 203 }),
+          done: S => given(S, 'patrol', 203),
+        },
+        {
+          says: w =>
+            `You can choose the next spare yourself. Select <b>104</b> and ${w.click.toLowerCase()} <b>Make spare</b>${w.phone ? ' ' + ICON('spare') : ''}.`,
+          note: () => 'If you do not, the game chooses one.',
+          stop: true,
+          mark: (S, u) => (u.sel === 104 ? { ui: 'spare' } : { ac: 104 }),
+          done: S => by(S, 104).spare,
+        },
+        {
+          says: () => 'Launch the others too: <b>102</b> from <b>Cat 1</b> and <b>202</b> from <b>Cat 2</b>.',
+          begin(S) {
+            const ev = S.events[0];
+            ev.open = Math.min(ev.open, S.t + 20);
+          },
+          sent: [
+            [102, 'C1'],
+            [202, 'C2'],
+          ],
+          mark: (S, u) => {
+            for (const [n, c] of [
+              [102, 'C1'],
+              [202, 'C2'],
+            ])
+              if (!up(by(S, n)) && goal(by(S, n)) !== c) return send(n, c)(S, u);
+            return {};
+          },
+          done: S => [102, 103, 202, 203].every(n => up(by(S, n))),
+          fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
+        },
+      ],
+      end: 'Now you know how to give a mission to another aircraft and how the spare works.',
     },
     {
       id: 'cycle',

@@ -597,7 +597,7 @@ const PAINT = (() => {
     if (q) GLB.write(p.g, 'squadron', q.name);
     GLB.write(p.g, 'ship', H.name);
     const put = (key, geo, m) => {
-      if (p[key]) return void (p[key].material = m);
+      if (p[key]) return void Object.assign(p[key], { material: m, visible: true });
       p[key] = new THREE.Mesh(geo, m);
       p[key].receiveShadow = true;
       /* (a fin that folds takes them with it) */

@@ -632,6 +632,13 @@ const SOUND = (() => {
     get files() {
       return [...files].map(([name, f]) => ({ name, ok: !!f.buf, bad: f.bad }));
     },
+    /* (for js/music.js: the context, once there is one, and where to put it) */
+    get ctx() {
+      return touched ? ctx : null;
+    },
+    get way() {
+      return out;
+    },
     get state() {
       return !allowed ? 'off' : ctx ? ctx.state : 'waits';
     },

@@ -15,6 +15,9 @@ const COACH = (() => {
     first: { at: '#hand [data-act="first"], #info [data-act="first"]' },
     below: { at: '#hand [data-act="below"], #info [data-act="below"], #strike' },
     queue: { at: '#hand [data-hand="queue"]' },
+    spare: { at: '#hand [data-act="spare"], #info [data-act="spare"]' },
+    /* (the first mission of the list: only one lesson has missions) */
+    strike: { at: '#launch-list [data-mission="1"]', dock: 'launch' },
   };
   let R = null,
     back = '',

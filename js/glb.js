@@ -259,12 +259,20 @@ const GLB = (() => {
      store's nose — an aircraft that stands nose high on its wheels, as the A-4E does). The stores are parts of another
      file, the armory (assets/models/ordnance.glb), and each says where it is held (`hang`: along and up from its
      origin). A copy that shares the store's geometry is hung; no store takes off what hangs there */
+  /* (what has hung there once is kept: point → { store: … }) */
+  const hung = new WeakMap();
   function hang(g, point, armory, store) {
     const at = g.nodes[point];
     if (!at) return null;
     for (const c of at.children.filter(c => c.userData.store)) at.remove(c);
     const from = store && armory && armory.nodes[store];
     if (!from) return null;
+    if (!hung.has(at)) hung.set(at, new Map());
+    const kept = hung.get(at);
+    if (kept.has(from)) {
+      at.add(kept.get(from));
+      return kept.get(from);
+    }
     const H = armory.extras[store].hang || [0, 0];
     const held = new THREE.Group();
     held.name = point + ':' + store;
@@ -276,12 +284,14 @@ const GLB = (() => {
     for (const m of from.children) {
       if (!m.isMesh) continue;
       const copy = new THREE.Mesh(m.geometry, m.material);
+      copy.layers.mask = m.layers.mask;
       copy.castShadow = m.castShadow;
       copy.receiveShadow = true;
       copy.position.set(-H[0], -H[1], 0);
       held.add(copy);
     }
     at.add(held);
+    kept.set(from, held);
     return held;
   }
   /* a whole set: { a hard point, or its kind (the name without its side): the store } */
@@ -323,6 +333,7 @@ const GLB = (() => {
      picture; the geometry then wants `across` (GLB.across) */
   function recoat(m, tex, side) {
     const T = THREE.TSL,
+      frost = m.userData.frost,
       W = m.userData.coat,
       keep = m.userData;
     /* (what is kept there holds pictures: a clone would write them out as text) */
@@ -343,7 +354,7 @@ const GLB = (() => {
     c.map = tex;
     c.colorNode = T.vec4(paint.mul(T.texture(W.wear, T.uv(W.uv)).r.mul(W.k)), 1);
     c.roughnessNode = c.normalNode = null;
-    c.userData = { livery, of: m };
+    c.userData = { livery, of: m, frost };
     return c;
   }
   /* how far to starboard every point of the painted parts is, in the model as it was read: once for all that share it */
