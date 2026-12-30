@@ -2387,3 +2387,11 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     2026-12-30). **Near its end every text of the game is read through once more** (the user, 2026-12-29), when nothing new is
     to come: all the lessons played on both kinds of page, How to play, the tips of the first time, the menu, the radio, the end cards; against
     "The words" and against what the game does by then.
+15. **After the release: a third era, the middle of the 1980s, the F-14's** (the user's wish, 2026-12-30: "the F-14 Tomcat, like Top Gun"; to be done after the
+    release, as its first large update). A proposal, from memory: to be checked against sources before any of it is built.
+    - Her wing: the F-14A, the A-7E (later the first F/A-18A), the A-6E, the EA-6B, the E-2C, the S-3A, the SH-3H, the KA-6D. New models: the F-14A, the A-7E,
+      the S-3A and the EA-6B with its four seats; the A-6E, the KA-6D, the E-2C and the SH-3H out of those there are (A-6A, E-2D, SH-3A).
+    - A ship of her own, not a copy of today's: the real ones of that time are nearly today's. Rather an older type, with an elevator at the forward end of
+      the angled deck, in the way to its catapults: a puzzle of its own. A file of its own ("To add a ship").
+    - What plays otherwise: the F-14 is large and does not fold its wings, it sweeps them back; bombers met far out, more hunting for submarines.
+    - Names and emblems of our own; of the film only the mood.
