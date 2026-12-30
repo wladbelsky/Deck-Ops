@@ -82,6 +82,7 @@ const MUSIC = (() => {
     since = 0,
     lower = 0,
     quiet = 0,
+    again = 0,
     row = 0,
     /* (for the tests) how the last one took over */
     last = null;
@@ -274,7 +275,15 @@ const MUSIC = (() => {
       if (!menu && (t - since < HOLD[mood] || t - lower < HOLD.low)) want = mood;
     } else lower = 0;
     if (want !== mood) turn(ctx, want);
+    /* (whatever has stopped a piece — the page was hidden as it took over, a call, another program's sound — it goes on by itself:
+       once stopped it was silent for good) */
+    if (on && on.begun && !on.dead && !on.over && !on.bad && on.el.paused && t > again) {
+      again = t + 1;
+      on.el.play().catch(() => {});
+    }
     if (meet) return join(ctx);
+    /* (faded out for one that never came) */
+    if (on && on.dead) on = null;
     if (on && on.ready && !on.begun) {
       on.begun = true;
       on.el.play().catch(() => {});

@@ -995,6 +995,8 @@ begins on the **plan**, not in 3D.
   asks for less than 0.06 of a bar. **A new piece of the theme wants its line in `GRID`**; it is measured, not guessed.
 - Played by elements of the page, not decoded whole (three minutes would take 60 MB); read when wanted, `V` is their version: raise it when a file changes, the
   game's own number does not matter. Not kept for offline before they have been heard.
+- **A piece that something has stopped goes on by itself** (`again` in `frame`, 2026-12-30; the user: "no music after a restart"): the page hidden as one piece took over, a call or
+  another program's sound left it paused, and it was waited for for ever. Looked for with random restarts, menus, ends of pieces and pauses: a restart alone was never the cause.
 - The film of a lost ship (`LOSS`) has `lost.mp3`, as long as the film. Its other sounds: `SOUND.film`, see "The sound".
 - How the takes are made (`tools/sound/music.py` and lists of jobs on the second PC) and all the user has said of each number is in that PC's memory.
 

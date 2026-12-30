@@ -169,3 +169,46 @@ test('the menu has the main theme; Settings has a slider for the music', async (
   await s.fill('30');
   expect(await page.evaluate(() => PREFS.now.music)).toBe(0.3);
 });
+
+test('whatever stops a piece, it goes on by itself: a restart after that is not silent (the user)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.els = [];
+    const A = window.Audio;
+    window.Audio = function () {
+      const e = new A();
+      els.push(e);
+      return e;
+    };
+  });
+  await open(page, 'events=2&hard=0');
+  await run(page);
+  await page.mouse.click(5, 5);
+  const plays = async () => {
+    const was = await now(page);
+    await page.waitForTimeout(400);
+    const is = await now(page);
+    return !!is.playing && (is.name !== was.name || is.at > was.at);
+  };
+  await expect.poll(plays, { timeout: 15000 }).toBe(true);
+  /* a call, another program's sound */
+  await page.evaluate(() => els.forEach(e => e.pause()));
+  await expect.poll(plays, { timeout: 8000 }).toBe(true);
+  /* the page is hidden just as one piece takes over from another */
+  await page.evaluate(async () => {
+    const hide = on => {
+      Object.defineProperty(document, 'hidden', { get: () => on, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    __t.G.S.fire = { ac: 0, t0: 0, left: 30 };
+    while (els.filter(e => !e.paused).length < 2) await new Promise(r => setTimeout(r, 5));
+    hide(true);
+    await new Promise(r => setTimeout(r, 900));
+    hide(false);
+  });
+  await expect.poll(async () => (await plays()) && (await now(page)).gain > 0.3, { timeout: 12000 }).toBe(true);
+  await page.evaluate(() => __t.G.S.fire === null || __t.menu('pause'));
+  await page.evaluate(() => (document.querySelector('[data-do="restart"]').click(), els.forEach(e => e.pause())));
+  await expect.poll(plays, { timeout: 8000 }).toBe(true);
+});
