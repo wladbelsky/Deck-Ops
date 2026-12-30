@@ -17,7 +17,7 @@ const DAILY = (() => {
     ],
     DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
     MONTHS = 'January,February,March,April,May,June,July,August,September,October,November,December'.split(','),
-    INCIDENTS = ['No incidents', 'A few incidents', 'Many incidents', 'Every incident'],
+    INCIDENTS = ['No incidents', 'A few incidents', 'Many incidents', 'All kinds of incidents'],
     /* so many days are kept */
     KEEP = 60;
   /* (a year begins in March here: its last day is the one that may be missing) */
@@ -85,7 +85,7 @@ const DAILY = (() => {
     r
       ? `<p class="tries"><span>First try <b>${share(r.first)}%</b></span>` +
         (r.tries > 1 ? `<span>Best of ${r.tries} <b>${share(r.best)}%</b></span>` : '') +
-        (r.par === null ? '' : `<span>Handler <b>${share([r.par, r.best[1]])}%</b></span>`) +
+        (r.par === null ? '' : `<span>Computer <b>${share([r.par, r.best[1]])}%</b></span>`) +
         '</p>'
       : '';
   /* the last seven days: how the first try of each went */

@@ -33,7 +33,9 @@ const SCHOOL = (() => {
     touch,
     phone,
     click: touch ? 'Tap' : 'Click',
-    again: touch && twice ? ' Tap it again to confirm.' : '',
+    again: touch && twice ? ' Tap the spot again to confirm.' : '',
+    /* (what the ship and the landings are told: on a telephone that is in a panel of its own) */
+    wind: button => (phone ? `Open the wind panel ${ICON('wind')} and tap <b>${button}</b>` : `Tap <b>${button}</b>`),
     /* (a telephone's button is a sign alone: it is shown) */
     key: (letter, button) =>
       touch ? `tap <b>${button}</b>${phone ? ' ' + ICON(SIGN[button]) : ''}` : `press <kbd>${letter}</kbd>`,
@@ -91,13 +93,14 @@ const SCHOOL = (() => {
         {
           says: w => `${w.click} the green spot <b>Corral 1</b> to send it there.${w.again}`,
           note: () =>
-            '<b class="ok">Green</b>: goes now. <b class="warn">Orange</b>: waits, or takes a long way round. <b class="bad">Red</b>: no path.',
+            '<b class="ok">Green</b>: goes now. <b class="warn">Orange</b>: waits, takes the long way around, or may hit a moving aircraft. <b class="bad">Red</b>: no path.',
           stop: true,
           mark: send(201, 'S200'),
           done: S => goal(by(S, 201)) === 'S200',
         },
         {
-          says: w => `It taxis there by itself. ${w.click} <b>${w.touch ? '1×' : '4×'}</b> to speed up time.`,
+          says: w =>
+            `It taxis there by itself. ${w.click} the <b>${w.phone ? '1×' : '4×'}</b> button to speed up time.`,
           note: w =>
             `${w.touch ? 'The pause button' : '<kbd>Space</kbd>'} stops time. You can give orders while the game is paused.`,
           mark: (S, u) => (u.speed > 1 ? { to: 'S200' } : { ui: 'speed' }),
@@ -132,7 +135,7 @@ const SCHOOL = (() => {
         },
         {
           says: w =>
-            `Nothing launches without wind over the deck. ${w.touch ? 'Tap <b>Turn into wind</b>.' : 'Press <kbd>W</kbd> to turn the ship into it.'}`,
+            `A catapult launch needs wind over the deck. ${w.touch ? w.wind('Turn into wind') + '.' : 'Press <kbd>W</kbd> to turn the ship into the wind.'}`,
           note: () => 'The ship can hold this course only for a limited time.',
           show: ['wind'],
           mark: () => ({ ui: 'wind' }),
@@ -142,7 +145,7 @@ const SCHOOL = (() => {
           says: w => `Send <b>201</b> to <b>Cat 1</b>.${w.again}`,
           note: w =>
             w.phone
-              ? 'The top left button shows the time until the launch window opens.'
+              ? 'The first button on the left shows the time until the launch window opens.'
               : 'It is on the launch list. The yellow bar at the top is the launch window.',
           look: [215, 5],
           show: ['launch'],
@@ -250,7 +253,7 @@ const SCHOOL = (() => {
         },
         {
           says: w =>
-            `<b>104</b> is crossing the landing area and <b>303</b> is close. ${w.touch ? 'Tap <b>Hold landings</b>' : 'Press <kbd>D</kbd> to hold all landings'}.`,
+            `<b>104</b> is crossing the landing area and <b>303</b> is close. ${w.touch ? w.wind('Hold landings') : 'Press <kbd>D</kbd> to hold all landings'}.`,
           note: () => '<b class="warn">Bolter</b>: 302 missed the wires with its hook. It goes around and tries again.',
           stop: true,
           sent: [[104, 'F45']],
@@ -264,7 +267,7 @@ const SCHOOL = (() => {
         },
         {
           says: w =>
-            `Wait until <b>104</b> is off the landing area. Then ${w.touch ? 'tap <b>Resume landings</b>' : 'press <kbd>D</kbd> again'}.`,
+            `Wait until <b>104</b> is off the landing area. ${w.touch ? w.wind('Resume landings') : 'Then press <kbd>D</kbd> again'}.`,
           note: () => 'Aircraft on hold burn more fuel. Do not keep them waiting for long.',
           mark: S => (SIM.foul(S).length ? { ac: 104 } : { ui: 'delta' }),
           done: S => !S.marshal && !SIM.foul(S).length,
@@ -284,7 +287,7 @@ const SCHOOL = (() => {
             !SIM.foul(S).length,
         },
       ],
-      end: 'Everyone is aboard. Now you know how to clear the landing area, assign spots early and hold landings.',
+      end: 'All aircraft are aboard. Now you know how to clear the landing area, assign spots early and hold landings.',
     },
     {
       id: 'turnaround',
@@ -311,7 +314,7 @@ const SCHOOL = (() => {
         {
           says: () =>
             '<b>201</b> has landed and flies again soon. It needs fuel and weapons. Send it to <b>Street 3</b>.',
-          note: () => 'Crews work only on the filled spots, not on the outlined ones.',
+          note: () => 'Crews work only at the solid spots, not at the outlined ones.',
           stop: true,
           show: ['launch', 'wind'],
           begin(S) {
@@ -359,7 +362,7 @@ const SCHOOL = (() => {
           done: S => goal(by(S, 203)) === 'S210',
         },
         {
-          says: () => 'Launch all four. Send each one to a catapult when it is ready.',
+          says: () => 'Launch all four. Send each aircraft to a catapult when it is ready.',
           note: w => `A green check mark means ready.${w.touch ? '' : ' Speed up time while the crews work.'}`,
           look: [205, 5],
           begin(S) {
@@ -438,7 +441,7 @@ const SCHOOL = (() => {
         },
         {
           says: w =>
-            `A tire burst. <b>301</b> blocks the landing area, and <b>302</b> is close. ${w.touch ? 'Tap <b>Hold landings</b>' : 'Press <kbd>D</kbd> to hold landings'}.`,
+            `A tire burst. <b>301</b> blocks the landing area, and <b>302</b> is close. ${w.touch ? w.wind('Hold landings') : 'Press <kbd>D</kbd> to hold landings'}.`,
           stop: true,
           begin: S => (by(S, 302).eta = S.t + 60),
           mark: () => ({ ui: 'delta' }),
@@ -446,14 +449,14 @@ const SCHOOL = (() => {
         },
         {
           says: () => '<b>301</b> cannot taxi. Send it to <b>Street 3</b>, and a tug tows it there.',
-          note: () => `It takes ${SIM.K.TIRE} s after the landing until a tug can move it.`,
+          note: () => `A tug can move it ${SIM.K.TIRE} s after the landing.`,
           stop: true,
           mark: send(301, 'S168'),
           done: S => goal(by(S, 301)) === 'S168',
         },
         {
           says: w =>
-            `${w.touch ? 'Tap <b>Resume landings</b>' : 'Press <kbd>D</kbd> again'} when <b>301</b> is off the landing area.`,
+            `Wait until <b>301</b> is off the landing area. ${w.touch ? w.wind('Resume landings') : 'Then press <kbd>D</kbd> again'}.`,
           note: () => 'The repair crew changes the tire on deck.',
           mark: S => (SIM.foul(S).length ? { ac: 301 } : { ui: 'delta' }),
           done: S => !S.marshal && !SIM.foul(S).length,
@@ -532,7 +535,7 @@ const SCHOOL = (() => {
         {
           says: () => '<b>101</b> has engine damage and will miss the launch. <b>103</b> is free. Select <b>103</b>.',
           note: w =>
-            `${w.phone ? 'The launches button opens the list' : 'The list at the bottom left shows'} who flies which mission.`,
+            `${w.phone ? 'The launches button opens the list of' : 'The list at the bottom left shows'} who flies which mission.`,
           stop: true,
           show: ['launch', 'wind', 'crews'],
           begin(S) {
@@ -558,7 +561,7 @@ const SCHOOL = (() => {
         },
         {
           says: () => 'Now <b>201</b> has a radio failure. <b>203</b> is the spare. Send it to <b>Cat 2</b>.',
-          note: () => 'On a catapult, the spare replaces an aircraft that is not ready.',
+          note: () => 'Once the spare is on a catapult, it replaces an aircraft that is not ready.',
           stop: true,
           begin: S => (by(S, 201).down = { kind: 'minor', left: 900, what: 'radio failure' }),
           mark: send(203, 'C2'),
@@ -639,7 +642,7 @@ const SCHOOL = (() => {
           fail: S => (S.t > S.events[0].close ? 'The launch window has closed.' : ''),
         },
         {
-          says: () => 'Bring <b>301</b>, <b>302</b> and <b>303</b> home and clear the landing area after each one.',
+          says: () => 'Bring <b>301</b>, <b>302</b> and <b>303</b> home and clear the landing area after each landing.',
           note: () => 'They fly again soon: park them where the crews work.',
           free: true,
           begin(S) {
@@ -660,7 +663,7 @@ const SCHOOL = (() => {
           fail: S => (S.t > S.events[1].close ? 'The launch window has closed.' : ''),
         },
       ],
-      end: 'That was a full cycle, and every shift is made of them. You are ready for a deployment.',
+      end: 'That was a full cycle. Every shift is made up of cycles like this. You are ready for a deployment.',
     },
   ];
 
@@ -740,7 +743,7 @@ const SCHOOL = (() => {
     const s = step(R);
     if (S.score.crunches > R.crashes) R.fail = 'The aircraft collided.';
     else if (LIST[R.i].lands && S.score.waveoffs > R.waves)
-      R.fail = 'The landing area was blocked. The aircraft had to go around.';
+      R.fail = `${SIM.wod(S).ok ? 'The landing area was blocked' : 'There was no wind over the deck'}. The aircraft had to go around.`;
     else if (s.done(S, u)) return R.n === LIST[R.i].steps.length - 1 ? 'over' : 'next';
     else if (s.fail) R.fail = s.fail(S);
     if (s.free && !R.fail) watch(R, S, u);

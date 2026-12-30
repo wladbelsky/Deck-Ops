@@ -15,7 +15,7 @@ const SCENARIO = {
   /* the second launch's window */
   OPEN2: 13.5 * 60,
   CLOSE2: 19 * 60,
-  MINOR: ['flat tire', 'radio failure', 'hydraulic leak', 'stuck flap'],
+  MINOR: ['brake failure', 'radio failure', 'hydraulic leak', 'stuck flap'],
   MAJOR: ['engine damage', 'hydraulic failure', 'radar failure'],
 
   first(seed) {

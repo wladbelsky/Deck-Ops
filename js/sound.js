@@ -465,7 +465,7 @@ const SOUND = (() => {
   const told = { S: null, alarm: 0, crunches: 0 },
     /* (whatever else stops the clock is an urgent mission) */
     TOLD = [
-      [/^(MISSILES|TORPEDOES)/, 'whoop'],
+      [/^(MISSILE|TORPEDO)/, 'whoop'],
       [/^FIRE/, 'horn'],
       [/^(EMERGENCY FUEL|MAN OVERBOARD|AIRCRAFT LOST)/, 'buzz'],
     ];

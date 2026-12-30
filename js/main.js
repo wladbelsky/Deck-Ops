@@ -333,7 +333,8 @@ const GAME = (() => {
       },
       who = G.group.length > 1 ? 'them' : a ? a.modex : '';
     put('below', `${ICON('hangar')}Hangar ${n}/${S.bays}<kbd>G</kbd>`, G.below ? 'on' : '', three);
-    if (a && a.state === 'hangar') put('strike', `${who}: click an elevator or a spot on deck`, 'note', three);
+    if (a && a.state === 'hangar')
+      put('strike', `${who}: ${TOUCH.used ? 'tap' : 'click'} an elevator or a spot on deck`, 'note', three);
     else if (r && r.ok) put('strike', `${who} to hangar`, 'ok', three);
     else put('strike', 'No path to the hangar', 'full', three && !!r);
   }
@@ -1101,7 +1102,7 @@ const GAME = (() => {
       const done = HOME[what](H, id) ? HOME.deeds(H) : null;
       if (done) SAVE.ship(H);
       /* (the last upgrade is an achievement) */
-      TOUR.news = (done || []).map(d => ({ tone: 'ok', text: `${d}: new colors unlocked` }));
+      TOUR.news = (done || []).map(d => ({ tone: 'ok', text: `Achievement unlocked: ${d}` }));
     },
     offers: hard => (DECK.use(SAVE.at), OPERATION.offer(TOUR.seed, hard)),
     reroll: () => (TOUR.seed = 1 + Math.floor(Math.random() * 99999)),
@@ -1365,7 +1366,7 @@ const GAME = (() => {
       if (!b) return;
       const k = b.dataset.help;
       if (!CAMPAIGN.assign(G.S.help, k))
-        return UI.flash(`${CAMPAIGN.MOST} initiatives at a time: switch one off first`);
+        return UI.flash(`Only ${CAMPAIGN.MOST} initiatives at a time. Turn one off first`);
       if (G.C) {
         G.C.help[k] = G.S.help[k];
         SAVE.tour(G.C);

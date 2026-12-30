@@ -2127,6 +2127,33 @@ body.menu #menu-dark.on {
   font-weight: 700;
   text-align: center;
 }
+#menu .keys.touch {
+  grid-template-columns: 1fr;
+}
+#menu .keys.touch > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 10px;
+}
+#menu .leaf p b.press {
+  padding: 1px 6px;
+  border: 1px solid #5d6f7e;
+  border-radius: 3px;
+  background: #1c2831;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#menu .leaf p:has(b.press) {
+  line-height: 1.65;
+}
+#menu .leaf p b.press .ic {
+  margin-right: 5px;
+}
+#menu .leaf p .ic {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+}
 #menu .leaves {
   display: flex;
   align-items: center;

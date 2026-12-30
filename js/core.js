@@ -26,3 +26,6 @@ function clockText(sec) {
   const s = Math.max(0, Math.floor(sec));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
+
+/* the word for so many of a thing: 1 → 'launch', else 'launches' */
+const plural = (n, one, more) => (n === 1 ? one : more || one + 's');

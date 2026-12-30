@@ -11,9 +11,9 @@ const HOME = (() => {
   const UP = {
       guns: { name: 'Defense', says: 'Stops 7% more missiles', most: 3 },
       dam: { name: 'Damage control', says: 'Shorter fires, lighter hits', most: 3 },
-      radar: { name: 'Radar', says: 'Threats seen 25 s earlier', most: 3 },
+      radar: { name: 'Radar', says: 'Boats and aircraft seen 25 s earlier', most: 3 },
       cats: { name: 'Catapults', says: 'Breakdowns are 25% shorter', most: 3 },
-      lift: { name: 'Elevators', says: 'Move 15% faster', most: 3 },
+      lift: { name: 'Elevators', says: 'Rides are 15% shorter', most: 3 },
       hangar: { name: 'Hangar', says: 'Two more bays, two more aircraft', most: 2 },
     },
     STEP = [80, 140, 220],
@@ -46,13 +46,13 @@ const HOME = (() => {
       perma: { name: 'Win with permadeath on', ok: H => H.log.some(l => l.state === 'won' && l.perma) },
       five: { name: 'Win five deployments', of: 5, far: H => victories(H) },
       beach: {
-        name: 'Win a landing operation',
+        name: 'Win a beach landing deployment',
         ok: H => H.log.some(l => l.state === 'won' && l.kind === 'landing'),
       },
-      full: { name: 'Make every point of a shift', ok: H => H.tally.full > 0 },
+      full: { name: 'Score every point in a shift', ok: H => H.tally.full > 0 },
       nights: { name: 'Fly 50 sorties at night', of: 50, far: H => H.tally.night },
       weasel: { name: 'Win 10 SEAD or jamming missions', of: 10, far: H => H.tally.sead },
-      shield: { name: 'Beat off an attack without a hit', ok: H => H.tally.saved > 0 },
+      shield: { name: 'Stop an attack without a hit', ok: H => H.tally.saved > 0 },
       built: {
         name: 'Buy every ship upgrade',
         of: Object.values(UP).reduce((n, u) => n + u.most, 0),
@@ -61,7 +61,7 @@ const HOME = (() => {
       /* (told by the page: js/main.js, `taught`) */
       school: { name: 'Complete all lessons', of: 6, far: H => H.lessons || 0 },
       week: { name: 'Finish seven daily shifts', of: 7, far: H => (H.daily ? H.daily.done : 0) },
-      beat: { name: 'Beat the handler on a daily shift', ok: H => !!H.daily && H.daily.beat > 0 },
+      beat: { name: 'Beat the computer on a daily shift', ok: H => !!H.daily && H.daily.beat > 0 },
       surge: { name: 'Launch 50 aircraft in a Surge', of: 50, far: H => H.surge || 0 },
       /* (the last of them: it asks for all the others) */
       all: {
@@ -504,7 +504,7 @@ const HOME = (() => {
       H.tally.row = C.tally.row;
       H.tally.best = Math.max(H.tally.best, C.tally.best);
     }
-    for (const d of deeds(H)) news.push({ tone: 'ok', text: `${d}: new colors unlocked` });
+    for (const d of deeds(H)) news.push({ tone: 'ok', text: `Achievement unlocked: ${d}` });
     return news;
   }
   /* ---- in port: each is false when there is no money or no room for it ---- */

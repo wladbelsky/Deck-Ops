@@ -125,7 +125,7 @@ const VOYAGE = (() => {
   /* what opens a thing, and how far it is */
   const locked = (H, k) => {
     const d = HOME.DEEDS[k];
-    return `Unlocks when you: ${d.name[0].toLowerCase() + d.name.slice(1)}${d.of ? ` (${Math.min(d.far(H), d.of)} of ${d.of})` : ''}`;
+    return `Unlocks when you ${d.name[0].toLowerCase() + d.name.slice(1)}${d.of ? ` (${Math.min(d.far(H), d.of)} of ${d.of})` : ''}`;
   };
   /* the special liveries of a squadron: which one, on whom */
   function pictures(H, what, peek) {
@@ -174,7 +174,7 @@ const VOYAGE = (() => {
                 .slice(0, 12)
                 .map(
                   w =>
-                    `<button data-lead="${w.modex}" class="${L.lead === w.modex ? 'on' : w.modex === no ? 'is' : ''}" title="${w.sorties} sorties">${w.modex}${star(w) ? ` <u>${star(w)}</u>` : ''}</button>`
+                    `<button data-lead="${w.modex}" class="${L.lead === w.modex ? 'on' : w.modex === no ? 'is' : ''}" title="${w.sorties} ${plural(w.sorties, 'sortie')}">${w.modex}${star(w) ? ` <u>${star(w)}</u>` : ''}</button>`
                 )
                 .join('') +
               '</div></div>'))
@@ -306,7 +306,7 @@ const VOYAGE = (() => {
             `<div><b>${L.name}</b><p>${n} successful mission${n === 1 ? '' : 's'}</p>` +
             (next
               ? `<i><u style="width:${Math.round((100 * n) / HOME.need(what, next[0]))}%"></u></i><p>Next emblem: ${next[1].name}, after ${HOME.need(what, next[0])}</p>`
-              : '<p>All emblems unlocked</p>') +
+              : '<p>All mission emblems unlocked</p>') +
             (top
               ? `<p>${top.modex} has flown the most: ${top.sorties} sortie${top.sorties === 1 ? '' : 's'}${has < 5 ? `, next star after ${CAMPAIGN.RANKS[has]}` : ''}</p>`
               : '') +
@@ -361,7 +361,8 @@ const VOYAGE = (() => {
       const all = Object.entries(HOME.DEEDS),
         done = all.filter(([k]) => H.deeds[k]);
       return (
-        `<h2>Achievements<small>${done.length} of ${all.length}</small></h2><ul class="deeds">` +
+        `<h2>Achievements<small>${done.length} of ${all.length}</small></h2>` +
+        '<p class="aim">Unless they name another mode, achievements are earned in deployments.</p><ul class="deeds">' +
         all
           .filter(([k]) => !H.deeds[k])
           .concat(done)
@@ -405,7 +406,7 @@ const VOYAGE = (() => {
         (mine.H && mine.far
           ? `<p class="aim bad">${mine.H.name} is on a deployment. It can be replaced once it is back in port.</p>`
           : mine.H && !mine.H.sunk
-            ? `<p class="aim">${mine.H.name} is retired with its aircraft, funds and upgrades. Achievements, colors and emblems carry over.</p>`
+            ? `<p class="aim">${mine.H.name} is retired with its aircraft, crews, funds and upgrades. Achievements, colors and emblems carry over.</p>`
             : stay.length
               ? `<p class="aim">${stay.join(' and ')} stays yours. Each ship has its own port, funds and deployment. Achievements are shared.</p>`
               : mine.H
@@ -454,7 +455,7 @@ const VOYAGE = (() => {
         wx = S.wx,
         sky =
           (wx && wx.night ? 'night' : 'day') +
-          (wx && wx.squalls.length ? ', rain' : '') +
+          (wx && wx.squalls.length ? (wx.snow ? ', snow' : ', rain') : '') +
           (wx && wx.sea ? (wx.sea > 1 ? ', rough sea' : ', moderate sea') : ''),
         L = C.last,
         home = C.state === 'transit';
@@ -469,7 +470,7 @@ const VOYAGE = (() => {
               .join('')}</ul>`
           : '') +
         (home
-          ? '<h3>The way home</h3><p>No launches. The whole air wing lands, one aircraft after another. Find room for all of them and keep a fighter ready on a bow catapult.</p>'
+          ? '<h3>The way home</h3><p>No launches. The rest of the air wing lands, one aircraft after another. Find room for all of them and keep a fighter ready on a bow catapult.</p>'
           : `<h3>Shift ${C.at + 1} of ${C.shifts.length}<small>${s.n} ${s.n > 1 ? 'launches' : 'launch'}, ${sky}, about ${Math.round(S.limit / 60) - 6} minutes</small></h3>` +
             (s.special ? `<p class="task">${ICON('star')}<b>${C.op.task.name}.</b> ${C.op.task.says}</p>` : '')) +
         (t !== undefined && t !== null ? `<p class="left">You left this shift at ${clockText(t)}</p>` : '')
@@ -484,7 +485,7 @@ const VOYAGE = (() => {
           : '';
       };
       return (
-        `<h2>Crews</h2><p class="xp">Experience: <b>${C.xp}</b> to spend. Every shift earns more, good ones the most.</p>` +
+        `<h2>Crews</h2><p class="xp">Experience: <b>${C.xp}</b> to spend. Every shift earns more, and good shifts earn the most.</p>` +
         '<div class="crews"><div><h3>Training</h3>' +
         Object.entries(CAMPAIGN.CREWS)
           .map(
@@ -506,7 +507,7 @@ const VOYAGE = (() => {
             );
           })
           .join('') +
-        '<p class="note">You can switch these during a shift with the buttons at the bottom left. Your own orders always come first.</p></div></div>'
+        `<p class="note">You can turn these on and off during a shift ${TOUCH.phone ? 'in the crews panel' : 'with the buttons at the bottom left'}. Your own orders always come first.</p></div></div>`
       );
     },
     JOB,
@@ -518,7 +519,7 @@ const VOYAGE = (() => {
         row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
       return (
         `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : C.cause === 'hull' ? (C.perma ? 'Lost at sea' : 'Out of action') : 'Called home'}</p>` +
-        `<p class="aim">${won ? 'The deployment is complete. The ship is heading home.' : C.cause === 'hull' ? (C.perma ? 'The fires could not be stopped, and the ship sank. The crew was saved.' : 'Too badly damaged to go on. The ship is towed to port.') : 'Command has recalled the ship. Another one takes over.'}</p>` +
+        `<p class="aim">${won ? 'The deployment is complete. The ship is heading home.' : C.cause === 'hull' ? (C.perma ? 'The fires could not be stopped, and the ship sank. The crew was saved.' : 'Too badly damaged to go on. The ship is towed to port.') : 'Command has recalled the ship. Another ship takes over.'}</p>` +
         track(C) +
         '<table>' +
         row('Shifts', `${C.shifts.filter(s => s.result).length} of ${C.shifts.length}`) +

@@ -248,7 +248,7 @@ test('H holds an aircraft where it is and lets it go again; a collision stops th
   await page.click('#open-menu');
   await page.click('[data-do="end"]');
   await page.evaluate(() => __t.render());
-  await expect(page.locator('#card-body')).toContainText('collisions');
+  await expect(page.locator('#card-body')).toContainText('collision');
   expect(errors).toEqual([]);
 });
 
@@ -265,9 +265,9 @@ test('a day: the bridge is asked for the wind, the air plan is on the time line,
   await page.click('#card-go');
   await expect(page.locator('#score')).toContainText('of 2400');
   await expect(page.locator('#timeline .win')).toHaveCount(2);
-  await expect(page.locator('#timeline .rec')).toHaveText('recovery 1');
+  await expect(page.locator('#timeline .rec')).toHaveText('landings 1');
   await expect(page.locator('#bridge .wod')).toContainText('No wind');
-  await expect(page.locator('#recover-head [title="No tanker in the air"]')).toHaveCount(1);
+  await expect(page.locator('#recover-head [title="No tanker with fuel in the air"]')).toHaveCount(1);
   /* on the catapult, and it does not go */
   const id = await page.evaluate(() => {
     const S = __t.G.S;
@@ -377,7 +377,7 @@ test('what goes wrong is chosen on the card, listed while it lasts, and stops th
   });
   expect(await page.evaluate(() => __t.G.paused)).toBe(true);
   await expect(page.locator('#why b')).toHaveText('MAN OVERBOARD');
-  await expect(page.locator('#trouble li.bad')).toContainText('No launches or landings');
+  await expect(page.locator('#trouble li.bad')).toContainText('Only helicopters can fly');
   /* one that will not start says so in its line and when it is chosen */
   const id = await page.evaluate(() => {
     const S = __t.G.S;
@@ -435,7 +435,7 @@ test("the handler: Q shows what it would do, E does it, and the end card sets it
   expect(end.c.crunches).toBe(0);
   expect(end.c.points).toBeGreaterThan(0.7 * end.c.max);
   /* the player gave orders (E): the handler's own score of the same day is on the card */
-  await expect(page.locator('#card-body .par')).toContainText('Calculating the handler');
+  await expect(page.locator('#card-body .par')).toContainText('Calculating the computer');
   await page.evaluate(() => __t.par());
   await expect(page.locator('#card-body .par')).toContainText(/score for this shift: \d+\. You (are|matched)/);
   expect(errors).toEqual([]);
@@ -1027,7 +1027,7 @@ test('the tactical map: missions, flights on their way and a threat; its marks d
   /* (what has stopped the game is told below it: the map can still be closed) */
   await page.evaluate(() => {
     __t.G.S.alarm++;
-    SIM.say(__t.G.S, 'MAN OVERBOARD: no launches or landings', 'bad');
+    SIM.say(__t.G.S, 'MAN OVERBOARD: only helicopters can fly', 'bad');
     __t.render();
   });
   await expect(page.locator('#why')).toBeVisible();
@@ -2087,7 +2087,7 @@ test('when the game stops by itself it says why in large letters, until it goes 
   await expect(page.locator('#paused')).toBeVisible();
   await call('medevac');
   await expect(why.locator('b')).toHaveText('MEDEVAC');
-  await expect(why).toContainText('A patient has to go ashore, launch 62');
+  await expect(why).toContainText('A patient must go ashore. Launch 62');
   await expect(page.locator('#paused')).toBeHidden();
   /* large, and clear of the panels */
   const seen = await page.evaluate(() => {
@@ -2302,7 +2302,7 @@ test('the page of special liveries: what is open can be worn, what is not says h
   await page.click('[data-fancy="true"]');
   await expect(page.locator('.liveries button')).toHaveCount(19);
   await page.click('[data-peek="ribbon"]');
-  await expect(page.locator('.aim.what')).toContainText('Unlocks when you: complete 25 intercepts (7 of 25)');
+  await expect(page.locator('.aim.what')).toContainText('Unlocks when you complete 25 intercepts (7 of 25)');
   await page.click('[data-color="blue"]');
   await expect(page.locator('.aim.what')).toContainText('gray, with blue wings');
   const lead = await page.evaluate(() => SAVE.ship().wing[4].modex);
@@ -2393,7 +2393,7 @@ test('a shift in the snow: chosen in the menu, flakes and a white deck in 3D, ic
     __t.render();
   });
   await expect(page.locator('#info i.iced svg')).toBeVisible();
-  await expect(page.locator('#info')).toContainText('Ready, but iced: 20 s more on the catapult');
+  await expect(page.locator('#info')).toContainText('Ready, but iced: the launch takes longer');
   await page.evaluate(() => {
     PREFS.set('quality', 'low');
     return __t.view(true);
@@ -3063,7 +3063,7 @@ test("the daily shift: today's is played beside the own choices, kept, compared 
   expect(one.last).toEqual(['daily']);
   expect(one.H).toEqual({ done: 1, beat: 0 });
   await expect(page.locator('#card')).toContainText('Daily shift, Wednesday, December 30');
-  await expect(page.locator('#card .tries')).toContainText('Handler');
+  await expect(page.locator('#card .tries')).toContainText('Computer');
   /* again: the first try stays */
   await page.locator('#card-again').click();
   const two = await end();
@@ -3112,7 +3112,7 @@ test('surge: chosen beside the other shifts, played, left and gone on with, and 
     return SURGE.launched(S);
   });
   expect(n).toBeGreaterThan(3);
-  await expect(page.locator('#card h1')).toHaveText('Three aircraft missed their launch');
+  await expect(page.locator('#card h1')).toHaveText('3 aircraft missed their launch');
   expect(await page.evaluate(() => [STATS.surge(SAVE.stats()), SAVE.ship().surge])).toEqual([n, n]);
   /* another one; and the player's own shift is there as it was */
   await page.click('#card-next');

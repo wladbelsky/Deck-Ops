@@ -343,8 +343,8 @@ const BOARD = (() => {
         idle: l.name,
         lower: l.name + ' ▼',
         raise: l.name + ' ▲',
-        stow: l.name + ' below',
-        load: l.name + ' below',
+        stow: l.name + ' at the hangar',
+        load: l.name + ' at the hangar',
       };
       label(
         out ? `${l.name} OUT ${clockText(Math.ceil(L.down - S.t))}` : text[L.phase],
@@ -585,11 +585,11 @@ const BOARD = (() => {
         const tr = ROUTE.trace(pv.mv),
           size = Math.max(11, k * 2.8),
           text = pv.meet
-            ? `would meet ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
+            ? `may hit ${pv.meet.with.modex} in ${clockText(Math.ceil(pv.meet.t))}`
             : pv.noTug
               ? 'no free tug: it would wait'
               : pv.round.stays
-                ? `long way round ${pv.round.by[0].modex}`
+                ? `long way around ${pv.round.by[0].modex}`
                 : `it would wait for ${pv.round.by[0].modex}`;
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
         const w = g.measureText(text).width + 12,

@@ -37,17 +37,17 @@ const CAMPAIGN = (() => {
       fuel: { name: 'Fuel crews', says: 'walk and refuel 12% faster' },
       arm: { name: 'Weapons crews', says: 'walk and load weapons 12% faster' },
       fix: { name: 'Repair crews', says: 'repair 15% faster, on deck and in the hangar' },
-      tug: { name: 'Tug drivers', says: 'drive 20% faster, a fourth tug at level 2' },
+      tug: { name: 'Tug drivers', says: 'reach aircraft 20% faster, 4th tug at level 2' },
       cat: { name: 'Catapult crews', says: 'connect and reset 15% faster' },
       land: { name: 'Landing crew', says: 'clear the wires 15% faster, fewer bolters' },
     },
     HELP = {
-      strike: { name: 'Clear the deck', cost: 2, says: 'Aircraft done flying go to the hangar' },
-      park: { name: 'Park after landing', cost: 2, says: 'Landed aircraft go where crews work' },
+      strike: { name: 'Clear the deck', cost: 2, says: 'Finished aircraft go to the hangar' },
+      park: { name: 'Park after landing', cost: 2, says: 'Aircraft that fly again go to the crews' },
       bring: { name: 'Empty the hangar', cost: 2, says: 'Aircraft for the next launch come up' },
       bridge: { name: 'Handle the wind', cost: 2, says: 'Turns the ship when you need wind' },
       launch: { name: 'Fill the catapults', cost: 4, says: 'Ready aircraft go to a free catapult' },
-      hold: { name: 'Move up', cost: 1, says: 'From behind a catapult onto it' },
+      hold: { name: 'Move up', cost: 1, says: 'Aircraft behind a catapult move onto it' },
     },
     STEPS = [1, 2, 3],
     /* so many initiatives at once: all of them together would play the game by themselves */
@@ -485,7 +485,8 @@ const CAMPAIGN = (() => {
     add(COST.urgent * bad * k, bad > 1 ? `${bad} urgent missions failed` : 'an urgent mission failed');
     const plain = failed.length - bad;
     add(COST.plain * plain * k, plain > 1 ? `${plain} missions failed` : 'a mission failed');
-    add(COST.half * others.filter(m => m.result === 'partial').length * k, 'missions partly completed');
+    const half = others.filter(m => m.result === 'partial').length;
+    add(COST.half * half * k, half > 1 ? `${half} missions partly completed` : 'a mission partly completed');
     add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down');
     add(COST.divert * c.diverts * k, 'aircraft diverted');
     add(-3 * (c.escorts || 0) * k, c.escorts > 1 ? `${c.escorts} escorts sunk` : 'an escort sunk');

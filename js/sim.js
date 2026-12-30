@@ -576,11 +576,7 @@ const SIM = (() => {
       else a.ice = Math.max(0, (a.ice || 0) - K.RETRY / 3);
       if (iced(a) && !S.froze) {
         S.froze = true;
-        say(
-          S,
-          `Aircraft on deck are icing up: ${K.ICE.spray} s more on the catapult. The hangar melts the ice`,
-          'warn'
-        );
+        say(S, 'Aircraft on deck are icing up, and their launch takes longer. The hangar melts the ice', 'warn');
       }
     }
   }
@@ -999,7 +995,7 @@ const SIM = (() => {
   function order(S, id, to, opt) {
     const a = S.ac[id];
     if (!a) return { ok: false, why: 'no such aircraft' };
-    if (a.helo) return { ok: false, why: 'the helicopter cannot be ordered' };
+    if (a.helo) return { ok: false, why: 'the supply helicopter takes no orders' };
     if (GONE[a.state]) return { ok: false, why: 'not on board' };
     if (a.burn) return { ok: false, why: 'on fire' };
     const P = DECK.nodes[to];
@@ -1406,7 +1402,7 @@ const SIM = (() => {
       a.state = 'diverted';
       S.score.diverts++;
       recOf(S, a).diverts++;
-      say(S, `${a.modex} is low on fuel, no tanker in the air: diverted ashore`, 'bad');
+      say(S, `${a.modex} is low on fuel, no tanker with fuel in the air: diverted ashore`, 'bad');
       return;
     }
     a.eta = behind(S, a, S.t + K.AROUND);
@@ -1616,7 +1612,13 @@ const SIM = (() => {
         else if (a.arm < 1 - 1e-6) a.why = 'no weapons';
         else {
           if (!a.event && a.spare) standIn(S, a);
-          a.why = !a.event ? (a.spare ? 'nobody to replace' : 'not on the launch list') : a.pilot ? '' : 'no pilot';
+          a.why = !a.event
+            ? a.spare
+              ? 'no aircraft to replace'
+              : 'not on the launch list'
+            : a.pilot
+              ? ''
+              : 'no pilot';
         }
         if (a.why) break;
         if (!a.spread) {
@@ -1758,7 +1760,7 @@ const SIM = (() => {
             a.dead = true;
             a.until = S.t + K.TIRE / speed(S, 'land');
             if (!a.down) a.down = { kind: 'minor', left: K.FIX.minor, what: 'burst tire' };
-            say(S, `${a.modex} burst a tire on landing. A tug can move it in ${clockText(K.TIRE)}`, 'bad');
+            say(S, `${a.modex} burst a tire on landing. A tug can move it in ${clockText(a.until - S.t)}`, 'bad');
           }
           if (a.hang) {
             a.hang = false;
@@ -2002,7 +2004,7 @@ const SIM = (() => {
           S.score.scrub++;
           ev.score.missed++;
           a.event = listed(a, ev.n);
-          say(S, `${a.modex} missed ${ev.alert ? 'the alert launch' : 'launch ' + no(ev)}`, 'bad');
+          say(S, `${a.modex} missed ${ev.alert ? 'its urgent launch' : 'launch ' + no(ev)}`, 'bad');
         }
       if (S.t > ev.end && !ev.shut) {
         ev.shut = true;
@@ -2040,10 +2042,10 @@ const SIM = (() => {
       recOf(S, stack[0]).size += stack.length;
       say(
         S,
-        `${ev.box ? '' : `Recovery ${no(ev)}: `}${stack.length} aircraft returning, ${stack[0].modex} lands at ${clockText(stack[0].eta)}`,
+        `${ev.box || ev.alert ? '' : `Landings ${no(ev)}: `}${stack.length > 1 ? `${stack.length} aircraft returning, ${stack[0].modex}` : `${stack[0].modex} is returning,`} lands at ${clockText(stack[0].eta)}`,
         'warn'
       );
-      if (!tanker(S) && !ev.box) say(S, 'No tanker in the air for this recovery', 'warn');
+      if (!tanker(S) && !ev.box) say(S, 'No tanker for these landings', 'warn');
     }
   }
 
@@ -2123,7 +2125,7 @@ const SIM = (() => {
   function tank(S, id) {
     const a = S.ac[id];
     if (!a || a.state !== 'inbound') return { ok: false, why: 'only for aircraft waiting to land' };
-    return refuel(S, a) ? { ok: true } : { ok: false, why: 'no tanker in the air' };
+    return refuel(S, a) ? { ok: true } : { ok: false, why: 'no tanker with fuel in the air' };
   }
 
   /* --- what goes wrong --- */
@@ -2174,7 +2176,7 @@ const SIM = (() => {
     const a = S.ac[S.fire.ac];
     a.burn = false;
     S.fire = null;
-    say(S, `Fire is out, ${a.modex} needs repair in the hangar`, 'ok');
+    say(S, `The fire is out. ${a.modex} needs repair in the hangar`, 'ok');
   }
   /* an aircraft burns where it stands: the crash crew drops what it does */
   function ignite(S, a) {
@@ -2226,12 +2228,12 @@ const SIM = (() => {
         a.state = 'inbound';
         recOf(S, a).size++;
         S.alarm++;
-        say(S, `EMERGENCY FUEL: ${a.modex} lands at ${clockText(a.eta)}, one attempt only`, 'bad');
+        say(S, `EMERGENCY FUEL: ${a.modex} lands at ${clockText(a.eta)}, fuel for one attempt`, 'bad');
       } else if (T.kind === 'mob') {
         T.done = true;
         S.mob = S.t + T.for;
         S.alarm++;
-        say(S, `MAN OVERBOARD: no launches or landings until ${clockText(S.mob)}`, 'bad');
+        say(S, `MAN OVERBOARD: only helicopters can fly until ${clockText(S.mob)}`, 'bad');
       } else if (T.kind === 'fire') {
         /* where fuel is being pumped: the aircraft burns until the crash crew has put it out */
         if (S.t > T.t + 400) {
@@ -2286,7 +2288,7 @@ const SIM = (() => {
     }
     if (S.mob && S.t >= S.mob) {
       S.mob = 0;
-      say(S, 'Man recovered, launches and landings resume', 'ok');
+      say(S, 'Man rescued, launches and landings resume', 'ok');
     }
     if (S.fire) {
       const F = S.fire,
@@ -2313,7 +2315,7 @@ const SIM = (() => {
         H.told = true;
         say(
           S,
-          `Supply helicopter lands on ${name} at ${clockText(H.at)}. Keep the spot clear for ${clockText(T.for)}`,
+          `Supply helicopter lands on ${name} at ${clockText(H.at)}. Clear the spot. It needs ${clockText(T.for)} to unload`,
           'warn'
         );
       }

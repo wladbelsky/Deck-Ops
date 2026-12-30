@@ -647,7 +647,7 @@ DECK.add({
           [
             'Find every ship before it reaches the line.',
             'Watch the sea day and night and photograph every ship.',
-            'Submarines are sailing with them. Force them to the surface.',
+            'Submarines are sailing with them. Force the submarines to the surface.',
           ],
           [
             'Nobody wants a war, but everybody is ready for one.',
@@ -710,7 +710,7 @@ DECK.add({
         },
         task: {
           name: 'The pack',
-          says: 'Three submarines attack together. Keep both helicopters ready.',
+          says: 'Three submarines attack, one after another. Keep your helicopters ready.',
           calls: [
             { kind: 'sub', n: 1, at: 0.2, for: 320 },
             { kind: 'sub', n: 1, at: 0.36, for: 320 },

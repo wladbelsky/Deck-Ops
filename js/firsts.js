@@ -13,13 +13,13 @@ const FIRSTS = (() => {
       id: 'tight',
       when: S => !!DECK.of(S).handler.tight && S.t > 3,
       says: () =>
-        'This deck is small. The way to the spots at the stern crosses the landing area, so move aircraft there between landings.',
+        'This deck is small. The path to the spots at the stern crosses the landing area, so move aircraft there between landings.',
     },
     {
       id: 'sub',
       when: S => !!S.missions && S.missions.list.some(m => m.state === 'planned' && m.kind === 'sub'),
       says: () =>
-        'A submarine is hunted by a helicopter. It has to be armed with torpedoes first. If it gets away, it fires at the ship.',
+        'Send a helicopter to hunt the submarine. Arm it with torpedoes first. If the submarine gets away, it fires at the ship.',
     },
     {
       id: 'dark',
@@ -32,13 +32,13 @@ const FIRSTS = (() => {
       id: 'urgent',
       when: S => !!S.missions && S.missions.list.some(m => m.state === 'planned' && S.events[m.ev - 1].alert),
       says: touch =>
-        `An urgent mission has a launch of its own. To change who flies it, select an aircraft and ${touch ? 'tap' : 'click'} the mission in the launch list.`,
+        `An urgent mission has a launch of its own. To change who flies it, select an aircraft${TOUCH.phone ? ', open the launches and tap the mission' : touch ? ' and tap the mission in the launch list' : ' and click the mission in the launch list'}.`,
     },
     {
       id: 'spare',
       when: S => !!S.named,
       says: () =>
-        'A free aircraft was made the spare. It flies in place of one that is not ready: send it to a catapult. You can choose another.',
+        'A free aircraft was made the spare. On a catapult, it replaces an aircraft that is not ready. You can choose another spare.',
     },
     {
       id: 'hung',
@@ -70,12 +70,12 @@ const FIRSTS = (() => {
       id: 'ice',
       when: S => S.ac.some(a => SIM.iced(a)),
       says: () =>
-        `Aircraft on deck are icing up. The catapult crew sprays the ice off, which takes ${SIM.K.ICE.spray} s more. In the hangar it melts.`,
+        `Aircraft on deck are icing up. The catapult crew sprays the ice off, so the launch takes longer. In the hangar the ice melts.`,
     },
     {
       id: 'bolter',
       when: S => S.score.bolters > 0,
-      says: () => 'Bolter: the hook missed the wires. The aircraft goes around and lands again. It is just bad luck.',
+      says: () => 'Bolter: the hook missed the wires. The aircraft goes around and tries again. It is just bad luck.',
     },
     {
       id: 'helo',
@@ -86,11 +86,11 @@ const FIRSTS = (() => {
       id: 'room',
       when: S => !!S.ship && S.ship.fox && S.ship.room < 120,
       says: () =>
-        'Sea room is running out. The ship has to turn away from the wind soon, and nothing launches or lands until it turns back.',
+        'Sea room is running out. The ship has to turn away from the wind soon, and only helicopters can fly until it turns back.',
     },
   ];
   const PAGES = {
-    port: 'Every shift earns funds. Spend them here on repairs, aircraft, upgrades and escorts.',
+    port: 'Deployments earn funds. Spend them here on repairs, aircraft, upgrades and escorts.',
     crews: 'Trained crews work faster. They can also do up to two jobs on their own, so you give fewer orders.',
     /* (a part of the page of the single shift: js/menu.js) */
     daily:

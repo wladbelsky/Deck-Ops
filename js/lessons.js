@@ -1,9 +1,14 @@
 'use strict';
 /* "How to play" in pictures: a few leaves, each a small moving drawing and a line or two. `LESSONS.all` →
-   [{ name, says, draw() → svg or html }], `start(el)` sets the drawings in it going. The drawings are SVG, in meters of the deck:
+   [{ name, says, draw() → svg or html }], `says(L)` its lines and `name(L)` its name for the mouse or for fingers (a line is a text, or
+   w → a text; w: SCHOOL.words), `start(el)` sets the drawings in it going. The drawings are SVG, in meters of the deck:
    160 × 76, an aircraft is 18 long. (The lessons one plays are stage 10.) */
 const LESSONS = (() => {
   let body = '';
+  /* with fingers there are no keys: what is pressed is a button, shown with its sign (a telephone's has no more than that) */
+  const words = () => SCHOOL.words(TOUCH.used || TOUCH.able, PREFS.now.taps === 2, TOUCH.phone),
+    button = (name, icon) => `<b class="press">${ICON(icon)}${name}</b>`,
+    ON = { Shift: 'Queue', H: 'Stop', W: 'Wind', D: 'Hold', M: 'Map' };
   const shape = () => {
     if (body) return body;
     const o = TYPES.outline('fa18e', true);
@@ -62,17 +67,30 @@ const LESSONS = (() => {
   }
   const jet = (cls, h, more) => `<path class="j ${cls}" d="${shape()}" transform="rotate(${h || 0})"/>${more || ''}`;
   const at = (x, y, what) => `<g transform="translate(${x} ${y})">${what}</g>`;
-  const cap = (x, y, key, more) =>
-    at(
+  const cap = (x, y, letter, more) => {
+    const key = words().touch ? ON[letter] : letter;
+    return at(
       x,
       y,
       `<g class="cap"><rect x="${-3.2 - key.length * 1.7}" y="-5" width="${6.4 + key.length * 3.4}" height="10" rx="1.6"/>` +
         `<text y="2.4">${key}</text>${more || ''}</g>`
     );
+  };
   const place = (x, y, h, cls, more) =>
     at(x, y, `<g class="p ${cls}"><path d="${shape()}" transform="rotate(${h})"/>${more || ''}</g>`);
   const svg = what => `<svg class="lesson" viewBox="0 0 160 76">${what}</svg>`;
-  const pointer = '<path class="ptr" d="M0 0L0 9L2.5 6.8L4.2 10.6L6 9.8L4.3 6.1L7.4 5.8Z"/>';
+  const pointer = () =>
+    words().touch
+      ? '<circle r="4.5" fill="#fff" opacity="0.75"/>'
+      : '<path class="ptr" d="M0 0L0 9L2.5 6.8L4.2 10.6L6 9.8L4.3 6.1L7.4 5.8Z"/>';
+
+  const GESTURES = [
+    ['Tap', 'select an aircraft, send it to a spot'],
+    ['Hold an aircraft', 'select several'],
+    ['Hold a button', 'see what it does'],
+    ['Two fingers', 'zoom and move'],
+    ['One finger in 3D', 'rotate the view'],
+  ];
 
   const all = [
     {
@@ -134,8 +152,11 @@ const LESSONS = (() => {
     {
       name: 'Orders',
       says: [
-        'Click an aircraft, then click where it should go.',
-        '<b class="ok">Green</b>: goes now. <b class="warn">Orange</b>: waits, or takes a long way round. <b class="bad">Red</b>: no path.',
+        w =>
+          w.touch
+            ? `Tap an aircraft, then ${w.again ? 'tap a spot to see the path. Tap the spot again to send it' : 'tap where it should go'}.`
+            : 'Click an aircraft, then click where it should go.',
+        '<b class="ok">Green</b>: goes now. <b class="warn">Orange</b>: waits, takes the long way around, or may hit a moving aircraft. <b class="bad">Red</b>: no path.',
       ],
       draw: () =>
         svg(
@@ -146,12 +167,17 @@ const LESSONS = (() => {
             `<circle class="ring" r="11" cx="26" cy="48">${fade(6, [0, 0, 1, 1, 0, 0], [0, 0.2, 0.22, 0.5, 0.54, 1])}</circle>` +
             `<g>${shift(6, ['26 48', '26 48', '82 48', '82 22', '82 22'], [0, 0.52, 0.72, 0.84, 1])}` +
             `<g>${spin(6, [0, 0, 0, 90, 90], [0, 0.52, 0.68, 0.74, 1])}${jet('launch')}</g></g>` +
-            `<g>${shift(6, ['60 66', '28 50', '28 50', '84 26', '84 26', '60 66'], [0, 0.18, 0.26, 0.42, 0.8, 1])}${pointer}</g>`
+            `<g>${shift(6, ['60 66', '28 50', '28 50', '84 26', '84 26', '60 66'], [0, 0.18, 0.26, 0.42, 0.8, 1])}${pointer()}</g>`
         ),
     },
     {
       name: 'Queued orders',
-      says: ['<kbd>Shift</kbd>+click to queue another move order.'],
+      says: [
+        w =>
+          w.touch
+            ? `Tap ${button('Queue', 'clock')} to give the next order in advance.`
+            : 'Hold <kbd>Shift</kbd> and click to give the next order in advance.',
+      ],
       draw: () =>
         svg(
           '<path class="deck" d="M4 8H156V68H4Z"/><path class="cat" d="M112 48H156"/>' +
@@ -171,7 +197,10 @@ const LESSONS = (() => {
       name: 'Collisions',
       says: [
         '<b class="bad">Pilots may not see each other.</b> Preventing collisions is your job.',
-        '<kbd>H</kbd> stops the selected aircraft. Press it again to continue.',
+        w =>
+          w.touch
+            ? `Tap ${button('Stop', 'hold')} to stop the selected aircraft and ${button('Continue', 'go')} to let it go on.`
+            : '<kbd>H</kbd> stops the selected aircraft. Press it again to let it go on.',
       ],
       draw: () =>
         svg(
@@ -193,7 +222,8 @@ const LESSONS = (() => {
       name: 'Turnaround',
       says: [
         '<b class="c-fuel">Fuel</b> and <b class="c-arm">weapons</b> are loaded only on deck. The hangar only does repairs.',
-        '<kbd>P</kbd> moves the selected aircraft to the front of the queue.',
+        w =>
+          `${w.touch ? 'Tap ' + button('Serve first', 'first') : 'Press <kbd>P</kbd>'} to send the crews to the selected aircraft first.`,
       ],
       draw: () => {
         const man = (x, y, cls) =>
@@ -216,8 +246,9 @@ const LESSONS = (() => {
     {
       name: 'Wind',
       says: [
-        'Nothing launches or lands without wind over the deck.',
-        '<kbd>W</kbd> turns the ship into the wind. The ship can hold that course only for a limited time.',
+        'Only helicopters can launch or land without wind over the deck.',
+        w =>
+          `${w.touch ? 'Tap ' + button('Turn into wind', 'wind') : 'Press <kbd>W</kbd> to turn the ship into the wind'}. ${w.touch ? 'The ship' : 'It'} can hold that course only for a limited time.`,
       ],
       draw: () => {
         let o = '';
@@ -245,7 +276,7 @@ const LESSONS = (() => {
     {
       name: 'Landings',
       says: [
-        'Keep the landing area clear. <b class="bad">Red</b>: blocked, aircraft go around. <b class="warn">Orange</b>: clear in time. <b class="ok">Green</b>: clear.',
+        'Keep the landing area clear. <b class="bad">Red</b>: blocked, aircraft go around. <b class="warn">Orange</b>: will be clear in time. <b class="ok">Green</b>: clear.',
         '<b class="warn">Bolter</b>: the hook missed the wires, the aircraft goes around.',
       ],
       draw: () =>
@@ -263,7 +294,10 @@ const LESSONS = (() => {
       name: 'Waiting to land',
       says: [
         'Aircraft waiting to land burn fuel.',
-        '<kbd>D</kbd> puts all of them on hold. <kbd>T</kbd> sends the selected aircraft to the tanker.',
+        w =>
+          w.touch
+            ? `${button('Hold landings', 'stack')} keeps all of them waiting. ${button('Send to tanker', 'tanker')} refuels the selected aircraft in the air.`
+            : '<kbd>D</kbd> puts all of them on hold. <kbd>T</kbd> sends the selected aircraft to the tanker.',
       ],
       draw: () => {
         const oval = 'M50 14H104C134 14 134 46 104 46H50C20 46 20 14 50 14Z',
@@ -286,8 +320,9 @@ const LESSONS = (() => {
     {
       name: 'Missions',
       says: [
-        'Every aircraft in a launch has a mission. Red missions are urgent.',
-        'To change who flies, select an aircraft and click the mission. <kbd>M</kbd> opens the map.',
+        'Every aircraft in a launch has a mission. Urgent missions are marked in red.',
+        w =>
+          `To change who flies, select an aircraft and ${w.click.toLowerCase()} the mission. ${w.touch ? button('Map', 'map') : '<kbd>M</kbd>'} ${w.touch ? 'shows where they fly' : 'opens the map'}.`,
       ],
       draw: () => {
         /* a threat comes for the ship and is met; the strike goes the other way when that is done */
@@ -314,8 +349,8 @@ const LESSONS = (() => {
     {
       name: 'Aircraft types',
       says: [
-        'Each type has its own missions. Helicopters need no catapult: they take off and land where the rotor has room.',
-        'The 1960s carrier has aircraft of its own.',
+        'Each type has its own missions. Helicopters take off and land wherever the rotor has room.',
+        '<b>CAS</b>: support for ground troops. <b>SEAD</b>: attacks on air defenses. <b>AEW</b>: early warning.',
       ],
       draw: () => {
         const plan = (type, open) => {
@@ -372,7 +407,7 @@ const LESSONS = (() => {
       name: 'Deployment',
       says: [
         'A deployment is one operation played in several shifts. Damage and losses stay with you.',
-        'Hits lower ship condition, failed missions lower command confidence. At 0% it is over.',
+        'Hits lower ship condition, failed missions lower command confidence. If either reaches 0%, it is over.',
       ],
       draw: () => {
         const pts = [
@@ -407,7 +442,7 @@ const LESSONS = (() => {
     },
     {
       name: 'Incidents',
-      says: ['Active incidents are listed at the top left. What to do in each case:'],
+      says: [w => `Active incidents are listed at the top ${w.phone ? 'right' : 'left'}. What to do in each case:`],
       draw: () =>
         `<div class="woes"><div><svg viewBox="0 0 50 44"><circle class="ring bad" cx="22" cy="22" r="15" stroke-dasharray="3 2"/>` +
         at(22, 22, jet('fire')) +
@@ -418,29 +453,40 @@ const LESSONS = (() => {
         `<g>${shift(5, ['24 14', '24 14', '24 34', '24 34'], [0, 0.25, 0.7, 1])}${jet('launch')}<rect class="tug" x="-17" y="-2" width="6" height="4"/></g></svg><b class="warn">Engine fault</b>Tow it off the catapult</div></div>`,
     },
     {
-      name: 'Keys',
+      name: w => (w.touch ? 'Gestures' : 'Keys'),
       says: [],
       draw: () =>
-        '<div class="keys">' +
-        [
-          ['Space', 'pause'],
-          ['1 – 4', 'speed'],
-          ['V', '3D / plan'],
-          ['G', 'hangar'],
-          ['M', 'map'],
-          ['H', 'stop / go'],
-          ['X', 'cancel order'],
-          ['P', 'serve first'],
-          ['W', 'turn into wind'],
-          ['D', 'hold landings'],
-          ['T', 'send to tanker'],
-          ['Q', 'show hints'],
-          ['E', 'apply hints'],
-        ]
-          .map(([k, t]) => `<div><kbd>${k}</kbd>${t}</div>`)
+        `<div class="keys${words().touch ? ' touch' : ''}">` +
+        (words().touch
+          ? GESTURES
+          : [
+              ['Space', 'pause'],
+              ['1 – 4', 'speed'],
+              ['V', '3D / plan'],
+              ['G', 'hangar (3D)'],
+              ['M', 'map'],
+              ['H', 'stop / continue'],
+              ['X', 'cancel order'],
+              ['P', 'serve first'],
+              ['W', 'turn into wind'],
+              ['D', 'hold landings'],
+              ['T', 'send to tanker'],
+              ['Q', 'show hints'],
+              ['E', 'apply hints'],
+            ]
+        )
+          .map(([k, t]) => (words().touch ? `<div><b>${k}</b>${t}</div>` : `<div><kbd>${k}</kbd>${t}</div>`))
           .join('') +
         '</div>',
     },
   ];
-  return { all, start };
+  return {
+    all,
+    start,
+    name: L => (typeof L.name === 'function' ? L.name(words()) : L.name),
+    says(L) {
+      const w = words();
+      return L.says.map(t => (typeof t === 'function' ? t(w) : t));
+    },
+  };
 })();

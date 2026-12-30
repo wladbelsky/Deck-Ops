@@ -82,7 +82,8 @@ const SANDBOX = (() => {
     },
     whole = onDeck(a => !a.down),
     light = onDeck(a => !a.down || a.down.kind !== 'major'),
-    up = S => S.ac.filter(a => SIM.away(S, a) && !(a.home && a.home <= S.t + SIM.K.CALL)),
+    /* (who flies a planned launch or an urgent mission comes back with it) */
+    up = S => S.ac.filter(a => SIM.away(S, a) && S.events[a.rec - 1].box && !(a.home && a.home <= S.t + SIM.K.CALL)),
     works = (S, id) => !(S.catDown[id] > S.t);
   const ACTS = {
     plan: {
@@ -98,7 +99,7 @@ const SANDBOX = (() => {
     home: {
       name: 'Call home',
       icon: 'down',
-      can: S => (up(S).length ? '' : 'nobody is in the air'),
+      can: S => (up(S).length ? '' : 'no aircraft to call home'),
       act(S) {
         const all = up(S);
         for (const a of all) a.home = S.t + SIM.K.CALL;
@@ -111,7 +112,8 @@ const SANDBOX = (() => {
       can: (S, a) => (a && SIM.heli(a) && a.state === 'parked' && a.at && !a.down ? '' : 'select a helicopter on deck'),
       act(S, a) {
         a.fly = true;
-        return SIM.pad(S, a, a.at) ? `${a.modex} is starting its engines` : `${a.modex} needs more room for its rotor`;
+        if (!SIM.pad(S, a, a.at)) return `${a.modex} needs more room for its rotor`;
+        return SIM.fit(a) ? `${a.modex} is starting its engines` : `${a.modex} takes off once it is refueled`;
       },
     },
     serve: {
@@ -120,7 +122,7 @@ const SANDBOX = (() => {
       act(S) {
         for (const a of S.ac)
           if (!a.helo && (SIM.onDeck(a) || a.state === 'hangar')) Object.assign(a, { fuel: SIM.K.TANK, arm: 1 });
-        return 'All aircraft are fueled and armed';
+        return 'All aircraft aboard are fueled and armed';
       },
     },
     clear: {
@@ -134,7 +136,7 @@ const SANDBOX = (() => {
         if (S.mob) S.mob = S.t;
         S.raid = null;
         if (S.wx) S.wx.squalls = S.wx.squalls.filter(q => q.to < S.t);
-        return 'All incidents are over';
+        return 'Incidents on board are over';
       },
     },
     call: {
@@ -153,19 +155,19 @@ const SANDBOX = (() => {
       can: S => (S.raid ? 'an attack is under way' : ''),
       act(S) {
         MISSION.raid(S, S.t + 40, 3 + r(S, 3));
-        return 'Missiles are on their way';
+        return 'Missiles inbound';
       },
     },
     fire: {
       name: 'Fire',
       icon: 'fire',
-      can: (S, a) => (S.fire ? 'something burns already' : some(whole, 'nobody is on deck')(S, a)),
+      can: (S, a) => (S.fire ? 'there is a fire already' : some(whole, 'no undamaged aircraft on deck')(S, a)),
       act: (S, a) => (SIM.burn(S, whole(S, a).id), ''),
     },
     damage: {
       name: 'Damage',
       icon: 'fix',
-      can: some(light, 'nobody is on deck'),
+      can: some(light, 'no aircraft to damage on deck'),
       /* (one that has a small fault already gets a large one) */
       act(S, sel) {
         const a = light(S, sel),
@@ -181,25 +183,25 @@ const SANDBOX = (() => {
     hung: {
       name: 'Hung weapon',
       icon: 'arm',
-      can: some(inAir, 'nobody is in the air'),
-      act: (S, a) => `${bring(inAir(S, a), 'hung').modex} comes home with a hung weapon`,
+      can: some(inAir, 'no jet is out on a flight'),
+      act: (S, a) => `${bring(inAir(S, a), 'hung').modex} returns with a hung weapon`,
     },
     tire: {
       name: 'Burst tire',
       icon: 'tire',
-      can: some(inAir, 'nobody is in the air'),
+      can: some(inAir, 'no jet is out on a flight'),
       act: (S, a) => `${bring(inAir(S, a), 'tire').modex} will burst a tire on landing`,
     },
     low: {
       name: 'Low fuel',
       icon: 'warn',
-      can: some(inAir, 'nobody is in the air'),
+      can: some(inAir, 'no jet is out on a flight'),
       act: (S, a) => (S.troubles.push({ kind: 'fuel', t: S.t, ac: inAir(S, a).id, done: false }), ''),
     },
     cat: {
       name: 'Catapult out',
       icon: 'cat',
-      can: S => (Object.keys(DECK.cats).some(id => works(S, id)) ? '' : 'none of them works'),
+      can: S => (Object.keys(DECK.cats).some(id => works(S, id)) ? '' : 'no catapult is working'),
       act(S) {
         const cat = any(
           S,
@@ -212,7 +214,7 @@ const SANDBOX = (() => {
     lift: {
       name: 'Elevator out',
       icon: 'lift',
-      can: S => (Object.values(S.lift).some(L => !L.down) ? '' : 'none of them works'),
+      can: S => (Object.values(S.lift).some(L => !L.down) ? '' : 'no elevator is working'),
       act(S) {
         const lift = any(
           S,
@@ -225,13 +227,13 @@ const SANDBOX = (() => {
     mob: {
       name: 'Overboard',
       icon: 'man',
-      can: S => (S.mob ? 'the search is on' : ''),
+      can: S => (S.mob ? 'a search is under way' : ''),
       act: S => (S.troubles.push({ kind: 'mob', t: S.t, for: 90, done: false }), ''),
     },
     rain: {
       name: 'Squall',
       icon: 'rain',
-      can: S => (S.wx.squalls.some(q => S.t < q.to) ? 'it is raining' : ''),
+      can: S => (S.wx.squalls.some(q => S.t < q.to) ? 'a squall is here already' : ''),
       act: S => (S.wx.squalls.push({ from: S.t + 20, to: S.t + 260 }), 'A squall is coming'),
     },
   };

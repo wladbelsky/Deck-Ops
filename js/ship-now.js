@@ -521,7 +521,7 @@ DECK.add({
      so many the deployment may end with the whole wing coming aboard; `names`: what the next ship may be called; `laid`: where some of
      the wing stand while it lies at the quay */
   port: {
-    says: '333 m, four catapults, elevators at the deck edge. Hornets, stealth jets and long range radar.',
+    says: '333 m, four catapults, elevators at the deck edge. Hornets and long range radar. Stealth jets can be bought.',
     wing: {
       fa18e: [10, [200, 300, 400]],
       fa18f: [5, [100]],

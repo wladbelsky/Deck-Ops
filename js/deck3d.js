@@ -2308,7 +2308,7 @@ const DECK3D = (() => {
             ? `${ICON('warn')}${pv.meet.with.modex} ${clockText(Math.ceil(pv.meet.t))}`
             : pv.noTug
               ? ICON('tug') + 'No free tug'
-              : ICON('warn') + (pv.round.stays ? 'Long way round ' : 'Waits for ') + pv.round.by[0].modex
+              : ICON('warn') + (pv.round.stays ? 'Long way around ' : 'Waits for ') + pv.round.by[0].modex
         );
     }
     /* what the handler would do now */

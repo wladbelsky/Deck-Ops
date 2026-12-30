@@ -827,3 +827,21 @@ test('a telephone: "Cancel order" stops one under way, "Serve first" is seen to 
   await expect(page.locator('#hand [data-act="cancel"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('with fingers no text of the lessons or of How to play is built round a key', async ({ page }) => {
+  await page.goto('/index.html?noloop&view=board&seed=1');
+  await page.waitForFunction(() => window.__t);
+  const r = await page.evaluate(() => {
+    const leaves = LESSONS.all.map(L => LESSONS.name(L) + L.draw() + LESSONS.says(L).join(' ')),
+      steps = [true, false].flatMap(phone => {
+        const w = SCHOOL.words(true, true, phone);
+        return SCHOOL.LIST.flatMap(L => L.steps.map(s => s.says(w) + (s.note ? s.note(w) : '')));
+      });
+    return {
+      n: leaves.length + steps.length,
+      keys: leaves.concat(steps).filter(t => /<kbd|\b[Cc]lick\b|\b[Pp]ress\b(?! ?")/.test(t)),
+    };
+  });
+  expect(r.n).toBeGreaterThan(80);
+  expect(r.keys).toEqual([]);
+});

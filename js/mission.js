@@ -24,7 +24,7 @@ const MISSION = (() => {
       threat: true,
     },
     boats: {
-      name: 'Fast boats',
+      name: 'Boat hunt',
       load: 'guns',
       out: 70,
       base: 0.92,
@@ -79,7 +79,7 @@ const MISSION = (() => {
       first: 2,
     },
     flagship: {
-      name: 'Flagship',
+      name: 'Flagship strike',
       load: 'ship',
       out: 260,
       base: 0.95,
@@ -305,6 +305,7 @@ const MISSION = (() => {
     const a = S.ac[id],
       m = S.missions && get(S, mid);
     if (!a || !m) return { ok: false, why: 'no such mission' };
+    if (m.state === 'done') return { ok: false, why: 'the mission is over' };
     if (m.state !== 'planned' || m.gone.length >= m.need) return { ok: false, why: 'the mission is under way' };
     if (!can(S, a)) return { ok: false, why: 'not available' };
     if (!suits(m.kind, a.type)) return { ok: false, why: `${name(m)} needs ${an(best(m.kind))}` };
@@ -489,7 +490,11 @@ const MISSION = (() => {
     if (late) less((0.35 * late) / m.need, 'launched late');
     /* the wrong types for it */
     const mean = m.gone.reduce((n, g) => n + suits(m.kind, S.ac[g[0]].type), 0) / Math.max(1, m.gone.length);
-    if (m.gone.length && mean < 0.9) less(k.base * (1 - mean), `no ${TYPES[best(m.kind)].name}`);
+    if (m.gone.length && mean < 0.9)
+      less(
+        k.base * (1 - mean),
+        `${m.gone.some(g => suits(m.kind, S.ac[g[0]].type) >= 0.9) ? 'too few' : 'no'} ${TYPES[best(m.kind)].name}`
+      );
     else p *= m.gone.length ? mean : 1;
     if (m.odd) less((k.base * 0.3 * m.odd) / Math.max(1, m.gone.length), 'the spare had the wrong weapons');
     if (eyes(S) && !only(m.kind)) p += T.eyes[1];
@@ -497,14 +502,17 @@ const MISSION = (() => {
     if (can && m.gone.length) {
       const blind = m.gone.filter(g => !can.includes(S.ac[g[0]].type)).length / m.gone.length;
       if (blind)
-        less(wing().dark.less * blind, `no ${TYPES[can[0]].name} ${SIM.weather(S).night ? 'at night' : 'in the rain'}`);
+        less(
+          wing().dark.less * blind,
+          `${blind < 1 ? 'too few' : 'no'} ${TYPES[can[0]].name} ${SIM.weather(S).night ? 'at night' : 'in the rain'}`
+        );
     }
     if (m.sam && !early(S, m, 'sead', first)) {
-      less(0.35, 'no ' + word('sead'));
+      less(0.35, `no ${word('sead')} in time`);
       risk += 0.4;
     }
     if (m.cap && !early(S, m, 'escort', first)) {
-      less(0.2, 'no escort');
+      less(0.2, 'no escort in time');
       risk += 0.25;
     }
     bad.sort((a, b) => b[0] - a[0]);
@@ -524,7 +532,7 @@ const MISSION = (() => {
       )
         ? 'no aircraft assigned'
         : 'no suitable aircraft available';
-    return mine.every(a => a.down) ? `the aircraft ${mine.length > 1 ? 'were' : 'was'} in repair` : 'not launched';
+    return mine.every(a => a.down) ? `the aircraft ${mine.length > 1 ? 'were' : 'was'} under repair` : 'not launched';
   }
   function done(S, m, result, why) {
     const k = KINDS[m.kind];
@@ -544,6 +552,12 @@ const MISSION = (() => {
       { success: 'ok', partial: 'warn', failed: 'bad' }[result]
     );
   }
+  /* what went wrong when it went half well (else as when it failed) */
+  const NEARLY = {
+    boats: 'some boats got away',
+    recon: 'few clear pictures',
+    rescue: 'found late',
+  };
   function resolve(S, m) {
     const o = odds(S, m),
       u = roll(S);
@@ -553,6 +567,8 @@ const MISSION = (() => {
       m,
       result,
       o.why ||
+        (result === 'partial' && NEARLY[m.kind]) ||
+        (m.kind === 'rescue' && m.special ? 'the crew was not found' : '') ||
         {
           intercept: 'the threat got through',
           boats: 'the boats got through',
@@ -569,7 +585,7 @@ const MISSION = (() => {
           evac: 'engine trouble on the way',
           airlift: 'engine trouble on the way',
         }[m.kind] ||
-        'target missed'
+        (result === 'partial' ? 'target only damaged' : 'target missed')
     );
     /* somebody may not come back from it */
     if (
@@ -761,15 +777,15 @@ const MISSION = (() => {
     SIM.say(
       S,
       {
-        boats: `FAST BOATS: boats are closing in, launch ${who} within ${clockText(c.for)}`,
-        sub: `SUBMARINE: it is closing in on the ship, launch ${who} within ${clockText(c.for)}`,
-        medevac: `MEDEVAC: a patient has to go ashore, launch ${who} within ${clockText(c.for)}`,
-        rescue: `COMBAT RESCUE: launch ${who} within ${clockText(c.for)} to pick up the pilot`,
-        intercept: `INTERCEPT: ${c.seen ? `the ${TYPES[wing().eyes].name} sees a threat` : 'threat inbound'}, launch ${who} within ${clockText(c.for)}`,
-        cas: `CAS: ${c.what ? 'support for ' + c.what : 'allies need support'}, launch ${who} within ${clockText(c.for)}`,
+        boats: `FAST BOATS: boats are closing in. Launch ${who} within ${clockText(c.for)}`,
+        sub: `SUBMARINE: a submarine is closing in on the ship. Launch ${who} within ${clockText(c.for)}`,
+        medevac: `MEDEVAC: ${c.what || 'a patient'} must go ashore. Launch ${who} within ${clockText(c.for)}`,
+        rescue: `COMBAT RESCUE: launch ${who} within ${clockText(c.for)} to pick up the ${c.special ? 'crew' : 'pilot'}`,
+        intercept: `INTERCEPT: ${c.seen ? `the ${TYPES[wing().eyes].name} sees a threat` : 'threat inbound'}. Launch ${who} within ${clockText(c.for)}`,
+        cas: `CAS: ${c.what ? 'support for ' + c.what : 'allies need support'}. Launch ${who} within ${clockText(c.for)}`,
         csar: `RESCUE ESCORT: launch ${who} within ${clockText(c.for)} to cover the helicopter`,
       }[c.kind] ||
-        `${called(c.kind).toUpperCase()}: ${c.what ? c.what + ', ' : ''}launch ${who} within ${clockText(c.for)}`,
+        `${called(c.kind).toUpperCase()}: ${c.what ? c.what + '. L' : 'l'}aunch ${who} within ${clockText(c.for)}`,
       'bad'
     );
     /* what goes with it: its SEAD, its escort */
@@ -795,7 +811,7 @@ const MISSION = (() => {
       S,
       m,
       S.t < m.by || part > 0.8 ? 'success' : part > 0.3 ? 'partial' : 'failed',
-      'no aircraft ready on a catapult'
+      part > 0.3 ? 'not ready all the time' : 'no aircraft ready on a catapult'
     );
   }
   /* is somebody ready for it on a catapult */
@@ -1054,7 +1070,7 @@ const MISSION = (() => {
         S.alarm++;
         SIM.say(
           S,
-          `${R.shots.every(s => s.torp) ? 'TORPEDOES IN THE WATER' : 'MISSILES INBOUND'}: the ship is under attack`,
+          `${R.shots.every(s => s.torp) ? plural(R.shots.length, 'TORPEDO', 'TORPEDOES') + ' IN THE WATER' : plural(R.shots.length, 'MISSILE', 'MISSILES') + ' INBOUND'}: the ship is under attack`,
           'bad'
         );
       }

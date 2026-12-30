@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=103` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=104` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -854,14 +854,25 @@ thing has the same name everywhere:
 | hangar; bring it up | below |
 | the selected aircraft | one, it that is chosen |
 | orange (the color of what has to wait, 2026-12-29) | amber |
+| landings 1 (panel, time line, radio); the computer's score (2026-12-30) | recovery; the handler |
+| takes the long way around; may hit 102 | a long way round; would meet |
+| solid spots (where crews work); under repair; brake failure (a small fault) | filled spots; in repair; flat tire |
 | **tug** (the user; in code and in the docs it may still be the tractor) | tractor |
 | Command (no article); achievements; unlocked | the command; deeds; open |
 | turning into / away from the wind; sea room | coming off the wind |
 Aircraft are "it", and so is the ship: "the ship", never "she" or "her" (the user, 2026-12-28; what is left of it goes
 in 9.6). The radio starts with the aircraft's number or, when the
 clock stops for it, with the alarm in capitals and a colon (`EMERGENCY FUEL: …` — the page shows what stands before
-the colon). A refusal (`why`) begins in lower case: the page puts the number before it. `js/handler.js` looks for
+the colon). A refusal (`why`) begins in lower case: the page puts the number before it. `plural(n, 'mission')` (js/core.js) for
+whatever can be one. `js/handler.js` looks for
 "track" in `a.why`. A test reads the radio, the panels and the tips through four days for the old turns.
+
+**All of it was read once more on 2026-12-30** (14.4): every string, and the pages, lessons and radio as the page shows them on a computer and on a
+telephone; and every statement was held against the code. What that taught:
+- **`<kbd>` is hidden with fingers**: a sentence built round a key falls apart there. Words for the hands come from `SCHOOL.words` (lessons, How to play: `LESSONS.says`,
+  the last leaf is Keys or Gestures); on a telephone the ship's and the landings' buttons are in the wind panel, incidents at the top right.
+- A number or a rule named in a text is checked in the code: "the least fuel lands first", "Every shift earns funds", "Nothing launches without wind" (helicopters do) were not true.
+- The time beside "Landings on hold" was half as long again as it was (the stack's own burn was left out).
 
 ## Fingers (T1–T3, built 2026-12-28)
 The plan the user agreed to, a stop after each: **T1** gestures; **T2** a tablet (targets of 44 px and more, no key names,

@@ -7,11 +7,11 @@
    all is there it is launched ---- */
 const LOADING = (() => {
   const SAYS = [
-    'Nothing launches or lands without wind over the deck.',
+    'Only helicopters can launch or land without wind over the deck.',
     'Fuel and weapons are loaded on deck, never in the hangar.',
     'Pilots may not see each other. Preventing collisions is your job.',
     'The landing area must be clear ten seconds before touchdown.',
-    'The aircraft with the least fuel lands first.',
+    'The aircraft that flies again soonest lands first.',
     'Park with the next launch in mind.',
     'An aircraft without a pilot needs a tug.',
   ];
@@ -252,10 +252,10 @@ const REEL = (() => {
       'cam-says',
       [
         `ON DECK ${n(x => SIM.onDeck(x))}`,
-        `BELOW ${n(x => x.state === 'hangar')}`,
+        `HANGAR ${n(x => x.state === 'hangar')}`,
         `AIRBORNE ${n(x => x.state === 'airborne' || x.state === 'inbound' || x.state === 'final')}`,
         `WIND ${wod} KT`,
-        ev ? (S.t < ev.open ? `LAUNCH ${ev.n} IN ${clockText(ev.open - S.t)}` : `LAUNCH ${ev.n} OPEN`) : 'RECOVERY',
+        ev ? (S.t < ev.open ? `LAUNCH ${ev.n} IN ${clockText(ev.open - S.t)}` : `LAUNCH ${ev.n} OPEN`) : 'LANDINGS',
       ].join('   ·   ')
     );
   }
@@ -651,7 +651,7 @@ const MENU = (() => {
       '</div>',
     harden: () =>
       `<h2 class="harden">${VOYAGE.skull()}Turn on permadeath?</h2>` +
-      '<p>At 0% condition the ship sinks for good, with its aircraft, funds and upgrades. Free repairs end. This cannot be turned off again.</p>' +
+      '<p>At 0% condition the ship sinks for good, with its aircraft, funds and upgrades. Command no longer repairs the ship for free. This cannot be turned off again.</p>' +
       item('hardened', 'Turn it on', '', '') +
       item('back', 'Leave it off', '', 'first'),
     looks: () => VOYAGE.looks(api.tour.home(), part, fancy, peek) + back,
@@ -669,9 +669,7 @@ const MENU = (() => {
             [2, 'Hard'],
             [3, 'Hardest'],
           ],
-          ['4 short shifts', '5 to 8 shifts', '7 to 12 shifts, longer ones', '8 to 16 shifts, up to 8 launches each'][
-            level
-          ]
+          ['4 short shifts', '5 to 8 shifts', '7 to 12 longer shifts', '8 to 16 shifts, up to 8 launches each'][level]
         ) +
         VOYAGE.offer(api.tour.offers(level)) +
         `<button class="back again" data-do="reroll">${ICON.renew}Request new orders</button> ` +
@@ -691,9 +689,9 @@ const MENU = (() => {
     },
     crews: () => VOYAGE.crews(api.G.C || api.tour.home()) + back,
     abandon: () =>
-      '<h2>Abandon the deployment?</h2><p>The ship returns to port. Damage and losses stay, also those of a shift you left.</p>' +
+      '<h2>Abandon the deployment?</h2><p>The ship returns to port. Damage and losses stay, including those from a shift you left.</p>' +
       item('scuttle', 'Abandon', '', '') +
-      item('back', 'Keep it', '', 'first'),
+      item('back', 'Continue deployment', '', 'first'),
     over: () =>
       VOYAGE.over(api.G.C) +
       '<button id="card-go" class="go" data-do="finish">' +
@@ -732,7 +730,7 @@ const MENU = (() => {
         return (
           '<h2>New shift</h2>' +
           modes +
-          '<p class="aim">No plan, no points, no end. Put an aircraft on a catapult and it goes. Incidents and missions come at a button.</p>' +
+          '<p class="aim">No plan, no points, no end. Turn into the wind, put an aircraft on a catapult, and it launches. Press a button to start an incident or a mission.</p>' +
           row(
             'Ship',
             'era',
@@ -765,7 +763,7 @@ const MENU = (() => {
           '<h2>New shift</h2>' +
           modes +
           `<div class="daily surge"><h3>Launch as many aircraft as you can</h3><ul><li>Launches come faster and faster</li>` +
-          `<li>More and more goes wrong</li><li>Three missed launches or a wrecked ship end it</li></ul>` +
+          `<li>More and more goes wrong</li><li>It ends when three aircraft miss their launch or the ship is wrecked</li></ul>` +
           row(
             'Ship',
             'era',
@@ -804,9 +802,9 @@ const MENU = (() => {
             ) +
             row('Incidents', 'hard', G.hard, [
               [0, 'None'],
-              [1, 'A little'],
-              [2, 'A lot'],
-              [3, 'Everything'],
+              [1, 'A few'],
+              [2, 'Many'],
+              [3, 'All kinds'],
             ]) +
             row('Time', 'sky', G.sky, [
               ['dealt', ICON.dealt + 'Random'],
@@ -827,7 +825,7 @@ const MENU = (() => {
             ) +
             `<div class="pick"><label>Seed</label><div><button data-seed="-1">‹</button><output id="menu-seed">${G.seed}` +
             `</output><button data-seed="1">›</button><button data-seed="0">Any</button></div></div>`
-          : `<p>${S.events.length < 2 ? 'First shift: a launch and a recovery.' : 'A whole cycle: two launches, one recovery.'}</p>`) +
+          : `<p>${S.events.length < 2 ? 'First shift: one launch, then landings.' : 'A whole cycle: a launch, landings, another launch.'}</p>`) +
         go +
         back
       );
@@ -836,11 +834,11 @@ const MENU = (() => {
       '<h2>Settings</h2>' +
       /* (only where the browser offers it) */
       (APP.can
-        ? '<div class="pick by-app"><label>App</label><div><button data-do="install">Install</button></div><em>Opens on the whole screen, plays offline</em></div>'
+        ? '<div class="pick by-app"><label>App</label><div><button data-do="install">Install</button></div><em>Opens full screen, works offline</em></div>'
         : '') +
       /* (only when there is one: the game has hung or met an error) */
       (SAVE.report()
-        ? '<div class="pick by-app"><label>Problem report</label><div><button data-do="report">Save file</button></div><em>The game froze or had an error</em></div>'
+        ? '<div class="pick by-app"><label>Problem report</label><div><button data-do="report">Save file</button></div><em>For when the game freezes or shows an error</em></div>'
         : '') +
       row('Graphics', 'quality', PREFS.now.quality, [
         ['low', 'Low'],
@@ -889,7 +887,7 @@ const MENU = (() => {
               [2, 'Two taps'],
               [1, 'One tap'],
             ],
-            PREFS.now.taps === 2 ? 'The first tap shows the path, the second sends' : ''
+            PREFS.now.taps === 2 ? 'The first tap shows the path, the second gives the order' : ''
           )
         : '') +
       row('Full screen', 'full', !!document.fullscreenElement, [
@@ -918,7 +916,9 @@ const MENU = (() => {
     rules() {
       const L = LEAVES[leaf];
       return (
-        `<h2>${L.name}</h2><div class="leaf">${L.draw()}${L.says.map(t => `<p>${t}</p>`).join('')}</div>` +
+        `<h2>${LESSONS.name(L)}</h2><div class="leaf">${L.draw()}${LESSONS.says(L)
+          .map(t => `<p>${t}</p>`)
+          .join('')}</div>` +
         `<div class="leaves"><button data-leaf="-1"${leaf ? '' : ' disabled'}>‹</button>` +
         LEAVES.map((r, i) => `<i class="${i === leaf ? 'on' : ''}"></i>`).join('') +
         `<button data-leaf="1"${leaf < LEAVES.length - 1 ? '' : ' disabled'}>›</button><button class="learn" data-do="school">Play the lessons</button></div>` +

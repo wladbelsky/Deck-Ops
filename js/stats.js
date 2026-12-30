@@ -105,7 +105,7 @@ const STATS = (() => {
   /* ---- the page ---- */
   const HARD = {
       tour: ['Easy', 'Normal', 'Hard', 'Hardest'],
-      shift: ['no incidents', 'a few incidents', 'many incidents', 'every incident'],
+      shift: ['no incidents', 'a few incidents', 'many incidents', 'all kinds of incidents'],
     },
     long = s => {
       const m = Math.round(s / 60);
@@ -133,7 +133,7 @@ const STATS = (() => {
       all
         .map((q, i) => {
           const p = share(q.points, q.max),
-            says = `${q.points} of ${q.max} points, ${p}%. ${q.off} launches. ${{ tour: 'Deployment', daily: 'Daily shift' }[q.mode] || 'Single shift'}, ${DECK.ship(q.era).name}, ${HARD[q.mode === 'tour' ? 'tour' : 'shift'][q.hard]}`;
+            says = `${q.points} of ${q.max} points, ${p}%. ${q.off} ${plural(q.off, 'launch', 'launches')}. ${{ tour: 'Deployment', daily: 'Daily shift' }[q.mode] || 'Single shift'}, ${DECK.ship(q.era).name}, ${HARD[q.mode === 'tour' ? 'tour' : 'shift'][q.hard]}`;
           return `<u title="${says}"><s style="height:${Math.max(2, Math.min(100, p))}%"></s>${i === all.length - 1 ? `<b style="bottom:${Math.min(100, p)}%">${p}%</b>` : ''}</u>`;
         })
         .join('') +
@@ -173,7 +173,7 @@ const STATS = (() => {
             .join('') +
           '</div></div>'
         : '') +
-      `<div class="stats"><ul class="big">${big(N.shifts, N.shifts === 1 ? 'shift' : 'shifts')}${big(long(N.time), 'on deck')}${big(off, 'launches')}${big(N.landed, 'landings')}</ul>` +
+      `<div class="stats"><ul class="big">${big(N.shifts, N.shifts === 1 ? 'shift' : 'shifts')}${big(long(N.time), 'on deck')}${big(off, plural(off, 'launch', 'launches'))}${big(N.landed, plural(N.landed, 'landing'))}</ul>` +
       chart(T, era) +
       types(N) +
       block('Records', [

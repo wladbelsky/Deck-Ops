@@ -473,7 +473,7 @@ test('a small fault is mended on deck, a big one only below; a spare flies in pl
   expect(S.ac[1].state).toBe('airborne');
   expect([S.ac[0].event, S.ac[1].event]).toEqual([0, 1]);
   expect(S.ac[2].state, 'one spare for one that is down').toBe('ready');
-  expect(S.ac[2].why).toBe('nobody to replace');
+  expect(S.ac[2].why).toBe('no aircraft to replace');
   expect([S.score.onTime, S.score.max]).toEqual([1, 100]);
 });
 
@@ -1034,7 +1034,7 @@ test('an aircraft comes back with its launch, who flies again first and the tank
   expect([a.eta, b.eta, t.eta], 'who flies again first, the tanker last').toEqual([400, 460, 520]);
   expect(b.fuel).toBeCloseTo(3.9, 1);
   expect(a.arm, 'what it carried is gone').toBe(0);
-  expect(S.log.some(l => l.text.includes('Recovery 1: 3 aircraft returning'))).toBe(true);
+  expect(S.log.some(l => l.text.includes('Landings 1: 3 aircraft returning'))).toBe(true);
   expect(SIM.tanker(S), 'the tanker is in the stack itself now').toBe(null);
   /* each is told where to go once it is down */
   SIM.order(S, 0, 'H1');
@@ -1119,7 +1119,7 @@ test('the tanker saves one that is out of fuel for another pass; without it, it 
   run(S, 55);
   expect(SIM.tanker(S)).toBe(null);
   expect([S.ac[2].state, S.score.diverts, S.score.tanked]).toEqual(['diverted', 1, 0]);
-  expect(SIM.tank(S, 3)).toEqual({ ok: false, why: 'no tanker in the air' });
+  expect(SIM.tank(S, 3)).toEqual({ ok: false, why: 'no tanker with fuel in the air' });
 });
 
 test('the stack can be told to wait: everybody comes later and burns fuel for it', () => {
@@ -1400,7 +1400,7 @@ test('man overboard: nothing launches, and the stack waits for the search', () =
   expect(S.score.waveoffs).toBe(0);
   run(S, 30);
   expect([S.mob, S.ac[0].state]).toEqual([0, 'airborne']);
-  expect(radio(S, 'Man recovered')).toBe(true);
+  expect(radio(S, 'Man rescued')).toBe(true);
   /* (long enough for one that misses the wires to come round again) */
   run(S, 300);
   expect([S.score.traps, S.score.waveoffs]).toEqual([2, 0]);
@@ -1437,7 +1437,7 @@ test('a fire: the aircraft burns where it is fueled, its neighbor is scorched un
   expect([S.ac[1].down.what, S.ac[2].down, S.score.scorched]).toEqual(['fire damage', null, 1]);
   run(S, 40);
   expect([S.fire, a.burn, a.down.what]).toEqual([null, false, 'fire damage']);
-  expect(radio(S, 'Fire is out')).toBe(true);
+  expect(radio(S, 'The fire is out')).toBe(true);
   /* taken away in time, it is not */
   S = fire();
   run(S, 26);
@@ -1483,7 +1483,7 @@ test('an alert launch: aircraft that were on no plan are to go at once', () => {
   /* the other one never goes */
   run(S, 160);
   expect([S.ac[1].event, ev.score.missed, S.score.missed]).toEqual([0, 1, 2]);
-  expect(radio(S, `${S.ac[1].modex} missed the alert launch`)).toBe(true);
+  expect(radio(S, `${S.ac[1].modex} missed its urgent launch`)).toBe(true);
 });
 
 test('supplies by helicopter: its place has to be clear when it comes, and is its own for a while', () => {
@@ -1494,7 +1494,7 @@ test('supplies by helicopter: its place has to be clear when it comes, and is it
   run(S, 19);
   expect(S.helo.told).toBe(false);
   run(S, 2);
-  expect(radio(S, 'Supply helicopter lands on Bow 2 at 3:20. Keep the spot clear for 1:00')).toBe(true);
+  expect(radio(S, 'Supply helicopter lands on Bow 2 at 3:20. Clear the spot. It needs 1:00 to unload')).toBe(true);
   expect(SIM.order(S, 1, 'S168')).toMatchObject({ ok: false });
   SIM.order(S, 0, 'C1');
   run(S, 185);
@@ -1856,13 +1856,13 @@ test('what stands against a mission: too few, too late, no support — and suppo
   go(S, 0, 100);
   go(S, 1, 120);
   const alone = MISSION.odds(S, m);
-  expect(alone.why).toBe('no SEAD');
+  expect(alone.why).toBe('no SEAD in time');
   expect(alone.risk).toBeGreaterThan(0.5);
   go(S, 2, 150);
-  expect(MISSION.odds(S, m).why).toBe('no escort');
+  expect(MISSION.odds(S, m).why).toBe('no escort in time');
   /* (over a minute after the first of them: too late to be of use) */
   go(S, 3, 170);
-  expect(MISSION.odds(S, m).why).toBe('no escort');
+  expect(MISSION.odds(S, m).why).toBe('no escort in time');
   S.missions.list[2].gone[0][1] = 90;
   const whole = MISSION.odds(S, m);
   expect([whole.why, whole.p > alone.p + 0.5, whole.risk < 0.05]).toEqual(['', true, true]);
@@ -2135,7 +2135,7 @@ test('a pilot who was shot down: a helicopter goes for the pilot, with an escort
   expect([h.load, h.arm]).toEqual(['guns', 0]);
   h.down = { kind: 'major', left: 200, what: 'engine damage' };
   run(S, 215);
-  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'the aircraft was in repair' });
+  expect(S.missions.list[0]).toMatchObject({ kind: 'boats', result: 'failed', why: 'the aircraft was under repair' });
   expect(radio(S, 'MISSILES INBOUND')).toBe(true);
   h.down = null;
   const r = MISSION.call(S, { kind: 'rescue', n: 1, for: 300 });
@@ -2143,7 +2143,7 @@ test('a pilot who was shot down: a helicopter goes for the pilot, with an escort
   const e = MISSION.call(S, { kind: 'csar', n: 1, for: 300, with: r.id });
   expect([S.ac[r.ac[0]].type, S.ac[e.ac[0]].type]).toEqual(['mh60s', 'fa18e']);
   go(S, 0);
-  expect(MISSION.odds(S, r).why).toBe('no escort');
+  expect(MISSION.odds(S, r).why).toBe('no escort in time');
   go(S, e.ac[0]);
   expect(MISSION.odds(S, r).why).toBe('');
 });
@@ -2615,7 +2615,7 @@ test('colors: some are open, some are opened by deeds; names are what can be wri
   };
   expect(win(0, 0, 0).length).toBe(3);
   expect(Object.keys(H.deeds).sort()).toEqual(['clean', 'whole', 'win']);
-  expect(win(3, 2, 1).sort()).toEqual(['Win on Hard: new colors unlocked', 'Win on Hardest: new colors unlocked']);
+  expect(win(3, 2, 1).sort()).toEqual(['Achievement unlocked: Win on Hard', 'Achievement unlocked: Win on Hardest']);
   expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(true);
   /* names */
   expect(HOME.rename(H, '', '  sea   wolf <b>99</b> and more')).toBe(true);
@@ -3851,7 +3851,7 @@ test('a submarine: the helicopter is armed with torpedoes for it; if it is not m
     h = S.ac[0];
   expect(m.ac).toEqual([0]);
   expect([h.load, h.arm]).toEqual(['torpedo', 0]);
-  expect(S.log.some(l => /^SUBMARINE: .* launch 200/.test(l.text))).toBe(true);
+  expect(S.log.some(l => /^SUBMARINE: .* Launch 200/.test(l.text))).toBe(true);
   expect(K.assign(S, 1, m.id).why).toBe('Submarine hunt needs an SH-3A');
   forth(S, 200);
   expect(h.state).toBe('airborne');
@@ -4601,7 +4601,7 @@ test('the spare on a catapult goes for one in repair, though it is made for some
   expect([good.ac[1].state, good.missions.list[0].odd]).toEqual(['airborne', undefined]);
   /* nobody is in need of it: it stands there and says so */
   const idle = make('ea18g', 'harm', null, 200);
-  expect([idle.ac[1].state, idle.ac[1].why]).toEqual(['ready', 'nobody to replace']);
+  expect([idle.ac[1].state, idle.ac[1].why]).toEqual(['ready', 'no aircraft to replace']);
 });
 
 test('surge: the launches go on and come closer, who is lost is replaced, and three missed launches or a wreck end it', () => {
@@ -4680,7 +4680,7 @@ test('a mission nobody has flown says why: no such aircraft, nobody assigned, in
   expect(why([jet('fa18f', { event: 1 })], [0], S => (S.ac[0].state = 'lost'))).toBe('no suitable aircraft available');
   expect(why([jet('fa18f')], [], S => (S.missions.list[0].ac = []))).toBe('no aircraft assigned');
   const down = { kind: 'minor', left: 500, what: 'radio failure' };
-  expect(why([jet('fa18f', { event: 1, down })], [0])).toBe('the aircraft was in repair');
+  expect(why([jet('fa18f', { event: 1, down })], [0])).toBe('the aircraft was under repair');
   expect(why([jet('fa18f', { event: 1 })], [0])).toBe('not launched');
 });
 

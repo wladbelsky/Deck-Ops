@@ -64,7 +64,7 @@ const OPERATION = (() => {
           'There is only one beach where a landing can succeed.',
         ],
         [
-          'Destroy the coastal defenses before they go ashore.',
+          'Destroy the coastal defenses before the marines go ashore.',
           'Strike the shore batteries and keep enemy aircraft away.',
           'Weaken the defenders, shift by shift.',
         ],
@@ -120,7 +120,7 @@ const OPERATION = (() => {
       },
       task: {
         name: 'Over the camp',
-        says: 'Keep two fighters over the camp while the survivors are brought out.',
+        says: 'Keep two fighters over the camp, and send two aircraft when it calls for help.',
         calls: [
           { kind: 'station', n: 2, at: 0.18, for: 330 },
           { kind: 'cas', n: 2, at: 0.35, for: 400 },
@@ -159,7 +159,7 @@ const OPERATION = (() => {
       lifts: ['boats', 'boats', 'medevac'],
       task: {
         name: 'Through the strait',
-        says: 'Keep two fighters over the convoy while it is in the strait.',
+        says: 'Keep two fighters over the convoy in the strait, and a helicopter ready.',
         calls: [
           { kind: 'station', n: 2, at: 0.2, for: 330 },
           { kind: 'station', n: 2, at: 0.38, for: 330 },
@@ -279,7 +279,7 @@ const OPERATION = (() => {
       },
     },
     truce: {
-      aim: 'Keep a truce',
+      aim: 'Protect a truce',
       names: ['Quiet Bridge', 'Steady Hand', 'Level Table', 'Long Silence', 'Paper Shield'],
       hard: [0, 2],
       say: [
@@ -295,7 +295,7 @@ const OPERATION = (() => {
         ],
         [
           'Patrol the area, but do not provoke anyone.',
-          'Show our presence and hold fire.',
+          'Make our presence known, but hold your fire.',
           'Watch both sides and report what you see.',
         ],
         [
@@ -309,7 +309,7 @@ const OPERATION = (() => {
       lifts: ['medevac', 'boats'],
       task: {
         name: 'Signing day',
-        says: 'Keep an interceptor ready on a catapult all day. Someone will try to stop the signing.',
+        says: 'Keep interceptors ready. Someone will try to stop the signing.',
         calls: [
           { kind: 'alert5', n: 1, at: 0.05, for: 700 },
           { kind: 'intercept', n: 1, at: 0.34, for: 250 },
@@ -349,13 +349,13 @@ const OPERATION = (() => {
       at: {
         cas: ['a tanker under attack', 'a freighter under attack', 'a boarding team under fire'],
         antiship: ['two missile boats', 'four fast boats', 'a supply boat', 'a mother ship', 'an armed trawler'],
-        strike: ['a boat yard', 'a fuel depot', 'an ammunition dump', 'a radio mast', 'a pier', 'a warehouse'],
+        strike: ['a boatyard', 'a fuel depot', 'an ammunition dump', 'a radio mast', 'a pier', 'a warehouse'],
         recon: ['the harbor', 'the coast road', 'a hidden bay', 'the islands', 'a fishing village'],
         wave: ['the pirate base'],
       },
       task: {
         name: 'The pirate base',
-        says: 'Save a ship under attack, then strike the pirate base with three aircraft.',
+        says: 'Answer a call for help, then strike the pirate base with three aircraft.',
         calls: [
           { kind: 'cas', n: 2, at: 0.17, for: 400 },
           { kind: 'wave', n: 3, at: 0.42, for: 660 },
@@ -378,7 +378,7 @@ const OPERATION = (() => {
           'They move by night and hide by day.',
         ],
         ['{enemy} are looking for them too.', 'Find them before {enemy} do.', 'Keep {enemy} busy elsewhere.'],
-        ['They know we are coming.', 'A helicopter will pick them up at dawn.', 'Bring them all home.'],
+        ['The crew knows we are coming.', 'A helicopter will pick them up at dawn.', 'Bring them all home.'],
       ],
       likes: { recon: 4, escort: 2, strike: 1.3 },
       calls: ['cas', 'intercept'],
