@@ -61,6 +61,10 @@ const SIM = (() => {
     /* tractors: one for every aircraft that is towed or pushed back; s before a window opens the pilots man up */
     TUGS: 3,
     MANUP: 300,
+    /* s until the new pilot is aboard when an aircraft that is not the spare takes over another's mission */
+    BRIEF: 180,
+    /* … and the points it costs once the pilots of that launch have boarded */
+    SWAP: 100,
     /* a tractor drives to its aircraft, which waits for it: m/s, how much longer its way is than the straight one,
        s to put the bar on, and to be `off` an elevator before that goes down; let go, it stands there for a while and then drives home, m/s (where that is, each ship's file says) */
     TUG: { fast: 11, round: 1.15, hook: 1.2, stay: 6, slow: 5, ahead: 6.2, off: 4 },
@@ -197,6 +201,8 @@ const SIM = (() => {
       tugs: sc.tugs !== undefined ? sc.tugs : K.TUGS,
       pool: [],
       manned: {},
+      /* (a lesson: its new pilot is quicker) */
+      brief: sc.brief || K.BRIEF,
       events,
       /* the recoveries, by the number of the launch that comes back (0: the one that was in the air already) */
       recs: {},
@@ -275,6 +281,8 @@ const SIM = (() => {
         bolters: 0,
         diverts: 0,
         crunches: 0,
+        /* missions given to another aircraft after the pilots had boarded */
+        swaps: 0,
         missed: 0,
         /* given up when their event ended; sent to the tanker; times the stack was told to wait */
         scrub: 0,
@@ -1288,8 +1296,13 @@ const SIM = (() => {
   /* --- the pilots --- */
   /* Five minutes before a launch's window opens its pilots man up; a spare is manned with the first of them. An
      aircraft with nobody in it is towed and cannot be launched. */
+  /* one whose pilot is another now: whoever sat in it has left (not out of one that rolls or flies: once it stands) */
+  function leave(S, a) {
+    if (a.pilot && a.brief > S.t && ['parked', 'hangar', 'hookup', 'ready'].includes(a.state)) a.pilot = false;
+  }
   function manUp(S) {
     let any = false;
+    for (const a of S.ac) leave(S, a);
     for (const ev of S.events) {
       if (S.t < ev.open - K.MANUP) continue;
       if (!ev.alert) any = true;
@@ -1305,7 +1318,8 @@ const SIM = (() => {
         if (!S.ac.some(isSpare)) a.spare = true;
       }
     for (const a of S.ac)
-      if (!a.pilot && !GONE[a.state] && ((a.event && S.manned[a.event]) || (a.spare && any))) a.pilot = true;
+      if (!a.pilot && !(a.brief > S.t) && !GONE[a.state] && ((a.event && S.manned[a.event]) || (a.spare && any)))
+        a.pilot = true;
   }
   /* One that has landed and cannot go yet where it was told stands on the landing area: it says why, or the order seems lost */
   function slow(S) {
@@ -1798,6 +1812,7 @@ const SIM = (() => {
       50 * c.waveoffs -
       250 * c.diverts -
       200 * c.crunches -
+      K.SWAP * (c.swaps || 0) -
       100 * c.missed -
       100 * c.lost +
       c.mission -
@@ -2503,6 +2518,7 @@ const SIM = (() => {
   return DECK.bound({
     mend,
     maySpare,
+    leave,
     spare,
     iced,
     quiet,

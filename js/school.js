@@ -511,6 +511,7 @@ const SCHOOL = (() => {
         seed: 19,
         open: true,
         limit: FAR,
+        brief: 40,
         events: [{ open: FAR - 600, close: FAR - 300, end: FAR - 200, back: null }],
         wind: { from: 40, kt: 14, base: 40, room: 3600 },
         aircraft: [
@@ -548,7 +549,7 @@ const SCHOOL = (() => {
         {
           says: w =>
             `The missions it can fly are green now. ${w.phone ? 'Open the launches and tap' : w.click} <b>Strike</b>: <b>103</b> takes the place of <b>101</b>.`,
-          note: () => 'If the mission needs other weapons, the crew has to rearm the aircraft first.',
+          note: () => 'The new pilot needs time to get ready, and so do other weapons.',
           stop: true,
           mark: (S, u) => (u.sel === 103 ? { ui: 'strike' } : { ac: 103 }),
           done: S => given(S, 'strike', 103),
@@ -561,7 +562,8 @@ const SCHOOL = (() => {
         },
         {
           says: () => 'Now <b>201</b> has a radio failure. <b>203</b> is the spare. Send it to <b>Cat 2</b>.',
-          note: () => 'Once the spare is on a catapult, it replaces an aircraft that is not ready.',
+          note: () =>
+            'Its pilot is already aboard. Once the spare is on a catapult, it replaces an aircraft that is not ready.',
           stop: true,
           begin: S => (by(S, 201).down = { kind: 'minor', left: 900, what: 'radio failure' }),
           mark: send(203, 'C2'),

@@ -1655,10 +1655,17 @@ const GAME = (() => {
       if (!b || G.sel === null) return;
       const a = G.S.ac[G.sel],
         m = MISSION.get(G.S, Number(b.dataset.mission)),
+        was = G.S.score.swaps,
         r = MISSION.assign(G.S, a.id, m.id);
       G.rev++;
       G.played = true;
-      UI.flash(r.ok ? `${a.modex} assigned: ${MISSION.name(m)}` : `${a.modex}: ${r.why}`);
+      /* (what it costs is said at once: the new pilot has to get there) */
+      const wait = r.ok && a.brief > G.S.t && G.S.manned[a.event] ? Math.ceil(a.brief - G.S.t) : 0;
+      UI.flash(
+        r.ok
+          ? `${a.modex} assigned: ${MISSION.name(m)}${wait ? `. Pilot ready in ${UI.left(wait)}` : ''}${G.S.score.swaps > was ? `, -${SIM.K.SWAP} points` : ''}`
+          : `${a.modex}: ${r.why}`
+      );
     });
     for (const id of ['launch-list', 'recover-list', 'crew-list'])
       document.getElementById(id).addEventListener('click', e => {

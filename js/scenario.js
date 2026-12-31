@@ -225,7 +225,12 @@ const SCENARIO = {
          that follows it; `sam`, `cap`: what is over the target */
       WAYS = [
         ['patrol 2, strike 3', 'recon 1, strike 3, patrol 1'],
-        ['patrol 2, strike 3', 'escort 1, strike 3 cap, patrol 1', 'recon 1, strike 3, patrol 1'],
+        [
+          'patrol 2, strike 3',
+          'escort 1, strike 3 cap, patrol 1',
+          'recon 1, strike 3, patrol 1',
+          'sead 1, strike 3 sam, patrol 1',
+        ],
         [
           'sead 1, strike 3 sam, patrol 1',
           'escort 1, antiship 3 cap, patrol 1',
@@ -382,7 +387,8 @@ const SCENARIO = {
     }
     /* … and what the helicopters are wanted for */
     const turn = kind => (W.turns && W.turns[kind]) || kind,
-      lifts = Math.max(1, hard - 1 + (E > 2 ? 1 : 0)),
+      /* (a single shift with no incidents has none of these either) */
+      lifts = Math.max(hard || aim ? 1 : 0, hard - 1 + (E > 2 ? 1 : 0)),
       width = sc.limit - 1000 - 300;
     for (let i = 0; i < lifts; i++) {
       const kind = turn(aim ? aim.lifts[i % aim.lifts.length] : hard > 1 && i % 2 === 0 ? 'boats' : 'medevac');

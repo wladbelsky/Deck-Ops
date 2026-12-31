@@ -2973,6 +2973,14 @@ body.menu #map {
 #menu .ok {
   color: var(--ok);
 }
+#menu .crowd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--warn);
+  font-size: 15px;
+}
 #menu .news {
   display: flex;
   flex-wrap: wrap;

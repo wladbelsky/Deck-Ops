@@ -20,6 +20,11 @@ const CAMPAIGN = (() => {
     HULL = { hit: -6, fire: -4, crash: -2 },
     /* … and to the command's confidence; how hard a difficulty makes the losses */
     COST = { down: -4, divert: -1, urgent: -4, half: -1, plain: -2, task: [-26, 10] },
+    /* a shift with less than so much of its points: what it costs (the last that fits). There was none: Easy was won by whoever did nothing */
+    POOR = [
+      { under: 0.4, n: -10, text: 'a poor shift' },
+      { under: 0, n: -25, text: 'a disastrous shift' },
+    ],
     WEIGH = [0.6, 0.8, 0.9, 0.9],
     /* never more than that in one shift: a deployment is not lost by one */
     WORST = -40,
@@ -88,7 +93,9 @@ const CAMPAIGN = (() => {
   /* what an aircraft costs; what a shift and a deployment that is won bring in */
   const prices = era => DECK.ship(era).port.price;
   const pay = (C, S) => Math.max(0, Math.round((S.score.points / 100) * (1 + 0.1 * C.hard)));
-  const bonus = C => (C.state === 'won' ? 50 + 25 * C.hard : 0);
+  /* (the better it was won, the more) */
+  const THANKS = { Outstanding: 1.5, Commended: 1, Accomplished: 0.6 },
+    bonus = C => (C.state === 'won' ? Math.round(((50 + 25 * C.hard) * THANKS[grade(C)]) / 5) * 5 : 0);
   /* intercepts and SEAD missions that went well, sorties flown at night, landings in a row with no wave-off (now, the most),
      shifts with every point made, attacks beaten off without a hit */
   const TALLY = { intercept: 0, sead: 0, night: 0, row: 0, best: 0, full: 0, saved: 0 };
@@ -491,6 +498,8 @@ const CAMPAIGN = (() => {
     add(COST.divert * c.diverts * k, 'aircraft diverted');
     add(-3 * (c.escorts || 0) * k, c.escorts > 1 ? `${c.escorts} escorts sunk` : 'an escort sunk');
     const share = c.points / Math.max(1, c.max);
+    const poor = c.max > 0 && POOR.filter(q => share < q.under).pop();
+    if (poor) add(poor.n, poor.text);
     if (share >= 0.65) add(share >= 0.85 ? 7 : 4, share >= 0.85 ? 'an excellent shift' : 'a good shift');
     /* what was done to the ship herself (a hit is a hit: it does not count for less in a long shift) */
     const w = WEIGH[C.hard] * (1 - 0.12 * ((C.up && C.up.dam) || 0));
@@ -501,11 +510,12 @@ const CAMPAIGN = (() => {
       c.crunches > 1 ? `${c.crunches} collisions on deck` : 'a collision on deck',
       'hull'
     );
-    const sum = to =>
-        Math.max(
-          WORST,
-          lines.reduce((n, l) => n + (l.to === to ? l.n : 0), 0)
-        ),
+    const sum = to => {
+        const n = lines.reduce((n, l) => n + (l.to === to ? l.n : 0), 0);
+        /* (what is over the limit is given back in a line of its own: the table adds up) */
+        if (n < WORST) lines.push({ n: WORST - n, text: `never more than ${-WORST}% in one shift`, to });
+        return Math.max(WORST, n);
+      },
       harm = -sum('hull');
     C.trust = clamp(C.trust + sum('trust'), 0, 100);
     C.hull = clamp(C.hull - harm, 0, 100);
@@ -519,6 +529,7 @@ const CAMPAIGN = (() => {
     C.shifts[C.at].result = { points: c.points, max: c.max, hull: C.hull, trust: C.trust };
     const now = { hull: C.hull, trust: C.trust };
     C.last = { lines, xp, fund, ...now, points: c.points, max: c.max, news: between(C, harm) };
+    if (C.hull > now.hull) lines.push({ n: C.hull - now.hull, text: 'repairs overnight', to: 'hull' });
     C.at++;
     if (now.hull <= 0 || now.trust <= 0) {
       C.state = 'lost';
@@ -619,6 +630,7 @@ const CAMPAIGN = (() => {
   }
   return {
     TALLY,
+    POOR,
     LENGTH,
     CREWS,
     HELP,

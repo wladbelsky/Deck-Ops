@@ -26,8 +26,15 @@ const HOME = (() => {
       win: { name: 'Win a deployment', ok: H => H.log.some(l => l.state === 'won') },
       /* (the ships before this one count; one that has just sunk is among them already) */
       three: { name: 'Win three deployments', of: 3, far: H => victories(H) },
-      clean: { name: 'Win without losing an aircraft', ok: H => H.log.some(l => l.state === 'won' && l.lost === 0) },
-      whole: { name: 'Win without a hit on the ship', ok: H => H.log.some(l => l.state === 'won' && l.hits === 0) },
+      /* (nobody is shot down on Easy, and there it was won by doing next to nothing) */
+      clean: {
+        name: 'Win on Normal or higher, no aircraft lost',
+        ok: H => H.log.some(l => l.state === 'won' && l.hard > 0 && l.lost === 0),
+      },
+      whole: {
+        name: 'Win on Normal or higher, no hit on the ship',
+        ok: H => H.log.some(l => l.state === 'won' && l.hard > 0 && l.hits === 0),
+      },
       hard: { name: 'Win on Hard', ok: H => H.log.some(l => l.state === 'won' && l.hard > 1) },
       hardest: { name: 'Win on Hardest', ok: H => H.log.some(l => l.state === 'won' && l.hard > 2) },
       veteran: { name: 'Fly an aircraft to five stars', ok: H => H.wing.some(w => CAMPAIGN.stars(w.sorties) > 4) },
@@ -43,7 +50,10 @@ const HOME = (() => {
         name: 'Win on Hard, no aircraft lost',
         ok: H => H.log.some(l => l.state === 'won' && l.hard > 1 && l.lost === 0),
       },
-      perma: { name: 'Win with permadeath on', ok: H => H.log.some(l => l.state === 'won' && l.perma) },
+      perma: {
+        name: 'Win on Normal or higher with permadeath',
+        ok: H => H.log.some(l => l.state === 'won' && l.hard > 0 && l.perma),
+      },
       five: { name: 'Win five deployments', of: 5, far: H => victories(H) },
       beach: {
         name: 'Win a beach landing deployment',
@@ -531,6 +541,10 @@ const HOME = (() => {
       Object.assign(H, { deeds: {}, merits: {}, code: '', look: looks(H.era), name: clean(H.name, 10) });
     return H && join(H, others);
   }
+  /* So many more aircraft than the deck has room to work with, 0: none. A full wing without the larger hangar stands in its own way
+     (measured: 31 aircraft made 72 % where 20 made 86 %; with both steps of the hangar 92 %) */
+  const crowd = H =>
+    Math.max(0, H.wing.length - (yard(H).most - 3 + ((H.up.hangar || 0) > 1 ? 9 : 2 * (H.up.hangar || 0))));
   const room = H => yard(H).most + 2 * (H.up.hangar || 0) - H.wing.length;
   const spend = (H, n) => n > 0 && H.funds >= n && ((H.funds -= n), true);
   function buy(H, type) {
@@ -607,6 +621,7 @@ const HOME = (() => {
     escort,
     hire,
     mending,
+    crowd,
     repair,
     create,
     after,

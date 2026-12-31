@@ -203,6 +203,7 @@ const VOYAGE = (() => {
         buy = (what, id, n, no) =>
           `<button class="buy" data-port="${what}" data-id="${id}"${n > H.funds || no ? ' disabled' : ''}${no ? ` title="${no}"` : ''}>${F(n)}</button>`,
         full = HOME.room(H) < 1 ? 'No room aboard' : '',
+        crowd = HOME.crowd(H),
         few = HOME.jets(H.wing) <= HOME.least(H),
         fix = HOME.mending(H),
         E = DECK.ship(H.era),
@@ -219,6 +220,9 @@ const VOYAGE = (() => {
           : '') +
         `<button class="learn" data-do="looks">${E.three.paint ? 'Colors' : 'Ship'}</button>` +
         `<button class="learn next ${H.xp ? 'some' : ''}" data-do="crews">Crews${H.xp ? `<b>${H.xp}</b>` : ''}</button></div>` +
+        (crowd
+          ? `<p class="crowd">${ICON('warn')}${H.wing.length} aircraft crowd the deck. ${HOME.step(H, 'hangar') ? 'Upgrade the hangar or sell ' + crowd : 'Sell ' + crowd}</p>`
+          : '') +
         `<div class="crews"><div><h3>Air wing<small>${H.wing.length} of ${HOME.room(H) + H.wing.length}</small></h3>` +
         Object.entries(E.port.price)
           .map(([t, n]) => {

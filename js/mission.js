@@ -319,6 +319,15 @@ const MISSION = (() => {
       out = S.ac[free.sort((x, y) => ready(S.ac[x]) - ready(S.ac[y]))[0]];
       m.ac.splice(m.ac.indexOf(out.id), 1);
     }
+    /* Another pilot has to be told what it is about and walk to it (the user: with this for nothing the game was too easy). The spare
+       is there for this: its pilot sits in it. A place nobody has yet costs nothing, either */
+    const brief = o => {
+      o.brief = S.t + (S.brief || SIM.K.BRIEF);
+      SIM.leave(S, o);
+    };
+    if ((out || was) && !a.spare) brief(a);
+    /* (time alone was no price: whoever swaps has it. Before the pilots board a plan is changed for nothing) */
+    if (out && S.manned[m.ev]) S.score.swaps = (S.score.swaps || 0) + 1;
     if (was) was.ac.splice(was.ac.indexOf(id), 1);
     m.ac.push(id);
     const ev = a.event;
@@ -327,6 +336,7 @@ const MISSION = (() => {
       if (was && suits(was.kind, out.type)) {
         was.ac.push(out.id);
         list(S, out, was);
+        brief(out);
       } else {
         out.event = 0;
         out.plan = null;

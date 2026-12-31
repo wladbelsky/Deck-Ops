@@ -323,6 +323,7 @@ const LESSONS = (() => {
         'Every aircraft in a launch has a mission. Urgent missions are marked in red.',
         w =>
           `To change who flies, select an aircraft and ${w.click.toLowerCase()} the mission. ${w.touch ? button('Map', 'map') : '<kbd>M</kbd>'} ${w.touch ? 'shows where they fly' : 'opens the map'}.`,
+        'The new pilot needs a few minutes to get ready. Only the pilot of the spare is already aboard.',
       ],
       draw: () => {
         /* a threat comes for the ship and is met; the strike goes the other way when that is done */

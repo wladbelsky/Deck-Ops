@@ -2248,7 +2248,8 @@ test('what a shift leaves behind: losses and damage stay, a new aircraft lands f
   Object.assign(S.score, { hits: 3, down: 1, points: 300, max: 1000 });
   const bad = CAMPAIGN.close(C, S);
   /* two scales: what hits the ship is not what fails before the command */
-  expect([bad.hull, bad.lines.filter(l => l.to === 'hull').length]).toEqual([84, 1]);
+  /* (the second line is what was repaired overnight) */
+  expect([bad.hull, bad.lines.filter(l => l.to === 'hull').length]).toEqual([84, 2]);
   expect(bad.trust).toBeLessThan(100);
   expect(C.wing[lost.tail].lost).toBe(true);
   /* (two are mended before the morning, what the deck can do is done) */
@@ -2530,7 +2531,8 @@ test('a ship out of action comes home for most of her money; a deployment that w
   expect(end('lost', 'hull', 400, 0)).toEqual([120, 60]);
   expect(end('lost', 'hull', 40, 0)).toEqual([0, 60]);
   expect(end('lost', 'trust', 400, 70)).toEqual([400, 70]);
-  expect(end('won', '', 400, 20)).toEqual([500, 40]);
+  /* (won with hardly a point: the smallest thanks) */
+  expect(end('won', '', 400, 20)).toEqual([460, 40]);
 });
 test('the F-35C flies every jet mission equally well, and nothing of a helicopter or an E-2D', () => {
   const { MISSION } = FAST,
@@ -2613,7 +2615,7 @@ test('colors: some are open, some are opened by deeds; names are what can be wri
     Object.assign(C.total, { lost, hits });
     return HOME.take(H, C).map(n => n.text);
   };
-  expect(win(0, 0, 0).length).toBe(3);
+  expect(win(1, 0, 0).length).toBe(3);
   expect(Object.keys(H.deeds).sort()).toEqual(['clean', 'whole', 'win']);
   expect(win(3, 2, 1).sort()).toEqual(['Achievement unlocked: Win on Hard', 'Achievement unlocked: Win on Hardest']);
   expect(HOME.dye(H, 'fa18e', 'paint', 'black')).toBe(true);

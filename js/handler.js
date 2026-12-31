@@ -446,7 +446,7 @@ const HANDLER = (() => {
           /* landings one after another: a catapult whose way never touches the landing area can still be used */
           for (const c of [cat, other(cat)]) if (!dead(c) && !onTrack(c) && clear(a, c) && go(a, c)) break;
         }
-      } else if (S.surge && P.foul) {
+      } else if (P.foul && (S.surge || (S.missions && !quiet && !a.order))) {
         /* (everybody flies again some time: whoever waits for a later launch does not do so on the landing area) */
         job = 'strike';
         firstOf(a, SIDE) || firstOf(a, AGAIN) || firstOf(a, IDLE);

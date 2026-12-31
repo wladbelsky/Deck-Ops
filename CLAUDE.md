@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=108` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=109` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -613,6 +613,15 @@ The user: "make the ships and eras modular, so that more can easily be added lat
 - **Two scales** (9.5.1; there was one, "readiness", and the user asked what it was): **ship condition** (`C.hull`: hits,
   fires, collisions, `HULL`; +2 a night) and **command confidence** (`C.trust`: failed missions, losses, `COST`; won back by
   good shifts and the special task). At most −40 of each a shift; at 0 of either the deployment is lost (`C.cause`).
+- **A poor shift costs confidence** (`POOR`, 14.5.3, 2026-12-31: under 40 % of the points −10, under 0 −25, before that nothing: whoever did nothing won on Easy, 5 of 5). Measured with a handler that gives an order every so
+  many seconds, 5 deployments each: doing nothing loses on Easy and Normal; an order every 120 s wins on Easy (confidence 65 % at the end) and 2 of 5 on Normal; every 60 s always wins on both; Hard and Hardest are as they were.
+- **How well it is won pays** (`bonus`, `THANKS`): Accomplished ×0.6, Commended ×1, Outstanding ×1.5. **The table after a shift adds up**: a line for what is over the limit of 40, one for the repairs overnight.
+- **SEAD is dealt from Normal up** (one way in four; about one mission a deployment). "No aircraft lost", "no hit" and "permadeath" count from Normal up. A single shift with "Incidents: None" has no urgent mission.
+- **A wing larger than the deck has room to work with** is said in port (`HOME.crowd`: 3 under the most, more with the hangar's steps).
+- **The handler takes whoever waits for a later launch off the landing area** before landings, as it did in Surge alone: with 31 aircraft (operation `nofly`, seeds 400–406, two shifts) its mean went from 62 to 86 %, 9.7 wave-offs to 4.1.
+- **A mission given to another aircraft has a price** (the user: it was too easy). The new pilot is aboard after `K.BRIEF` = 3:00 — the spare's sits there already —, and once the pilots of that launch have boarded it costs
+  `K.SWAP` points (`c.swaps`). Time alone was no price: with 3 or 5 minutes whoever swaps loses nothing (92.9 % and 92.9 % against 94.4 on Normal). At 100 points a swap is
+  still right when a launch would be missed, no more when it would only be late: 91.3 % on Normal (94.4 for nothing, 87.6 without swaps), 83.5 on Hard (86.4, 81.3), 71.5 on Hardest (73.2, 64.9).
 - **Losses stay**; now and then a new aircraft comes (`AGAIN`): the next shift begins with its landing (`arrive`: all of
   it is that much later, the first launch stands clear of the landing area).
 - **The first shift** (`sc.ashore`; the user found it odd that others come back than were launched): whoever lands first flies
@@ -2440,17 +2449,20 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     - **14.5.2 The interface** (built 2026-12-31: "What the interface answers to" above): a reflex Space throws an alarm away unread; on a telephone a wave-off or a missed launch is seen only in the score; the labels in 3D look like buttons and are not; no Select for the
       helicopters of the 1960s in an alarm (two-digit numbers); the end card's text shows between its buttons on a telephone; the plan's numbers are small and the wheel does not enlarge it; large text
       breaks the panels at 1366 × 768; the last order cannot be undone; taps between two aircraft.
-    - **14.5.3 The rules**: Easy is won by doing nothing (5 of 5), Normal by an order every two minutes: a poor shift has to cost confidence; the reward does not depend on how well a deployment was won;
+    - **14.5.3 The rules** (built 2026-12-31: "The deployment" above): Easy is won by doing nothing (5 of 5), Normal by an order every two minutes: a poor shift has to cost confidence; the reward does not depend on how well a deployment was won;
       SEAD is never dealt on Easy and Normal, so its achievement cannot be had there; a wing of 31 without a larger hangar plays worse (86 % → 72 %) and the port does not say so; the end table leaves out the limit of −40 and the
       repair overnight; "Incidents: None" has a Medevac; the computer can leave an aircraft in the landing area for a whole shift (operation `nofly`, seed 402, second shift, 31 aircraft). **Giving a mission to another aircraft seems to make the game too easy** (the user, 2026-12-31): `MISSION.assign` costs nothing
       today, the pilot is aboard at once. Measured the same day (16 days of two launches each, an order every 20 s, a swap only where the next minutes played both ways are better with it): about one a
       shift, worth 88 → 94 % on Normal, 81 → 86 % on Hard, 65 → 73 % on Hardest, with nearly half as many missed launches. The user's idea, a pilot who takes longer to get ready, does next to nothing at one or two
       minutes (93, 86, 71 %): it wants three or four, or some points, or both. The numbers go to the user before the rule is changed.
     - **14.5.4 The picture**, no new models: the deck is too black (its wear does not show: `wear^1.8 × 2.1` for the material `deck` was tried); puddles look like camouflage, and floodlights burn a white hole in the wet deck at
-      night; steam ends in hard steps at the deck; snow hides the markings; the ship's shadow on the water is ruler-straight.
+      night; steam ends in hard steps at the deck; snow hides the markings; **snow on the aircraft
+      looks odd, they simply turn white** (the user, 2026-12-31: it should lie on what faces up, in patches, thin at the edges, and the paint be seen under it); the ship's shadow on the water is ruler-straight.
     - **14.5.5 Handier**: a "To catapult" button and key; progress saved to a file and read from one; fewer frames while paused; what lost a deployment, said on its last page.
     - **14.5.6 Alive**: **the ship rolls and pitches on the waves and heels in a turn** (the user, 2026-12-31: "it looks a little strange" that she does not; near the end, after what matters more. The deck stays the frame of
       everything that is reckoned and clicked: the sea, the sky and the camera are tilted against it); clouds and stars, mornings and evenings; the fire crew with hoses and water; people in different poses.
+    - **14.5.7 The models looked at once more** (the user, 2026-12-31), on the second PC, whose session is offline just now: **remind the user, and ask that session when it is back**. Seen by the user on today's
+      carrier: a triangle is missing under the forward starboard elevator; seen from astern there is a narrow gap between the deck and the stern's plating. Then all the other models, the same way.
 15. **After the release: a third era, the middle of the 1980s, the F-14's** (the user's wish, 2026-12-30: "the F-14 Tomcat, like Top Gun"; to be done after the
     release, as its first large update). A proposal, from memory: to be checked against sources before any of it is built.
     - Her wing: the F-14A, the A-7E (later the first F/A-18A), the A-6E, the EA-6B, the E-2C, the S-3A, the SH-3H, the KA-6D. New models: the F-14A, the A-7E,

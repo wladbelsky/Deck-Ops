@@ -863,7 +863,7 @@ const UI = (() => {
         ? ['Being fueled and armed', '']
         : ['Waiting for a crew', ''];
     if (flies && !a.pilot && a.event) {
-      const t = S.events[a.event - 1].open - SIM.K.MANUP - S.t;
+      const t = Math.max(S.events[a.event - 1].open - SIM.K.MANUP, a.brief || 0) - S.t;
       return t > 0 ? [`Pilot boards in ${left(t)}`, ''] : ['Pilot is boarding', ''];
     }
     if (a.state === 'ready' || a.state === 'hookup')
@@ -1051,6 +1051,7 @@ const UI = (() => {
         line(c.waveoffs, 'waved off', -50) +
         line(c.diverts, 'diverted ashore', -250) +
         line(c.crunches, plural(c.crunches, 'collision'), -200) +
+        line(c.swaps, `${plural(c.swaps, 'aircraft', 'aircraft')} swapped after boarding`, -SIM.K.SWAP) +
         line(c.lost, `supply ${plural(c.lost, 'delivery', 'deliveries')} lost`, -100) +
         line(c.hits, plural(c.hits, 'hit') + ' on the ship', -300) +
         line(c.down, 'aircraft shot down', -200) +
