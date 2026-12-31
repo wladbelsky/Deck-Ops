@@ -114,8 +114,15 @@ const CATCREW = (() => {
     if (!on && !after && !(due < SEC.call + 2 + wait.d / 4)) {
       const to = place(c, 0, 0);
       return ['officer', 'director', 'near', 'far'].map((who, i) => {
-        const q = { who, x: wait.x + 1.2 * i, z: wait.z, act: i ? 'stand' : 'look', off: true };
-        q.h = Math.atan2(to.z - q.z, to.x - q.x);
+        /* (not in a row like soldiers) */
+        const q = {
+          who,
+          x: wait.x + [0, 0.95, 2.6, 3.5][i],
+          z: wait.z + [0.1, -0.4, 0.35, -0.15][i],
+          act: i ? 'rest' : 'look',
+          off: true,
+        };
+        q.h = Math.atan2(to.z - q.z, to.x - q.x) + [0, 0.8, -0.5, 0.35][i];
         dodge(S, id, q);
         return q;
       });
@@ -196,6 +203,16 @@ const CATCREW = (() => {
     },
     ACT = {
       stand: () => ({}),
+      /* between two launches: hands on his hips, arms folded, a hand at his headset — each for a while */
+      rest(t) {
+        return [
+          {},
+          { armL: [-22, 26, 0], armR: [-22, 26, 0], foreL: 78, foreR: 78, legL: 5, legR: -5 },
+          { armL: [32, 4, -34], armR: [32, 4, -34], foreL: 96, foreR: 96 },
+          { armR: [60, 6, 0], foreR: 122, legL: -5 },
+          { armL: [-8, 4, 0], foreL: 22, legL: 12, shinL: -14, legR: -4 },
+        ][Math.floor(t / 13) % 5];
+      },
       come(t) {
         const w = 40 + 78 * wave(t, 7);
         return { armL: [78, 0, 24], armR: [78, 0, 24], foreL: w, foreR: w };

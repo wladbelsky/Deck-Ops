@@ -90,6 +90,11 @@ const DECK3D = (() => {
     dayNorth: { top: 0x5583ad, mid: 0xbfd0da, low: 0x5a6872, sun: 0xffe0b8, power: 3, hemi: 1.45, env: 1 },
     nightNorth: { top: 0x050b14, mid: 0x11202a, low: 0x050a0e, sun: 0x9db4d6, power: 0.95, hemi: 0.55, env: 0.32 },
   });
+  /* morning and evening (14.5.6): the sun stands low, warm where it is and blue away from it (`stage`: the glow round it) */
+  Object.assign(SKY, {
+    dayLow: { top: 0x587da6, mid: 0xc9bfb4, low: 0x625f63, sun: 0xffbf85, power: 4.1, hemi: 1.5, env: 0.95 },
+    nightLow: { top: 0x04070d, mid: 0x0f1722, low: 0x04060a, sun: 0x93a8cc, power: 0.9, hemi: 0.5, env: 0.3 },
+  });
   /* the color of the drops, by day and at night */
   const DROP = { day: 0xd3dce1, night: 0x8f8c84, daySnow: 0xf6f9fb, nightSnow: 0xbdbcb8 };
   /* what no rain wets, by the material's name: it is under glass, or gives light itself */
@@ -124,6 +129,8 @@ const DECK3D = (() => {
   const SUN = [15, 54.6, -40],
     /* how high it stands in the north */
     LOW = 19,
+    /* … and of a morning or an evening */
+    DUSK = 12,
     PIVOT = 100;
   /* the board's colors, for what is painted on the deck and written over it */
   const COL = {
@@ -171,6 +178,28 @@ const DECK3D = (() => {
       [6.2, -2.3],
     ],
   };
+  /* the same team at a fire: well off its nose, two with a hose each and one who points; what comes out of the hoses */
+  const FIGHT = [
+      [15, 4.2],
+      [14, -5],
+      [18, -0.6],
+    ],
+    LANCE = { armL: 58, armR: 66, foreL: 30, foreR: 14, legL: 14, shinL: -16, legR: -12, shinR: -6 },
+    WATER = { life: 1, hex: 0xdce8f0, a: 0.36, rough: 0.35, fall: 9.8, rate: 120 },
+    /* How they stand while they wait: not all alike, and not for ever the same (degrees by the part, as a pose of the file) */
+    IDLE = [
+      { arm: 4, fore: 8 },
+      /* hands on his hips */
+      { arm: -24, fore: 74, legL: 5, legR: -5 },
+      /* arms folded */
+      { arm: 30, fore: 98, legR: 4 },
+      /* a hand at his headset */
+      { armR: 58, foreR: 122, armL: 6, foreL: 12, legL: -5 },
+      /* one foot ahead */
+      { armL: -8, foreL: 20, armR: 12, foreR: 24, legL: 12, shinL: -14, legR: -4 },
+      /* he looks at his watch */
+      { armL: 38, foreL: 92, armR: 3, foreR: 8 },
+    ];
   const JOB = { fuel: ['work', 'work', 'stand'], arm: ['work', 'work', 'point'], fix: ['work', 'work', 'work'] };
   /* the weapons' cart beside the aircraft, how far behind its team it is pulled */
   const CART = { at: [5.9, -4.7], behind: 2.4 };
@@ -273,6 +302,46 @@ const DECK3D = (() => {
     }
     c.needsUpdate = true;
   }
+  /* the sky's colors are at its corners (`paint`); over them thin clouds, stars on a clear night, and the glow round a low sun */
+  let above = null;
+  function heaven() {
+    const S = THREE.TSL,
+      m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false }),
+      soft = SEA.tex().soft,
+      d = S.positionLocal.normalize(),
+      up = d.y.max(0),
+      /* (on a flat layer over the ship: they crowd together toward the horizon) */
+      q = d.xz.div(up.add(0.14)).mul(0.16),
+      n = S.texture(soft, q)
+        .r.mul(0.5)
+        .add(S.texture(soft, q.mul(2.7).add(0.31)).g.mul(0.32))
+        .add(S.texture(soft, q.mul(6.9).add(0.67)).b.mul(0.18));
+    above = {
+      cloud: S.uniform(0),
+      tint: S.uniform(new THREE.Color(1, 1, 1)),
+      stars: S.uniform(0),
+      glow: S.uniform(0),
+      warm: S.uniform(new THREE.Color(1, 0.6, 0.3)),
+      sun: S.uniform(new THREE.Vector3(0, 1, 0)),
+    };
+    const veil = S.smoothstep(0.47, 0.7, n)
+        .mul(S.smoothstep(0.015, 0.2, up))
+        .mul(above.cloud),
+      cell = d.mul(150),
+      id = cell.floor(),
+      h = S.fract(S.sin(id.dot(S.vec3(12.9898, 78.233, 37.719))).mul(43758.5453)),
+      star = S.smoothstep(0.972, 1, h)
+        .mul(S.smoothstep(0.34, 0.06, cell.fract().sub(0.5).length()))
+        .mul(S.smoothstep(0.03, 0.2, up))
+        .mul(above.stars),
+      near = d.dot(above.sun).max(0),
+      glow = near.pow(5).mul(0.45).add(near.pow(60).mul(0.9)).mul(above.glow);
+    let c = S.attribute('color', 'vec3');
+    c = S.mix(c, above.warm, glow.min(0.85));
+    c = S.mix(c, above.tint.add(above.warm.mul(glow).mul(0.5)), veil.mul(0.62));
+    m.colorNode = S.vec4(c.add(S.vec3(0.85, 0.92, 1).mul(star).mul(veil.oneMinus())), 1);
+    return m;
+  }
   function stage() {
     scene = new THREE.Scene();
     /* (js/herd.js does it) */
@@ -280,13 +349,11 @@ const DECK3D = (() => {
     camera = new THREE.PerspectiveCamera(32, 1, 2, 9000);
     const sky = new THREE.SphereGeometry(6300, 32, 16);
     sky.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sky.attributes.position.count * 3), 3));
-    dome = new THREE.Mesh(
-      sky,
-      new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })
-    );
+    dome = new THREE.Mesh(sky, heaven());
     dome.position.set(166, 0, 0);
     paint(SKY.day);
-    scene.add(dome);
+    scene.add(world);
+    world.add(dome);
     try {
       const place = new THREE.Scene(),
         gen = new THREE.PMREMGenerator(renderer);
@@ -321,7 +388,7 @@ const DECK3D = (() => {
     /* (the sea after the ship, the sky after the sea: what is hidden is not worked out) */
     sea.renderOrder = 0.5;
     dome.renderOrder = 0.6;
-    scene.add(sea);
+    world.add(sea);
   }
   function hullOf(K) {
     const sc = K.file.scene,
@@ -355,20 +422,25 @@ const DECK3D = (() => {
   }
   /* what shines is shone on by the sky there is: written anew as it closes, in eight steps (a night's is the
      day's, faint: `env`) */
-  function mirror(gloom, snow, north) {
+  function mirror(gloom, snow, style) {
     const k = Math.round(gloom * 8) / 8,
-      key = k + (snow ? 's' : '') + (north ? 'n' : '');
+      key = k + (snow ? 's' : '') + style;
     if (!air || air.k === key) return;
     air.k = key;
-    paint(blend(north ? SKY.dayNorth : SKY.day, snow ? SKY.daySnow : SKY.dayRain, k, {}));
+    paint(blend(SKY['day' + style], snow ? SKY.daySnow : SKY.dayRain, k, {}));
     air.gen.fromScene(air.place, 0, 0.1, 9000, { renderTarget: air.map });
   }
   /* day, or a night shift; gloom: how far a squall has closed the sky, 0 … 1 */
-  const under = { night: null, gloom: 0, snow: false, north: false };
-  function mood(night, gloom, snow, north) {
+  const under = { night: null, gloom: 0, snow: false, north: false, low: false };
+  function mood(night, gloom, snow, north, low) {
     const n = night ? 'night' : 'day',
-      sky = blend(SKY[n + (north ? 'North' : '')], SKY[n + (snow ? 'Snow' : 'Rain')], gloom, hues);
-    mirror(gloom, snow, north);
+      style = north ? 'North' : low ? 'Low' : '',
+      sky = blend(SKY[n + style], SKY[n + (snow ? 'Snow' : 'Rain')], gloom, hues);
+    above.cloud.value = (1 - gloom) * (night ? 0.5 : 1);
+    above.tint.value.copy(sky.mid).lerp(hue.set(night ? 0x26303c : low ? 0xf0d3b8 : 0xf2f5f8), 0.75);
+    above.stars.value = night ? (1 - gloom) ** 2 : 0;
+    above.glow.value = low && !night ? 1 - gloom : 0;
+    mirror(gloom, snow, style);
     paint(sky);
     sun.color.set(sky.sun);
     sun.intensity = sky.power;
@@ -383,8 +455,9 @@ const DECK3D = (() => {
     under.night = night;
     under.gloom = gloom;
     under.snow = snow;
-    if (under.north !== north) {
+    if (under.north !== north || under.low !== low) {
       under.north = north;
+      under.low = low;
       sunlight();
     }
   }
@@ -408,19 +481,28 @@ const DECK3D = (() => {
           if (!DRY.test(name))
             RAIN.soak(g.materials[name], null, false, TYPES[k] ? 'craft' : false, { grain: SEA.T.soft });
   }
+  /* two shifts in five are flown in the morning or the evening: by what the day was dealt, so that it is the same each time. It is only
+     looked at: no rule knows of it. (`over`: for the tests) */
+  let over = null;
+  const dusk = S =>
+    over !== null
+      ? over
+      : !!S.wind && !S.box && chance({ rs: (S.wind.from * 7919 + S.limit * 13 + S.wind.kt) | 0 }) < 0.4;
   function weather(S) {
     const W = RAIN.at(S.wx, now),
       night = !!(S.wx && S.wx.night),
-      north = !!(S.wx && S.wx.north);
+      north = !!(S.wx && S.wx.north),
+      low = !night && !north && dusk(S);
     /* (the sky is painted anew only when it can be seen to have changed) */
     const end = W.gloom === 0 || W.gloom === 1;
     if (
       under.night !== night ||
       under.snow !== W.snow ||
       under.north !== north ||
+      under.low !== low ||
       Math.abs(W.gloom - under.gloom) > (end ? 0 : 0.01)
     )
-      mood(night, W.gloom, W.snow, north);
+      mood(night, W.gloom, W.snow, north, low);
     /* it rains no faster when the game runs fast, and hangs in the air while it is paused */
     drip = still ? now : drip + (gdt > 0 ? frameSec : 0);
     RAIN.show(W, hues.mid, hue.set(DROP[(night ? 'night' : 'day') + (W.snow ? 'Snow' : '')]), drip, night);
@@ -915,6 +997,7 @@ const DECK3D = (() => {
       /* the snow it has caught: gone from the tail forward as it is sprayed */
       p.frost = clamp((a.ice || 0) / SIM.K.ICE.after, 0, 1);
       if (a.spray) p.frost *= clamp((a.spray.to - now) / (a.spray.to - a.spray.from), 0, 1);
+      if (at.y > 0.3 && !SIM.onDeck(a)) aloft(at);
       const seen = p.seen;
       /* (a helicopter's model stands about its mast, which is ahead of where the rules have it) */
       p.off = TYPES[a.type].mast || 0;
@@ -1199,12 +1282,21 @@ const DECK3D = (() => {
     const F = S.fire,
       p = F && planes.get(F.ac);
     if (!p || !p.seen || !gdt) return;
+    /* how much of it is left: it sinks as the water does its work, and steams */
+    const left = clamp(F.left / SIM.K.FIRE, 0, 1),
+      k = 0.3 + 0.7 * left;
     for (burning += 60 * gdt; burning >= 1; burning--) {
-      const x = p.at.x + (rnd() - 0.5) * 9,
-        z = p.at.z + (rnd() - 0.5) * 5;
-      FIRE.life = 0.5 + 0.5 * rnd();
-      puff(x, 1.2 + rnd() * 2, z, -1.5, 3 + 2 * rnd(), 0, 1.1, 0.9, FIRE);
+      const x = p.at.x + (rnd() - 0.5) * 9 * (0.5 + 0.5 * left),
+        z = p.at.z + (rnd() - 0.5) * 5 * (0.5 + 0.5 * left);
+      if (rnd() < k) {
+        FIRE.life = (0.5 + 0.5 * rnd()) * (0.6 + 0.4 * left);
+        puff(x, 1.2 + rnd() * 2, z, -1.5, (3 + 2 * rnd()) * k, 0, 1.1 * k, 0.9, FIRE);
+      }
       if (rnd() < 0.3) puff(x, 3.5, z, -5 - 2 * rnd(), 3 + rnd(), rnd() - 0.5, 1.6, 2.4, SMOKE);
+      if (rnd() < 0.45 * (1 - left)) {
+        STEAM.life = 2 + 2 * rnd();
+        puff(x, 1.5 + rnd(), z, -3 - 2 * rnd(), 2.5 + 1.5 * rnd(), rnd() - 0.5, 1.2, 2.1, STEAM);
+      }
     }
   }
 
@@ -1500,15 +1592,16 @@ const DECK3D = (() => {
     return out;
   }
   /* a fuel hose: from the deck's edge over the deck to the aircraft's side, and up to where it is put on */
-  function hoseTo(at, turn, type) {
+  /* (`to`: [x, y, z] of a man who holds its end, or none: it ends at the aircraft's own point) */
+  function hoseTo(at, turn, type, to) {
     const HOSE = M.points[type].hose;
     const c = Math.cos(at.h),
       s = Math.sin(at.h),
-      fx = at.x + HOSE[0] * c - HOSE[2] * s,
-      fz = at.z + HOSE[0] * s + HOSE[2] * c,
-      gx = fx - s * 0.5,
-      gz = fz + c * 0.5,
-      e = edgeNear(at.x, at.z, edge),
+      fx = to ? to[0] : at.x + HOSE[0] * c - HOSE[2] * s,
+      fz = to ? to[2] : at.z + HOSE[0] * s + HOSE[2] * c,
+      gx = to ? fx - Math.cos(to[3]) * 1.6 : fx - s * 0.5,
+      gz = to ? fz - Math.sin(to[3]) * 1.6 : fz + c * 0.5,
+      e = edgeNear(to ? fx : at.x, to ? fz : at.z, edge),
       len = Math.hypot(gx - e.x, gz - e.y) || 1,
       /* (it does not lie straight: it was dragged there) */
       bow = len * 0.07 * turn,
@@ -1520,7 +1613,7 @@ const DECK3D = (() => {
         [lerp(e.x, gx, 0.35) + nx, 0.05, lerp(e.y, gz, 0.35) + nz],
         [lerp(e.x, gx, 0.7) - nx, 0.05, lerp(e.y, gz, 0.7) - nz],
         [gx, 0.05, gz],
-        [fx, HOSE[1], fz],
+        [fx, to ? to[1] : HOSE[1], fz],
       ].map(v => new THREE.Vector3(v[0], v[1], v[2])),
       way = new THREE.CatmullRomCurve3(pts),
       point = way.getPoint;
@@ -1562,6 +1655,7 @@ const DECK3D = (() => {
         for (const f of lost) f.g.root.visible = false;
         if (lost.cart) lost.cart.g.root.visible = false;
         if (lost.hose) lost.hose.visible = false;
+        for (const m of lost.lines || []) m.visible = false;
       }
       (S.crew[trade] || []).forEach((team, i) => {
         /* (where it is at the time shown: a team walks by the clock, not by the rules' steps) */
@@ -1595,6 +1689,7 @@ const DECK3D = (() => {
           p = a ? planes.get(a.id) : null,
           on = p && p.seen ? p.at : null,
           works = !!on && !walks,
+          fights = trade === 'fix' && !!a && !!a.burn,
           poses = trio[0].g.scene.poses,
           x = at.x,
           z = at.y;
@@ -1618,24 +1713,78 @@ const DECK3D = (() => {
           hid = overCut({ x, y: 0, z });
         trio.forEach((f, j) => {
           const o = TRIO[j],
-            k = [WORK[trade][j][0] * trio.size, WORK[trade][j][1]],
+            k = fights ? FIGHT[j] : [WORK[trade][j][0] * trio.size, WORK[trade][j][1]],
+            /* (they do not stand in a square: each a little off, and turned to the others) */
+            slack = busy || works ? 0 : 1,
+            who = i * 3 + j + (trade === 'arm' ? 7 : trade === 'fix' ? 13 : 0),
+            offX = slack * 0.45 * Math.sin(who * 2.4),
+            offZ = slack * 0.5 * Math.cos(who * 3.7),
             wx = trio.ax + k[0] * ca - k[1] * sa,
             wz = trio.az + k[0] * sa + k[1] * ca,
             /* (at its work it looks at the aircraft: across to its middle line, or back along it from ahead) */
             lx = Math.min(k[0], 7 * trio.size),
-            fh = w > 0.5 ? Math.atan2(trio.az + lx * sa - wz, trio.ax + lx * ca - wx) : trio.h,
-            px = lerp(x + o[0] * c - o[1] * s, wx, w),
-            pz = lerp(z + o[0] * s + o[1] * c, wz, w),
+            fh =
+              w > 0.5
+                ? fights
+                  ? Math.atan2(trio.az - wz, trio.ax - wx)
+                  : Math.atan2(trio.az + lx * sa - wz, trio.ax + lx * ca - wx)
+                : trio.h + slack * (0.9 * Math.sin(who * 1.9) + 0.25 * Math.sin(now * 0.13 + who)),
+            px = lerp(x + o[0] * c - o[1] * s + offX, wx, w),
+            pz = lerp(z + o[0] * s + o[1] * c + offZ, wz, w),
             at0 = f.g.root.position,
             /* (never so much of a step in a frame that the legs seem to go backward: at 8×) */
             way = f.steps === undefined ? 0 : Math.min(0.35, Math.hypot(px - at0.x, pz - at0.z) / STEP);
           /* (they do not walk in step) */
           f.steps = f.steps === undefined ? j * 0.74 : (f.steps + way) % 2;
-          const P = busy ? gait(f.steps) : works ? poses[JOB[trade][j]] : poses.stand;
+          const P = busy
+            ? gait(f.steps)
+            : works
+              ? fights
+                ? j < 2
+                  ? LANCE
+                  : poses.point
+                : poses[JOB[trade][j]]
+              : IDLE[(who + Math.floor(now / 17 + who * 0.37)) % IDLE.length];
           put(f, px, 0, pz, fh);
           if (hid) f.g.root.visible = false;
           pose(f, P, busy ? RATE.gait : RATE.limb, dt);
+          /* the water: in a bow from the lance onto the flames */
+          if (fights && works && j < 2 && trio.w > 0.9 && gdt) {
+            const far = Math.hypot(trio.ax - px, trio.az - pz) - 1.5;
+            for (f.owed = (f.owed || 0) + gdt * WATER.rate; f.owed >= 1; f.owed--) {
+              const t = WATER.life * (0.85 + 0.2 * rnd()),
+                v = fh + (rnd() - 0.5) * 0.14,
+                go = far / t;
+              puff(
+                px + Math.cos(fh) * 0.9,
+                1.35,
+                pz + Math.sin(fh) * 0.9,
+                Math.cos(v) * go,
+                4.3 + 0.8 * rnd(),
+                Math.sin(v) * go,
+                0.12,
+                0.7,
+                WATER
+              );
+            }
+          }
         });
+        if (trade === 'fix') {
+          const tied = fights && works && trio.w > 0.9 && !hid ? 'fire' + a.id : null;
+          if (tied !== trio.tied) {
+            trio.tied = tied;
+            for (const m of trio.lines || []) {
+              scene.remove(m);
+              m.geometry.dispose();
+            }
+            trio.lines = tied
+              ? [0, 1].map(j => {
+                  const r = trio[j].g.root;
+                  return hoseTo(on, j ? -1 : 1, a.type, [r.position.x, 1.15, r.position.z, -r.rotation.y]);
+                })
+              : [];
+          }
+        }
         if (trio.cart) {
           /* the cart is pulled behind them, and stands by the aircraft while they hang what was on it */
           const N = trio.cart.g.nodes,
@@ -1955,6 +2104,66 @@ const DECK3D = (() => {
   const aboard3 = (x, y, z) => r3.set(x, y, z).applyMatrix4(ship.g.root.matrixWorld),
     r3 = new THREE.Vector3();
 
+  /* ---- she rolls and pitches on the waves, and heels in a turn (14.5.6; the user: without it "it looks a little strange") ----
+     The deck is what everything is reckoned in and clicked on, so it stays where it is, and **the world is tilted against it**: `world`
+     holds the sea, the sky, the escorts and the ice, and the eye is tilted with it (`look`). What flies is on the deck near the ship
+     and in the world farther off (`aloft`). In port, in the film and under an attack she lies still: missiles and tracers are
+     reckoned about the ship */
+  const SWAY = {
+    /* by the sea's state: degrees she rolls and pitches, m she rises and falls */
+    roll: [0.4, 1, 1.8],
+    pitch: [0.14, 0.32, 0.6],
+    heave: [0.12, 0.35, 0.8],
+    /* rad of heel for each rad a second she turns, outward; s it takes to come */
+    heel: 1.5,
+    ease: 3.5,
+  };
+  const world = new THREE.Group(),
+    tilt = new THREE.Quaternion(),
+    sway = { t: 0, on: 0, roll: 0, pitch: 0, heave: 0, heel: 0, h: undefined, set: null },
+    turnBack = new THREE.Euler(),
+    pivot3 = new THREE.Vector3(),
+    calmly = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  world.matrixAutoUpdate = false;
+  function swing(S, V) {
+    const q = sway,
+      quiet = still || calmly || lost || (V && V.port) || S.raid,
+      h = helm.h || 0,
+      rate = q.h === undefined || !gdt ? 0 : wrap(h - q.h) / gdt;
+    q.h = h;
+    /* (at eight times the speed she does not roll eight times as fast) */
+    const dt = Math.min(gdt, frameSec * 2);
+    q.t += dt;
+    q.on = quiet ? toward(q.on, 0, lost || (V && V.port) || still ? 1 : gdt / 4) : toward(q.on, 1, dt / 4);
+    q.heel += (-rate * SWAY.heel - q.heel) * (1 - Math.exp(-gdt / SWAY.ease));
+    const sea = clamp((S.wx && S.wx.sea) || 0, 0, 2),
+      two = (a, b, k) => 0.68 * Math.sin((TAU * q.t) / a) + 0.32 * Math.sin((TAU * q.t) / b + k);
+    q.roll = q.on * (SWAY.roll[sea] * DEG * two(19, 12.7, 1.1) + q.heel);
+    q.pitch = q.on * SWAY.pitch[sea] * DEG * two(9.3, 14.1, 0.4);
+    q.heave = q.on * SWAY.heave[sea] * two(11.7, 7.9, 2.2);
+    if (q.set) Object.assign(q, q.set);
+    /* (the world goes the other way, about the middle of her waterline) */
+    tilt.setFromEuler(turnBack.set(q.roll, 0, q.pitch)).invert();
+    pivot3.set(DECK.BOW * 0.47, level, 0);
+    world.quaternion.copy(tilt);
+    world.position.copy(pivot3).negate().applyQuaternion(tilt).add(pivot3);
+    world.position.y -= q.heave;
+    world.updateMatrix();
+  }
+  /* a point of the world, where it is seen from the deck */
+  const out3 = new THREE.Vector3(),
+    outside = (x, y, z) => out3.set(x, y, z).applyMatrix4(world.matrix);
+  /* what flies, `at`: near the ship it goes with the deck, from 220 m off with the world */
+  function aloft(at) {
+    if (at.y < 0.3) return;
+    const k = smooth(clamp(Math.max(-at.x, at.x - DECK.BOW, Math.abs(at.z) - 45, 0) / 220, 0, 1));
+    if (!k) return;
+    outside(at.x, at.y, at.z);
+    at.x = lerp(at.x, out3.x, k);
+    at.y = Math.max(0.3, lerp(at.y, out3.y, k));
+    at.z = lerp(at.z, out3.z, k);
+  }
+
   /* ---- the ship's course: the sun, the sea's run and her wake are where it puts them ---- */
   /* The scene is the ship's frame, so a ship that turns is a world that turns about her (the user: "when she
      turns into the wind she does not turn in 3D"). The sea runs from where the wind blows, and the sun stands
@@ -1971,9 +2180,11 @@ const DECK3D = (() => {
   function sunlight() {
     const r = Math.hypot(SUN[0], SUN[2]),
       az = Math.atan2(SUN[2], SUN[0]) - (helm.h || 0);
-    sunDir.set(Math.cos(az) * r, under.north ? LOW : SUN[1], Math.sin(az) * r).normalize();
+    sunDir.set(Math.cos(az) * r, under.north ? LOW : under.low ? DUSK : SUN[1], Math.sin(az) * r).normalize();
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 672);
     SEA.light(sunDir);
+    /* (the dome hangs in the world) */
+    if (above) above.sun.value.copy(sunDir);
   }
 
   /* ---- what is painted on the deck for the player: one mesh, written anew every frame ---- */
@@ -2624,6 +2835,9 @@ const DECK3D = (() => {
       C.tgt.y + C.d * Math.sin(C.el),
       C.tgt.z + C.d * Math.cos(C.el) * Math.sin(C.az)
     );
+    /* (round about the deck, but upright in the world: it is the ship that rolls) */
+    camera.position.sub(C.tgt).applyQuaternion(tilt).add(C.tgt);
+    camera.up.set(0, 1, 0).applyQuaternion(tilt);
     camera.lookAt(C.tgt);
     const shook = performance.now() / 1000 - hitAt;
     if (shook < 1.2 && !still) {
@@ -2807,6 +3021,8 @@ const DECK3D = (() => {
         K.file = T['ship ' + id];
         delete T['ship ' + id];
         if (!laid) {
+          /* (the sea's pictures are made for the ship there is, and the sky's clouds are out of one of them) */
+          hullOf(K);
           stage();
           ocean(K);
         }
@@ -2828,8 +3044,8 @@ const DECK3D = (() => {
           RAIN.make(scene);
           RAIN.share(FINE[level3].drops);
           RAID.make(scene, T.ordnance.nodes.harm);
-          FLEET.make(scene, level);
-          NORTH.make(scene, sun, hemi, level, FLEET.haze);
+          FLEET.make(world, level);
+          NORTH.make(world, sun, hemi, level, FLEET.haze);
           NORTH.share(FINE[level3].ice);
           HARBOR.make(scene);
           FLEET.few(FINE[level3].ships);
@@ -2867,7 +3083,7 @@ const DECK3D = (() => {
     const lit3 = flashes.splice(0),
       seen3 = glares.splice(0);
     if (!LAMPS.lit) return;
-    FLEET.lamps();
+    FLEET.lamps(outside);
     for (const q of lit3) LAMPS.point(...q);
     for (const q of seen3) LAMPS.dot(...q);
     const H = LAMPS.HEX;
@@ -2951,6 +3167,12 @@ const DECK3D = (() => {
     }
   }
 
+  /* smoke and light of the escorts: said where they are in the world */
+  const afar = {
+    ...fight,
+    puff: (x, y, z, ...more) => (outside(x, y, z), fight.puff(out3.x, out3.y, out3.z, ...more)),
+    glow: (x, y, z, ...more) => (outside(x, y, z), fight.glow(out3.x, out3.y, out3.z, ...more)),
+  };
   function draw(S, V) {
     if (dead || !kits[S.era] || !kits[S.era].ready) return false;
     const real = performance.now() / 1000,
@@ -2973,6 +3195,7 @@ const DECK3D = (() => {
     weather(S);
     open(!!(V && V.below));
     founder((V && V.lost) || null);
+    swing(S, V);
     aircraft(S, dt);
     vessel(S, dt);
     wires(S);
@@ -2981,7 +3204,7 @@ const DECK3D = (() => {
     below(S, dt);
     blaze(S);
     HARBOR.draw(!!(V && V.port), (V && V.port) || 0, now);
-    FLEET.draw(S, helm.h || 0, now, dt, fight, gdt);
+    FLEET.draw(S, helm.h || 0, now, dt, afar, gdt);
     /* (the lights are seen on a clear night) */
     NORTH.draw(under.north && !HARBOR.seen, under.night ? (1 - under.gloom) ** 2 : 0, now);
     RAID.draw(S, now, gdt, fight);
@@ -3029,6 +3252,17 @@ const DECK3D = (() => {
     has: era => !dead && !!kits[era] && kits[era].ready,
     get lost() {
       return dead;
+    },
+    /* for the tests: is it a morning or an evening (null: as the day was dealt) */
+    over(v) {
+      over = v;
+    },
+    /* for the tests: how she lies ({ roll, pitch, heave }), or null: as the sea has it */
+    lie(q) {
+      sway.set = q;
+    },
+    get sway() {
+      return { roll: sway.roll, pitch: sway.pitch, heave: sway.heave, heel: sway.heel };
     },
     quality,
     fix,

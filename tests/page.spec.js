@@ -2749,8 +2749,10 @@ test('another ship in 3D: its own ship, hangar and aircraft, and today’s in tu
         if (o.name === 'jbdC1') ships++;
         if (o.name === 'crane') cranes++;
       });
-      for (const o of DECK3D.scene.children)
+      /* (the sea hangs in what is tilted when she rolls) */
+      DECK3D.scene.traverse(o => {
         if (o.isMesh && o.position.x === 166 && o.position.y < -10) sea = o.position.y;
+      });
       out.push([S.era, ships, cranes, sea]);
     }
     return out;
@@ -3169,5 +3171,63 @@ test('the sandbox: its aircraft are chosen, its buttons work, and nothing of it 
     __t.render();
   });
   expect(await page.evaluate(() => SAVE.stats())).toEqual({ ships: {}, last: [] });
+  expect(errors).toEqual([]);
+});
+
+test('at sea she rolls and pitches, the deck stays where it is clicked, and all of it stands still with the clock', async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60 * 1000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.setViewportSize({ width: 900, height: 560 });
+  await page.addInitScript(() =>
+    localStorage.setItem('deckops.settings', JSON.stringify({ quality: 'low', view: 'board', fps: 30 }))
+  );
+  await page.goto('/index.html?view=board&gl=webgl2&seed=4&hard=0');
+  await page.evaluate(() => {
+    MENU.open('new');
+    document.getElementById('card-go').click();
+  });
+  await page.waitForFunction(() => !__t.G.card);
+  await page.evaluate(() => {
+    __t.G.S.wx = { night: false, sea: 2, squalls: [] };
+    __t.view(true);
+  });
+  await page.waitForFunction(() => DECK3D.has('now') && __t.G.three, null, { timeout: 150000 });
+  /* (it comes on slowly) */
+  await page.evaluate(() => (__t.G.paused = false));
+  await page.waitForFunction(() => Math.abs(DECK3D.sway.roll) > 0.004, null, { timeout: 60000 });
+  const lies = () => page.evaluate(() => DECK3D.sway);
+  await page.evaluate(() => (__t.G.paused = true));
+  await page.waitForTimeout(400);
+  const was = await lies();
+  await page.waitForTimeout(600);
+  expect(await lies()).toEqual(was);
+  /* well over to one side: an aircraft is still where it is drawn, and the horizon is level */
+  const r = await page.evaluate(() => {
+    DECK3D.lie({ roll: 0.06, pitch: 0.01, heave: 1 });
+    __t.render();
+    const S = __t.G.S,
+      out = [];
+    for (const a of S.ac) {
+      if (!SIM.onDeck(a) || a.helo) continue;
+      const p = DECK3D.at(a.id),
+        q = p && DECK3D.screen(p.x, p.y + 1.6, p.z),
+        hit = q && DECK3D.pick(S, q[0], q[1]);
+      if (hit) out.push(hit.ac !== undefined);
+    }
+    return { n: out.length, ok: out.filter(Boolean).length };
+  });
+  expect(r.n).toBeGreaterThan(4);
+  expect(r.ok).toBe(r.n);
+  /* an attack: she lies still, what flies about her is reckoned round the ship */
+  await page.evaluate(() => {
+    DECK3D.lie(null);
+    __t.G.S.raid = { told: false, side: 1, shots: [] };
+    __t.G.speed = 8;
+    __t.G.paused = false;
+  });
+  await page.waitForFunction(() => DECK3D.sway.roll === 0 || !__t.G.S.raid, null, { timeout: 30000 });
   expect(errors).toEqual([]);
 });

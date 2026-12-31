@@ -317,13 +317,15 @@ const FLEET = (() => {
   }
   /* at night: a white one on the mast and one astern, red to port, green to starboard. Large, or they would be nothing at
      that distance */
-  function lamps() {
+  /* (`at`: where a point of the world is seen from the carrier's deck) */
+  function lamps(at) {
     const HUE = { mast: 0xfff4dc, stern: 0xfff4dc, port: 0xff2a1a, starboard: 0x38ff8a };
     for (const s of ships) {
       if (!s || !s.g.root.visible) continue;
       for (const k in s.at.lamp) {
         const p = s.at.lamp[k];
-        LAMPS.dot(s.x + p[0], s.y + p[1], s.z + p[2], k === 'mast' ? 5 : 3.4, HUE[k] || HUE.mast, 2);
+        const q = at(s.x + p[0], s.y + p[1], s.z + p[2]);
+        LAMPS.dot(q.x, q.y, q.z, k === 'mast' ? 5 : 3.4, HUE[k] || HUE.mast, 2);
       }
     }
   }
