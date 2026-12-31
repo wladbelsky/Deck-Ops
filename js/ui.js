@@ -1011,7 +1011,7 @@ const UI = (() => {
       line(c.down, 'aircraft shot down') +
       line(c.crunches, plural(c.crunches, 'collision')) +
       line(c.fires, plural(c.fires, 'fire')) +
-      '</table><button id="card-next">New Surge</button> <button id="card-menu">Main menu</button>'
+      '</table><footer><button id="card-next">New Surge</button> <button id="card-menu">Main menu</button></footer>'
     );
   }
 
