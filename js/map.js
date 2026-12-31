@@ -187,6 +187,9 @@ const MAP = (() => {
     box.style.transform = z === 1 ? '' : `translate(${f1(off[0])}px, ${f1(off[1])}px) scale(${z.toFixed(3)})`;
   }
   return DECK.bound({
+    get zoom() {
+      return z;
+    },
     move(dx, dy) {
       off = [off[0] + dx, off[1] + dy];
       put();

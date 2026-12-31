@@ -1092,6 +1092,20 @@ time {
   color: var(--dim);
 }
 /* what is chosen */
+/* (larger text wraps: what can be asked of an aircraft stands one line further down) */
+.large:not(.fingers) #panels {
+  height: 190px;
+}
+@media (max-height: 820px) {
+  /* (a low window: the radio's three lines lay over the last who land) */
+  .large:not(.fingers) #log-list:not(.all) li:nth-child(n + 2) {
+    display: none;
+  }
+}
+#info {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
 #info .none {
   display: grid;
   place-content: center;
@@ -4520,11 +4534,28 @@ body {
 .phone #card td {
   padding: 3px 8px;
 }
-.phone #card-body > button {
+/* (the buttons stay in sight on a bar of their own: the table went by between them) */
+.phone #card-body > footer {
   position: sticky;
   bottom: -12px;
+  margin: 0 -18px -12px;
+  padding: 8px 18px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.phone #card-body > footer button {
   min-height: 44px;
-  box-shadow: 0 -8px 14px 8px var(--panel);
+}
+.phone #dock [data-drawer='radio'] span:not(:empty) {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--bad);
+  color: #fff;
+  font-weight: 700;
+}
+#hand.back {
+  padding-left: 14px;
 }
 /* the bar's buttons are signs (js/main.js, `sign`) */
 #top button[data-tip] {

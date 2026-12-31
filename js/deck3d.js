@@ -2170,6 +2170,7 @@ const DECK3D = (() => {
             q.x = s[0] + s[2] < canvas.clientWidth ? s[2] + el.w / 2 + 3 : s[0] - el.w / 2 - 3;
       }
       const y = q.y - up * step;
+      el.box = [q.x - el.w / 2, y - el.h, q.x + el.w / 2, y];
       put.push([q.x - el.w / 2 - 1, y - el.h, q.x + el.w / 2 + 1, y]);
       el.used = true;
       if (el.shown !== true) {
@@ -2445,6 +2446,20 @@ const DECK3D = (() => {
      { place: id } — the place nearest to the point of the deck, or null. px, py: CSS pixels of the canvas. */
   function pick(S, px, py) {
     if (!ready || !canvas.clientWidth) return null;
+    /* (what is written over an aircraft is that aircraft: from afar it is the easiest thing to point at) */
+    for (const [id, el] of tags)
+      if (
+        el.used &&
+        id[0] === 'a' &&
+        el.box &&
+        px >= el.box[0] &&
+        px <= el.box[2] &&
+        py >= el.box[1] &&
+        py <= el.box[3]
+      ) {
+        const a = S.ac[Number(id.slice(1))];
+        if (a && a.state !== 'airborne') return { ac: a.id };
+      }
     ndc.set((px / canvas.clientWidth) * 2 - 1, 1 - (py / canvas.clientHeight) * 2);
     caster.setFromCamera(ndc, camera);
     const ray = caster.ray;
@@ -2486,6 +2501,19 @@ const DECK3D = (() => {
       }
     }
     return place ? { place: place.id } : null;
+  }
+
+  /* as BOARD.near */
+  function closest(S, px, py, r) {
+    let best = null;
+    for (const a of S.ac) {
+      const p = planes.get(a.id);
+      if (!p || !p.seen || p.away || p.cut || a.state === 'lift' || a.state === 'airborne') continue;
+      const q = screen(p.at.x, p.at.y + 2, p.at.z),
+        d = q ? Math.hypot(q[0] - px, q[1] - py) : Infinity;
+      if (d < r) [best, r] = [a.id, d];
+    }
+    return best;
   }
 
   /* another shift: nothing of the last one is left standing */
@@ -2988,6 +3016,7 @@ const DECK3D = (() => {
     walkers: key =>
       (teams.get(key) || []).map(f => ({ x: f.g.root.position.x, z: f.g.root.position.z, leg: f.cur.legR })),
     pick,
+    near: closest,
     screen,
     dragged: () => moved,
     C,

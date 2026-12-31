@@ -233,17 +233,26 @@ const GAME = (() => {
     return V;
   }
 
+  /* The game has stopped by itself, and that very moment somebody presses pause: they meant to stop it, not to go on (the alarm
+     went away unread). (Under ?noloop tests press at once) */
+  let stopped = -1e9;
+  const pause = () => {
+    if (!NOLOOP && G.paused && G.why && performance.now() - stopped < 700) return;
+    G.paused = !G.paused;
+  };
   /* why the game has stopped by itself: the last n bad news, as large as they matter. They stay until the game goes on or
      the player does something on the deck */
   function stop(n) {
     const S = G.S,
       who = text => {
-        const no = (text.match(/\b\d{3}\b/g) || []).map(Number),
+        /* (the helicopters of the 1960s have two digits, and so has a time) */
+        const no = (text.replace(/\d+:\d\d/g, '').match(/\b\d{2,3}\b/g) || []).map(Number),
           a = S.ac.find(a => no.includes(a.modex) && !['airborne', 'diverted', 'lost'].includes(a.state));
         return a ? { id: a.id, no: a.modex } : null;
       };
     G.paused = true;
     G.skip = false;
+    stopped = performance.now();
     G.why = S.log
       .filter(l => l.tone === 'bad')
       .slice(-n)
@@ -256,6 +265,20 @@ const GAME = (() => {
           ac: who(l.text),
         };
       });
+  }
+  /* What goes wrong without stopping the clock — a wave-off, a launch that was missed — is said over the deck as well: on a
+     telephone the radio is put away, and only the score told of it. There its button counts what has not been read */
+  let heard = null;
+  function news(S) {
+    const last = S.log[S.log.length - 1];
+    if (heard === null || heard.S !== S) heard = { S, last };
+    if (G.drawer === 'radio' || !TOUCH.phone) G.unread = 0;
+    if (heard.last === last) return;
+    const fresh = S.log.slice(S.log.lastIndexOf(heard.last) + 1).filter(l => l.tone === 'bad');
+    heard.last = last;
+    if (!fresh.length || G.why || G.card || G.skip) return;
+    if (TOUCH.phone && G.drawer !== 'radio') G.unread = (G.unread || 0) + fresh.length;
+    UI.flash(fresh[fresh.length - 1].text);
   }
   function render() {
     V.mark = COACH.update(G);
@@ -302,6 +325,7 @@ const GAME = (() => {
       UI.card('end', S, G);
     }
     const v = view();
+    news(S);
     if (G.three && there()) DECK3D.draw(S, v);
     else BOARD.draw(S, v);
     below(S, v);
@@ -594,19 +618,72 @@ const GAME = (() => {
       .sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
     return ids.map((_, i) => (near[i] ? near[i].id : null));
   }
+  /* The last order can be taken back (Ctrl+Z; X with nothing selected; a button for fingers): while the clock stands still the deck is
+     as it was before it; else the aircraft are told what they had been told before, or stop where they are */
+  const UNDO = 20000;
+  const undoable = () => {
+    const u = G.undo;
+    return !!u && u.S === G.S && !G.card && (u.t === G.S.t || performance.now() - u.at < UNDO);
+  };
+  function undo() {
+    if (!undoable()) return UI.flash('No order to undo');
+    const S = G.S,
+      u = G.undo;
+    G.undo = null;
+    if (u.t === S.t) {
+      const was = SAVE.unpack(u.was);
+      for (const k of Object.keys(S)) delete S[k];
+      Object.assign(S, was);
+    } else
+      for (const q of u.list) {
+        const a = S.ac[q.id];
+        if (['airborne', 'diverted', 'lost', 'stroke', 'lift'].includes(a.state)) continue;
+        if (u.then) {
+          a.queue.pop();
+          continue;
+        }
+        if (a.state === 'moving') SIM.hold(S, a.id);
+        SIM.cancel(S, a.id);
+        a.mine = true;
+        if (q.to) SIM.order(S, a.id, q.to);
+        for (const to of q.queue) SIM.order(S, a.id, to, { then: true });
+      }
+    const ids = u.list.map(q => q.id);
+    G.group = ids.filter(id => SIM.onDeck(S.ac[id]) || S.ac[id].state === 'hangar');
+    G.sel = G.group.length ? G.group[G.group.length - 1] : null;
+    G.rev++;
+    UI.flash(`Order undone: ${ids.map(id => S.ac[id].modex).join(', ')}`);
+  }
   /* `then`: after what each is doing now */
   function send(place, then) {
     const S = G.S,
       ids = G.group.length ? G.group.slice() : [G.sel],
       to = share(ids, place),
-      said = [];
+      said = [],
+      u = {
+        S,
+        t: S.t,
+        at: performance.now(),
+        was: SAVE.pack(S),
+        then: !!then,
+        place,
+        list: ids.map(id => {
+          const a = S.ac[id];
+          return {
+            id,
+            to: a.below ? 'HANGAR' : a.order ? a.order.to : a.after || (a.state === 'moving' ? a.move.to : ''),
+            queue: a.queue.slice(),
+          };
+        }),
+      };
+    let done = false;
     ids.forEach((id, i) => {
       const a = S.ac[id];
       if (!to[i]) return said.push(`${a.modex}: no free spot`);
       const r = SIM.order(S, id, to[i], then ? { then: true } : undefined);
       G.played = true;
       /* (from now on it is the player's: the crews leave it alone) */
-      if (r.ok) a.mine = true;
+      if (r.ok) a.mine = done = true;
       if (!r.ok) said.push(`${a.modex}: ${r.why}`);
       else if (r.queued) said.push(`${a.modex}: queued, ${to[i] === 'HANGAR' ? 'hangar' : DECK.nodes[to[i]].name}`);
       else if (a.order && a.state === 'moving')
@@ -622,6 +699,7 @@ const GAME = (() => {
                 : UI.blocked(S, a))
         );
     });
+    if (done) G.undo = u;
     G.rev++;
     if (said.length) UI.flash(said.slice(0, 3).join(' · '));
     none();
@@ -666,9 +744,20 @@ const GAME = (() => {
   /* What fingers have instead of Shift and the right button, while an aircraft is selected */
   function hand(v) {
     const b = document.getElementById('hand'),
-      on = TOUCH.used && G.sel !== null && !G.card;
+      back = TOUCH.used && G.sel === null && undoable() && (G.paused || performance.now() - G.undo.at < 6000),
+      on = back || (TOUCH.used && G.sel !== null && !G.card);
     if (b.hidden === on) b.hidden = !on;
+    b.classList.toggle('back', back);
     if (!on) return;
+    if (back) {
+      const u = G.undo,
+        n = u.list.length;
+      return UI.set(
+        b,
+        `<b>${n > 1 ? n + ' aircraft' : G.S.ac[u.list[0].id].modex}</b><em>${u.place === 'HANGAR' ? 'Hangar' : DECK.nodes[u.place].name}</em>` +
+          `<button data-hand="undo" title="Undo the last order">${ICON('undo')}<span>Undo</span></button>`
+      );
+    }
     const some = TOUCH.phone && G.group.length < 2 ? UI.strip(G.S, G.S.ac[G.sel]) : null,
       n = G.group.length,
       a = G.S.ac[G.sel],
@@ -714,7 +803,7 @@ const GAME = (() => {
         ) +
         b('crews', 'fix', `${SIM.tugsFree(S)}/${S.tugs}`, SIM.tugsFree(S) ? '' : 'warn', 'Crews, tugs and elevators') +
         (wod ? b('wind', 'wind', wod.ok ? 'OK' : 'No', wod.ok ? 'ok' : 'warn', 'Wind and landings') : '') +
-        b('radio', 'radio', '', '', 'Radio log') +
+        b('radio', 'radio', G.unread || '', G.unread ? 'bad' : '', 'Radio log') +
         b('hints', 'hint', '', G.hint ? 'on' : '', 'Hints');
     UI.set(D, html);
     document.getElementById('log-list').classList.toggle('all', open === 'radio');
@@ -726,6 +815,7 @@ const GAME = (() => {
     queue: () => (G.queue = !G.queue),
     many: () => (G.many = !G.many),
     none: () => none(),
+    undo: () => undo(),
   };
   function setSpeed(v) {
     G.speed = v;
@@ -1278,7 +1368,10 @@ const GAME = (() => {
   /* what a setting changes at once */
   function apply(k) {
     if (k === 'quality' || !k) DECK3D.quality(PREFS.now.quality);
-    if (k === 'text' || !k) document.documentElement.style.setProperty('--zoom', PREFS.now.text);
+    if (k === 'text' || !k) {
+      document.documentElement.style.setProperty('--zoom', PREFS.now.text);
+      document.body.classList.toggle('large', PREFS.now.text > 1);
+    }
     if (k === 'hints') {
       G.hint = PREFS.now.hints;
       G.rev++;
@@ -1291,12 +1384,45 @@ const GAME = (() => {
       const r = canvas.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
+    /* the plan and the map under a mouse: the wheel enlarges them about the pointer, a press that moves takes them along → was the
+       last press such a one */
+    const mouse = (el, on) => {
+      let from = null,
+        moved = false;
+      el.addEventListener(
+        'wheel',
+        e => {
+          e.preventDefault();
+          const r = el.getBoundingClientRect();
+          on.grow(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top, 0, 0);
+        },
+        { passive: false }
+      );
+      el.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse') return;
+        from = [e.clientX, e.clientY];
+        moved = false;
+      });
+      window.addEventListener('pointermove', e => {
+        if (!from || e.pointerType !== 'mouse') return;
+        const dx = e.clientX - from[0],
+          dy = e.clientY - from[1];
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        from = [e.clientX, e.clientY];
+        on.move(dx, dy);
+      });
+      window.addEventListener('pointerup', () => (from = null));
+      return () => moved && on.zoom > 1;
+    };
+    const dragged = mouse(canvas, BOARD),
+      draggedMap = mouse(document.getElementById('map'), MAP);
     canvas.addEventListener('mousemove', e => (G.hover = BOARD.pick(G.S, ...local(e))));
     canvas.addEventListener('mouseleave', () => (G.hover = null));
-    canvas.addEventListener('click', e => act(BOARD.pick(G.S, ...local(e)), e.shiftKey));
+    canvas.addEventListener('click', e => dragged() || act(BOARD.pick(G.S, ...local(e)), e.shiftKey));
     canvas.addEventListener('contextmenu', e => {
       e.preventDefault();
-      none();
+      if (!dragged()) none();
     });
     /* the deck in 3D: the same clicks — but a press that moved the camera is no click */
     const local3 = e => {
@@ -1312,16 +1438,23 @@ const GAME = (() => {
       e.preventDefault();
       if (!DECK3D.dragged()) none();
     });
+    /* (a finger is broader than an aircraft on a telephone: with none chosen, the nearest is meant) */
+    const close = (on, x, y) => {
+      const p = on.pick(G.S, x, y);
+      if ((p && p.ac !== undefined) || G.sel !== null) return p;
+      const id = on.near(G.S, x, y, 22);
+      return id === null ? p : { ac: id };
+    };
     /* fingers: the same on the plan and in 3D */
     TOUCH.watch(canvas, {
-      tap: (x, y) => tap(BOARD.pick(G.S, x, y)),
-      hold: (x, y) => stay(BOARD.pick(G.S, x, y)),
+      tap: (x, y) => tap(close(BOARD, x, y)),
+      hold: (x, y) => stay(close(BOARD, x, y)),
       drag: BOARD.move,
       pinch: BOARD.grow,
     });
     TOUCH.watch(canvas3, {
-      tap: (x, y) => tap(DECK3D.pick(G.S, x, y)),
-      hold: (x, y) => stay(DECK3D.pick(G.S, x, y)),
+      tap: (x, y) => tap(close(DECK3D, x, y)),
+      hold: (x, y) => stay(close(DECK3D, x, y)),
       drag: DECK3D.turn,
       pinch(f, x, y, dx, dy) {
         DECK3D.pan(dx, dy);
@@ -1401,7 +1534,7 @@ const GAME = (() => {
       if (G.card) return;
       if (e.code === 'Space') {
         e.preventDefault();
-        G.paused = !G.paused;
+        pause();
       } else if (/^Digit[1234]$/.test(e.code)) setSpeed(SPEEDS[Number(e.code[5]) - 1]);
       else if (e.code === 'Escape') {
         /* (first what is chosen is let go, then the menu) */
@@ -1418,12 +1551,14 @@ const GAME = (() => {
       } else if (e.code === 'KeyW') steer();
       else if (e.code === 'KeyD') delta();
       else if (e.code === 'KeyT') tank();
+      else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) undo();
+      else if (e.code === 'KeyX' && G.sel === null) undo();
       else if (G.sel === null) return;
       else if (e.code === 'KeyX') ACTS.cancel();
       else if (e.code === 'KeyH') ACTS.hold();
       else if (e.code === 'KeyP') ACTS.first();
     });
-    document.getElementById('pause').addEventListener('click', () => (G.paused = !G.paused));
+    document.getElementById('pause').addEventListener('click', pause);
     document.getElementById('speeds').addEventListener('click', e => {
       const b = e.target.closest('[data-speed]');
       if (b) setSpeed(Number(b.dataset.speed));
@@ -1434,6 +1569,7 @@ const GAME = (() => {
     /* a mission on the map: its launch is what the list shows */
     document.getElementById('map').addEventListener('click', e => {
       if (e.target.closest('button')) return map();
+      if (draggedMap()) return;
       const b = e.target.closest('[data-mission]');
       if (b) G.tab = MISSION.get(G.S, Number(b.dataset.mission)).ev;
     });

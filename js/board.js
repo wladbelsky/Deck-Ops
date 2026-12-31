@@ -85,7 +85,8 @@ const BOARD = (() => {
           ? [0, 150 * z, 200 * z, 8]
           : B.contains('fingers')
             ? [0, 0, 200 * z, 62 * z]
-            : [0, 0, 200 * z, 46 * z],
+            : /* (with larger text the panel at the right comes further down and in: it lay over the bow) */
+              [0, 0, 200 * z + 520 * (z - 1), 46 * z],
       w = W - l - r1,
       h = H - t - b;
     base = Math.min(w / (VIEW.x1 - VIEW.x0), h / (VIEW.y1 - VIEW.y0));
@@ -123,6 +124,8 @@ const BOARD = (() => {
     place();
   }
 
+  /* px of the smallest words on the plan */
+  const least = () => 9 * PREFS.now.text;
   function path(flat, open) {
     g.beginPath();
     for (let i = 0; i < flat.length; i += 2) {
@@ -350,7 +353,7 @@ const BOARD = (() => {
         out ? `${l.name} OUT ${clockText(Math.ceil(L.down - S.t))}` : text[L.phase],
         x + w / 2,
         l.y0 < 0 ? y + Math.max(7, k * 2) : y + h - Math.max(7, k * 2),
-        Math.max(8, k * 2.2),
+        Math.max(least(), k * 2.2),
         out ? COL.bad : away ? COL.wait : COL.dim,
         'center',
         out
@@ -362,7 +365,7 @@ const BOARD = (() => {
     g.strokeStyle = COL.edge;
     g.lineWidth = 1;
     g.strokeRect(sx(I.x0), sy(I.y0), (I.x1 - I.x0) * k, (I.y1 - I.y0) * k);
-    label('ISLAND', sx((I.x0 + I.x1) / 2), sy((I.y0 + I.y1) / 2), Math.max(8, k * 2.2), COL.dim);
+    label('ISLAND', sx((I.x0 + I.x1) / 2), sy((I.y0 + I.y1) / 2), Math.max(least(), k * 2.2), COL.dim);
 
     /* the catapults: the track, red while it is made ready for the next one; behind it the blast deflector, up
        while an aircraft is on it */
@@ -393,13 +396,13 @@ const BOARD = (() => {
         'CAT ' + c.n + (down ? ' OUT ' + clockText(Math.ceil(S.catDown[id] - S.t)) : ''),
         sx(c.x + (down ? 20 : 14) * ux - side * off * uy),
         sy(c.y + (down ? 20 : 14) * uy + side * off * ux),
-        Math.max(8, k * 2.4),
+        Math.max(least(), k * 2.4),
         busy ? COL.bad : COL.dim,
         'center',
         down
       );
     }
-    label('LANDING AREA', sx(22), sy(DECK.LA.y(22) - 9), Math.max(8, k * 2.3), 'rgba(201,206,211,0.5)');
+    label('LANDING AREA', sx(22), sy(DECK.LA.y(22) - 9), Math.max(least(), k * 2.3), 'rgba(201,206,211,0.5)');
   }
 
   function drawHangar(S, V) {
@@ -420,7 +423,7 @@ const BOARD = (() => {
         (r ? (r.ok ? `, ${TOUCH.used ? 'tap' : 'click'} to send it here` : ', full') : ', repairs only'),
       x + 6,
       y - Math.max(7, k * 2.2),
-      Math.max(10, k * 2.6),
+      Math.max(1.1 * least(), k * 2.6),
       r ? (r.ok ? COL.ok : COL.bad) : COL.dim,
       'left'
     );
@@ -469,7 +472,7 @@ const BOARD = (() => {
       g.setLineDash([]);
       g.globalAlpha = 1;
       if (hot || (V.reach && r && P.kind !== 'spot' && P.kind !== 'lift'))
-        label(P.name, sx(P.x), sy(P.y), Math.max(8, k * 2.1), COL.text);
+        label(P.name, sx(P.x), sy(P.y), Math.max(least(), k * 2.1), COL.text);
     }
     /* who has been promised a place for when it is down or up */
     for (const a of S.ac)
@@ -482,7 +485,7 @@ const BOARD = (() => {
         g.stroke();
         g.setLineDash([]);
         g.globalAlpha = 1;
-        label(String(a.modex), sx(P.x), sy(P.y), Math.max(8, k * 2.1), COL.recover);
+        label(String(a.modex), sx(P.x), sy(P.y), Math.max(least(), k * 2.1), COL.recover);
       }
   }
 
@@ -625,7 +628,8 @@ const BOARD = (() => {
   }
 
   function drawAircraft(S, V) {
-    const size = Math.max(9, k * 2.9),
+    /* (no smaller than can be read, with larger text larger, and no wider than two that stand side by side leave room for) */
+    const size = Math.max(9, k * 2.9, Math.min(10 * PREFS.now.text, k * 3.7)),
       p = {},
       work = SIM.weather(S).work,
       blink = Math.floor(V.clock * 3) % 2 === 0,
@@ -701,9 +705,10 @@ const BOARD = (() => {
         g.stroke();
       }
       const no = a.helo ? 'HELO' : String(a.modex);
-      if (heli) {
-        /* (its body is narrower than its number: that stands on a plate of its color) */
-        const m = (TYPES[a.type].mast || 0) + 0.6,
+      if (heli || size > k * 2.95) {
+        /* (its body is narrower than its number: that stands on a plate of its color; so do all on a small plan, where a number
+           ran off the folded wings and 408 looked like 407) */
+        const m = heli ? (TYPES[a.type].mast || 0) + 0.6 : TYPES[a.type].label || 0,
           nx = sx(at.x + m * ch),
           ny = sy(at.y + m * sh);
         g.font = '600 ' + size + 'px system-ui, "Segoe UI", sans-serif';
@@ -987,7 +992,7 @@ const BOARD = (() => {
   function drawNotes(S) {
     /* (a telephone has its buttons there) */
     if (document.body.classList.contains('phone')) return;
-    const size = Math.max(10, k * 2.6),
+    const size = Math.max(1.1 * least(), k * 2.6),
       x = 14,
       rows = [],
       z = PREFS.now.text;
@@ -1073,6 +1078,17 @@ const BOARD = (() => {
         }
       }
       return best ? { place: best.id } : null;
+    },
+    /* the aircraft nearest to a point of the canvas and no further than r px from it, or null */
+    near(S, px, py, r) {
+      let best = null;
+      for (const a of S.ac) {
+        const at = a.state === 'lift' ? null : pose(S, a, {});
+        if (!at) continue;
+        const d = Math.hypot(sx(at.x) - px, sy(at.y) - py);
+        if (d < r) [best, r] = [a.id, d];
+      }
+      return best;
     },
     /* a point of the deck on the canvas, in CSS pixels from its corner */
     screen: (x, y) => [sx(x), sy(y)],

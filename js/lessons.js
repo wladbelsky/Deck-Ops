@@ -467,12 +467,14 @@ const LESSONS = (() => {
               ['M', 'map'],
               ['H', 'stop / continue'],
               ['X', 'cancel order'],
+              ['Ctrl+Z', 'undo last order'],
               ['P', 'serve first'],
               ['W', 'turn into wind'],
               ['D', 'hold landings'],
               ['T', 'send to tanker'],
               ['Q', 'show hints'],
               ['E', 'apply hints'],
+              ['Wheel', 'zoom'],
             ]
         )
           .map(([k, t]) => (words().touch ? `<div><b>${k}</b>${t}</div>` : `<div><kbd>${k}</kbd>${t}</div>`))

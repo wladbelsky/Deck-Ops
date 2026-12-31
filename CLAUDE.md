@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=107` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=108` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1061,6 +1061,17 @@ begins on the **plan**, not in 3D.
 - `ACTS`: the buttons, in the launch panel (`data-box`; tab 0). `can` says why one does not work now, `act` does it. With nothing selected
   that will do, one is picked. A new incident of the game wants a button here.
 - The clock does not stop for what the player has asked for; nothing is counted (`count` in `js/main.js`), nobody is named the spare.
+
+## What the interface answers to (14.5.2, built 2026-12-31; tests/interface.spec.js)
+- **An alarm is not thrown away by a reflex**: for 0.7 s after the game has stopped itself (`stopped`), Space and the pause button do nothing (`pause` in js/main.js; not under `?noloop`).
+- **What goes wrong without stopping the clock** (a wave-off, a missed launch: a `bad` line of the radio) is said over the deck, too (`news`); a telephone's radio button counts what has not been read (`G.unread`).
+- **The last order is taken back** (`undo`): Ctrl+Z, or X with nothing selected, on a touch screen a button for some seconds and as long as the game is paused. While the clock stands the state is put back as it was, whole
+  (`SAVE.pack` before each order); else the aircraft are told again what they had been told before, or stop. It holds for 20 s.
+- **The labels in 3D are picked** like the aircraft they belong to (`el.box` in `settle`, asked first in `DECK3D.pick`). With nothing selected a finger within 22 px of an aircraft means it (`near`, on the plan and in 3D).
+- **The wheel enlarges the plan and the map about the pointer, a drag moves them** (`mouse` in `wire`); a press that has moved is no click.
+- **Numbers on the plan stand on plates** of the aircraft's color and are at least 9 to 10 px, as large as two side by side leave room for; names are at least 9 px; both grow with the Text setting (`least`).
+- Larger text (`body.large`): the panels at the foot are higher, the plan keeps clear of the wind's panel, in a low window the radio has one line. Landing numbers on the air plan are written where there is room for them.
+- The end card's buttons stand in a `footer`; on a telephone it stays at the foot.
 
 ## Signs on the deck (8.3, built 2026-12-28)
 - **One word for both views** (`js/signs.js`, pure): `SIGNS.of(S, a)` says what stands over an aircraft — an icon, its
@@ -2426,7 +2437,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     **14.5 What a look over the whole game found** (2026-12-31, the user: "look through the project, what can be added or improved"; agreed to in this order, a stop
     after each part; pictures of trials and the reports are not kept):
     - **14.5.1 It does not fail** (built 2026-12-31: "When something fails" above).
-    - **14.5.2 The interface**: a reflex Space throws an alarm away unread; on a telephone a wave-off or a missed launch is seen only in the score; the labels in 3D look like buttons and are not; no Select for the
+    - **14.5.2 The interface** (built 2026-12-31: "What the interface answers to" above): a reflex Space throws an alarm away unread; on a telephone a wave-off or a missed launch is seen only in the score; the labels in 3D look like buttons and are not; no Select for the
       helicopters of the 1960s in an alarm (two-digit numbers); the end card's text shows between its buttons on a telephone; the plan's numbers are small and the wheel does not enlarge it; large text
       breaks the panels at 1366 × 768; the last order cannot be undone; taps between two aircraft.
     - **14.5.3 The rules**: Easy is won by doing nothing (5 of 5), Normal by an order every two minutes: a poor shift has to cost confidence; the reward does not depend on how well a deployment was won;

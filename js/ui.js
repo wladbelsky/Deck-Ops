@@ -528,6 +528,12 @@ const UI = (() => {
     );
   }
 
+  /* px of the air plan, measured when the window is another */
+  let plot = [0, 0];
+  const plotted = () => {
+    if (plot[0] !== innerWidth || !plot[1]) plot = [innerWidth, $('timeline').clientWidth];
+    return plot[1];
+  };
   function timeline(S) {
     let end = 0;
     /* (a shift with no end: only what is near) */
@@ -560,9 +566,13 @@ const UI = (() => {
       if (ev.back !== null && !ev.called)
         html += `<div class="rec" style="left:${at(ev.back)};width:${wide(m ? 60 * m.need : 6 * 60)}">${m ? '' : 'landings ' + SIM.no(ev)}</div>`;
     }
-    for (const a of S.ac)
-      if (a.state === 'inbound' || a.state === 'final')
-        html += `<div class="land" style="left:${at(a.eta)}"><s></s>${a.modex}</div>`;
+    /* (a number is written where there is room for it before the next: they lay on one another) */
+    const px = plotted() / (end - from),
+      due = S.ac.filter(a => a.state === 'inbound' || a.state === 'final').sort((a, b) => a.eta - b.eta);
+    due.forEach((a, i) => {
+      const room = i + 1 === due.length || (due[i + 1].eta - a.eta) * px > 22;
+      html += `<div class="land" style="left:${at(a.eta)}"${room ? '' : ` title="${a.modex}"`}><s></s>${room ? a.modex : ''}</div>`;
+    });
     /* the squalls the day's forecast has */
     if (S.wx)
       for (const q of S.wx.squalls)
@@ -1107,13 +1117,15 @@ const UI = (() => {
               .join('') +
             '</table>'
           : '') +
+        (G.C ? '' : par) +
+        '<footer>' +
         (G.C
           ? '<button id="card-tour">Continue</button>'
-          : par +
-            (G.daily
+          : (G.daily
               ? '<button id="card-again">Try again</button> <button id="card-days">All days</button> '
               : '<button id="card-again">Restart shift</button> <button id="card-next">Next shift</button> ') +
-            '<button id="card-menu">Main menu</button>')
+            '<button id="card-menu">Main menu</button>') +
+        '</footer>'
       );
     },
   };

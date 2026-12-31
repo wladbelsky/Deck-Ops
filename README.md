@@ -47,6 +47,8 @@ Select an aircraft, then a spot. Green means it goes now, orange that it waits, 
 |---|---|
 | Click an aircraft, then a spot | Move it there |
 | `Shift` + click | Queue the next move |
+| `Ctrl` + `Z` | Undo the last order |
+| Wheel, drag | Zoom and move the plan or the 3D view |
 | `Space`, `1` to `4` | Pause, speed |
 | `V` | 3D view or plan |
 | `G` | Look into the hangar (3D) |
