@@ -845,3 +845,56 @@ test('with fingers no text of the lessons or of How to play is built round a key
   expect(r.n).toBeGreaterThan(80);
   expect(r.keys).toEqual([]);
 });
+
+test('however many launches there are to choose from, the time of the one shown is seen (the user)', async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [740, 340],
+    [915, 412],
+    [1180, 760],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const t = await open(page, 'view=board&hard=3&events=4', 4);
+    const r = await page.evaluate(() => {
+      const G = __t.G,
+        S = G.S,
+        urgent = () => S.events.filter(e => e.alert && !e.over && S.t <= e.end).length,
+        out = [],
+        look = () => {
+          __t.render();
+          const h = document.getElementById('launch-head'),
+            box = e => e.getBoundingClientRect(),
+            H = box(h),
+            T = box(h.querySelector('em')),
+            B = [...h.querySelectorAll('button')].map(box);
+          out.push({
+            n: B.length,
+            seen: T.width > 60 && T.left >= H.left && T.right <= H.right + 1,
+            apart: B.every(b => b.right <= T.left || b.top >= T.bottom - 1),
+            inside: B.every(b => b.left >= H.left - 1 && b.right <= H.right + 1),
+            wide: Math.min(...B.map(b => b.width)),
+          });
+        };
+      if (TOUCH.phone) G.drawer = 'launch';
+      look();
+      for (let i = 0; urgent() < 3 && !S.over && i < 40000; i++) {
+        if (i % 5 === 0) HANDLER.play(S);
+        SIM.tick(S);
+      }
+      /* one of the urgent ones, and a launch far off: the longest time */
+      for (const tab of [0, 4]) {
+        G.tab = tab;
+        look();
+      }
+      return out;
+    });
+    expect(r[0].n).toBe(4);
+    expect(r[1].n).toBeGreaterThan(6);
+    for (const q of r) {
+      expect(q, `${width}: ${JSON.stringify(q)}`).toMatchObject({ seen: true, apart: true, inside: true });
+      expect(q.wide).toBeGreaterThan(38);
+    }
+    expect(t.errors).toEqual([]);
+  }
+});

@@ -3737,6 +3737,38 @@ body {
 .fingers .panel h2 em + em {
   margin-left: 6px;
 }
+/* the launches to choose from: the time beside them is never pushed out (the user, with many urgent missions on a telephone) */
+.panel h2 .evs {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+.panel h2 em {
+  flex: none;
+}
+.fingers .panel h2 button .ic {
+  width: 19px;
+  height: 19px;
+  vertical-align: -4px;
+}
+.fingers .panel h2:has(.evs.many) {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 0;
+  margin-bottom: 8px;
+}
+.fingers .panel h2 .evs.many {
+  order: 1;
+  flex: 1 0 100%;
+}
+.fingers .panel h2 .evs.many button {
+  flex: 1 1 44px;
+  min-width: 0;
+  max-width: 88px;
+  margin-left: 0;
+  padding: 0;
+}
 .fingers .flight .one {
   height: 40px;
 }

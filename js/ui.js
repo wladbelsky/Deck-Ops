@@ -344,17 +344,19 @@ const UI = (() => {
               })
               .join('')
           : '',
+      /* (more than three beside the time are too many for a telephone: a row of their own there) */
+      choice = all => (all ? `<span class="evs${all.split('<button').length > 4 ? ' many' : ''}">${all}</span>` : ''),
       tk = SIM.tanker(S),
       tanker = !S.ship
         ? ''
         : `<span class="${tk ? '' : 'off'}" title="${tk ? `Tanker ${S.ac[tk.tanker].modex} can give ${tk.give.toFixed(1)} fuel` : 'No tanker with fuel in the air'}">${ICON('tanker')}</span>`;
     set(
       $('launch-head'),
-      `${ev.alert && !S.missions ? 'Alert' : 'Launch'} ${tabs}<em>${away} / ${total}<span class="${S.t < ev.open ? '' : S.t <= ev.close ? 'ok' : 'bad'}">${open || close}</span></em>`
+      `${ev.alert && !S.missions ? 'Alert' : 'Launch'} ${choice(tabs)}<em>${away} / ${total}<span class="${S.t < ev.open ? '' : S.t <= ev.close ? 'ok' : 'bad'}">${open || close}</span></em>`
     );
     if (S.transit) set($('launch-head'), 'The way home');
     if (S.box) {
-      const all = `Sandbox <button data-ev="0" class="${desk ? 'on' : ''}" title="Incidents and orders">${ICON('star')}</button>${tabs}`;
+      const all = `Sandbox ${choice(`<button data-ev="0" class="${desk ? 'on' : ''}" title="Incidents and orders">${ICON('star')}</button>${tabs}`)}`;
       set($('launch-head'), desk ? all : `${all}<em>${away} / ${total}<span>${open || close}</span></em>`);
     }
     $('launch-list').classList.toggle('box', desk);
