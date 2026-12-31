@@ -76,7 +76,9 @@ test('fingers on the plan: the first tap on a spot shows the way, the second sen
   await T.tap(...(await T.at('B2')));
   expect(await T.now()).toMatchObject({ sel: null, aim: null });
   expect(await page.evaluate(id => __t.G.S.ac[id].order || __t.G.S.ac[id].move, one)).toMatchObject({ to: 'B2' });
-  await expect(page.locator('#hand')).toBeHidden();
+  /* (nothing is selected any more: what can be done now is to take it back) */
+  await expect(page.locator('#hand button')).toHaveCount(1);
+  await expect(page.locator('#hand [data-hand="undo"]')).toBeVisible();
   /* the button does what the second tap does; what is queued leaves the aircraft selected */
   await T.tap(...(await T.at(two)));
   await page.tap('[data-hand="queue"]');
