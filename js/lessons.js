@@ -320,7 +320,7 @@ const LESSONS = (() => {
     {
       name: 'Missions',
       says: [
-        'Every aircraft in a launch has a mission. Urgent ones are red.',
+        'Every aircraft has a mission. Urgent ones are red.',
         w =>
           `To change who flies, select an aircraft and ${w.click.toLowerCase()} the mission. The new pilot needs time. ${w.touch ? button('Map', 'map') : '<kbd>M</kbd>'} ${w.touch ? 'shows where they fly' : 'opens the map'}.`,
       ],
