@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=112` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=113` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -2149,7 +2149,7 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
   (`../pit-wall/tools/three-entry.js`, `build_three.ps1`); and the real names for the ship and the squadrons.
 
 ### Alive (14.5.6, built 2026-12-31)
-- **She rolls, pitches and rises on the waves, and heels in a turn** (the user: without it "it looks a little strange"; `SWAY`, `swing`): by the sea's state, up to 1.8° and 0.8 m, with 3° of heel at her full rate of turn. **The deck stays the frame of
+- **She rolls, pitches and rises on the waves, and heels in a turn** (the user: without it "it looks a little strange"; `SWAY`, `swing`): by the sea's state, up to 1.8° and 0.8 m, with 3° of heel at her full rate of turn (never taken for faster than that: a turn made while the plan was looked at came as one frame's, and she went over by 45°). **The deck stays the frame of
   everything that is reckoned and clicked; the world is tilted against it**: the group `world` holds the sea, the sky, the escorts and the ice, and the eye is tilted with it, so the horizon is level and the ship moves. What
   the escorts let go (smoke, lamps) goes through `outside`; what flies is on the deck near the ship and in the world from 220 m off (`aloft`). It goes by the game's clock (no faster than twice), stands still when that does, and is
   nought in port, in the film, under an attack (missiles and tracers are reckoned about the ship), under `?noloop` and where the system asks for less motion.

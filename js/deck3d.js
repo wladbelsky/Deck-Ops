@@ -2129,7 +2129,10 @@ const DECK3D = (() => {
     const q = sway,
       quiet = still || calmly || lost || (V && V.port) || S.raid,
       h = helm.h || 0,
-      rate = q.h === undefined || !gdt ? 0 : wrap(h - q.h) / gdt;
+      /* (no faster than she can turn: coming back from the plan, the whole turn that was made meanwhile lay in one frame, and she went
+         over by 45° — the user) */
+      most = SIM.K.TURN * DEG,
+      rate = q.h === undefined || !gdt ? 0 : clamp(wrap(h - q.h) / gdt, -most, most);
     q.h = h;
     /* (at eight times the speed she does not roll eight times as fast) */
     const dt = Math.min(gdt, frameSec * 2);

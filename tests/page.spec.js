@@ -3221,6 +3221,23 @@ test('at sea she rolls and pitches, the deck stays where it is clicked, and all 
   });
   expect(r.n).toBeGreaterThan(4);
   expect(r.ok).toBe(r.n);
+  /* a turn made while the plan was looked at: back in 3D she has not gone over (the user: by 45°) */
+  const heel = await page.evaluate(async () => {
+    DECK3D.lie(null);
+    __t.G.paused = false;
+    await __t.view(false);
+    __t.G.S.ship.h += 120;
+    __t.step(2);
+    await __t.view(true);
+    let most = 0;
+    for (let i = 0; i < 25; i++) {
+      await new Promise(r => setTimeout(r, 60));
+      most = Math.max(most, Math.abs(DECK3D.sway.heel), Math.abs(DECK3D.sway.roll));
+    }
+    return most;
+  });
+  /* (3° of heel and a rough sea's 1.8° of roll) */
+  expect(heel).toBeLessThan(0.09);
   /* an attack: she lies still, what flies about her is reckoned round the ship */
   await page.evaluate(() => {
     DECK3D.lie(null);
