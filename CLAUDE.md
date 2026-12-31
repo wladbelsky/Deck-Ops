@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=106` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=107` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -914,8 +914,24 @@ begins on the **plan**, not in 3D.
   screen, lying on its side. Icons: `assets/icons/`, drawn by `tools/icons.js` (run in the image).
 - **`sw.js` has no list of files and no version of its own**: it reads the page for its scripts and `js/deck3d.js` for the
   models. The page is asked of the network first (four seconds), what carries `?v=N` is read from what is kept. So a push
-  with a new `?v=N` is seen at the next start; **a file that changes without a new number is not** — bump it, models too.
-  The models (14 MB) are kept for offline once it is installed, or as they are read.
+  with a new `?v=N` is seen at the next start; **a file that changes without a new number is not** — bump it, models too
+  (`lib/three.min.js?v=187`: three.js's number, in `index.html` and `models.html`).
+- **What is kept is always one whole game** (`settle`, 14.5.1, 2026-12-31): a new page is kept only when every file it names is, and only then the older ones
+  go (`tidy`). Before that the page was kept as it came and each new file pushed the older one out: an update that was late or broken off left a page and
+  scripts of two versions, and the game did not start without a network.
+- Installed, it also keeps the models (16 MB), all sounds (6 MB) and six pieces of music (`SOUND.offline`, `MUSIC.offline`); otherwise they are kept as they are read. The
+  sounds have a number of their own (`VER` in js/sound.js, as `V` in js/music.js): raise it when one of them changes.
+- `APP.awake(want)`: the screen stays on during a shift, not in menus, nor after three minutes of pause.
+
+## When something fails (14.5.1, built 2026-12-31; tests/reliable.spec.js)
+- `notice(head, text, no, yes, go)` in js/main.js (`#notice`, it looks like `#offer`): what the player has to know at once. It pauses the game.
+- **The graphics are taken away** (a telephone does it to a page that was put away): `DECK3D.lost`, `blind()`. three.js cannot begin again on the same page, so the game goes on in the plan and
+  offers to reload; `anew()` writes the shift down and `goOn()` takes it up after the reload (`sessionStorage`). Tried by losing a WebGL 2 context; a WebGPU device goes the same way through three.js
+  (`renderer.onDeviceLost`), which has not been tried.
+- **A save that cannot be written** is said once (`SAVE.full`); a report is thrown out first to make room.
+- **A ship or a deployment that cannot be read** is set aside under its key + `.bad` before the game begins with it (`SAVE.sift`, `sift()`), and taken back as soon as it can be read, for instance by the next version. It
+  used to throw in `start()`: no menu, and no way out.
+- **A picture of a model is made once for each image** (`texture` in js/glb.js), not for each texture of the file: the ships' files name one picture of 4096 × 1024 ten times (679 MB of textures, 478 MB since).
 - Registered over https only: nothing is kept on localhost (`?sw` there, for the tests, `tests/app.spec.js`).
 
 ## The sound (11.1 and 11.2 built 2026-12-29 on the second PC, on the branch `sound`)
@@ -2407,6 +2423,23 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     2026-12-30). **Near its end every text of the game is read through once more** (the user, 2026-12-29), when nothing new is
     to come: all the lessons played on both kinds of page, How to play, the tips of the first time, the menu, the radio, the end cards; against
     "The words" and against what the game does by then.
+    **14.5 What a look over the whole game found** (2026-12-31, the user: "look through the project, what can be added or improved"; agreed to in this order, a stop
+    after each part; pictures of trials and the reports are not kept):
+    - **14.5.1 It does not fail** (built 2026-12-31: "When something fails" above).
+    - **14.5.2 The interface**: a reflex Space throws an alarm away unread; on a telephone a wave-off or a missed launch is seen only in the score; the labels in 3D look like buttons and are not; no Select for the
+      helicopters of the 1960s in an alarm (two-digit numbers); the end card's text shows between its buttons on a telephone; the plan's numbers are small and the wheel does not enlarge it; large text
+      breaks the panels at 1366 × 768; the last order cannot be undone; taps between two aircraft.
+    - **14.5.3 The rules**: Easy is won by doing nothing (5 of 5), Normal by an order every two minutes: a poor shift has to cost confidence; the reward does not depend on how well a deployment was won;
+      SEAD is never dealt on Easy and Normal, so its achievement cannot be had there; a wing of 31 without a larger hangar plays worse (86 % → 72 %) and the port does not say so; the end table leaves out the limit of −40 and the
+      repair overnight; "Incidents: None" has a Medevac; the computer can leave an aircraft in the landing area for a whole shift (operation `nofly`, seed 402, second shift, 31 aircraft). **Giving a mission to another aircraft seems to make the game too easy** (the user, 2026-12-31): `MISSION.assign` costs nothing
+      today, the pilot is aboard at once. Measured the same day (16 days of two launches each, an order every 20 s, a swap only where the next minutes played both ways are better with it): about one a
+      shift, worth 88 → 94 % on Normal, 81 → 86 % on Hard, 65 → 73 % on Hardest, with nearly half as many missed launches. The user's idea, a pilot who takes longer to get ready, does next to nothing at one or two
+      minutes (93, 86, 71 %): it wants three or four, or some points, or both. The numbers go to the user before the rule is changed.
+    - **14.5.4 The picture**, no new models: the deck is too black (its wear does not show: `wear^1.8 × 2.1` for the material `deck` was tried); puddles look like camouflage, and floodlights burn a white hole in the wet deck at
+      night; steam ends in hard steps at the deck; snow hides the markings; the ship's shadow on the water is ruler-straight.
+    - **14.5.5 Handier**: a "To catapult" button and key; progress saved to a file and read from one; fewer frames while paused; what lost a deployment, said on its last page.
+    - **14.5.6 Alive**: **the ship rolls and pitches on the waves and heels in a turn** (the user, 2026-12-31: "it looks a little strange" that she does not; near the end, after what matters more. The deck stays the frame of
+      everything that is reckoned and clicked: the sea, the sky and the camera are tilted against it); clouds and stars, mornings and evenings; the fire crew with hoses and water; people in different poses.
 15. **After the release: a third era, the middle of the 1980s, the F-14's** (the user's wish, 2026-12-30: "the F-14 Tomcat, like Top Gun"; to be done after the
     release, as its first large update). A proposal, from memory: to be checked against sources before any of it is built.
     - Her wing: the F-14A, the A-7E (later the first F/A-18A), the A-6E, the EA-6B, the E-2C, the S-3A, the SH-3H, the KA-6D. New models: the F-14A, the A-7E,
@@ -2415,3 +2448,9 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
       the angled deck, in the way to its catapults: a puzzle of its own. A file of its own ("To add a ship").
     - What plays otherwise: the F-14 is large and does not fold its wings, it sweeps them back; bombers met far out, more hunting for submarines.
     - Names and emblems of our own; of the film only the mood.
+16. **After the release, smaller things** (the user, 2026-12-31: "write it down so that it is not lost"), out of the same look over the game:
+    - **A condition with each operation**, if the player wants one, paid in funds: no wave-offs in two shifts, no more than 18 aircraft, a win with more than 80 % confidence. A reason for the next deployment.
+    - **Something to do with experience once everything is bought** (after 15 to 21 shifts, in the third or fourth deployment): a crew at its best for one shift, a faster repair, a fourth and dear step of training.
+    - **The wind changes once during a shift**, by 30 to 60°, announced: then the course, the sea room and the time are a decision again. It wants a look at the handler and a balance run.
+    - **A key for the camera** (C) that goes from the waist catapults to the bow's, to the landing area and home; on a telephone a gesture or nothing.
+    - Also seen then: "Copy result" for the daily shift; a key that goes from one thing that wants attention to the next; keys that can be changed, a gamepad.

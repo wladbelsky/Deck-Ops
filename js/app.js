@@ -1,11 +1,37 @@
 'use strict';
 /* The game as an app: installed from the browser, it opens on the whole screen and plays without a network (sw.js,
    manifest.webmanifest). `APP.can` — the browser would install it now; `APP.install()` asks the player; `APP.on` — this
-   is the installed one; `APP.changed` — called when that is another. Only over https: at home, from the project's own
+   is the installed one; `APP.changed` — called when that is another; `APP.awake(want)` — the screen stays on. Only over https: at home, from the project's own
    folder, nothing may be kept (`?sw` does it there for the tests). */
 const APP = (() => {
   let ask = null;
+  /* The screen stays on while `awake(true)` is said each frame: a shift is watched, and thought over, without a touch */
+  let lock = null,
+    asked = 0;
+  function awake(want) {
+    if (!navigator.wakeLock) return;
+    if (!want) {
+      if (lock) lock.release().catch(() => {});
+      lock = null;
+      return;
+    }
+    /* (it may be refused: a battery nearly empty) */
+    if (lock || document.hidden || performance.now() < asked) return;
+    asked = performance.now() + 10000;
+    navigator.wakeLock.request('screen').then(
+      l => {
+        lock = l;
+        /* (the browser lets go of it when the page is put away: asked for again when it is back) */
+        l.addEventListener('release', () => {
+          if (lock === l) lock = null;
+          asked = 0;
+        });
+      },
+      () => {}
+    );
+  }
   const me = {
+    awake,
     changed: null,
     get can() {
       return !!ask;
@@ -29,8 +55,11 @@ const APP = (() => {
     ask = e;
     tell();
   });
-  /* the 3D models are kept too, once it is an app */
-  const models = () => navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage('models'));
+  /* the 3D models, the sounds and some of the music are kept too, once it is an app */
+  const models = () =>
+    navigator.serviceWorker.ready.then(
+      r => r.active && r.active.postMessage({ all: [...SOUND.offline(), ...MUSIC.offline()] })
+    );
   window.addEventListener('appinstalled', () => {
     ask = null;
     if (navigator.serviceWorker) models();

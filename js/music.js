@@ -360,6 +360,8 @@ const MUSIC = (() => {
       }
     });
   return {
+    /* what the installed game keeps for when there is no network: a piece or two of each mood, not all 26 MB */
+    offline: () => ['main', 'calm1', 'calm3', 'fast1', 'battle1', 'lost'].map(name => `${DIR}${name}.mp3?v=${V}`),
     MOOD,
     GRID,
     OUT,

@@ -366,8 +366,14 @@ const GAME = (() => {
   /* so many are being read just now */
   let reading = 0;
   /* `era`: the ship to be read (none: the one the shift is played on) */
+  let views = 0;
   function view3d(on, era) {
+    views++;
     era = era || G.S.era;
+    if (on && DECK3D.lost) {
+      blind(true);
+      return Promise.resolve(false);
+    }
     if (on && !has3d(era)) {
       UI.flash('This ship has no 3D view yet');
       on = false;
@@ -386,6 +392,7 @@ const GAME = (() => {
       still: NOLOOP,
       progress: LOADING.step,
       tags: document.getElementById('tags'),
+      lost: blind,
     };
     reading++;
     return DECK3D.start(canvas3, opt).then(
@@ -413,6 +420,87 @@ const GAME = (() => {
         return false;
       }
     );
+  }
+
+  /* what the player has to know at once: `yes` (its words, what it does) beside a plain way out */
+  let agreed = null;
+  function notice(head, text, no, yes, go) {
+    const el = document.getElementById('notice'),
+      b = document.getElementById('notice-yes');
+    el.querySelector('h2').textContent = head;
+    el.querySelector('p').textContent = text;
+    b.textContent = yes || '';
+    b.hidden = !yes;
+    document.getElementById('notice-no').textContent = no;
+    agreed = go || null;
+    el.hidden = false;
+    G.paused = true;
+    document.getElementById(yes ? 'notice-yes' : 'notice-no').focus();
+  }
+  function noticed(yes) {
+    document.getElementById('notice').hidden = true;
+    if (yes && agreed) agreed();
+    agreed = null;
+  }
+  /* The graphics are gone (a telephone takes them from a page that was put away, or there was no memory left), and three.js
+     cannot begin again on the same page. The game goes on in the plan; a page read anew has 3D again, and the shift. */
+  function blind(asked) {
+    const was = G.three || asked === true;
+    if (LOSS.on) LOSS.skip();
+    if (SPEED.on) SPEED.stop();
+    G.three = false;
+    LOADING.hide(true);
+    shown();
+    if (!MENU.main) render();
+    /* (who plays in the plan has lost only the picture behind the menu) */
+    if (!was) return;
+    notice(
+      'The 3D view has stopped',
+      'The browser has taken back the graphics memory. Reload the game to get 3D back, or go on in the plan.' +
+        (G.school ? ' The lesson will start over.' : MENU.main ? '' : ' Your shift is saved.'),
+      'Use the plan',
+      'Reload',
+      anew
+    );
+  }
+  const AGAIN = 'deckops.again';
+  function anew() {
+    G.three = true;
+    PREFS.set('view', '3d');
+    try {
+      sessionStorage.setItem(AGAIN, !MENU.main && keep() ? (G.C ? 'tour' : 'shift') : '');
+    } catch (e) {}
+    location.reload();
+  }
+  /* the shift that was on as the page was read anew goes on */
+  function goOn() {
+    let was = '';
+    try {
+      was = sessionStorage.getItem(AGAIN);
+      sessionStorage.removeItem(AGAIN);
+    } catch (e) {}
+    if (was === 'tour' ? !TOUR.open() || !SAVE.kept(true) : was !== 'shift' || !SAVE.kept()) return false;
+    resumeKept(was === 'tour');
+    return true;
+  }
+  /* what is kept of each ship is tried before the game begins with it: what cannot be read would stop it for good */
+  function sift() {
+    const bad = new Set();
+    for (const id of DECK.list)
+      for (const what of SAVE.sift(id, {
+        ship(H) {
+          H = HOME.mend(H, []);
+          HOME.deeds(H);
+          HOME.leads(H, H.wing);
+        },
+        tour(C) {
+          C = CAMPAIGN.mend(C);
+          CAMPAIGN.strength(C);
+          if (C.state === 'running' || C.state === 'transit') SIM.create(CAMPAIGN.shift(C));
+        },
+      }))
+        bad.add(what);
+    return [...bad];
   }
 
   /* one step of the rules; twice a second the crews do what is left to them (S.help) */
@@ -797,10 +885,13 @@ const GAME = (() => {
 
   /* the ship in hand is seen behind the menu: in 3D it is read for that, and what the shifts are played in stays as it was */
   function behold() {
-    if (NOLOOP || DECK3D.has(SAVE.at)) return;
-    const was = G.three;
-    view3d(true, SAVE.at).then(() => {
-      G.three = was;
+    if (NOLOOP || DECK3D.lost || DECK3D.has(SAVE.at)) return;
+    const was = G.three,
+      done = view3d(true, SAVE.at),
+      n = views;
+    done.then(() => {
+      /* (unless the player has asked for a view while it was read: it went back to the plan by itself) */
+      if (views === n) G.three = was;
       shown();
     });
   }
@@ -1299,7 +1390,10 @@ const GAME = (() => {
     strike.addEventListener('click', e => {
       if (G.sel !== null && G.S.ac[G.sel].state !== 'hangar') send('HANGAR', e.shiftKey || G.queue);
     });
+    document.getElementById('notice-yes').addEventListener('click', () => noticed(true));
+    document.getElementById('notice-no').addEventListener('click', () => noticed(false));
     window.addEventListener('keydown', e => {
+      if (!document.getElementById('notice').hidden) return e.code === 'Escape' && noticed(false);
       if (SPEED.on) return e.code === 'Escape' && SPEED.stop();
       if (LOSS.on) return /^(Escape|Space|Enter)$/.test(e.code) && LOSS.skip();
       if (LOADING.on) return;
@@ -1533,6 +1627,7 @@ const GAME = (() => {
     canvas3 = document.getElementById('deck3d');
     BOARD.init(canvas);
     SAVE.boxed();
+    const bad = sift();
     shift(Number(query.get('seed')) || 1);
     wire();
     document.querySelector('#speed button').addEventListener('click', SPEED.stop);
@@ -1547,12 +1642,28 @@ const GAME = (() => {
       offer();
     };
     offer();
+    if (bad.length)
+      notice(
+        bad.length > 1 ? 'Your ship and deployment cannot be loaded' : `Your ${bad[0]} cannot be loaded`,
+        'The saved data is damaged. It was set aside, not deleted, and the rest of your progress is safe.',
+        'OK'
+      );
+    SAVE.full = () => {
+      SAVE.full = null;
+      notice(
+        'Progress is not being saved',
+        'The browser has no space left for it or does not allow it. What you do now will be lost when you close the game.',
+        'OK'
+      );
+    };
     if (NOLOOP) {
       if (query.get('view') === '3d') view3d(true);
       return;
     }
-    if ((query.get('view') || PREFS.now.view) === '3d' && has3d(SAVE.at)) view3d(true, SAVE.at);
+    if (goOn());
+    else if ((query.get('view') || PREFS.now.view) === '3d' && has3d(SAVE.at)) view3d(true, SAVE.at);
     let last = performance.now(),
+      busy = last,
       due = 0,
       owed = 0;
     /* (an error must not be the last frame there is: the game goes on with nothing selected, and says what it was) */
@@ -1607,6 +1718,9 @@ const GAME = (() => {
       }
       SOUND.frame(G, !!MENU.main);
       MUSIC.frame(G, !!MENU.main);
+      /* (somebody who has paused and gone away does not need the light on) */
+      if (!G.paused) busy = now;
+      APP.awake(!MENU.main && !G.card && !G.S.over && now - busy < 180000);
     };
     requestAnimationFrame(frame);
   }

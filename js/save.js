@@ -92,6 +92,16 @@ const SAVE = (() => {
       else localStorage.setItem(key, JSON.stringify(v));
       return true;
     } catch (e) {
+      /* (no room: a report goes first; if there is none for the game itself, that is said) */
+      if (v !== null && key !== BOX && key !== REPORT) {
+        try {
+          localStorage.removeItem(BOX);
+          localStorage.removeItem(REPORT);
+          localStorage.setItem(key, JSON.stringify(v));
+          return true;
+        } catch (e) {}
+        if (me.full) me.full();
+      }
       return false;
     }
   };
@@ -103,8 +113,10 @@ const SAVE = (() => {
     slot = tour => (tour ? of(KEY + '.tour') : KEY);
   /* a shift kept under rules 4 differs in the spelling alone (t-y-r-e, before the project went over to American) */
   const respell = text => text.replace(/\bty(?=re\b)/g, 'ti');
-  return {
+  const me = {
     RULES,
+    /* called when something could not be kept */
+    full: null,
     pack,
     unpack,
     read,
@@ -169,6 +181,38 @@ const SAVE = (() => {
     daily(D) {
       return D ? write(DAYS, D) : { ...DAILY.create(), ...read(DAYS) };
     },
+    /* Is what is kept of the ships (one kind: `id`) still to be read? `can`: { ship(H), tour(C) }, which throw when it is not. What
+       cannot be read is set aside, never thrown away, so that the game begins; it is taken back as soon as it can be (a
+       later version of the game). → what was set aside: 'ship', 'deployment' */
+    sift(id, can) {
+      const out = [];
+      for (const [key, what, get] of [
+        [of(SHIP, id), 'ship', v => can.ship(v)],
+        [of(TOUR, id), 'deployment', v => v.rules === TOUR_RULES && v.C && can.tour(v.C)],
+      ]) {
+        const good = v => {
+            try {
+              get(v);
+              return true;
+            } catch (e) {
+              console.warn(`What is kept of the ${what} cannot be read`, e);
+              return false;
+            }
+          },
+          bad = key + '.bad',
+          now = read(key),
+          was = now ? null : read(bad);
+        if (now && !good(now)) {
+          write(bad, read(key));
+          write(key, null);
+          out.push(what);
+        } else if (was && good(was)) {
+          write(key, read(bad));
+          write(bad, null);
+        }
+      }
+      return out;
+    },
     /* the kinds the player has a ship of */
     ships: () => DECK.list.filter(id => read(of(SHIP, id))),
     /* the deployment (js/campaign.js: plain data): kept, read (null: none), given up */
@@ -180,6 +224,7 @@ const SAVE = (() => {
       return write(of(TOUR, id), C && { rules: TOUR_RULES, C });
     },
   };
+  return me;
 })();
 
 /* the player's settings: PREFS.now is what they are, `set` keeps them */

@@ -53,9 +53,12 @@ const GLB = (() => {
 
   /* a picture out of the buffer; colors are sRGB, everything else is numbers */
   function texture(g, i, srgb) {
-    const key = i + (srgb ? 's' : 'n');
+    /* (by the image, not by the texture: the ship's file names one picture of 4096 × 1024 ten times, and it lay ten times in the
+       graphics memory: 200 MB) */
+    const n = g.json.textures[i].source;
+    const key = n + (srgb ? 's' : 'n');
     if (g.tex[key]) return g.tex[key];
-    const img = g.json.images[g.json.textures[i].source];
+    const img = g.json.images[n];
     const v = g.json.bufferViews[img.bufferView];
     const blob = new Blob([new Uint8Array(g.bin, v.byteOffset || 0, v.byteLength)], { type: img.mimeType });
     const tex = new THREE.Texture();

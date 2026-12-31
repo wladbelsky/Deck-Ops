@@ -2692,6 +2692,8 @@ const DECK3D = (() => {
     }
   }
 
+  /* the browser has taken the graphics away: nothing brings them back but another page */
+  let dead = false;
   /* the renderer, and the files every ship wants: once */
   function begin(cv, o, tell) {
     canvas = cv;
@@ -2703,6 +2705,14 @@ const DECK3D = (() => {
     } catch (e) {
       return Promise.reject(e);
     }
+    /* (three.js's own does no more than draw nothing from then on) */
+    const own = renderer.onDeviceLost;
+    renderer.onDeviceLost = e => {
+      own.call(renderer, e);
+      if (dead) return;
+      dead = true;
+      if (o.lost) o.lost();
+    };
     renderer.setPixelRatio(ratio());
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -2728,6 +2738,7 @@ const DECK3D = (() => {
   function start(cv, o) {
     o = o || {};
     const id = o.era || 'now';
+    if (dead) return Promise.reject(new Error('the page has to be reloaded'));
     if (kits[id]) return kits[id].coming;
     const era = DECK.eras[id],
       Q = era.three,
@@ -2910,7 +2921,7 @@ const DECK3D = (() => {
   }
 
   function draw(S, V) {
-    if (!kits[S.era] || !kits[S.era].ready) return false;
+    if (dead || !kits[S.era] || !kits[S.era].ready) return false;
     const real = performance.now() / 1000,
       idle = still || last === undefined ? 0 : Math.min(0.1, real - last);
     frameSec = idle;
@@ -2981,9 +2992,12 @@ const DECK3D = (() => {
     dragged: () => moved,
     C,
     get ready() {
-      return ready;
+      return ready && !dead;
     },
-    has: era => !!kits[era] && kits[era].ready,
+    has: era => !dead && !!kits[era] && kits[era].ready,
+    get lost() {
+      return dead;
+    },
     quality,
     fix,
     timed,

@@ -36,19 +36,17 @@ test('once opened it opens without a network, and at home nothing is kept', asyn
   await page.goto('/?noloop&view=board&seed=7&sw');
   expect(await page.evaluate(() => [__t.G.seed, __t.G.S.ac.length > 10])).toEqual([7, true]);
   await context.setOffline(false);
-  /* an older version of a file goes when a new one is read */
+  /* an older version of a file goes when the page has come with all it wants */
   await page.evaluate(async () => {
     const c = await caches.open('deck-ops');
     await c.put('/js/core.js?v=1', new Response('old'));
-    const now = [...document.scripts].map(s => s.src).find(s => /core\.js/.test(s));
-    await c.delete(now);
-    await fetch(now);
   });
-  expect((await kept()).filter(f => f.startsWith('/js/core.js')).length).toBe(1);
+  await page.goto('/?noloop&view=board&sw');
+  await expect.poll(async () => (await kept()).filter(f => f.startsWith('/js/core.js')).length).toBe(1);
   expect(errors).toEqual([]);
 });
 
-test('installed, it keeps the 3D models as well', async ({ page }) => {
+test('installed, it keeps the 3D models, the sounds and some of the music as well', async ({ page }) => {
   await page.goto('/?noloop&view=board&sw');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
@@ -59,6 +57,9 @@ test('installed, it keeps the 3D models as well', async ({ page }) => {
       .filter(f => !f.includes('_near'))
   );
   expect(want.length).toBeGreaterThan(8);
+  /* the sounds, and a piece or two of each kind of music */
+  want.push(...(await page.evaluate(() => [...SOUND.offline(), ...MUSIC.offline()].map(f => '/' + f))));
+  for (const f of want) expect(fs.existsSync(path.join(root, f.split('?')[0])), f).toBe(true);
   await expect
     .poll(
       () =>

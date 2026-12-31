@@ -21,7 +21,8 @@
    - Not under automation, unless `?sound=1` asks for it; `?sound=0` never. */
 const SOUND = (() => {
   const DIR = 'assets/audio/',
-    VER = (/[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || '') || [0, 1])[1],
+    /* (the files' own, as the music's: raised when one of them changes. By the game's number all 6 MB were read anew at each push) */
+    VER = 107,
     asked = new URLSearchParams(location.search).get('sound'),
     allowed = asked ? asked !== '0' : !navigator.webdriver;
   /* of each kind at most so many at once; how far off, in m, it is half as loud; how loud it is */
@@ -667,6 +668,8 @@ const SOUND = (() => {
     });
   }
   return {
+    /* what the installed game keeps for when there is no network (js/app.js) */
+    offline: () => Object.keys(SOUNDS).map(name => `${DIR}${name}.mp3?v=${VER}`),
     heed: null,
     frame,
     film,

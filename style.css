@@ -4217,7 +4217,7 @@ body {
   gap: 14px;
 }
 /* asked as the page opens, over everything, also over "turn your phone": the full screen turns it by itself */
-#offer {
+:is(#offer, #notice) {
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -4226,11 +4226,11 @@ body {
   background: rgba(6, 11, 15, 0.86);
   font-family: Bahnschrift, 'DIN Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
 }
-#offer[hidden],
-#offer button[hidden] {
+:is(#offer, #notice)[hidden],
+:is(#offer, #notice) button[hidden] {
   display: none;
 }
-#offer > div {
+:is(#offer, #notice) > div {
   display: grid;
   gap: 10px;
   width: min(340px, 86vw);
@@ -4239,22 +4239,22 @@ body {
   border-top: 3px solid var(--launch);
   background: #111a21;
 }
-#offer h2 {
+:is(#offer, #notice) h2 {
   margin: 0;
   color: var(--launch);
   font-size: 24px;
   font-weight: 600;
 }
-#offer p {
+:is(#offer, #notice) p {
   margin: 0 0 6px;
   color: var(--dim);
   font-size: 16px;
 }
-#offer button {
+:is(#offer, #notice) button {
   height: 46px;
   font-size: 18px;
 }
-#offer-yes {
+:is(#offer-yes, #notice-yes) {
   border-color: var(--launch);
   background: var(--launch);
   color: #1a1405;
@@ -4262,15 +4262,15 @@ body {
 }
 /* (lying low: the answers two and two) */
 @media (max-height: 400px) {
-  #offer > div {
+  :is(#offer, #notice) > div {
     grid-template-columns: 1fr 1fr;
     width: min(480px, 90vw);
   }
-  #offer h2,
-  #offer p {
+  :is(#offer, #notice) h2,
+  :is(#offer, #notice) p {
     grid-column: 1 / -1;
   }
-  #offer-yes:has(+ [hidden]) {
+  :is(#offer-yes, #notice-yes):has(+ [hidden]) {
     grid-column: 1 / -1;
   }
 }
