@@ -427,11 +427,18 @@ const CAMPAIGN = (() => {
     DECK.of(S);
     const c = S.score,
       lines = [],
-      add = (n, text, to) => Math.round(n) && lines.push({ n: Math.round(n), text, to: to || 'trust' }),
+      /* `why`: what it is, for the last page of one that is lost (C.toll) */
+      add = (n, text, why, to = 'trust') => {
+        n = Math.round(n);
+        if (!n) return;
+        lines.push({ n, text, to });
+        if (n < 0) C.toll[to][why] = (C.toll[to][why] || 0) - n;
+      },
       /* (a long shift has more missions, and more goes wrong: each counts for less) */
       long = S.events.filter(e => !e.alert).length,
       k = WEIGH[C.hard] * Math.min(1, 2.4 / Math.max(1, long)),
       M = S.missions ? S.missions.list : [];
+    C.toll = C.toll || { trust: {}, hull: {} };
     const fund = pay(C, S);
     C.funds += fund;
     C.earned += fund;
@@ -483,31 +490,33 @@ const CAMPAIGN = (() => {
       C.shifts[C.at].task = f;
       add(
         f > 0.72 ? COST.task[1] * f : COST.task[0] * (1 - f) * WEIGH[C.hard],
-        f > 0.72 ? 'special task completed' : f > 0.4 ? 'special task partly completed' : 'special task failed'
+        f > 0.72 ? 'special task completed' : f > 0.4 ? 'special task partly completed' : 'special task failed',
+        'task'
       );
     }
     const others = M.filter(m => !m.special && m.kind !== 'tanker'),
       failed = others.filter(m => m.result === 'failed'),
       bad = failed.filter(m => m.urgent).length;
-    add(COST.urgent * bad * k, bad > 1 ? `${bad} urgent missions failed` : 'an urgent mission failed');
+    add(COST.urgent * bad * k, bad > 1 ? `${bad} urgent missions failed` : 'an urgent mission failed', 'urgent');
     const plain = failed.length - bad;
-    add(COST.plain * plain * k, plain > 1 ? `${plain} missions failed` : 'a mission failed');
+    add(COST.plain * plain * k, plain > 1 ? `${plain} missions failed` : 'a mission failed', 'plain');
     const half = others.filter(m => m.result === 'partial').length;
-    add(COST.half * half * k, half > 1 ? `${half} missions partly completed` : 'a mission partly completed');
-    add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down');
-    add(COST.divert * c.diverts * k, 'aircraft diverted');
-    add(-3 * (c.escorts || 0) * k, c.escorts > 1 ? `${c.escorts} escorts sunk` : 'an escort sunk');
+    add(COST.half * half * k, half > 1 ? `${half} missions partly completed` : 'a mission partly completed', 'plain');
+    add(COST.down * c.down * k, c.down > 1 ? `${c.down} aircraft shot down` : 'an aircraft shot down', 'down');
+    add(COST.divert * c.diverts * k, 'aircraft diverted', 'divert');
+    add(-3 * (c.escorts || 0) * k, c.escorts > 1 ? `${c.escorts} escorts sunk` : 'an escort sunk', 'sunk');
     const share = c.points / Math.max(1, c.max);
     const poor = c.max > 0 && POOR.filter(q => share < q.under).pop();
-    if (poor) add(poor.n, poor.text);
-    if (share >= 0.65) add(share >= 0.85 ? 7 : 4, share >= 0.85 ? 'an excellent shift' : 'a good shift');
+    if (poor) add(poor.n, poor.text, 'poor');
+    if (share >= 0.65) add(share >= 0.85 ? 7 : 4, share >= 0.85 ? 'an excellent shift' : 'a good shift', 'good');
     /* what was done to the ship herself (a hit is a hit: it does not count for less in a long shift) */
     const w = WEIGH[C.hard] * (1 - 0.12 * ((C.up && C.up.dam) || 0));
-    add(HULL.hit * c.hits * w, c.hits > 1 ? `${c.hits} hits on the ship` : 'a hit on the ship', 'hull');
-    add(HULL.fire * (c.fires || 0) * w, c.fires > 1 ? `${c.fires} fires on deck` : 'a fire on deck', 'hull');
+    add(HULL.hit * c.hits * w, c.hits > 1 ? `${c.hits} hits on the ship` : 'a hit on the ship', 'hit', 'hull');
+    add(HULL.fire * (c.fires || 0) * w, c.fires > 1 ? `${c.fires} fires on deck` : 'a fire on deck', 'fire', 'hull');
     add(
       HULL.crash * c.crunches * w,
       c.crunches > 1 ? `${c.crunches} collisions on deck` : 'a collision on deck',
+      'crash',
       'hull'
     );
     const sum = to => {
@@ -603,6 +612,24 @@ const CAMPAIGN = (() => {
           ? 'Commended'
           : 'Accomplished';
   }
+  /* what has cost a deployment the most of the scale it was lost by: [[words, %]], three at most */
+  const CAUSES = {
+    task: 'special tasks failed',
+    urgent: 'urgent missions failed',
+    plain: 'other missions failed',
+    down: 'aircraft shot down',
+    divert: 'aircraft diverted',
+    sunk: 'escorts sunk',
+    poor: 'poor shifts',
+    hit: 'hits on the ship',
+    fire: 'fires on deck',
+    crash: 'collisions on deck',
+  };
+  const causes = C =>
+    Object.entries((C.toll && C.toll[C.cause || 'trust']) || {})
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([k, n]) => [CAUSES[k], n]);
   /* the wing in numbers: { fit, hurt, lost } */
   const strength = C => ({
     fit: C.wing.filter(w => !w.lost && !w.down).length,
@@ -650,5 +677,6 @@ const CAMPAIGN = (() => {
     bonus,
     grade,
     strength,
+    causes,
   };
 })();

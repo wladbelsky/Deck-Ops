@@ -212,3 +212,44 @@ test('the screen stays on during a shift, not in the menu', async ({ page }) => 
   await page.evaluate(() => __t.menu('main'));
   await expect.poll(() => page.evaluate(() => held)).toBe(0);
 });
+
+test('progress goes into a file and comes back on another device; a file of something else is refused', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/index.html?noloop&view=board');
+  await page.evaluate(() => {
+    const H = HOME.commission(null, { name: 'MERIDIAN', number: 97, era: 'now' });
+    H.funds = 777;
+    SAVE.ship(H, 'now');
+    PREFS.set('text', 1.3);
+  });
+  await page.goto('/index.html?view=board');
+  await page.click('[data-do="settings"]');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-do="backup"]')]);
+  expect(file.suggestedFilename()).toMatch(/^deck-ops-progress-\d{4}-\d\d-\d\d\.json$/);
+  const at = await file.path(),
+    kept = JSON.parse(fs.readFileSync(at, 'utf8'));
+  expect(Object.keys(kept.data)).toContain('deckops.ship');
+  expect(Object.keys(kept.data)).not.toContain('deckops.settings');
+  /* another device */
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(page.url().replace(/\?.*/, '?view=board'));
+  await other.evaluate(() => localStorage.setItem('deckops.stats', '{"mine":1}'));
+  await other.evaluate(() => (document.getElementById('offer').hidden = true) && MENU.open('settings'));
+  const load = async f => {
+    const [pick] = await Promise.all([other.waitForEvent('filechooser'), other.click('[data-do="bring"]')]);
+    await pick.setFiles(f);
+  };
+  await load({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+  await expect(other.locator('#notice h2')).toHaveText('This is not a Deck Ops save');
+  await other.click('#notice-no');
+  await load(at);
+  await expect(other.locator('#notice p')).toContainText('MERIDIAN');
+  await Promise.all([other.waitForEvent('load'), other.click('#notice-yes')]);
+  await other.waitForFunction(() => window.__t);
+  expect(
+    await other.evaluate(() => [SAVE.ship().funds, PREFS.now.text, localStorage.getItem('deckops.stats')])
+  ).toEqual([777, 1, null]);
+  await other.context().close();
+});

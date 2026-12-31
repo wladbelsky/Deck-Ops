@@ -121,6 +121,95 @@ test('an order is taken back: as it was while the clock stands, else back to wha
   expect(errors).toEqual([]);
 });
 
+test('one press sends a ready aircraft to the best catapult, several to different ones', async ({ page }) => {
+  const errors = await begin(page);
+  const a = await page.evaluate(() => {
+    const S = __t.G.S,
+      a = S.ac.find(
+        a =>
+          a.event === 1 &&
+          a.state === 'parked' &&
+          !SIM.heli(a) &&
+          Object.keys(DECK.cats).some(c => SIM.check(S, a.id, c).ok)
+      );
+    Object.assign(__t.G, { sel: a.id, group: [a.id] });
+    __t.G.rev++;
+    __t.render();
+    return a.id;
+  });
+  await page.click('#info [data-act="cat"]');
+  const to = id =>
+    page.evaluate(id => {
+      const a = __t.G.S.ac[id];
+      return (a.order && a.order.to) || (a.move && a.move.to);
+    }, id);
+  const first = await to(a);
+  expect(await page.evaluate(c => !!DECK.cats[c] || Object.values(DECK.cats).some(q => q.hold === c), first)).toBe(
+    true
+  );
+  /* by the key, all that are chosen: they are shared out, and it is taken back like any other order */
+  await page.keyboard.press('Control+KeyZ');
+  expect(await page.evaluate(id => __t.G.S.ac[id].state, a)).toBe('parked');
+  const three = await page.evaluate(() => {
+    const S = __t.G.S,
+      ids = S.ac
+        .filter(a => a.event === 1 && a.state === 'parked' && !SIM.heli(a))
+        .slice(0, 3)
+        .map(a => a.id);
+    Object.assign(__t.G, { sel: ids[2], group: ids });
+    return ids;
+  });
+  await page.keyboard.press('KeyC');
+  const all = await page.evaluate(
+    ids =>
+      ids.map(id => {
+        const a = __t.G.S.ac[id],
+          to = (a.order && a.order.to) || (a.move && a.move.to);
+        return DECK.cats[to] ? to : Object.keys(DECK.cats).find(c => DECK.cats[c].hold === to);
+      }),
+    three
+  );
+  expect(all.every(Boolean), all.join()).toBe(true);
+  expect(new Set(all).size).toBeGreaterThan(1);
+  /* none works: it is said */
+  await page.evaluate(() => {
+    const S = __t.G.S;
+    for (const c in DECK.cats) S.catDown[c] = S.t + 300;
+    const a = S.ac.find(a => a.state === 'parked' && !SIM.heli(a) && !a.helo);
+    Object.assign(__t.G, { sel: a.id, group: [a.id] });
+  });
+  await page.keyboard.press('KeyC');
+  await expect(page.locator('#flash')).toHaveText('All catapults are out of order');
+  expect(errors).toEqual([]);
+});
+
+test('a paused game that is not touched is drawn a few times a second, and at once in full when it is', async ({
+  page,
+}) => {
+  await begin(page, 'view=board&seed=4');
+  await page.evaluate(() => {
+    const draw = BOARD.draw;
+    window.drawn = 0;
+    BOARD.draw = (...a) => (drawn++, draw(...a));
+  });
+  const rate = async ms => {
+    const was = await page.evaluate(() => drawn);
+    await page.waitForTimeout(ms);
+    return ((await page.evaluate(() => drawn)) - was) / (ms / 1000);
+  };
+  await page.evaluate(() => (__t.G.paused = true));
+  await page.mouse.move(500, 300);
+  await page.waitForTimeout(3200);
+  const still = await rate(1500);
+  expect(still).toBeGreaterThan(3);
+  expect(still).toBeLessThan(12);
+  await page.mouse.move(520, 300);
+  expect(await rate(1000)).toBeGreaterThan(still * 1.8);
+  await page.evaluate(() => (__t.G.paused = false));
+  await page.waitForTimeout(3000);
+  expect(await rate(1000)).toBeGreaterThan(still * 1.8);
+});
+
 test('the wheel enlarges the plan and the map, a drag moves them and is no click', async ({ page }) => {
   await begin(page, 'noloop&view=board&seed=4&missions');
   const a = await parked(page),

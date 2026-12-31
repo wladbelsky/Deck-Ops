@@ -19,7 +19,9 @@ const SAVE = (() => {
     /* the numbers of all the shifts (js/stats.js) */
     NUMBERS = 'deckops.stats',
     /* what was made of the daily shifts (js/daily.js) */
-    DAYS = 'deckops.daily';
+    DAYS = 'deckops.daily',
+    /* what is this device's own */
+    LOCAL = /^deckops\.(settings|box|report|speed|hello)$/;
   /* a number JSON has no word for, a hole; a list of one number is "the thing with that number" */
   const code = v => (v === undefined ? ['u'] : v !== v ? ['n'] : v > 0 ? ['+'] : ['-']),
     word = { u: undefined, n: NaN, '+': Infinity, '-': -Infinity };
@@ -155,6 +157,32 @@ const SAVE = (() => {
         return false;
       }
       return write('deckops.hello', true);
+    },
+    /* All the progress there is, for a file of the player's own: ships, deployments, shifts, statistics, lessons. Not the settings, which
+       are this device's, nor reports. `restore(data)` puts it in the place of what is here → is it one of ours */
+    all() {
+      const data = {};
+      for (const k of Object.keys(localStorage))
+        if (/^deckops\./.test(k) && !LOCAL.test(k)) data[k] = localStorage.getItem(k);
+      return { game: 'deck-ops', saved: new Date().toISOString(), data };
+    },
+    /* what such a file is, in words for the player: null — it is none of ours */
+    look(file) {
+      if (!file || file.game !== 'deck-ops' || !file.data || typeof file.data !== 'object') return null;
+      if (Object.entries(file.data).some(([k, v]) => !/^deckops\./.test(k) || typeof v !== 'string')) return null;
+      const names = [];
+      for (const k in file.data)
+        if (/^deckops\.ship(\.\w+)?$/.test(k) && !/\.bad$/.test(k))
+          try {
+            names.push(String(JSON.parse(file.data[k]).name).replace(/[^\w «»'-]/g, ''));
+          } catch (e) {}
+      return { saved: String(file.saved || '').slice(0, 10), names };
+    },
+    restore(file) {
+      if (!me.look(file)) return false;
+      for (const k of Object.keys(localStorage)) if (/^deckops\./.test(k) && !LOCAL.test(k)) localStorage.removeItem(k);
+      for (const [k, v] of Object.entries(file.data)) if (!LOCAL.test(k)) localStorage.setItem(k, v);
+      return true;
     },
     /* a report: read, or kept (an error was caught) */
     report(about, S) {

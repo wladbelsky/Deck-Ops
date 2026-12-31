@@ -485,6 +485,33 @@ const HANDLER = (() => {
     return c;
   }
 
+  /* The catapult an aircraft had best be sent to, for the player who only says "to a catapult" (key C): the one with the shortest
+     queue and a clear way, none that is out of order. `queued`: how many have just been sent to each. → its name or null */
+  function catapult(S, id, queued) {
+    const a = S.ac[id],
+      next = SIM.next(S);
+    let best = null,
+      least = Infinity;
+    for (const c in DECK.cats) {
+      const K = DECK.cats[c];
+      if (S.catDown[c] > S.t) continue;
+      const line = S.ac.filter(o => {
+          const to = (o.order && o.order.to) || o.after || (o.state === 'moving' && o.move.to) || o.at;
+          return o !== a && (to === c || to === K.hold);
+        }).length,
+        r = SIM.check(S, id, c),
+        cost =
+          45 * (line + ((queued && queued[c]) || 0)) +
+          (r.ok ? (r.to === c ? 0 : 30) + (r.safe ? 0 : 60) : 150) +
+          /* (the waist ones lie in the landing area) */
+          (K.waist && next && next.eta - S.t < 150 ? 200 : 0) +
+          Math.hypot(K.x - a.x, K.y - a.y) / 4;
+      if (cost < least) [best, least] = [c, cost];
+    }
+    if (best && queued) queued[best] = (queued[best] || 0) + 1;
+    return best;
+  }
+
   return DECK.bound({
     /* give the orders the handler would give now */
     play(S) {
@@ -504,5 +531,6 @@ const HANDLER = (() => {
       if (Object.keys(S.help).some(k => k !== 'hold' && S.help[k])) think(S, null, S.help, keep);
     },
     copy,
+    catapult,
   });
 })();

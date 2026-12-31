@@ -524,6 +524,11 @@ const VOYAGE = (() => {
       return (
         `<h2>${C.op.name}</h2><p class="verdict ${won ? 'ok' : 'bad'}">${won ? CAMPAIGN.grade(C) : C.cause === 'hull' ? (C.perma ? 'Lost at sea' : 'Out of action') : 'Called home'}</p>` +
         `<p class="aim">${won ? 'The deployment is complete. The ship is heading home.' : C.cause === 'hull' ? (C.perma ? 'The fires could not be stopped, and the ship sank. The crew was saved.' : 'Too badly damaged to go on. The ship is towed to port.') : 'Command has recalled the ship. Another ship takes over.'}</p>` +
+        (won || !CAMPAIGN.causes(C).length
+          ? ''
+          : `<p class="toll">What cost the most: ${CAMPAIGN.causes(C)
+              .map(([text, n]) => `${text} <b>-${n}%</b>`)
+              .join(', ')}</p>`) +
         track(C) +
         '<table>' +
         row('Shifts', `${C.shifts.filter(s => s.result).length} of ${C.shifts.length}`) +

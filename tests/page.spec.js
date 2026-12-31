@@ -765,7 +765,7 @@ test('how to play: every leaf has a picture that moves, and few words', async ({
     expect(words).toBeLessThan(32);
     if (i < n - 1) await page.click('[data-leaf="1"]');
   }
-  await expect(page.locator('.keys kbd')).toHaveCount(15);
+  await expect(page.locator('.keys kbd')).toHaveCount(16);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu .item').first()).toContainText('Deployment');
 });

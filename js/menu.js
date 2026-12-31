@@ -894,6 +894,7 @@ const MENU = (() => {
         [false, 'Off'],
         [true, 'On'],
       ]) +
+      '<div class="pick by-app"><label>Progress</label><div><button data-do="backup">Save to file</button><button data-do="bring">Load</button></div><em>To keep it safe or move it to another device</em></div>' +
       /* (it plays shifts of its own: not over one that waits) */
       ((from[0] || page) === 'pause'
         ? ''
@@ -1008,6 +1009,8 @@ const MENU = (() => {
     commission: () => ((draft = null), page === 'commission' ? draw() : open('commission')),
     install: () => APP.install(),
     report: () => api.report(),
+    backup: () => api.backup(),
+    bring: () => api.bring(),
     speed: () => open('speed'),
     measure: () => void api.measure(),
     copy: () =>

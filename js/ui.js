@@ -882,6 +882,17 @@ const UI = (() => {
   }
   const act = (what, key, icon, text, on) =>
     `<button data-act="${what}" title="${text}" class="${on ? 'go' : ''}">${ICON(icon)}${text}<kbd>${key}</kbd></button>`;
+  /* could it go to a catapult: it flies, stands on deck and is neither there nor on its way */
+  const flying = (S, a) =>
+    (a.event || a.spare) &&
+    !SIM.heli(a) &&
+    !a.helo &&
+    SIM.onDeck(a) &&
+    a.state === 'parked' &&
+    !(a.down && a.down.kind === 'major') &&
+    !a.burn &&
+    !(a.order && DECK.cats[a.order.to]) &&
+    !(a.at && DECK.cats[a.at]);
   /* what can be asked of an aircraft: the same buttons in its panel and in a telephone's strip */
   function acts(S, a, air) {
     return air
@@ -892,6 +903,7 @@ const UI = (() => {
           ? act('hold', 'H', a.order && a.order.hold ? 'go' : 'hold', a.order && a.order.hold ? 'Continue' : 'Stop') +
             act('cancel', 'X', 'cancel', 'Cancel order')
           : '') +
+          (flying(S, a) ? act('cat', 'C', 'cat', 'To catapult', SIM.fit(a) && a.pilot) : '') +
           (need(a) ? act('first', 'P', 'first', 'Serve first', a.first) : '') +
           (SIM.onDeck(a) && a.state !== 'moving' && !(a.hung > 0)
             ? act('below', '', 'hangar', 'To hangar').replace('<kbd></kbd>', '')

@@ -2973,6 +2973,13 @@ body.menu #map {
 #menu .ok {
   color: var(--ok);
 }
+#menu .toll {
+  margin: 6px 0 0;
+  font-size: 16px;
+}
+#menu .toll b {
+  color: var(--bad);
+}
 #menu .crowd {
   display: flex;
   align-items: center;

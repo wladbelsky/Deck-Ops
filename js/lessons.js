@@ -465,6 +465,7 @@ const LESSONS = (() => {
               ['V', '3D / plan'],
               ['G', 'hangar (3D)'],
               ['M', 'map'],
+              ['C', 'to a catapult'],
               ['H', 'stop / continue'],
               ['X', 'cancel order'],
               ['Ctrl+Z', 'undo last order'],

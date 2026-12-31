@@ -655,10 +655,10 @@ const GAME = (() => {
     UI.flash(`Order undone: ${ids.map(id => S.ac[id].modex).join(', ')}`);
   }
   /* `then`: after what each is doing now */
-  function send(place, then) {
+  function send(place, then, each) {
     const S = G.S,
       ids = G.group.length ? G.group.slice() : [G.sel],
-      to = share(ids, place),
+      to = each || share(ids, place),
       said = [],
       u = {
         S,
@@ -666,7 +666,7 @@ const GAME = (() => {
         at: performance.now(),
         was: SAVE.pack(S),
         then: !!then,
-        place,
+        place: place || to[0],
         list: ids.map(id => {
           const a = S.ac[id];
           return {
@@ -901,6 +901,25 @@ const GAME = (() => {
       UI.flash(r.ok ? `${a.modex} is the spare aircraft now` : `${a.modex}: ${r.why}`);
     },
     below: () => send('HANGAR'),
+    /* each to the catapult that suits it best (js/handler.js): the order given most often, without looking for one */
+    cat(then) {
+      const line = {},
+        ids = G.group.length ? G.group : [G.sel],
+        to = ids.map(id => (SIM.heli(G.S.ac[id]) ? null : HANDLER.catapult(G.S, id, line)));
+      if (to.every(c => !c))
+        return UI.flash(
+          ids.every(id => SIM.heli(G.S.ac[id]))
+            ? 'Helicopters take off from where they stand'
+            : 'All catapults are out of order'
+        );
+      if (!to[0]) {
+        /* (who cannot go stays as it is) */
+        const all = ids.filter((id, i) => to[i]);
+        Object.assign(G, { group: all, sel: all[all.length - 1] });
+        return send('', then, to.filter(Boolean));
+      }
+      send('', then, to);
+    },
     tank: () => tank(),
   };
   /* Where there are fingers the game is played on the whole screen (a telephone's browser takes a third of the height for
@@ -990,7 +1009,7 @@ const GAME = (() => {
   let kept = 0;
   function keep() {
     const S = G.S;
-    if (!S || S.over || S.t === 0 || KIND !== 'day' || G.school || SPEED.on || LOSS.on) return false;
+    if (leaving || !S || S.over || S.t === 0 || KIND !== 'day' || G.school || SPEED.on || LOSS.on) return false;
     kept = performance.now();
     const { events, hard, sky, rain, seed, played, daily, own } = G;
     return SAVE.keep(S, {
@@ -1075,6 +1094,48 @@ const GAME = (() => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
+  /* the player's progress as a file, and back again */
+  function backup() {
+    keep();
+    const a = document.createElement('a'),
+      all = SAVE.all();
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(all)], { type: 'application/json' }));
+    a.download = `deck-ops-progress-${all.saved.slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  function bring() {
+    const pick = document.createElement('input');
+    pick.type = 'file';
+    pick.accept = '.json,application/json';
+    pick.addEventListener('change', async () => {
+      let file = null;
+      try {
+        file = JSON.parse(await pick.files[0].text());
+      } catch (e) {}
+      const what = SAVE.look(file);
+      if (!what)
+        return notice(
+          'This is not a Deck Ops save',
+          'Choose a file that was saved with "Save to file" in Settings.',
+          'OK'
+        );
+      notice(
+        'Replace your progress?',
+        `The file was saved on ${what.saved}${what.names.length ? `, ${what.names.length > 1 ? 'ships' : 'ship'} ${what.names.join(' and ')}` : ', no ship'}. Everything on this device now will be replaced.`,
+        'Cancel',
+        'Replace',
+        () => {
+          leaving = true;
+          SAVE.restore(file);
+          location.reload();
+        }
+      );
+    });
+    pick.click();
+  }
+  /* (the page is read anew: what is on it must not be written over what has just come) */
+  let leaving = false;
   /* the speed test (js/speed.js): its shifts take the place of the one there is, which is put back afterwards */
   function measure() {
     if (SPEED.on) return null;
@@ -1476,7 +1537,7 @@ const GAME = (() => {
       const b = e.target.closest('[data-hand]');
       if (b) return HAND[b.dataset.hand]();
       const act = e.target.closest('[data-act]');
-      if (act) ACTS[act.dataset.act]();
+      if (act) ACTS[act.dataset.act](act.dataset.act === 'cat' && G.queue);
     });
     document.getElementById('dock').addEventListener('click', e => {
       const b = e.target.closest('[data-drawer]');
@@ -1555,6 +1616,7 @@ const GAME = (() => {
       else if (e.code === 'KeyX' && G.sel === null) undo();
       else if (G.sel === null) return;
       else if (e.code === 'KeyX') ACTS.cancel();
+      else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) ACTS.cat(e.shiftKey);
       else if (e.code === 'KeyH') ACTS.hold();
       else if (e.code === 'KeyP') ACTS.first();
     });
@@ -1708,6 +1770,8 @@ const GAME = (() => {
       restart: () => (G.school ? lesson(G.school.i) : closeCard(G.seed)),
       lesson,
       report,
+      backup,
+      bring,
       measure,
       end() {
         closeCard();
@@ -1805,7 +1869,10 @@ const GAME = (() => {
     }
     if (goOn());
     else if ((query.get('view') || PREFS.now.view) === '3d' && has3d(SAVE.at)) view3d(true, SAVE.at);
+    /* ms between two pictures of it */
+    const REST = 125;
     let last = performance.now(),
+      touched = last,
       busy = last,
       due = 0,
       owed = 0;
@@ -1833,6 +1900,10 @@ const GAME = (() => {
       /* the limit of the frame rate: a frame that comes too soon is let go by */
       const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
       if (now < due - 1.5 || DECK3D.late()) return;
+      /* (a game that stands still and is not touched is drawn a few times a second: it is played paused for a good part, and
+         a telephone got warm over the same picture. The music goes on by its own clock) */
+      if (G.paused && !MENU.main && !G.school && now - touched > 2500 && now - last < REST)
+        return MUSIC.frame(G, false);
       due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -1865,6 +1936,8 @@ const GAME = (() => {
       if (!G.paused) busy = now;
       APP.awake(!MENU.main && !G.card && !G.S.over && now - busy < 180000);
     };
+    for (const k of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'resize', 'touchmove'])
+      window.addEventListener(k, () => (touched = performance.now()), { capture: true, passive: true });
     requestAnimationFrame(frame);
   }
 

@@ -52,6 +52,7 @@ Select an aircraft, then a spot. Green means it goes now, orange that it waits, 
 | `Space`, `1` to `4` | Pause, speed |
 | `V` | 3D view or plan |
 | `G` | Look into the hangar (3D) |
+| `C` | Send to the best catapult |
 | `H`, `X`, `P` | Stop, cancel the order, serve first |
 | `W`, `D` | Turn into the wind, hold landings |
 | `M`, `Q` | Tactical map, hints |

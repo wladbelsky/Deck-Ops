@@ -141,3 +141,19 @@ test('another pilot takes time to get ready; the spare’s is ready, and well ah
   expect(U.score.swaps).toBe(0);
   expect(U.t + SIM.K.BRIEF).toBeLessThan(U.events[1].open - SIM.K.MANUP);
 });
+
+test('the last page of a lost deployment knows what it was lost by', () => {
+  const C = CAMPAIGN.begin(OPERATION.make('convoy', { rs: 5 }), 5, 2);
+  close(2, { points: -900, down: 3 }, C);
+  close(2, { points: 100, hits: 4 }, C);
+  C.cause = 'trust';
+  const [first, second] = CAMPAIGN.causes(C);
+  expect(first[0]).toBe('poor shifts');
+  expect(first[1]).toBe(-CAMPAIGN.POOR[0].n - CAMPAIGN.POOR[1].n);
+  expect(second[0]).toBe('aircraft shot down');
+  C.cause = 'hull';
+  expect(CAMPAIGN.causes(C)[0][0]).toBe('hits on the ship');
+  /* (one from before this was counted) */
+  delete C.toll;
+  expect(CAMPAIGN.causes(C)).toEqual([]);
+});

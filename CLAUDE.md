@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=110` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=111` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -615,6 +615,7 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   good shifts and the special task). At most −40 of each a shift; at 0 of either the deployment is lost (`C.cause`).
 - **A poor shift costs confidence** (`POOR`, 14.5.3, 2026-12-31: under 40 % of the points −10, under 0 −25, before that nothing: whoever did nothing won on Easy, 5 of 5). Measured with a handler that gives an order every so
   many seconds, 5 deployments each: doing nothing loses on Easy and Normal; an order every 120 s wins on Easy (confidence 65 % at the end) and 2 of 5 on Normal; every 60 s always wins on both; Hard and Hardest are as they were.
+- **A lost deployment says what it was lost by** (`C.toll` in `close`, `causes`): the three things that cost the most of that scale.
 - **How well it is won pays** (`bonus`, `THANKS`): Accomplished ×0.6, Commended ×1, Outstanding ×1.5. **The table after a shift adds up**: a line for what is over the limit of 40, one for the repairs overnight.
 - **SEAD is dealt from Normal up** (one way in four; about one mission a deployment). "No aircraft lost", "no hit" and "permadeath" count from Normal up. A single shift with "Incidents: None" has no urgent mission.
 - **A wing larger than the deck has room to work with** is said in port (`HOME.crowd`: 3 under the most, more with the hangar's steps).
@@ -1080,6 +1081,9 @@ begins on the **plan**, not in 3D.
 - **The wheel enlarges the plan and the map about the pointer, a drag moves them** (`mouse` in `wire`); a press that has moved is no click.
 - **Numbers on the plan stand on plates** of the aircraft's color and are at least 9 to 10 px, as large as two side by side leave room for; names are at least 9 px; both grow with the Text setting (`least`).
 - Larger text (`body.large`): the panels at the foot are higher, the plan keeps clear of the wind's panel, in a low window the radio has one line. Landing numbers on the air plan are written where there is room for them.
+- **"To catapult"** (14.5.5; the button, key C; Shift+C queues it): each that is selected goes to the catapult that suits it best (`HANDLER.catapult`: queue, a clear way, out of order, a landing near), several to different ones. Still one order by the player.
+- **A paused game that has not been touched for 2.5 s is drawn 8 times a second** (`REST`, `touched` in js/main.js), at once in full when it is; not in a lesson, where something always beats.
+- **Progress goes into a file and comes back** (Settings; `SAVE.all`, `look`, `restore`): everything but the settings and the reports. Before it replaces anything it says what the file holds.
 - The end card's buttons stand in a `footer`; on a telephone it stays at the foot.
 
 ## Signs on the deck (8.3, built 2026-12-28)
@@ -2468,7 +2472,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
     - **14.5.4 The picture** (built 2026-12-31: "What was wrong with the picture" below "The game in 3D"), no new models: the deck is too black (its wear does not show: `wear^1.8 × 2.1` for the material `deck` was tried); puddles look like camouflage, and floodlights burn a white hole in the wet deck at
       night; steam ends in hard steps at the deck; snow hides the markings; **snow on the aircraft
       looks odd, they simply turn white** (the user, 2026-12-31: it should lie on what faces up, in patches, thin at the edges, and the paint be seen under it); the ship's shadow on the water is ruler-straight.
-    - **14.5.5 Handier**: a "To catapult" button and key; progress saved to a file and read from one; fewer frames while paused; what lost a deployment, said on its last page.
+    - **14.5.5 Handier** (built 2026-12-31: "What the interface answers to", "The deployment"): a "To catapult" button and key; progress saved to a file and read from one; fewer frames while paused; what lost a deployment, said on its last page.
     - **14.5.6 Alive**: **the ship rolls and pitches on the waves and heels in a turn** (the user, 2026-12-31: "it looks a little strange" that she does not; near the end, after what matters more. The deck stays the frame of
       everything that is reckoned and clicked: the sea, the sky and the camera are tilted against it); clouds and stars, mornings and evenings; the fire crew with hoses and water; people in different poses.
     - **14.5.7 The models looked at once more** (the user, 2026-12-31), on the second PC, whose session is offline just now: **remind the user, and ask that session when it is back**. Seen by the user on today's
