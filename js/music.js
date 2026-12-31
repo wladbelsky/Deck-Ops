@@ -5,6 +5,9 @@
    - **It is always there and seldom in front**: a calm piece follows another with a breath between them. `MUSIC.wish(S)` (pure) says what a
      shift wants: 'battle' — the ship is under attack —, 'fast' — a fire, somebody in the water, an aircraft on emergency fuel, an urgent
      launch not yet off —, else 'calm'.
+   - **The menu has the main theme and nothing else, round and round** (the user). There, and while something is going on, the next
+     piece is read in good time and comes in over the last chord of the one before (`OUT`: the bar at which that chord begins to
+     die away; every piece ends and begins on E minor), so there is no silence.
    - It goes up at once and comes down late (`HOLD`, seconds of the player's, not of the deck: at 8x events are short), so it
      does not flutter.
    - **One melody goes on through all of it** (the user): all the pieces are the main theme on the same bars, each at its own pace
@@ -17,12 +20,19 @@
 const MUSIC = (() => {
   const DIR = 'assets/music/',
     V = 1;
-  /* each mood: its pieces — in this order in the menu, dealt out by chance elsewhere —, how loud, s to come in and to go */
+  /* each mood: its pieces — in this order with `row`, else dealt out by chance —, how loud, s to come in and to go */
   const MOOD = {
-      menu: { of: ['main', 'calm5', 'main', 'calm2', 'main', 'calm1'], vol: 0.75, come: 1.2, go: 2.5, row: true },
+      menu: {
+        of: ['main'],
+        vol: 0.75,
+        come: 1.2,
+        go: 2.5,
+        row: true,
+        flow: true,
+      },
       calm: { of: ['calm1', 'calm2', 'calm3', 'calm4', 'calm5'], vol: 0.5, come: 3, go: 2 },
-      fast: { of: ['fast1', 'fast2'], vol: 0.95, come: 0.5, go: 4 },
-      battle: { of: ['battle1', 'battle2', 'battle3', 'battle4'], vol: 1.4, come: 0.3, go: 5 },
+      fast: { of: ['fast1', 'fast2'], vol: 0.95, come: 0.5, go: 4, flow: true },
+      battle: { of: ['battle1', 'battle2', 'battle3', 'battle4'], vol: 1.4, come: 0.3, go: 5, flow: true },
       lost: { of: ['lost'], vol: 0.9, come: 0.2, go: 0.8, row: true },
     },
     HIGH = { menu: 0, calm: 0, fast: 1, battle: 2 },
@@ -41,11 +51,28 @@ const MUSIC = (() => {
       calm5: [88, 0.05],
     },
     BARS = 58,
+    /* the bar at which the last chord of each begins to die away (measured) */
+    OUT = {
+      main: 57,
+      battle1: 57.5,
+      battle2: 58.25,
+      battle3: 57.5,
+      battle4: 58,
+      fast1: 56.25,
+      fast2: 57.5,
+      calm1: 58.25,
+      calm2: 57.25,
+      calm3: 58,
+      calm4: 58.25,
+      calm5: 57.5,
+    },
     /* s that a mood stays once it has come; s that something lower has to be wanted before it is taken; s between two calm pieces */
     HOLD = { menu: 0, calm: 0, fast: 35, battle: 45, low: 7 },
     BREATH = 2.5,
     /* s that a piece runs unheard before it takes over */
-    LEAD = 0.7;
+    LEAD = 0.7,
+    /* s before that last chord dies away that the next piece is asked for */
+    EARLY = 20;
   const allowed = SOUND.state !== 'off';
 
   /* what a shift wants to hear */
@@ -65,6 +92,8 @@ const MUSIC = (() => {
   /* where in the tune a piece is at its second `sec`, in bars, and the second of a bar */
   const bar = (name, sec) => ((sec - GRID[name][1]) * GRID[name][0]) / 240,
     second = (name, b) => GRID[name][1] + (b * 240) / GRID[name][0];
+  /* the second at which the last chord of a piece begins to die away */
+  const leaves = name => second(name, OUT[name]);
   /* the bar at which `name` takes over from another that is at bar `b`: the same one, or — near the end — one of the same place in its phrase */
   function fit(name, b) {
     let to = b;
@@ -210,6 +239,18 @@ const MUSIC = (() => {
       meet = null;
       return;
     }
+    /* (the next one from its beginning, over the last chord of this one) */
+    if (meet.flow) {
+      if (on.el.currentTime < leaves(on.name) - GRID[p.name][1]) return;
+      p.el.play().catch(() => {});
+      rise(p, t, MOOD[p.mood].come);
+      fall(on, t, 4, t);
+      last = { from: on.name, to: p.name, flow: true };
+      p.begun = true;
+      on = p;
+      meet = null;
+      return;
+    }
     const pace = GRID[on.name][0] / 240;
     if (!meet.at) {
       /* a beat of the one that is heard, or its next bar */
@@ -289,6 +330,11 @@ const MUSIC = (() => {
       on.el.play().catch(() => {});
       rise(on, t, MOOD[on.mood].come);
     }
+    if (MOOD[mood].flow && plays(on) && !on.asked && OUT[on.name] && on.el.currentTime > leaves(on.name) - EARLY) {
+      on.asked = true;
+      meet = { p: piece(ctx, next(mood), mood), flow: true };
+      return;
+    }
     /* what a shift may want from one moment to the next */
     if (mood === 'calm' && t - since > 10 && !TOUCH.phone)
       for (const m of ['fast', 'battle'])
@@ -316,6 +362,7 @@ const MUSIC = (() => {
   return {
     MOOD,
     GRID,
+    OUT,
     HOLD,
     wish,
     bar,

@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=104` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=105` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -989,10 +989,13 @@ begins on the **plan**, not in 3D.
 - **The user's rules**: the piano for what is calm or sad; the electric guitar for the main theme and the battles; calm pieces are ordinary music — nothing
   eerie (held strings that tremble, something like a choir), nothing merry; a battle is epic, never a comic chase.
 - `MUSIC.wish(S)`: `battle` under an attack that is known, `fast` for a fire, a man overboard, emergency fuel, an urgent launch not yet off, else `calm`; the
-  menu has the main theme with calm pieces between. Up at once, down after `HOLD` seconds of the player's.
+  menu has the main theme and nothing else, round and round (the user, 2026-12-31: "anything but the main theme there is strange"). Up at once, down after `HOLD` seconds of the player's.
 - **One piece takes over at the bar the other has got to** (the user: "smooth, in step with the melody"): `GRID` says each one's pace and where its first bar
   is; the new one is begun unheard 0.7 s before, brought into step by its playing rate and heard from a beat (up) or a bar (down) of the old one. The test
   asks for less than 0.06 of a bar. **A new piece of the theme wants its line in `GRID`**; it is measured, not guessed.
+- **In the menu, a chase or a battle the next piece comes in over the last chord of the one before** (`flow` in `MOOD`, `OUT`, 2026-12-31; the user: "the music may end in the
+  menu and there is no smooth change"): every piece dies away for 2 to 6 s, and the next was read only after that and a breath. Now it is asked for `EARLY` seconds before and begins on the
+  beat at which the chord starts to fade. All of them end and begin on E minor (measured), so the chords go together. **A new piece wants its line in `OUT` too.** Calm pieces in a shift keep their breath.
 - Played by elements of the page, not decoded whole (three minutes would take 60 MB); read when wanted, `V` is their version: raise it when a file changes, the
   game's own number does not matter. Not kept for offline before they have been heard.
 - **A piece that something has stopped goes on by itself** (`again` in `frame`, 2026-12-30; the user: "no music after a restart"): the page hidden as one piece took over, a call or

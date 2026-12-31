@@ -212,3 +212,59 @@ test('whatever stops a piece, it goes on by itself: a restart after that is not 
   await page.evaluate(() => (document.querySelector('[data-do="restart"]').click(), els.forEach(e => e.pause())));
   await expect.poll(plays, { timeout: 8000 }).toBe(true);
 });
+
+test('the menu has the main theme round and round, its beginning over its own last chord: no silence (the user)', async ({
+  page,
+}) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    window.els = [];
+    const A = window.Audio;
+    window.Audio = function () {
+      const e = new A();
+      els.push(e);
+      return e;
+    };
+  });
+  await page.route(/music\/calm2\.mp3/, r => r.abort());
+  await open(page);
+  await run(page);
+  await page.evaluate(() => (window.m.menu = true));
+  await page.mouse.click(5, 5);
+  await expect.poll(async () => (await now(page)).at || 0, { timeout: 15000 }).toBeGreaterThan(0.3);
+  /* near its end, and how loud it is from then on until the next has been heard for a while */
+  const round = () =>
+    page.evaluate(async () => {
+      const ear = SOUND.ctx.createAnalyser(),
+        x = new Float32Array((ear.fftSize = 8192)),
+        el = els.find(e => !e.paused),
+        t0 = performance.now(),
+        r = { low: 1, both: false };
+      SOUND.way.connect(ear);
+      el.currentTime = MUSIC.second('main', MUSIC.OUT.main) - 3;
+      await new Promise(r => setTimeout(r, 1000));
+      for (let end = 0; performance.now() - t0 < 20000 && !(end && performance.now() > end);) {
+        await new Promise(r => setTimeout(r, 50));
+        ear.getFloatTimeDomainData(x);
+        r.low = Math.min(r.low, Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length));
+        r.both = r.both || els.filter(e => !e.paused).length > 1;
+        if (!end && MUSIC.now && MUSIC.now.at < 10) end = performance.now() + 5000;
+      }
+      return { ...r, last: MUSIC.last, now: MUSIC.now };
+    });
+  for (let i = 0; i < 2; i++) {
+    const r = await round();
+    expect(r.last).toEqual({ from: 'main', to: 'main', flow: true });
+    expect(r.both).toBe(true);
+    expect(r.now).toMatchObject({ name: 'main', mood: 'menu', playing: true });
+    /* (the theme lies at about 0.05 to 0.1) */
+    expect(r.low).toBeGreaterThan(0.015);
+  }
+  /* a next one (the fourth) that cannot be read: this one plays to its end, and the one after it comes */
+  await page.evaluate(() => (MUSIC.MOOD.menu.of = ['main', 'calm2']));
+  const r = await round();
+  expect(r.both).toBe(false);
+  expect(r.now).toMatchObject({ name: 'main', playing: true });
+  expect(errors).toEqual([]);
+});
