@@ -60,6 +60,7 @@ const RAIN = (() => {
         fog: uniform(new THREE.Color(0x000000)),
         thick: uniform(0),
         light: uniform(new THREE.Color(0xffffff)),
+        dark: uniform(0),
       })
     );
   }
@@ -71,7 +72,9 @@ const RAIN = (() => {
   /* Snow lies on it, too: on the deck in drifts, more of it toward the edges, less where they land, none on the catapults,
      which are warm; on what is `cold` — true: the ship — on all that looks up; on an aircraft ('craft') as much as it has
      caught (`userData.host.frost` of its meshes: one material is shared by all of a type) */
-  function soak(mats, noise, outside, cold) {
+  /* `thin`: the paint of a line, on which only so much of the snow stays: it has to be read. `grain`: the picture the snow on what is
+     `cold` lies in patches by */
+  function soak(mats, noise, outside, cold, { thin = 1, grain = null } = {}) {
     const S = THREE.TSL,
       u = uniforms(),
       p = S.positionWorld,
@@ -88,7 +91,8 @@ const RAIN = (() => {
           .add(S.texture(noise, q.div(2.9).add(0.71)).b.mul(0.2)),
         /* (the more it has rained the more of it stands) */
         lies = S.mix(S.float(0.72), S.float(0.47), wet);
-      pool = S.smoothstep(lies, lies.add(0.2), n).mul(wet);
+      /* (a soft edge: with a hard one the pools looked like camouflage) */
+      pool = S.smoothstep(lies.sub(0.12), lies.add(0.34), n).mul(wet);
       /* the drops' rings: one to a cell of the deck, each at its own time and place, seen only from near */
       const cell = q.div(0.42),
         id = cell.floor(),
@@ -118,16 +122,36 @@ const RAIN = (() => {
         mid = path(0, LA.y(0), LA.x1, LA.y(LA.x1)),
         side = S.smoothstep(18, 34, p.z.abs()).mul(0.22),
         edge = S.mix(S.float(1.05), S.float(0.5), u.lie).sub(side);
-      white = S.smoothstep(edge.sub(0.16), edge.add(0.1), n)
+      const ragged = n.add(
+        S.texture(noise, q.div(S.vec2(5.3, 3.7)).add(0.19))
+          .r.sub(0.5)
+          .mul(0.13)
+      );
+      white = S.smoothstep(edge.sub(0.16), edge.add(0.1), ragged)
         .mul(S.smoothstep(1.2, 4.5, warm))
         .mul(S.mix(S.float(0.35), S.float(1), S.smoothstep(2, 11, mid)))
         .mul(u.lie.mul(1.8).min(1))
-        .mul(0.8);
+        .mul(0.8 * thin);
     } else if (cold) {
-      const up = S.smoothstep(0.35, 0.85, S.normalWorld.y),
+      /* In patches that grow together, on what faces up, never quite whole: an aircraft that turned white altogether looked painted (the
+         user). They keep to the aircraft as it rolls: the picture lies in the part's own frame */
+      const craft = cold === 'craft',
+        up = craft ? S.smoothstep(0.6, 0.95, S.normalWorld.y) : S.smoothstep(0.35, 0.85, S.normalWorld.y),
+        q = craft ? S.positionGeometry.xz : p.xz,
+        n = grain
+          ? S.texture(grain, q.div(7.3))
+              .r.mul(0.56)
+              .add(S.texture(grain, q.div(2.6).add(0.31)).g.mul(0.34))
+              .add(S.texture(grain, q.div(0.83).add(0.67)).b.mul(0.1))
+          : null,
+        patch = much => {
+          if (!n) return much;
+          const edge = S.mix(S.float(1), S.float(craft ? 0.36 : 0.22), much);
+          return S.smoothstep(edge.sub(0.17), edge.add(0.2), n).mul(much.mul(3).min(1));
+        },
         lies = much =>
           up
-            .mul(much)
+            .mul(patch(much))
             .mul(S.smoothstep(-3, -1, p.y))
             .mul(0.86),
         much =
@@ -156,18 +180,20 @@ const RAIN = (() => {
         rough = S.mix(own, own.mul(0.36).add(0.03), damp);
       if (pool) {
         dark = dark.add(pool.mul(0.16));
-        rough = S.mix(rough, S.float(0.06), pool);
+        rough = S.mix(rough, S.float(0.24), pool);
         const flat = S.mix(S.materialNormal, S.normalView, pool.mul(0.96)),
           lean = S.cameraViewMatrix.mul(S.vec4(ring.x, 0, ring.y, 0)).xyz;
         m.normalNode = flat.add(lean).normalize();
       }
       let color = S.vec4(base).rgb.mul(dark.oneMinus());
+      if (noise) color = color.mul(u.dark.mul(damp).mul(0.5).oneMinus());
       if (lying) {
         color = S.mix(color, cold === 'craft' ? S.vec3(0.88, 0.92, 0.96) : S.vec3(0.7, 0.75, 0.8), lying);
         rough = S.mix(rough, S.float(0.92), lying);
       }
       m.colorNode = S.vec4(color, 1);
-      m.roughnessNode = rough;
+      /* (under the floodlights a wet deck was a white hole) */
+      m.roughnessNode = noise ? S.mix(rough, own.mul(0.85).max(0.68), u.dark.mul(damp)) : rough;
       m.needsUpdate = true;
     }
   }
@@ -271,7 +297,8 @@ const RAIN = (() => {
   }
   /* how far one sees in it, m */
   const seen = W => (W.snow ? WHITE : SEEN);
-  function show(W, veil, light, time) {
+  function show(W, veil, light, time, night) {
+    U.dark.value = night ? 1 : 0;
     U.wet.value = W.wet;
     U.fall.value = W.fall;
     U.time.value = time % 3600;

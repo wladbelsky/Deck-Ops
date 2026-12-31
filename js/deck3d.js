@@ -394,8 +394,9 @@ const DECK3D = (() => {
     const own = K.file.materials;
     for (const name in own) {
       if (DRY.test(name)) continue;
-      if (FLAT.includes(name)) RAIN.soak(own[name], SEA.T.soft);
-      else RAIN.soak(own[name], null, name === 'hull' || name === 'boot', true);
+      if (FLAT.includes(name))
+        RAIN.soak(own[name], SEA.T.soft, false, false, { thin: /^(white|yellow|red)$/.test(name) ? 0.3 : 1 });
+      else RAIN.soak(own[name], null, name === 'hull' || name === 'boot', true, { grain: SEA.T.soft });
     }
     K.file.root.traverse(o => {
       if (o.isMesh && NOSHADE.test(o.material.name)) o.castShadow = false;
@@ -404,7 +405,8 @@ const DECK3D = (() => {
     for (const k of names)
       for (const g of [T[k].herd, T[k]])
         for (const name in g.materials)
-          if (!DRY.test(name)) RAIN.soak(g.materials[name], null, false, TYPES[k] ? 'craft' : false);
+          if (!DRY.test(name))
+            RAIN.soak(g.materials[name], null, false, TYPES[k] ? 'craft' : false, { grain: SEA.T.soft });
   }
   function weather(S) {
     const W = RAIN.at(S.wx, now),
@@ -421,7 +423,7 @@ const DECK3D = (() => {
       mood(night, W.gloom, W.snow, north);
     /* it rains no faster when the game runs fast, and hangs in the air while it is paused */
     drip = still ? now : drip + (gdt > 0 ? frameSec : 0);
-    RAIN.show(W, hues.mid, hue.set(DROP[(night ? 'night' : 'day') + (W.snow ? 'Snow' : '')]), drip);
+    RAIN.show(W, hues.mid, hue.set(DROP[(night ? 'night' : 'day') + (W.snow ? 'Snow' : '')]), drip, night);
     LAMPS.haze(W.fall);
     SEA.mist(1 / lerp(1 / SEA.MIST[0], 1 / RAIN.seen(W), Math.sqrt(W.fall)));
   }
@@ -1033,7 +1035,7 @@ const DECK3D = (() => {
 
   /* ---- steam, smoke, flames: puffs that face the eye, one mesh written anew every frame ---- */
   function fogMake() {
-    const { attribute, texture, uv: at, float, vec2, vec3, mix, smoothstep } = THREE.TSL,
+    const { attribute, texture, uv: at, float, vec2, vec3, mix, smoothstep, positionWorld } = THREE.TSL,
       g = new THREE.BufferGeometry(),
       pos = new THREE.BufferAttribute(new Float32Array(PUFF.max * 18), 3),
       col = new THREE.BufferAttribute(new Float32Array(PUFF.max * 24), 4),
@@ -1080,7 +1082,8 @@ const DECK3D = (() => {
     g.setAttribute('info', info);
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     m.colorNode = ramp;
-    m.opacityNode = c.a.mul(mix(k.mul(k), torn, q.w));
+    /* (where one goes through the deck it thins out: it was cut off in steps) */
+    m.opacityNode = c.a.mul(mix(k.mul(k), torn, q.w)).mul(smoothstep(0, 1.6, positionWorld.y.abs()));
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
     mesh.renderOrder = 4;

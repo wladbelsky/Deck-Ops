@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=109` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=110` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -2144,6 +2144,16 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
 - Still the user's to say: our own reader, or three.js's `GLTFLoader` added to the bundle
   (`../pit-wall/tools/three-entry.js`, `build_three.ps1`); and the real names for the ship and the squadrons.
 
+### What was wrong with the picture (14.5.4, built 2026-12-31)
+- **The deck was so black that its wear and gray aircraft were lost on it**: for the material `deck` the wear counts as `wear^1.8 × 2.1` (js/glb.js).
+- **Puddles looked like camouflage**: their edge is soft now and they mirror less (`pool`, roughness 0.24). **At night a wet deck was a white hole under the floodlights**: there it keeps most of its own roughness and is darker (`U.dark`, js/rain.js).
+- **Snow on an aircraft lies in patches** that grow together, on what faces up, with the paint seen under it (`patch`, in the part's own frame: `positionGeometry`, so that it stays where it is as the aircraft rolls). It turned white altogether before (the user).
+- **Lines stay to be read under the snow**: a third of it lies on white, yellow and red paint (`thin`).
+- **Steam and smoke thin out where they go through the deck** (`fogMake`): they were cut off in steps.
+- **The ship's shadow on the water is broken by the waves** (`receivedShadowPositionNode` in js/sea.js; not with low graphics, chosen when the sea is made).
+- **An ice floe has a broken edge and one surface** (`plate` in js/north.js): it was a fan of eleven triangles, each of its own color.
+- Not measured: what the two reads of the sea's shadow cost on the UHD 770 (it is on from medium up).
+
 ## The 3D deck (stage 7) — what the user asked for
 - **Realistic, not stylised**: true proportions at 1 unit = 1 m; physically based materials (worn non-skid, painted
   lines, tire and oil marks, wet steel after rain); color management and tone mapping as Pit Wall has them; the
@@ -2455,7 +2465,7 @@ when the user says so.** Stages 1–6 are gray-box on purpose: the game is prove
       today, the pilot is aboard at once. Measured the same day (16 days of two launches each, an order every 20 s, a swap only where the next minutes played both ways are better with it): about one a
       shift, worth 88 → 94 % on Normal, 81 → 86 % on Hard, 65 → 73 % on Hardest, with nearly half as many missed launches. The user's idea, a pilot who takes longer to get ready, does next to nothing at one or two
       minutes (93, 86, 71 %): it wants three or four, or some points, or both. The numbers go to the user before the rule is changed.
-    - **14.5.4 The picture**, no new models: the deck is too black (its wear does not show: `wear^1.8 × 2.1` for the material `deck` was tried); puddles look like camouflage, and floodlights burn a white hole in the wet deck at
+    - **14.5.4 The picture** (built 2026-12-31: "What was wrong with the picture" below "The game in 3D"), no new models: the deck is too black (its wear does not show: `wear^1.8 × 2.1` for the material `deck` was tried); puddles look like camouflage, and floodlights burn a white hole in the wet deck at
       night; steam ends in hard steps at the deck; snow hides the markings; **snow on the aircraft
       looks odd, they simply turn white** (the user, 2026-12-31: it should lie on what faces up, in patches, thin at the edges, and the paint be seen under it); the ship's shadow on the water is ruler-straight.
     - **14.5.5 Handier**: a "To catapult" button and key; progress saved to a file and read from one; fewer frames while paused; what lost a deployment, said on its last page.

@@ -124,7 +124,10 @@ const GLB = (() => {
       /* (a plain color may be another one: js/paint.js) */
       const plain = livery ? null : T.uniform(o.color.clone());
       const paint = livery ? livery.rgb : plain;
-      made.colorNode = T.vec4(paint.mul(wear.r.mul(m.extras.wear)), 1);
+      /* (a deck of nearly black paint showed nothing of its wear, and gray aircraft were lost on it: there the picture counts for more,
+         and its light places are lighter than the paint) */
+      const worse = m.name === 'deck' ? wear.r.pow(1.8).mul(2.1 * m.extras.wear) : wear.r.mul(m.extras.wear);
+      made.colorNode = T.vec4(paint.mul(worse), 1);
       if (plain) {
         const was = o.color.clone();
         made.userData.tint = hex => (hex === null ? plain.value.copy(was) : plain.value.setHex(hex));

@@ -33,6 +33,15 @@ const NORTH = (() => {
         const a = ((i + 0.6 * (chance(o) - 0.5)) / n) * TAU,
           r = 0.68 + 0.32 * chance(o);
         return [Math.cos(a) * r, Math.sin(a) * r];
+      }).flatMap(([x, z], i, all) => {
+        /* (broken once more between two corners: a smooth polygon looked cut out of paper) */
+        const [u, v] = all[(i + 1) % n],
+          k = 0.35 + 0.3 * chance(o),
+          r = 0.86 + 0.2 * chance(o);
+        return [
+          [x, z],
+          [(x + (u - x) * k) * r, (z + (v - z) * k) * r],
+        ];
       }),
       pos = [],
       col = [],
@@ -47,15 +56,17 @@ const NORTH = (() => {
       blue = [0.3, 0.52, 0.6],
       /* (a ridge where two pieces were driven together) */
       top = (x, z) => 0.05 + 0.07 * Math.max(0, 1 - Math.abs(x * 0.8 + z * 0.6 - 0.1) * 6);
-    for (let i = 0; i < n; i++) {
+    /* (a color to each corner, shared by the pieces that meet there: with one to a piece the fan they make was seen) */
+    const heart = snow(),
+      edge = rim.map(() => snow().map((c, k) => c * [0.86, 0.95, 1][k]));
+    for (let i = 0; i < rim.length; i++) {
       const [x, z] = rim[i],
-        [u, v] = rim[(i + 1) % n],
-        c = snow(),
+        [u, v] = rim[(i + 1) % rim.length],
         a = [x * 0.93, top(x, z), z * 0.93],
         b = [u * 0.93, top(u, v), v * 0.93];
-      put([0, top(0, 0), 0], c);
-      put(b, c);
-      put(a, c);
+      put([0, top(0, 0), 0], heart);
+      put(b, edge[(i + 1) % rim.length]);
+      put(a, edge[i]);
       for (const p of [a, b, [u, -0.05, v], a, [u, -0.05, v], [x, -0.05, z]])
         put(p, p[1] < 0 ? blue : [0.55, 0.75, 0.82]);
     }

@@ -840,6 +840,14 @@ const SEA = {
       }
     }
     m.lights = true;
+    /* The ship's shadow lies on waves: its edge is broken by them (it was a polygon drawn with a ruler). With low graphics it stays so */
+    if (typeof PREFS !== 'object' || PREFS.now.quality !== 'low') {
+      const at = k => vec2(positionWorld.x.div(k), positionWorld.z.div(k)).add(U.run),
+        far = texture(X.fine, at(61)).gb.sub(0.5).mul(22),
+        near = texture(X.fine, at(17)).bg.sub(0.5).mul(9),
+        by = far.add(near);
+      m.receivedShadowPositionNode = positionWorld.add(vec3(by.x, 0, by.y));
+    }
     m.setupLightingModel = () => new Shade();
     m.outputNode = Fn(() => vec4(water(output.r), 1))();
     return m;
