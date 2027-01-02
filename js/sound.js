@@ -40,12 +40,12 @@ const SOUND = (() => {
       missile: { most: 1, half: 160, vol: 0.45, file: 'power' },
     },
     ONCE = {
-      stroke: { of: ['stroke1', 'stroke2'], half: 150, vol: 1.8, big: 0.7 },
+      stroke: { of: ['stroke1', 'stroke2'], half: 150, vol: 1.45, big: 0.7 },
       trap: { of: ['trap1', 'trap2'], half: 140, vol: 1.35 },
       trap35: { of: ['trap3'], half: 140, vol: 1.35 },
       flyby: { of: ['flyby'], half: 200, vol: 1.4 },
       /* (the same of the one with propellers) */
-      strokeProps: { of: ['stroke3'], half: 150, vol: 1.3, big: 0.8 },
+      strokeProps: { of: ['stroke3'], half: 150, vol: 1.05, big: 0.8 },
       trapProps: { of: ['trap4'], half: 140, vol: 1.3 },
       flybyProps: { of: ['flyby2'], half: 200, vol: 1.1 },
       steam: { of: ['steam'], half: 40, vol: 0.5 },
@@ -66,11 +66,12 @@ const SOUND = (() => {
       splash: { of: ['wave1', 'wave2', 'wave3', 'wave4'], half: 260, vol: 0.6, rate: 0.9 },
       /* (these through `calls`: they are heard though the clock has stopped) */
       crash: { of: ['crash'], half: 90, vol: 2.4, call: true },
-      whoop: { of: ['whoop'], flat: 0.4, call: true },
-      horn: { of: ['horn'], flat: 0.4, call: true },
-      call: { of: ['call'], flat: 0.4, call: true },
-      call60: { of: ['call60'], flat: 0.4, call: true },
-      buzz: { of: ['buzz'], flat: 0.4, call: true },
+      /* (measured: at 0.4 an alarm was the quietest thing in its own scene, 10 dB under the voice that comes after it) */
+      whoop: { of: ['whoop'], flat: 0.6, call: true },
+      horn: { of: ['horn'], flat: 0.65, call: true },
+      call: { of: ['call'], flat: 0.55, call: true },
+      call60: { of: ['call60'], flat: 0.55, call: true },
+      buzz: { of: ['buzz'], flat: 0.55, call: true },
       click: { of: ['click1'], flat: 0.35, call: true },
       press: { of: ['click2'], flat: 0.3, call: true },
       wave: { of: ['wave1', 'wave2', 'wave3', 'wave4'], half: 90, vol: 0.35, air: true },
@@ -78,6 +79,13 @@ const SOUND = (() => {
     },
     /* on the plan: how loud, and what is left of the highs */
     PLAN = { gain: 0.3, cut: 6500 },
+    /* on a telephone: its own speakers give nothing of what is low, and the quiet parts were lost beside the loud ones (measured with all
+       under 400 Hz taken away: the calm music 5 dB less). So what is quiet is louder there, and the deck stays as it is */
+    SMALL = PREFS.phone
+      ? { music: 1.6, air: 1.5, voices: 1.25, alarms: 1.25 }
+      : { music: 1, air: 1, voices: 1, alarms: 1 },
+    /* Hz the sounds are kept at there: decoded whole they took 130 MB, more than all the rest of the game; by its speakers nobody hears the difference */
+    LOW = 24000,
     /* s in which a thing's loop comes and goes; and the deck as a whole */
     EASE = 0.35,
     FADE = 0.25;
@@ -87,6 +95,8 @@ const SOUND = (() => {
     air = null,
     calls = null,
     heavy = null,
+    /* how loud the deck is now (js/voice.js speaks up beside an engine) */
+    meter = null,
     touched = false;
   const files = new Map(),
     loops = new Map(),
@@ -94,6 +104,16 @@ const SOUND = (() => {
 
   /* ---- the files ---- */
   /* what is decoded, or null while it is not (or never will be) here */
+  let reader = null;
+  function decode(b) {
+    if (!reader && PREFS.phone)
+      try {
+        reader = new OfflineAudioContext(1, 1, LOW);
+      } catch {
+        /* (not a browser that can: as it is, then) */
+      }
+    return (reader || ctx).decodeAudioData(b);
+  }
   function sound(name) {
     const f = files.get(name);
     if (f) return f.buf;
@@ -101,7 +121,7 @@ const SOUND = (() => {
     files.set(name, w);
     fetch(`${DIR}${name}.mp3?v=${VER}`)
       .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-      .then(b => ctx.decodeAudioData(b))
+      .then(decode)
       .then(b => (w.buf = b))
       .catch(() => (w.bad = true));
     return null;
@@ -158,6 +178,10 @@ const SOUND = (() => {
       air = bus();
       calls = bus();
       heavy = bus();
+      meter = ctx.createAnalyser();
+      meter.fftSize = 2048;
+      works.connect(meter);
+      heavy.connect(meter);
     }
     if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
   }
@@ -537,7 +561,7 @@ const SOUND = (() => {
     if (!allowed || !ctx || !TEST[k]) return;
     const T = TEST[k],
       mine = {},
-      gain = T.vol * PREFS.now[k];
+      gain = T.vol * PREFS.now[k] * (k === 'alarms' ? SMALL.alarms : 1);
     if (trial && trial.v) trial.v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
     trial = mine;
     const begin = left => {
@@ -579,8 +603,8 @@ const SOUND = (() => {
     dip = t < dip.until ? dip : { to: 1, until: 0 };
     works.gain.setTargetAtTime(all ? vol * dip.to * under : 0, t, dip.to < 1 ? 0.03 : FADE);
     heavy.gain.setTargetAtTime(all ? vol * under : 0, t, FADE);
-    air.gain.setTargetAtTime(vol * under * (runs ? dip.to : 0.35), t, dip.to < 1 ? 0.03 : FADE * 2);
-    calls.gain.setTargetAtTime(loud, t, 0.02);
+    air.gain.setTargetAtTime(vol * SMALL.air * under * (runs ? dip.to : 0.35), t, dip.to < 1 ? 0.03 : FADE * 2);
+    calls.gain.setTargetAtTime(loud * SMALL.alarms, t, 0.02);
     if (loud > 0) for (const k in ONCE) if (ONCE[k].call) ONCE[k].of.forEach(sound);
     /* (behind the main menu there is a film, and a card is another shift's until it is closed) */
     if (menu || G.card) told.S = G.card && told.S === S ? S : null;
@@ -695,6 +719,15 @@ const SOUND = (() => {
     get way() {
       return out;
     },
+    /* the deck as it is heard now: 0.005 when it is calm, 0.2 beside a launch */
+    get din() {
+      if (!meter) return 0;
+      const x = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(x);
+      return Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
+    },
+    /* … and how much louder than elsewhere it is on this device (js/voice.js as well) */
+    small: SMALL,
     get state() {
       return !allowed ? 'off' : ctx ? ctx.state : 'waits';
     },

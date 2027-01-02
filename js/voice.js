@@ -24,13 +24,14 @@ const VOICE = (() => {
     RANK = {
       1: { wait: 7, quiet: 1, vol: 0.9 },
       2: { wait: 9, quiet: 0.5, vol: 1 },
-      3: { wait: 16, quiet: 0.15, vol: 1.3 },
+      3: { wait: 16, quiet: 0.15, vol: 1.2 },
     },
     /* what is over before it has been said when the clock runs fast, and s anything else may wait then */
     PASSING = /^(first|into|away|tank|room)#?$/,
     HURRY = 5,
-    /* (called out beside an engine at full power) */
-    OVER = /^(foul|nowind|bolter|open)/,
+    /* who speaks over the radio does not shout on a calm deck ("very loud over calm music": the user): how loud, when the deck's din is as small and as
+       great as this; what stops the clock is never said softly, though the deck is still then */
+    SPEAK = { calm: 0.65, loud: 1.2, from: 0.012, to: 0.1, alarm: 1.05 },
     /* s an alarm is heard before somebody speaks (js/sound.js); s between two digits, and between a number and what follows */
     ALARM = 1.1,
     /* s after the end of the stroke a pilot says so: the catapult is loud until then */
@@ -225,7 +226,7 @@ const VOICE = (() => {
         srcs.push(s);
         return at + long;
       };
-    const vol = OVER.test(m.key) ? 1.3 : RANK[m.rank].vol;
+    const vol = RANK[m.rank].vol;
     g.gain.value = vol;
     g.connect(bus);
     /* (a radio is switched on a moment before the first word) */
@@ -319,6 +320,12 @@ const VOICE = (() => {
     was.t = S.t;
   }
 
+  let near = SPEAK.calm;
+  function speakUp() {
+    const k = clamp(Math.log(SOUND.din / SPEAK.from + 1e-9) / Math.log(SPEAK.to / SPEAK.from), 0, 1);
+    near = Math.max(lerp(SPEAK.calm, SPEAK.loud, k), on && on.m.rank === 3 ? SPEAK.alarm : 0);
+  }
+
   /* every frame of the page. `menu`: the main menu is open, or a film is played */
   function frame(G, menu) {
     const ctx = SOUND.state !== 'off' && SOUND.ctx;
@@ -330,7 +337,8 @@ const VOICE = (() => {
       bus = ctx.createGain();
       bus.connect(SOUND.way);
     }
-    bus.gain.setTargetAtTime(vol * LOUD, t, 0.05);
+    speakUp();
+    bus.gain.setTargetAtTime(vol * LOUD * SOUND.small.voices * near, t, 0.12);
     if (on && t >= on.end) {
       free = on.end;
       on = null;
@@ -376,7 +384,7 @@ const VOICE = (() => {
       bus = ctx.createGain();
       bus.connect(SOUND.way);
     }
-    bus.gain.value = PREFS.now.voices * LOUD;
+    bus.gain.value = PREFS.now.voices * LOUD * SOUND.small.voices;
     hush(ctx);
     if (!begin(ctx, { who: 'paddles', key: 'final#', n: 207, by: 0, rank: 1 }, ctx.currentTime + 0.05) && tries)
       setTimeout(test, 50, tries - 1);

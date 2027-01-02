@@ -151,7 +151,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=121` (`models.html` has its own: `v=48`).
+change the user will look at. Current: `v=124` (`models.html` has its own: `v=48`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1007,6 +1007,14 @@ begins on the **plan**, not in 3D.
   (`cannon`), a torpedo (`shot.torp`) is heard where it hits and not before.
 - Settings: `PREFS.now.deck` and `PREFS.now.alarms`, anything from 0 to 1 (`LOUD` in js/save.js), are sliders (`slider` in js/menu.js; the
   user, 2026-12-29): as one is let go `SOUND.test(key)` plays a short sound as loud as it stands. The music's (`music`) is heard by itself; the voices' comes with them.
+- **All of it together, measured** (11.5, 2027-01-02; loudness as BS.1770 has it, every part by itself as it comes to the limiter): a calm deck lies at -28, with the
+  music at -28 and the sea at -38; a launch is at -14 in its loudest tenth, an attack at -15; the limiter takes 5 dB at most, in an attack. The alarms were the quietest thing in their own scenes
+  (-27, and then a voice at -19): 3 to 4 dB louder now. **It is the calm music all else is set against** (the user): a voice is some 4 dB over it, the music goes down only a little under one (`mood === 'calm'`), a launch is 14 dB over it
+  and no longer 18. All thirteen pieces are equally loud by themselves (-16.5).
+- **On a telephone** (`SMALL`, by `PREFS.phone`) what is quiet is louder — music 4 dB, the sea 3.5, voices and alarms 2 —, for its speakers give nothing of what is low (the calm
+  music lost 5 dB with all under 400 Hz taken away); the deck stays as it is. Its sounds are kept at 24 kHz: 66 MB in memory in place of 132. Measured on a telephone's page,
+  not heard on a real one by me.
+- **The files**: 6 MB of sounds, 2.4 of voices, 24 of music (128 kbps; a piece, 1.5 to 3 MB, is read when it is its turn).
 - Under automation it is off; `?sound=1` turns it on.
 - **The film of a lost ship** (`SOUND.film(t, LOSS.heard())`, 14.3, 2026-12-30; `founder` in js/main.js calls it, `frame` is not called while `LOSS.on`):
   js/loss.js says what there is to hear (fires that burn now, blasts, a fire that goes under, an aircraft that goes into the water), js/sound.js
@@ -1068,7 +1076,7 @@ begins on the **plan**, not in 3D.
 - **A mission is told by its name as it ends** ("Strike mission successful"; the user: "mission successful" alone "sounds as if the player had won"): `DID` in js/voice.js, `MISSIONS` in
   spoken.py. A new kind of mission wants three phrases (a test).
 - **How loud** (the user of the first balance: "really much louder than everything else"): measured as loudness (BS.1770), the game lies at some -24 between two blows and -16 in its
-  loudest tenth; a voice is at -21, an alarm at -19 (`LOUD`, `vol` of `RANK`), over a deck and a music that go down under it. Understood so even under an attack (Whisper).
+  loudest tenth; a voice is at -26 on a calm deck and at -20 beside an engine (`SPEAK`, by `SOUND.din`: "the launch window is open" was "very loud over calm music"), an alarm at -20 (`LOUD`, `vol` of `RANK`), over a deck and a music that go down under it. Understood so even under an attack (Whisper).
 - **The files** (`assets/voices/`, 2.2 MB, `SOURCES.md`; `js/voices.js`): one a speaker, its pieces one after another; `tools/sound/voices.py pack` writes both out of the
   recordings on the second PC. The radio's hiss is a piece of its own, a loop under the whole message: in every piece one would hear where a number is put together.
   The files have a version of their own (`V` in js/voice.js).

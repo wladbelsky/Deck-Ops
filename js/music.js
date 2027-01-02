@@ -30,7 +30,7 @@ const MUSIC = (() => {
         row: true,
         flow: true,
       },
-      calm: { of: ['calm1', 'calm2', 'calm3', 'calm4', 'calm5'], vol: 0.5, come: 3, go: 2 },
+      calm: { of: ['calm1', 'calm2', 'calm3', 'calm4', 'calm5'], vol: 0.6, come: 3, go: 2 },
       fast: { of: ['fast1', 'fast2'], vol: 0.95, come: 0.5, go: 4, flow: true },
       battle: { of: ['battle1', 'battle2', 'battle3', 'battle4'], vol: 1.4, come: 0.3, go: 5, flow: true },
       lost: { of: ['lost'], vol: 0.9, come: 0.2, go: 0.8, row: true },
@@ -301,8 +301,12 @@ const MUSIC = (() => {
       t = ctx.currentTime,
       film = LOSS.on,
       low = !film && !menu && (G.paused || G.card);
-    /* (and lower under a voice) */
-    bus.gain.setTargetAtTime(vol * (low ? 0.6 : 1) * (VOICE.on ? 0.42 : 1), t, VOICE.on ? 0.08 : 0.3);
+    /* (and lower under a voice; a calm piece only a little, or the voice stands alone in the silence and seems to shout) */
+    bus.gain.setTargetAtTime(
+      vol * SOUND.small.music * (low ? 0.6 : 1) * (VOICE.on ? (mood === 'calm' ? 0.7 : 0.5) : 1),
+      t,
+      VOICE.on ? 0.08 : 0.3
+    );
     lid.frequency.setTargetAtTime(low ? 1500 : 18000, t, 0.25);
     if (!vol) {
       for (const p of [...all]) end(p);

@@ -442,3 +442,37 @@ test('the film of a lost ship: its fires, every blast, its aircraft and the wate
   expect(await now()).toEqual([]);
   expect(await page.evaluate(() => SOUND.played.blast)).toBe(1);
 });
+
+/* (its speakers give nothing of what is low, and all the sounds decoded whole took 130 MB) */
+test.describe('on a telephone', () => {
+  test.use({
+    viewport: { width: 794, height: 357 },
+    screen: { width: 794, height: 357 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test('what is quiet is louder than elsewhere, and the sounds are kept at a lower rate', async ({ page }) => {
+    await page.addInitScript(() => {
+      const decode = BaseAudioContext.prototype.decodeAudioData;
+      window.rates = [];
+      BaseAudioContext.prototype.decodeAudioData = function (...a) {
+        return decode.apply(this, a).then(b => (window.rates.push(b.sampleRate), b));
+      };
+    });
+    await open(page, 'sound=1');
+    await begin(page);
+    await page.evaluate(() => {
+      const on = () => (SOUND.frame(__t.G, false), setTimeout(on, 30));
+      on();
+    });
+    await page.waitForFunction(() => window.rates.length > 10 && SOUND.now.length, null, { timeout: 15000 });
+    const r = await page.evaluate(() => ({
+      rates: [...new Set(window.rates)],
+      small: SOUND.small,
+      phone: PREFS.phone,
+    }));
+    expect(r.phone).toBe(true);
+    expect(r.rates).toEqual([24000]);
+    for (const k of ['music', 'air', 'voices', 'alarms']) expect(r.small[k], k).toBeGreaterThan(1);
+  });
+});
