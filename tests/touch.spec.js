@@ -830,6 +830,61 @@ test('a telephone: "Cancel order" stops one under way, "Serve first" is seen to 
   expect(errors).toEqual([]);
 });
 
+/* (the user, 2027-01-02) */
+test.describe(() => {
+  test.use({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2 });
+  test('a telephone: where a helicopter lands is chosen, for the one with supplies and for your own', async ({
+    page,
+  }) => {
+    const T = await open(page, 'view=board');
+    const [sup, own] = await page.evaluate(() => {
+      const S = (__t.G.S = SIM.create({
+        seed: 3,
+        hard: 2,
+        open: true,
+        events: [{ open: 5000, close: 5300, end: 5450, back: null }],
+        aircraft: [
+          { modex: 201, at: 'B2', pilot: true, event: 0 },
+          { modex: 610, type: 'mh60s', at: 'H1', pilot: true, event: 0 },
+        ],
+        missions: [],
+        limit: 6000,
+        troubles: [{ kind: 'helo', t: 200, place: 'B2', for: 60 }],
+      }));
+      for (let i = 0; i < 300; i++) SIM.tick(S);
+      /* (the player's own, on its way back) */
+      Object.assign(S.ac[1], { state: 'hover', at: null, eta: S.t + 140, spread: 1, fuel: 4 });
+      __t.G.rev++;
+      __t.render();
+      return [S.helo.ac, 1];
+    });
+    const sign = text => page.locator('#trouble li', { hasText: text }),
+      fresh = () => page.evaluate(() => __t.render());
+    /* by the alarm */
+    await sign('choose another').tap();
+    await fresh();
+    expect((await T.now()).sel).toBe(sup);
+    await expect(page.locator('#hand')).toContainText('Tap a spot');
+    await T.tap(...(await T.at('S168')));
+    await expect(page.locator('[data-hand="send"]')).toHaveClass('ok');
+    await T.tap(...(await T.at('S168')));
+    expect(await page.evaluate(() => __t.G.S.helo.place)).toBe('S168');
+    await expect(sign('Helicopter · Street 3')).toHaveCount(1);
+    /* and back, as with any order */
+    await page.locator('[data-hand="undo"]').tap();
+    expect(await page.evaluate(() => __t.G.S.helo.place)).toBe('B2');
+    /* your own: a telephone has no list of those who come back */
+    await fresh();
+    await sign('610 · Choose spot').tap();
+    await fresh();
+    expect((await T.now()).sel).toBe(own);
+    for (let i = 0; i < 2; i++) await T.tap(...(await T.at('S128')));
+    expect(await page.evaluate(() => __t.G.S.ac[1].after)).toBe('S128');
+    await expect(sign('610')).toHaveCount(0);
+    expect(T.errors).toEqual([]);
+  });
+});
+
 test('with fingers no text of the lessons or of How to play is built round a key', async ({ page }) => {
   await page.goto('/index.html?noloop&view=board&seed=1');
   await page.waitForFunction(() => window.__t);

@@ -1494,8 +1494,10 @@ test('supplies by helicopter: its place has to be clear when it comes, and is it
   run(S, 19);
   expect(S.helo.told).toBe(false);
   run(S, 2);
-  expect(radio(S, 'Supply helicopter lands on Bow 2 at 3:20. Clear the spot. It needs 1:00 to unload')).toBe(true);
-  expect(SIM.order(S, 1, 'S168')).toMatchObject({ ok: false });
+  expect(
+    radio(S, 'Supply helicopter lands on Bow 2 at 3:20. Clear the spot or choose another. It needs 1:00 to unload')
+  ).toBe(true);
+  expect(SIM.order(S, 1, 'HANGAR')).toMatchObject({ ok: false });
   SIM.order(S, 0, 'C1');
   run(S, 185);
   expect([h.state, h.at, S.helo.state, S.helo.until]).toEqual(['parked', 'B2', 'down', 260]);
@@ -1509,6 +1511,49 @@ test('supplies by helicopter: its place has to be clear when it comes, and is it
   expect(radio(S, 'Helicopter cannot land: Bow 2 is blocked')).toBe(true);
   run(S, 180);
   expect([S.helo.state, S.score.lost, S.score.points]).toEqual(['gone', 1, -100]);
+});
+
+/* (the user, 2027-01-02: "can we choose where helicopters land, too?") */
+test('the helicopter with supplies lands where the player sends it, and where it was going to if nobody does', () => {
+  const sup = { troubles: [{ kind: 'helo', t: 200, place: 'B2', for: 60 }], open: true },
+    S = deck(['B2', 'S98'], null, sup),
+    h = S.ac[2];
+  run(S, 10);
+  expect([SIM.guided(S, h), SIM.order(S, 2, 'S168').ok, SIM.reach(S, 2)], 'nobody has been told of it yet').toEqual([
+    false,
+    false,
+    {},
+  ]);
+  run(S, 20);
+  /* wherever its rotor has room, and to the spot it was going to, which has to be cleared */
+  const to = SIM.reach(S, 2);
+  expect([to.S168, to.B2, to.S98, to.C1, to.HANGAR]).toEqual([
+    { ok: true, later: true },
+    { ok: false, wait: true },
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  for (const p of ['S98', 'C1', 'HANGAR', 'E1']) expect(SIM.order(S, 2, p).ok, p).toBe(false);
+  expect(S.helo.place).toBe('B2');
+  expect([SIM.order(S, 2, 'S168').ok, S.helo.place]).toEqual([true, 'S168']);
+  expect([SIM.order(S, 2, 'B2').ok, SIM.order(S, 2, 'S168').ok]).toEqual([true, true]);
+  run(S, 171);
+  expect([h.state, h.at, S.helo.state]).toEqual(['parked', 'S168', 'down']);
+  expect(SIM.order(S, 2, 'B3').ok, 'it is down').toBe(false);
+  run(S, 62);
+  expect([S.helo.state, S.score.lost, S.score.crunches]).toEqual(['gone', 0, 0]);
+});
+test('a helicopter that hangs over a spot that is taken can be sent to another, and needs a moment to get there', () => {
+  const S = deck(['B2'], null, { troubles: [{ kind: 'helo', t: 200, place: 'B2', for: 60 }], open: true }),
+    h = S.ac[1];
+  run(S, 210);
+  expect([h.state, S.helo.late]).toEqual(['airborne', true]);
+  expect(SIM.order(S, 1, 'S168').ok).toBe(true);
+  run(S, 2);
+  expect([h.state, S.helo.late]).toEqual(['airborne', false]);
+  run(S, 15);
+  expect([h.state, h.at, S.score.lost]).toEqual(['parked', 'S168', 0]);
 });
 
 test('rain, night and the sea: more landings miss the wires, and the deck works slower', () => {
@@ -2071,7 +2116,10 @@ test('a helicopter with nowhere to land waits, and lands as soon as there is a s
   expect(S.ac[0].state).toBe('hover');
   expect(radio(S, '200 cannot land')).toBe(true);
   SIM.order(S, 0, 'S200');
-  run(S, 25);
+  /* (it has to get over there first) */
+  run(S, 2);
+  expect(S.ac[0].state).toBe('hover');
+  run(S, 30);
   expect([S.ac[0].state, S.ac[0].at]).toEqual(['parked', 'S200']);
 });
 test('an E-2D keeps its wings folded on a catapult until there is room beside it', () => {

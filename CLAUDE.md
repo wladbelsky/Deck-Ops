@@ -151,7 +151,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=120` (`models.html` has its own: `v=47`).
+change the user will look at. Current: `v=121` (`models.html` has its own: `v=48`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -333,8 +333,8 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     (`SIM.nearFire`).
   - `alert { ac, n, for }` — **an alert launch** in the middle of the plan: an event of its own (`alert: true`,
     `back: null`, tab "A"), pilots at once, +100 each (`score.max` grows), missed 90 s after its window.
-  - `helo { place, for }` — **supplies by helicopter** (`S.helo`, an aircraft of its own: `TYPES.mh60`, `helo`,
-    not the player's to move): the deck is told 180 s before; it lands if its place (one on a bow catapult's
+  - `helo { place, for }` — **supplies by helicopter** (`S.helo`, an aircraft of its own: `TYPES.mh60`, `helo`):
+    the deck is told 180 s before, and from then until it is down the player can send it to another spot (below); it lands if its place (one on a bow catapult's
     track) is free, stays `for` s, waits up to 180 s for it, else goes back ashore (`score.lost`, −100).
   - **Weather** (`S.wx { night, sea, squalls: [{ from, to }] }`; `SIM.weather(S)` → `{ rain, night, sea, bolter,
     work }`): rain, night and a pitching deck make more landings miss the wires (8 % + 6 + 4 + 4 a sea state) and
@@ -583,6 +583,12 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   listed, fit and manned takes off **from the spot it stands on** once its rotor touches nobody (`crowded`; "rotor blocked
   by …"): `spool` 25 s → `airborne`; back at its event's `back`: `hover` → lands on the spot it was told (`a.after`) or
   finds one (`pads` in the ship's file, `pad`), waits while there is none, `settle` 20 s → `parked`.
+  **Where a helicopter lands is the player's to choose** (the user, 2027-01-02), for the one with supplies as well
+  (`SIM.guided`, `guide`): any spot with room for its rotor now (`pad`), and the one it was going to (`S.helo.plan`), which
+  has to be cleared. Nobody chooses: yours takes a free spot 25 s before, the one with supplies goes where it was going.
+  Near by already, it flies over there first (`over`, `K.OVER`, `a.slide`; in 3D `p.slip`). Chosen in the list on the
+  right, by the alarm, and on a telephone, which has no such list, by a sign of its own ("620 · Choose spot"): without it
+  nobody on a telephone could know that there was a choice.
   The point the rules move it by is 4.2 m behind its mast (`TYPES.mh60s.mast`), so that at the deck's edge its tail
   wheel stands on the deck (the user saw it hang over the sea); the model is drawn that much ahead.
 - 3D: `MODEL`, `STORES` (what hangs under a jet for each load), `own`, `coming`, `leaving` in `js/deck3d.js`. The wing's
@@ -1030,7 +1036,7 @@ begins on the **plan**, not in 3D.
 - The film of a lost ship (`LOSS`) has `lost.mp3`, as long as the film. Its other sounds: `SOUND.film`, see "The sound".
 - How the takes are made (`tools/sound/music.py` and lists of jobs on the second PC) and all the user has said of each number is in that PC's memory.
 
-## The voices (11.4, begun 2026-12-30 on the second PC, on the branch `voices`)
+## The voices (11.4, built 2026-12-30 to 2027-01-02 on the second PC)
 - **Seven who speak**, each heard by one way: `boss` (the Air Boss, over the deck's loudspeakers: launches, fire, a collision), `paddles` (the landing
   signal officer, by radio: landed, bolter, wave-off), `marshal` (the approach controller, by radio: on hold, emergency fuel, diverted, no tanker),
   `bridge` (the ship's loudspeakers: into the wind and away, man overboard, no sea room), `combat` (by radio: missiles, torpedoes, urgent missions,
@@ -1067,7 +1073,7 @@ begins on the **plan**, not in 3D.
   recordings on the second PC. The radio's hiss is a piece of its own, a loop under the whole message: in every piece one would hear where a number is put together.
   The files have a version of their own (`V` in js/voice.js).
 - Settings: `PREFS.now.voices`. The music is lower under a voice. `tools/sound/record.js <folder> talk`: landings and an attack with voices and music, to be measured.
-- Parts, a stop after each: **1** the cast, by samples (done); **2** all the lines and digits (done); **3** in the game (done); **4** the balance (made 2027-01-02, waits for the user).
+- Parts, a stop after each: **1** the cast, by samples (done); **2** all the lines and digits (done); **3** in the game (done); **4** the balance (done). **Finished 2027-01-02**: the user likes it, in main.
 
 ## Statistics (13.1, built 2026-12-29)
 - `deckops.stats` (`SAVE.stats`): `{ ships: { now: {…}, 60: {…} }, last: [20] }`, common to all the player's ships. A shift is counted once, as
@@ -1306,6 +1312,11 @@ to last, the next build makes everything anew.
     cooling pipes and the catapults' numbers are missing. The sea (`js/sea.js`) is a flat sheet: nothing
     rises against her side, no spray, no foam climbing the stem; her wake is for a straight course only;
     about eight texture reads a pixel, not measured on the UHD 770. Night's lights are 7.7.
+- **Nothing is seen through** (2027-01-02, all models looked at from 42 to 560 sides): only fronts are drawn in the game, so a hole, an open band or a skin that is inside
+  out lets one see through. Blender's own guess at the outside was wrong for a rotor's blades: `outward` in `lib.py` turns whatever closed skin has a negative
+  volume (a test asks it of every file). A band that stands off what it lies round, or a short pipe one looks into, is a `hoop`, not a `spin` without caps; a section
+  that is hollow (the catwalks) has `flat` ends; `path` is mitered at its corners, or a hose that doubles back is wrung inside out. The cabins of the two helicopters are linings,
+  seen through on their near side on purpose.
 - **The escorts** (7.8, built 2026-12-28 on the second PC: a destroyer, a cruiser, a frigate, a supply ship; the
   user saw the destroyer and said to make the other three): ships of our own with the proportions of today's
   types.

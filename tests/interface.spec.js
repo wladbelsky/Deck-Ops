@@ -58,6 +58,53 @@ test('an alarm about a helicopter of the 1960s has its Select, too', async ({ pa
   expect(await page.evaluate(() => __t.G.S.ac[__t.G.sel].modex)).toBe(52);
 });
 
+test('helicopters stand in the list of those who come back: a click on one, a click on a spot', async ({ page }) => {
+  const errors = await begin(page);
+  await page.evaluate(() => {
+    const S = (__t.G.S = SIM.create({
+      seed: 3,
+      hard: 2,
+      open: true,
+      events: [{ open: 5000, close: 5300, end: 5450, back: null }],
+      aircraft: [
+        { modex: 201, at: 'B2', pilot: true, event: 0 },
+        { modex: 620, type: 'mh60s', at: 'H1', pilot: true, event: 0 },
+      ],
+      missions: [],
+      limit: 6000,
+      troubles: [{ kind: 'helo', t: 200, place: 'B2', for: 60 }],
+    }));
+    for (let i = 0; i < 300; i++) SIM.tick(S);
+    Object.assign(S.ac[1], { state: 'hover', at: null, eta: S.t + 140, spread: 1, fuel: 4 });
+    __t.G.rev++;
+    __t.render();
+  });
+  const li = id => page.locator(`#stack li[data-id="${id}"]`),
+    press = async id => {
+      const [x, y] = await page.evaluate(id => {
+        const r = document.getElementById('board').getBoundingClientRect(),
+          [x, y] = BOARD.screen(DECK.nodes[id].x, DECK.nodes[id].y);
+        return [r.left + x, r.top + y];
+      }, id);
+      await page.mouse.click(x, y);
+      await page.evaluate(() => __t.render());
+    };
+  await expect(li(1)).toContainText('Choose spot');
+  await expect(li(2)).toContainText('Bow 2');
+  await li(1).click();
+  await press('S128');
+  await li(2).click();
+  await press('S168');
+  await expect(li(1)).toContainText('Street 2');
+  await expect(li(2)).toContainText('Street 3');
+  expect(await page.evaluate(() => [__t.G.S.ac[1].after, __t.G.S.helo.place, __t.G.sel])).toEqual([
+    'S128',
+    'S168',
+    null,
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test('an order is taken back: as it was while the clock stands, else back to what it had been told', async ({
   page,
 }) => {

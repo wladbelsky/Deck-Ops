@@ -80,7 +80,14 @@ const FIRSTS = (() => {
     {
       id: 'helo',
       when: S => !!S.helo && S.helo.told && S.helo.state === 'due',
-      says: () => 'A helicopter brings supplies. Keep its spot clear, or it leaves without unloading.',
+      says: () =>
+        'A helicopter brings supplies. Keep its spot clear, or select the helicopter and choose another. If it cannot land, the supplies are lost.',
+    },
+    {
+      id: 'rotor',
+      when: S => S.ac.some(a => a.state === 'hover' && !a.after),
+      says: () =>
+        'A helicopter is coming back. Select it and choose where it lands. If you do not, it takes a free spot by itself.',
     },
     {
       id: 'room',
