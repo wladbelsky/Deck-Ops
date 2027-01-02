@@ -202,8 +202,9 @@ class Mesh:
             self.f.append(tuple(o + k for k in f))
             self.fm.append(self.cur if mat_of is None else mat_of[i])
 
-    def loft(self, rings, capA=True, capB=True, closed=True):
-        """Rings of the same count, joined by quads. Caps are fans about each end's middle."""
+    def loft(self, rings, capA=True, capB=True, closed=True, flat=False):
+        """Rings of the same count, joined by quads. Caps are fans about each end's middle — or, `flat`, one face each: a
+        section that is hollow (a walk with its wall) has its middle outside itself."""
         n = len(rings[0])
         verts = [p for r in rings for p in r]
         faces = []
@@ -215,6 +216,9 @@ class Mesh:
                 faces.append((a + j, a + k, b + k, b + j))
         for cap, base, flip in ((capA, 0, True), (capB, (len(rings) - 1) * n, False)):
             if not cap:
+                continue
+            if flat:
+                faces.append(tuple(base + j for j in (reversed(range(n)) if flip else range(n))))
                 continue
             r = rings[0] if flip else rings[-1]
             c = tuple(sum(p[i] for p in r) / n for i in range(3))
@@ -237,6 +241,12 @@ class Mesh:
             )
         self.loft(rings, capA, capB)
 
+    def hoop(self, c, axis, prof, n=24, t=0.02):
+        """A band round something, or a short pipe one looks into: a profile as `spin` has it, and `t` inside it its other side. (A
+        band without one has no back: one sees through it where it stands off what it lies round.)"""
+        back = [(d, r - t) for d, r in reversed(prof)]
+        self.spin(c, axis, list(prof) + back + [prof[0]], n, False, False)
+
     def tube(self, p0, p1, r0, r1=None, n=12, caps=True):
         r1 = r0 if r1 is None else r1
         n = sides(max(r0, r1), n)
@@ -244,12 +254,25 @@ class Mesh:
         self.spin(p0, d, [(0, r0), (vlen(d), r1)], n, caps, caps)
 
     def path(self, pts, r, n=10):
-        """A round bar along a broken line, with a ring at every corner."""
+        """A round bar along a broken line, with a ring at every corner. Each ring is turned as the one before it was, or a line that
+        doubles back (a hose in its bights) is wrung inside out between two of them."""
         rings = []
         n = sides(r, n)
+        last = None
         for i, p in enumerate(pts):
-            d = vunit(vsub(pts[min(i + 1, len(pts) - 1)], pts[max(i - 1, 0)]))
+            # (the way half between the two lengths that meet here, however long each is: square to both, or one of them is inside out)
+            d = (0.0, 0.0, 0.0)
+            for a, b in ((i - 1, i), (i, i + 1)):
+                if a >= 0 and b < len(pts) and vlen(vsub(pts[b], pts[a])) > 1e-9:
+                    d = vadd(d, vunit(vsub(pts[b], pts[a])))
+            d = vunit(d)
             u, w = frame(d)
+            if last is not None:
+                v = vsub(last, vmul(d, vdot(last, d)))
+                if vlen(v) > 0.2:
+                    u = vunit(v)
+                    w = vcross(d, u)
+            last = u
             rr = r[i] if isinstance(r, (list, tuple)) else r
             rings.append([vadd(p, vadd(vmul(u, rr * math.cos(t)), vmul(w, rr * math.sin(t)))) for t in ang(n)])
         self.loft(rings)
@@ -358,6 +381,7 @@ class Mesh:
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
         if recalc:
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            outward(bm)
         bm.to_mesh(me)
         bm.free()
         finish(me, sharp)
@@ -365,6 +389,35 @@ class Mesh:
         coll(COLL).objects.link(ob)
         place(ob, pivot, axis, parent)
         return ob
+
+
+def outward(bm):
+    """Blender guesses which side of a skin is its outside, and is wrong now and then (a rotor's blades): a closed skin whose volume
+    comes out negative is turned. Where more than two faces meet — a blade and its painted tip — one skin ends and the next begins."""
+    seen = set()
+    for first in bm.faces:
+        if first in seen:
+            continue
+        seen.add(first)
+        todo, skin, shut = [first], [], True
+        while todo:
+            f = todo.pop()
+            skin.append(f)
+            for e in f.edges:
+                shut = shut and len(e.link_faces) > 1
+                for g in e.link_faces if len(e.link_faces) == 2 else ():
+                    if g not in seen:
+                        seen.add(g)
+                        todo.append(g)
+        if not shut:
+            continue
+        o = sum((f.calc_center_median() for f in skin), Vector()) / len(skin)
+        vol = 0.0
+        for f in skin:
+            p = [v.co - o for v in f.verts]
+            vol += sum(p[0].dot(p[i].cross(p[i + 1])) for i in range(1, len(p) - 1))
+        if vol < 0:
+            bmesh.ops.reverse_faces(bm, faces=skin)
 
 
 def ang(n):
@@ -1019,6 +1072,8 @@ def shade(samples=64, keep=0.8, tint=False):
         ground.hide_render = True
     sc.render.engine = "CYCLES"
     sc.cycles.samples = samples
+    # (objects made a moment ago are nobody's to select before this)
+    bpy.context.view_layer.update()
     old = {}
     for ob in obs:
         me = ob.data

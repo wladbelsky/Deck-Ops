@@ -9,9 +9,9 @@ DECK.add({
   sounds: { call: 'call60' },
 
   three: {
-    ship: 'assets/models/ship60.glb?v=3',
+    ship: 'assets/models/ship60.glb?v=4',
     decor: 'assets/models/hangar60.glb?v=1',
-    armory: 'assets/models/ordnance60.glb?v=4',
+    armory: 'assets/models/ordnance60.glb?v=5',
     craft: {
       f4b: 'assets/models/f4b.glb?v=4',
       a4e: 'assets/models/a4e.glb?v=1',
@@ -19,7 +19,7 @@ DECK.add({
       ea6a: 'assets/models/ea6a.glb?v=6',
       e1b: 'assets/models/e1b.glb?v=1',
       ka3b: 'assets/models/ka3b.glb?v=1',
-      sh3a: 'assets/models/sh3a.glb?v=2',
+      sh3a: 'assets/models/sh3a.glb?v=3',
     },
     model: { sh3: 'sh3a' },
     stores: {
@@ -150,13 +150,13 @@ DECK.add({
         destroyer: 'assets/models/destroyer60.glb?v=3',
         cruiser: 'assets/models/cruiser60.glb?v=3',
         frigate: 'assets/models/frigate60.glb?v=3',
-        supply: 'assets/models/supply60.glb?v=2',
+        supply: 'assets/models/supply60.glb?v=3',
       },
       near: {
         destroyer: 'assets/models/destroyer60_near.glb?v=3',
         cruiser: 'assets/models/cruiser60_near.glb?v=3',
         frigate: 'assets/models/frigate60_near.glb?v=3',
-        supply: 'assets/models/supply60_near.glb?v=2',
+        supply: 'assets/models/supply60_near.glb?v=3',
       },
       arms: 18,
     },

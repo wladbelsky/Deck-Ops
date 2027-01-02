@@ -339,10 +339,10 @@ def build_top():
         # an engine each side: its intake with the cone in it, the cowling, the exhaust turned outward
         c = (X(4.05), 2.44, 0.84 * sgn)
         m.use(P)
-        m.spin(c, (-1, 0, 0), [(0, 0.2), (0.03, 0.25), (0.2, 0.31), (0.7, 0.34), (1.7, 0.34), (2.2, 0.32), (2.4, 0.28)], 18, capA=False, capB=False)
+        m.spin(c, (-1, 0, 0), [(0, 0.2), (0.03, 0.25), (0.2, 0.31), (0.7, 0.34), (1.7, 0.34), (2.2, 0.32), (2.4, 0.28)], 18, capA=False)
         m.use(mat("dark"))
         m.spin(vadd(c, (-0.12, 0, 0)), (-1, 0, 0), [(0, 0.21), (0.01, 0.21)], 14)
-        m.spin(vadd(c, (0.02, 0, 0)), (-1, 0, 0), [(0, 0.2), (0.14, 0.205)], 14, capA=False, capB=False)
+        m.hoop(vadd(c, (0.02, 0, 0)), (-1, 0, 0), [(0, 0.2), (0.14, 0.205)], 14, t=0.012)
         m.use(mat("steel"))
         m.spin(vadd(c, (0.1, 0, 0)), (-1, 0, 0), [(0, 0.005), (0.08, 0.07), (0.2, 0.1)], 12)
         m.use(mat("nozzle", 0x4A443E, 0.45, metal=0.8))

@@ -185,12 +185,30 @@ def catwalks(m):
             if len(run) < 2 or run[-1][0] - run[0][0] < 2:
                 continue
             lines = [offset(run, sgn * o) for o, _ in walk]
-            m.loft([[(lines[k][i][0], walk[k][1], lines[k][i][1]) for k in range(len(walk))] for i in range(len(run))])
+            m.loft([[(lines[k][i][0], walk[k][1], lines[k][i][1]) for k in range(len(walk))] for i in range(len(run))], flat=True)
+
+
+def coaming(q):
+    """The beams under the deck's edge round an elevator, where the pocket it rides in is wider than the hole in the deck: from below
+    one would see through the deck there. → [(x0, x1, z0, z1)]"""
+    x0, x1, y0, y1, d = q["x0"], q["x1"], q["y0"], q["y1"], 0.3
+    if amid(q):
+        return [(x0 - d, x1 + d, y0 - d, y0), (x0 - d, x1 + d, y1, y1 + d), (x0 - d, x0, y0, y1), (x1, x1 + d, y0, y1)]
+    sgn = -1 if aport(q) else 1
+    zi = y1 if sgn < 0 else y0
+    out = [(x0 - d, x1 + d, *sorted((zi, zi - 0.2 * sgn)))]
+    for a, b, x in ((x0 - d, x0, x0 - d), (x1, x1 + d, x1 + d)):
+        out.append((a, b, *sorted((zi, sgn * edge(sgn, x)))))
+    return out
 
 
 def lift_rails(m):
     """The rails an elevator at the deck's edge rides on, on her side in its pocket."""
     for q in LIFTS.values():
+        for x0, x1, z0, z1 in coaming(q):
+            # (no top: it is the deck)
+            ring = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+            m.add([(x, 0.0, z) for x, z in ring] + [(x, -0.14, z) for x, z in ring], [(j, (j + 1) % 4, 4 + (j + 1) % 4, 4 + j) for j in range(4)] + [(7, 6, 5, 4)])
         if amid(q):
             continue
         zi = q["y1"] + 0.1 if aport(q) else q["y0"] - 0.1

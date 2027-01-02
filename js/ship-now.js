@@ -34,15 +34,15 @@ DECK.add({
      up; `paint`: where things are on each type's picture (below); `lamps`: its floodlights (js/lamps.js) and the red one on the mast's head. `guns`, `boxes`: where its guns fire from and its
      missiles leave (js/raid.js): [side, x, m out of the edge]. */
   three: {
-    ship: 'assets/models/ship.glb?v=8',
+    ship: 'assets/models/ship.glb?v=9',
     decor: 'assets/models/hangar.glb?v=1',
     craft: {
-      fa18e: 'assets/models/fa18e.glb?v=9',
+      fa18e: 'assets/models/fa18e.glb?v=10',
       fa18f: 'assets/models/fa18f.glb?v=6',
       ea18g: 'assets/models/ea18g.glb?v=6',
       f35c: 'assets/models/f35c.glb?v=5',
       e2d: 'assets/models/e2d.glb?v=3',
-      mh60: 'assets/models/mh60s.glb?v=5',
+      mh60: 'assets/models/mh60s.glb?v=6',
     },
     model: { mh60s: 'mh60' },
     stores: {
@@ -140,16 +140,16 @@ DECK.add({
         ['cruiser', 'CORVIN', 59],
       ],
       far: {
-        destroyer: 'assets/models/destroyer.glb?v=3',
+        destroyer: 'assets/models/destroyer.glb?v=4',
         cruiser: 'assets/models/cruiser.glb?v=3',
         frigate: 'assets/models/frigate.glb?v=2',
-        supply: 'assets/models/supply.glb?v=3',
+        supply: 'assets/models/supply.glb?v=4',
       },
       near: {
-        destroyer: 'assets/models/destroyer_near.glb?v=3',
+        destroyer: 'assets/models/destroyer_near.glb?v=4',
         cruiser: 'assets/models/cruiser_near.glb?v=3',
         frigate: 'assets/models/frigate_near.glb?v=2',
-        supply: 'assets/models/supply_near.glb?v=3',
+        supply: 'assets/models/supply_near.glb?v=4',
       },
     },
     /* The player's colors (js/paint.js, js/special.js): where things are on a type's picture and on its body, in meters — s aft of the

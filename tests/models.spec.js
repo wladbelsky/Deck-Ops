@@ -425,7 +425,7 @@ test('the F-4B: its size, outer wings that fold up, two seats, stores of its own
     'torpedo',
   ]);
   /* nothing of them moves: they lie in their cradles, on the deck */
-  expect(ord.tris).toBeLessThan(6000);
+  expect(ord.tris).toBeLessThan(6600);
   expect(ord.bytes).toBeLessThan(5e5);
   expect(Math.abs(ord.lo[1])).toBeLessThan(0.02);
   expect(ord.nodes.tank600.parent).toBe('stand');
@@ -1612,6 +1612,74 @@ test('the hulls of both carriers are closed, but for what the deck lies on', () 
       name
     ).toEqual([]);
   }
+});
+
+/* A closed skin that is inside out is seen through: the game draws the fronts of faces alone (the blades of the MH-60S were, and the hoses of
+   the supply ships; what is no larger than a lamp is let pass). Skins are told apart where more than two faces meet, or one alone ends. → what is turned the wrong way, and how large */
+function insideOut(name) {
+  const F = file(name),
+    bad = [];
+  for (const part in F.nodes) {
+    const ids = new Map(),
+      at = [],
+      tris = [],
+      edges = new Map();
+    for (const p of F.nodes[part].prims) {
+      const pos = F.floats(p.attributes.POSITION),
+        idx = F.whole(p.indices),
+        id = i => {
+          const c = [0, 1, 2].map(k => pos[i * 3 + k]),
+            key = c.map(v => Math.round(v * 1e4)).join();
+          if (!ids.has(key)) (ids.set(key, at.length), at.push(c));
+          return ids.get(key);
+        };
+      for (let i = 0; i < idx.length; i += 3) {
+        const t = [id(idx[i]), id(idx[i + 1]), id(idx[i + 2])];
+        if (new Set(t).size < 3) continue;
+        for (let k = 0; k < 3; k++) {
+          const a = t[k],
+            b = t[(k + 1) % 3],
+            e = Math.min(a, b) * 1e6 + Math.max(a, b);
+          if (!edges.has(e)) edges.set(e, []);
+          edges.get(e).push(tris.length);
+        }
+        tris.push(t);
+      }
+    }
+    const near = tris.map(() => []),
+      open = new Set();
+    for (const list of edges.values())
+      if (list.length === 2) (near[list[0]].push(list[1]), near[list[1]].push(list[0]));
+      else if (list.length === 1) open.add(list[0]);
+    const seen = new Uint8Array(tris.length);
+    for (let s = 0; s < tris.length; s++) {
+      if (seen[s]) continue;
+      seen[s] = 1;
+      const skin = [s];
+      for (let i = 0; i < skin.length; i++) for (const n of near[skin[i]]) if (!seen[n]) ((seen[n] = 1), skin.push(n));
+      if (skin.length < 4 || skin.some(t => open.has(t))) continue;
+      const mid = [0, 1, 2].map(k => skin.reduce((m, t) => m + at[tris[t][0]][k], 0) / skin.length);
+      let vol = 0;
+      for (const t of skin) {
+        const [a, b, c] = tris[t].map(i => at[i].map((v, k) => v - mid[k]));
+        vol +=
+          a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+      }
+      if (vol < -6e-4)
+        bad.push(
+          `${name} ${part}: ${skin.length} faces at ${mid.map((v, k) => (v + F.nodes[part].at[k]).toFixed(2))}, ${(-vol / 6).toExponential(1)} m3`
+        );
+    }
+  }
+  return bad;
+}
+test('no closed skin of any model is inside out', () => {
+  const all = fs.readdirSync(path.join(root, 'assets/models')).filter(f => f.endsWith('.glb'));
+  expect(all.length).toBeGreaterThan(35);
+  /* (the cabins of the two helicopters are linings: they look inward, and their near side is there to be looked through) */
+  const bad = all.flatMap(insideOut);
+  expect(bad.filter(b => !/^(mh60s|sh3a)\.glb body: \d{3,} faces/.test(b))).toEqual([]);
+  expect(bad.length).toBe(2);
 });
 
 /* (the user saw those of the 1960s' carrier go through the mast and the funnel; seven more ships had the same) */

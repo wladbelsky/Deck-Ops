@@ -369,7 +369,7 @@ def build_top():
         m.spin(c, (-1, 0, 0), [(-0.12, 0.2), (-0.14, 0.23), (-0.08, 0.26), (0.06, 0.27)], 16, capA=False, capB=False)
         m.use(mat("dark"))
         m.spin(vadd(c, (0.02, 0, 0)), (-1, 0, 0), [(0, 0.21), (0.01, 0.21)], 14)
-        m.spin(vadd(c, (0.125, 0, 0)), (-1, 0, 0), [(0, 0.2), (0.11, 0.205)], 14, capA=False, capB=False)
+        m.hoop(vadd(c, (0.125, 0, 0)), (-1, 0, 0), [(0, 0.2), (0.11, 0.205)], 14, t=0.012)
         m.use(mat("steel"))
         m.spin(vadd(c, (0.16, 0, 0)), (-1, 0, 0), [(0, 0.005), (0.07, 0.06), (0.16, 0.085)], 12)
         # its exhaust out of the cowl's side, ahead of the gearbox

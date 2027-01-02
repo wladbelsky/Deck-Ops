@@ -248,12 +248,15 @@ def house(m, x0, x1, w, y0, y1, fore=0.0, aft=0.0, side=0.0, c=0.0, w1=None, roo
     roof goes to, in that mesh's material (a deck's; without one the roof is as the walls are). Gives its
     outline at any share of its height: ring(k, out) — eight points, port side first, then round by the
     front."""
+    cut = c
     wa, wb = w, w if w1 is None else w1
 
     def ring(k, out=0.0):
         y = lerp(y0, y1, k)
         a, b = x0 + aft * k - out, x1 - fore * k + out
         p, q = wa - side * k + out, wb - side * k + out
+        # (where it narrows to less than its corners are cut by — the head of a mast — they are cut by less, or its walls cross)
+        c = min(cut, 0.8 * p, 0.8 * q)
         return [(a + c, y, -p), (b - c, y, -q), (b, y, -q + c), (b, y, q - c), (b - c, y, q), (a + c, y, p), (a, y, p - c), (a, y, -p + c)]
 
     m.loft([ring(0), ring(1)], capB=roof is None)

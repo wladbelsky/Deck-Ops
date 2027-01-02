@@ -127,6 +127,8 @@ def build_cockpit():
     ss = [CAN_END - CAN_FAIR + CAN_FAIR * i / 6 for i in range(7)]
     m.loft([can_arc(s, 1.024, drop=0.02) for s in ss], capA=False, capB=False, closed=False)
     m.loft([can_arc(ss[0], 1.024, drop=0.02), can_arc(ss[0], 0.9, drop=0.02)], capA=False, capB=False, closed=False)
+    # (its forward end is a wall: one looked through the glass into an empty shell)
+    m.plate(can_arc(ss[0], 0.98), (-0.02, 0, 0))
     # the sills along both sides
 
     def sill(m_, sgn):

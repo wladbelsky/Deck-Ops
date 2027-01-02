@@ -77,7 +77,7 @@ def fig_torso(m, kit):
     m.loft([ell(1.46, 0.085, 0.1, -0.012, 12), ell(1.54, 0.09, 0.098, -0.02, 12), ell(1.55, 0.078, 0.086, -0.02, 12), ell(1.47, 0.07, 0.085, -0.012, 12)], False, False)
     if kit == "crew":
         m.use(mat("tape"))
-        m.loft([ell(1.235, 0.151, 0.193, 0.011), ell(1.275, 0.152, 0.194, 0.012)], False, False)
+        m.loft([ell(1.235, 0.151, 0.193, 0.011), ell(1.275, 0.152, 0.194, 0.012), ell(1.275, 0.135, 0.177, 0.012), ell(1.235, 0.134, 0.176, 0.011), ell(1.235, 0.151, 0.193, 0.011)], False, False)
     # the neck and the head: a face narrowing to the chin, a nose with a bridge — the helmet sits back on it
     m.use(mat("skin"))
     m.loft([ell(1.5, 0.052, 0.054, 0.0, 10), ell(1.585, 0.05, 0.052, 0.006, 10)])

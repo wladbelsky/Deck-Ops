@@ -57,8 +57,8 @@ const DECK3D = (() => {
      type's are in the ship's file (`three`, js/ship-now.js; the showroom, js/show.js, names the same files) */
   const COMMON = {
       tractor: 'assets/models/tractor.glb?v=4',
-      crew: 'assets/models/crew.glb?v=2',
-      ordnance: 'assets/models/ordnance.glb?v=3',
+      crew: 'assets/models/crew.glb?v=3',
+      ordnance: 'assets/models/ordnance.glb?v=4',
     },
     /* what a file is, said while it is read */
     WHAT = { tractor: 'tractors', crew: 'deck crew', ordnance: 'weapons' };

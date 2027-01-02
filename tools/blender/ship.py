@@ -605,17 +605,17 @@ def build_lifts():
         # the platform under its deck: deep where it meets the ship, thin at its outer edge, on two girders
         m.use(mat("hull"))
         zi, zo = (y1, y0) if port else (y0, y1)
-        # (with no top of its own: a face a centimeter under the deck's flickered through it from afar)
+        # (its sides go up to the deck, and it has no top of its own: a face a centimeter under the deck's flickered through it from afar)
         if amid(q):
             # in the middle of the deck: a slab that goes down its well, girders under it
             zi = 0.0
             ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-            m.add([(x, -0.01, z) for x, z in ring] + [(x, -0.5, z) for x, z in ring], [(j, (j + 1) % 4, 4 + (j + 1) % 4, 4 + j) for j in range(4)] + [(7, 6, 5, 4)])
+            m.add([(x, 0.0, z) for x, z in ring] + [(x, -0.5, z) for x, z in ring], [(j, (j + 1) % 4, 4 + (j + 1) % 4, 4 + j) for j in range(4)] + [(7, 6, 5, 4)])
             for x in (x0 + 3.0, (x0 + x1) / 2, x1 - 3.0):
                 m.box((x, -0.7, 0.0), 0.2, 0.2, (y1 - y0) / 2 - 0.3)
         else:
             ends = [
-                [(x, -0.01, zo), (x, -0.5, zo), (x, -1.5, lerp(zi, zo, 0.45)), (x, -1.9, zi), (x, -0.01, zi)]
+                [(x, 0.0, zo), (x, -0.5, zo), (x, -1.5, lerp(zi, zo, 0.45)), (x, -1.9, zi), (x, 0.0, zi)]
                 for x in (x0, x1)
             ]
             m.add(ends[0] + ends[1], [(j, j + 1, j + 6, j + 5) for j in range(4)] + [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)])
