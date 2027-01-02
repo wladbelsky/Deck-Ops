@@ -1358,6 +1358,9 @@ time {
 #stack em .ic {
   width: 12px;
 }
+#stack em.ask {
+  color: var(--warn);
+}
 /* what is wrong: a sign, a time, what to do */
 #trouble {
   max-width: 300px;
@@ -4040,6 +4043,9 @@ body {
 .phone #trouble li.warn span,
 .phone #trouble li.ok b {
   display: none;
+}
+.phone #trouble li.warn.ask b {
+  display: inline;
 }
 .phone.three #hints {
   bottom: 112px;

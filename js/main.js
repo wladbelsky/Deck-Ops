@@ -247,7 +247,9 @@ const GAME = (() => {
       who = text => {
         /* (the helicopters of the 1960s have two digits, and so has a time) */
         const no = (text.replace(/\d+:\d\d/g, '').match(/\b\d{2,3}\b/g) || []).map(Number),
-          a = S.ac.find(a => no.includes(a.modex) && !['airborne', 'diverted', 'lost'].includes(a.state));
+          a = /^Helicopter cannot land/.test(text)
+            ? S.ac.find(a => SIM.guided(S, a))
+            : S.ac.find(a => no.includes(a.modex) && !['airborne', 'diverted', 'lost'].includes(a.state));
         return a ? { id: a.id, no: a.modex } : null;
       };
     G.paused = true;
@@ -285,7 +287,7 @@ const GAME = (() => {
     if ((!NOLOOP || query.has('firsts')) && !SPEED.on) FIRSTS.update(G);
     const S = G.S;
     if (!G.paused || G.card) G.why = null;
-    const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state);
+    const gone = id => ['airborne', 'diverted', 'lost', 'stroke'].includes(S.ac[id].state) && !SIM.guided(S, S.ac[id]);
     if (G.group.some(gone)) G.group = G.group.filter(id => !gone(id));
     if (G.sel !== null && gone(G.sel)) G.sel = G.group.length ? G.group[G.group.length - 1] : null;
     /* a collision stops the clock: look at what has happened */
@@ -595,7 +597,7 @@ const GAME = (() => {
   /* choose an aircraft; `add`: with those chosen already (again: no longer) */
   function choose(id, add) {
     const a = G.S.ac[id];
-    if (!a || a.state === 'airborne' || a.state === 'diverted' || a.state === 'lift') return;
+    if (!a || (a.state === 'airborne' && !SIM.guided(G.S, a)) || a.state === 'diverted' || a.state === 'lift') return;
     if (!add) {
       const again = G.sel === id && G.group.length < 2;
       G.group = again ? [] : [id];
@@ -637,6 +639,10 @@ const GAME = (() => {
     } else
       for (const q of u.list) {
         const a = S.ac[q.id];
+        if (SIM.guided(S, a)) {
+          SIM.order(S, a.id, q.to);
+          continue;
+        }
         if (['airborne', 'diverted', 'lost', 'stroke', 'lift'].includes(a.state)) continue;
         if (u.then) {
           a.queue.pop();
@@ -671,7 +677,13 @@ const GAME = (() => {
           const a = S.ac[id];
           return {
             id,
-            to: a.below ? 'HANGAR' : a.order ? a.order.to : a.after || (a.state === 'moving' ? a.move.to : ''),
+            to: a.helo
+              ? S.helo.place
+              : a.below
+                ? 'HANGAR'
+                : a.order
+                  ? a.order.to
+                  : a.after || (a.state === 'moving' ? a.move.to : ''),
             queue: a.queue.slice(),
           };
         }),
@@ -1674,7 +1686,14 @@ const GAME = (() => {
       const li = e.target.closest('li');
       if (!li) return;
       const a = li.dataset.ac === undefined ? null : G.S.ac[li.dataset.ac],
-        at = a && (SIM.onDeck(a) || a.state === 'trapped') ? a : li.dataset.place ? DECK.nodes[li.dataset.place] : null;
+        at =
+          a && SIM.guided(G.S, a)
+            ? DECK.nodes[G.S.helo.place]
+            : a && (SIM.onDeck(a) || a.state === 'trapped')
+              ? a
+              : li.dataset.place
+                ? DECK.nodes[li.dataset.place]
+                : null;
       if (a && G.sel !== a.id) choose(a.id);
       if (at && G.three && there()) DECK3D.look(at.x, at.y);
     });

@@ -150,7 +150,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=113` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=114` (`models.html` has its own: `v=44`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -332,8 +332,8 @@ files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Pytho
     (`SIM.nearFire`).
   - `alert { ac, n, for }` — **an alert launch** in the middle of the plan: an event of its own (`alert: true`,
     `back: null`, tab "A"), pilots at once, +100 each (`score.max` grows), missed 90 s after its window.
-  - `helo { place, for }` — **supplies by helicopter** (`S.helo`, an aircraft of its own: `TYPES.mh60`, `helo`,
-    not the player's to move): the deck is told 180 s before; it lands if its place (one on a bow catapult's
+  - `helo { place, for }` — **supplies by helicopter** (`S.helo`, an aircraft of its own: `TYPES.mh60`, `helo`):
+    the deck is told 180 s before, and from then until it is down the player can send it to another spot (below); it lands if its place (one on a bow catapult's
     track) is free, stays `for` s, waits up to 180 s for it, else goes back ashore (`score.lost`, −100).
   - **Weather** (`S.wx { night, sea, squalls: [{ from, to }] }`; `SIM.weather(S)` → `{ rain, night, sea, bolter,
     work }`): rain, night and a pitching deck make more landings miss the wires (8 % + 6 + 4 + 4 a sea state) and
@@ -582,6 +582,12 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   listed, fit and manned takes off **from the spot it stands on** once its rotor touches nobody (`crowded`; "rotor blocked
   by …"): `spool` 25 s → `airborne`; back at its event's `back`: `hover` → lands on the spot it was told (`a.after`) or
   finds one (`pads` in the ship's file, `pad`), waits while there is none, `settle` 20 s → `parked`.
+  **Where a helicopter lands is the player's to choose** (the user, 2027-01-02), for the one with supplies as well
+  (`SIM.guided`, `guide`): any spot with room for its rotor now (`pad`), and the one it was going to (`S.helo.plan`), which
+  has to be cleared. Nobody chooses: yours takes a free spot 25 s before, the one with supplies goes where it was going.
+  Near by already, it flies over there first (`over`, `K.OVER`, `a.slide`; in 3D `p.slip`). Chosen in the list on the
+  right, by the alarm, and on a telephone, which has no such list, by a sign of its own ("620 · Choose spot"): without it
+  nobody on a telephone could know that there was a choice.
   The point the rules move it by is 4.2 m behind its mast (`TYPES.mh60s.mast`), so that at the deck's edge its tail
   wheel stands on the deck (the user saw it hang over the sea); the model is drawn that much ahead.
 - 3D: `MODEL`, `STORES` (what hangs under a jet for each load), `own`, `coming`, `leaving` in `js/deck3d.js`. The wing's

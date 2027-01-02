@@ -115,6 +115,8 @@ const SIM = (() => {
     SPOOL: 25,
     SETTLE: 20,
     SEEK: 25,
+    /* one that is told another spot when it is nearer than `from` s flies over there first: `s` s and its way at `by` m/s */
+    OVER: { from: 30, s: 2, by: 20 },
     /* s after an alert launch's time in which it is late but not missed */
     ALERT: 90,
     /* the weather: what rain, night and each step of the sea's state add to the share of landings that miss the
@@ -422,7 +424,18 @@ const SIM = (() => {
       Object.assign(h, { pilot: true, bay: -1, fuel: K.TANK, arm: 1, gripe: null, tire: false, hang: false, eta: 0 });
       h.queue = [];
       S.ac.push(h);
-      S.helo = { ac: h.id, place: sup.place, at: sup.t, until: 0, state: 'due', told: false, late: false };
+      /* (`plan`: where it lands unless the player has sent it elsewhere) */
+      h.above = sup.place;
+      S.helo = {
+        ac: h.id,
+        place: sup.place,
+        plan: sup.place,
+        at: sup.t,
+        until: 0,
+        state: 'due',
+        told: false,
+        late: false,
+      };
     }
     /* a launch for every listing, a landing for everybody who comes back */
     let all = 0;
@@ -998,12 +1011,32 @@ const SIM = (() => {
     !a.below &&
     !a.call &&
     !a.after;
+  /* The helicopter with supplies can be sent to another spot from the moment the deck is told until it is down (the user,
+     2027-01-02); one nobody sends lands where it was going to */
+  const guided = (S, a) => !!(a.helo && S.helo && S.helo.ac === a.id && S.helo.told && S.helo.state === 'due');
+  function guide(S, a, to) {
+    const H = S.helo;
+    if (!guided(S, a)) return { ok: false, why: 'the supply helicopter takes no orders' };
+    if (to !== H.plan && !pad(S, a, to))
+      return { ok: false, why: to === 'HANGAR' ? 'it unloads on deck' : 'no room for its rotor there' };
+    over(S, a, to, H.at);
+    H.place = to;
+    H.late = false;
+    return { ok: true, later: true };
+  }
+  /* a helicopter that is due at `at` is to land on `to`: near by already, it has to get over there first (`slide`: when it is) */
+  function over(S, a, to, at) {
+    const P = DECK.nodes[a.above || DECK.era.pads[0]],
+      Q = DECK.nodes[to];
+    if (P !== Q) a.slide = S.t < at - K.OVER.from ? 0 : S.t + K.OVER.s + Math.hypot(P.x - Q.x, P.y - Q.y) / K.OVER.by;
+    a.above = to;
+  }
   /* Send an aircraft to a place; 'HANGAR': below, by the elevator it reaches soonest.
      opt.then: after what it is doing now — it is kept in `queue` and given when the aircraft has come to rest. */
   function order(S, id, to, opt) {
     const a = S.ac[id];
     if (!a) return { ok: false, why: 'no such aircraft' };
-    if (a.helo) return { ok: false, why: 'the supply helicopter takes no orders' };
+    if (a.helo) return guide(S, a, to);
     if (GONE[a.state]) return { ok: false, why: 'not on board' };
     if (a.burn) return { ok: false, why: 'on fire' };
     const P = DECK.nodes[to];
@@ -1019,6 +1052,7 @@ const SIM = (() => {
         }
         if (!SERVED[P.kind]) return { ok: false, why: `cannot land on ${P.name}` };
         a.found = false;
+        if (!keptFor(S, to, a)) over(S, a, to, a.eta);
       }
     }
     if (opt && opt.then && !(idle(a) && !a.queue.length)) {
@@ -1552,11 +1586,12 @@ const SIM = (() => {
             pad(S, a, id)
         ) || null;
       a.found = !!a.after;
+      if (a.after) over(S, a, a.after, a.eta);
     }
-    if (S.t < a.eta) return;
+    if (S.t < Math.max(a.eta, a.slide || 0)) return;
     if (a.after && pad(S, a, a.after)) {
       put(a, a.after);
-      a.after = null;
+      a.after = a.above = null;
       a.found = false;
       a.state = 'settle';
       a.spread = 1;
@@ -2039,6 +2074,8 @@ const SIM = (() => {
         home(S, a);
         a.eta = at;
         a.state = 'hover';
+        a.above = null;
+        a.slide = 0;
         recOf(S, a).size++;
         say(S, `${a.modex} is returning, lands at ${clockText(a.eta)}`, 'warn');
       }
@@ -2330,11 +2367,11 @@ const SIM = (() => {
         H.told = true;
         say(
           S,
-          `Supply helicopter lands on ${name} at ${clockText(H.at)}. Clear the spot. It needs ${clockText(T.for)} to unload`,
+          `Supply helicopter lands on ${name} at ${clockText(H.at)}. Clear the spot or choose another. It needs ${clockText(T.for)} to unload`,
           'warn'
         );
       }
-      if (H.state === 'due' && S.t >= H.at) {
+      if (H.state === 'due' && S.t >= Math.max(H.at, h.slide || 0)) {
         /* (one that has only begun to leave is still there) */
         if (free(S, H.place, h) && !crowded(S, h, DECK.nodes[H.place], 0)) {
           put(h, H.place);
@@ -2403,6 +2440,11 @@ const SIM = (() => {
   function reach(S, id) {
     const a = S.ac[id],
       res = {};
+    if (a && guided(S, a)) {
+      res[S.helo.plan] = { ok: false, wait: true };
+      for (const P of DECK.places) if (pad(S, a, P.id)) res[P.id] = { ok: true, later: true };
+      return res;
+    }
     if (!a || GONE[a.state] || a.state === 'lift' || a.state === 'spool' || a.helo || a.burn) return res;
     if (a.state === 'hover') {
       for (const P of DECK.places) if (pad(S, a, P.id)) res[P.id] = { ok: true, later: true };
@@ -2568,6 +2610,7 @@ const SIM = (() => {
     bays,
     speed,
     heli,
+    guided,
     /* has a helicopter room to land or take off there */
     pad,
     /* who will foul the landing area when the next landing is taken or waved off (now, if that is near) */

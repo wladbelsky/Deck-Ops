@@ -911,7 +911,7 @@ const BOARD = (() => {
     const Hc = S.helo;
     if (Hc && Hc.told && Hc.state === 'due') {
       const P = DECK.nodes[Hc.place],
-        late = S.t >= Hc.at;
+        late = Hc.late;
       g.beginPath();
       g.arc(sx(P.x), sy(P.y), TYPES[DECK.era.wing.supply].rotor * k, 0, TAU);
       g.fillStyle = late ? 'rgba(236,95,85,0.14)' : 'rgba(233,177,60,0.10)';
@@ -924,7 +924,7 @@ const BOARD = (() => {
       label(
         late
           ? 'HELO WAITS ' + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
-          : 'HELO ' + clockText(Math.ceil(Hc.at - S.t)),
+          : 'HELO ' + clockText(Math.max(0, Math.ceil(Hc.at - S.t))),
         sx(P.x),
         sy(P.y) - (TYPES[DECK.era.wing.supply].rotor + 2) * k,
         size * 0.85,

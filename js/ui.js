@@ -54,6 +54,10 @@ const UI = (() => {
   function doing(S, a) {
     switch (a.state) {
       case 'airborne':
+        if (SIM.guided(S, a))
+          return S.helo.late
+            ? { text: 'Cannot land: the spot is blocked', tone: 'bad' }
+            : { text: `Supplies, lands in ${left(S.helo.at - S.t)}`, tone: '' };
         return SIM.away(S, a)
           ? { text: `Airborne, returns at ${clockText(SIM.homeAt(S, a))}`, tone: 'ok' }
           : { text: 'Airborne, returns after this shift', tone: 'ok' };
@@ -137,6 +141,10 @@ const UI = (() => {
     if (a.burn) return st('fire', 'On fire', 'bad');
     switch (a.state) {
       case 'airborne':
+        if (SIM.guided(S, a))
+          return S.helo.late
+            ? st('hold', 'Blocked', 'bad', 'Cannot land: the spot is blocked')
+            : st('clock', left(S.helo.at - S.t), '', `Lands in ${left(S.helo.at - S.t)}`);
         return SIM.away(S, a)
           ? st('jet', `Back ${clockText(SIM.homeAt(S, a))}`, 'ok')
           : st('jet', 'Airborne', 'ok', 'Airborne, returns after this shift');
@@ -506,21 +514,28 @@ const UI = (() => {
   function stack(G) {
     const S = G.S,
       el = $('stack'),
+      /* (the one with supplies keeps its time and its spot in S.helo) */
+      due = a => (a.helo ? S.helo.at : a.eta),
       air = S.ac
-        .filter(a => (a.state === 'inbound' || a.state === 'final' || a.state === 'hover') && !a.helo)
-        .sort((a, b) => a.eta - b.eta);
+        .filter(a => a.state === 'inbound' || a.state === 'final' || a.state === 'hover' || SIM.guided(S, a))
+        .sort((a, b) => due(a) - due(b));
     el.hidden = !air.length || !!G.card;
     set(
       el,
       air
         .map(a => {
           const low = a.fuel - SIM.K.PASS < SIM.K.BINGO,
-            tone = a.emerg ? 'bad' : low ? 'warn' : '';
+            tone = a.emerg || (a.helo && S.helo.late) ? 'bad' : low ? 'warn' : '',
+            to = a.helo ? S.helo.place : a.after;
           return (
             `<li data-id="${a.id}" class="${tone}${(G.group || []).includes(a.id) || G.sel === a.id ? ' sel' : ''}" title="${status(S, a).text}, fuel ${a.fuel.toFixed(1)}">` +
-            `${ICON(SIM.heli(a) ? 'helo' : 'jet')}<b>${a.modex}</b><span>${a.state === 'final' ? 'Landing' : left(a.eta - S.t)}</span>` +
+            `${ICON(a.helo || SIM.heli(a) ? 'helo' : 'jet')}<b>${a.modex}</b><span>${a.state === 'final' ? 'Landing' : left(due(a) - S.t)}</span>` +
             bar('fuel', a.fuel / 6, `Fuel ${a.fuel.toFixed(1)}`) +
-            (a.after ? `<em>${ICON('go')}${name(a.after)}</em>` : '') +
+            (to
+              ? `<em>${ICON('go')}${name(to)}</em>`
+              : a.state === 'hover'
+                ? `<em class="ask">${ICON('go')}Choose spot</em>`
+                : '') +
             '</li>'
           );
         })
@@ -743,10 +758,36 @@ const UI = (() => {
     const H = S.helo;
     if (H && H.told && H.state === 'down')
       add('warn', 'helo', `Helicopter · ${name(H.place)}`, left(H.until - S.t), 'Unloading', H.place);
-    else if (H && H.told && H.state === 'due' && S.t < H.at)
-      add('warn', 'helo', `Helicopter · ${name(H.place)}`, left(H.at - S.t), 'Keep the spot clear', H.place);
+    else if (H && H.told && H.state === 'due' && !H.late)
+      add(
+        'warn',
+        'helo',
+        `Helicopter · ${name(H.place)}`,
+        left(H.at - S.t),
+        'Keep the spot clear or choose another',
+        H.ac
+      );
     else if (H && H.told && H.state === 'due')
-      add('bad', 'helo', `Helicopter · ${name(H.place)}`, left(H.at + K.HELOWAIT - S.t), 'Clear the spot', H.place);
+      add(
+        'bad',
+        'helo',
+        `Helicopter · ${name(H.place)}`,
+        left(H.at + K.HELOWAIT - S.t),
+        'Clear the spot or choose another',
+        H.ac
+      );
+    /* (a telephone has no list of those who come back: here one of your own is pressed, to choose where it lands) */
+    if (TOUCH.phone)
+      for (const a of S.ac)
+        if (a.state === 'hover' && (!a.after || a.found))
+          add(
+            a.passes ? 'bad' : 'warn ask',
+            'helo',
+            `${a.modex} · Choose spot`,
+            S.t < a.eta ? left(a.eta - S.t) : 'No spot',
+            a.after ? `Lands on ${name(a.after)} if you do not` : 'Choose where it lands',
+            a.id
+          );
     const el = $('trouble');
     el.hidden = !out.length || !!G.card || S.over;
     set(el, out.join(''));
@@ -824,6 +865,7 @@ const UI = (() => {
       flies = (a.event || a.spare) && a.state !== 'airborne',
       need = flies && !SIM.fit(a),
       still = a.state === 'parked' || a.state === 'hookup' || a.state === 'ready';
+    if (SIM.guided(S, a)) return [`${press()} a spot to land on: the rotor needs room`, S.helo.late ? 'bad' : ''];
     if (a.helo) return ['Supply helicopter', ''];
     if (a.burn) return ['Move nearby aircraft away', 'bad'];
     if (a.state === 'inbound' || a.state === 'final') return [`${press()} a spot to park after landing`, ''];
@@ -969,6 +1011,7 @@ const UI = (() => {
         `<div class="at ${st.tone}">${st.icon ? ICON(st.icon) : ''}<span>${st.long}</span>` +
         (a.down && ['Needs repair', 'Hangar repair', 'In hangar'].includes(st.text) ? `<em>${a.down.what}</em>` : '') +
         a.queue.map(q => `${ICON('go', 'then')}<span>${name(q)}</span>`).join('') +
+        (SIM.guided(S, a) ? `${ICON('go', 'then')}<span>${name(S.helo.place)}</span>` : '') +
         (a.after ? `${ICON('go', 'then')}<span>${name(a.after)}</span>` : '') +
         carries(S, a) +
         '</div>' +
@@ -1153,7 +1196,7 @@ const UI = (() => {
         air = ['inbound', 'final', 'hover'].includes(a.state),
         gone = a.helo || ['airborne', 'stroke', 'diverted', 'lost', 'spool'].includes(a.state);
       return {
-        says: `<span class="${st.tone}">${st.icon ? ICON(st.icon) : ''}${st.text}</span>${bar('fuel', a.fuel / SIM.K.FULL, 'Fuel ' + a.fuel.toFixed(1))}${air ? '' : bar('arm', a.arm, 'Weapons ' + Math.round(a.arm * 100) + '%')}`,
+        says: `<span class="${st.tone}">${st.icon ? ICON(st.icon) : ''}${st.text}</span>${a.helo ? '' : bar('fuel', a.fuel / SIM.K.FULL, 'Fuel ' + a.fuel.toFixed(1))}${air || a.helo ? '' : bar('arm', a.arm, 'Weapons ' + Math.round(a.arm * 100) + '%')}`,
         acts: gone ? '' : acts(S, a, air),
       };
     },

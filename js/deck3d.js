@@ -670,9 +670,7 @@ const DECK3D = (() => {
   /* the player's own: down on deck, taking off, away, or back and hovering over the spot it will land on */
   function own(S, a, p) {
     if (a.state === 'airborne') return p.left || now - a.t0 < 2 ? leaving(p) : null;
-    if (a.state === 'hover')
-      return coming(p, DECK.nodes[a.after || p.over || DECK.era.pads[0]], a.eta - HELO.over - now);
-    if (a.state === 'settle') p.over = a.at;
+    if (a.state === 'hover') return coming(p, DECK.nodes[a.above || DECK.era.pads[0]], a.eta - HELO.over - now);
     return sunk(a, p);
   }
   /* on deck, or coming down the last meters to it */
@@ -689,7 +687,20 @@ const DECK3D = (() => {
   /* in over the port quarter to a hover over P; tau: s until it is there — then it waits, if the spot is not clear */
   function coming(p, P, tau) {
     const at = p.at;
-    if (tau > HELO.in) return null;
+    if (tau > HELO.in) return ((p.pad = p.slip = null), null);
+    /* (sent to another spot while it is near: it flies over there, as long as the rules give it: SIM.K.OVER) */
+    if (p.pad !== P) {
+      const B = p.base,
+        O = SIM.K.OVER;
+      p.slip = p.pad && p.seen && B ? { ...B, t0: now, for: O.s + Math.hypot(B.x - P.x, B.y - P.y) / O.by } : null;
+      p.pad = P;
+    }
+    if (p.slip) {
+      const L = p.slip,
+        k = smooth(clamp((now - L.t0) / L.for, 0, 1));
+      P = { x: lerp(L.x, P.x, k), y: lerp(L.y, P.y, k), h: L.h + wrap(P.h - L.h) * k };
+    }
+    p.base = { x: P.x, y: P.y, h: P.h };
     const t = Math.max(0, tau),
       d = (HELO.acc / 2) * t * t,
       u = smooth(clamp(t / 6, 0, 1));
@@ -2578,7 +2589,7 @@ const DECK3D = (() => {
     const Hc = S.helo;
     if (Hc && Hc.told && Hc.state === 'due') {
       const P = DECK.nodes[Hc.place],
-        late = S.t >= Hc.at;
+        late = Hc.late;
       tint(late ? COL.bad : COL.wait, 0.9);
       circle(P.x, P.y, TYPES.mh60.rotor, 0.4, [2, 1.5]);
       tag(
@@ -2588,7 +2599,7 @@ const DECK3D = (() => {
         'note ' + (late ? 'bad' : 'wait'),
         late
           ? ICON('helo') + clockText(Math.ceil(Hc.at + SIM.K.HELOWAIT - S.t))
-          : ICON('helo') + clockText(Math.ceil(Hc.at - S.t))
+          : ICON('helo') + clockText(Math.max(0, Math.ceil(Hc.at - S.t)))
       );
     }
 
