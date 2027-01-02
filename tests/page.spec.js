@@ -1811,6 +1811,9 @@ test('a landing has no jerk: from the approach to the roll, in the wires and pas
   const seen = await page.evaluate(async () => {
     await DECK3D.start(document.getElementById('deck3d'), { era: 'now', still: true, webgl: true });
     document.getElementById('deck3d').hidden = false;
+    /* (a hundred frames of which only the numbers are wanted: nothing is drawn. In a heap they kept the browser busy for two minutes after
+       this test, and the next one could not open its page) */
+    DECK3D.scene.visible = false;
     const out = {};
     /* (the second one's hook misses the wires; the wheels are down between two steps of the rules) */
     for (const [name, miss] of [
