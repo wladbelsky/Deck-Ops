@@ -106,6 +106,10 @@ const DECK3D = (() => {
   /* the last of the approach: s before the wires from which an aircraft is seen, its speed over the deck (m/s:
      what the rules' run-out begins with), the slope it comes down (3.5°) and how far its nose is up (rad) */
   const APPROACH = { from: 45, speed: 53, slope: 0.061, nose: 0.14 };
+  /* The wheels take the deck (the user: from flight to the roll along the deck it was too abrupt): the legs give way and come back (`spring`
+     rad/s, `damp` a s: the fall of the approach ends in them, not in one frame), the nose comes down in `nose` s, the run goes on as fast as
+     it was until the hook has its wire, and is braked with the force coming and going over `ease` of that time; meanwhile the nose dips (rad) */
+  const TOUCH = { spring: 6.5, damp: 5, nose: 0.75, ease: 0.2, dip: 0.018 };
   /* flying away — off a catapult, or round again after a wave-off or a bolter: for how many s it is seen, the
      climb (m/s) it comes to in about `ease` s, how it gathers way (m/s²), its nose (rad), the turn clear of the
      ship's course (m/s² to the side) with its bank (rad), how long one that missed the wires runs on along the
@@ -585,6 +589,68 @@ const DECK3D = (() => {
     const f = clamp((L.until - t) / (L.sec || SIM.K.LIFT), 0, 1);
     return L.phase === 'idle' ? 0 : L.phase === 'lower' ? 1 - f : L.phase === 'raise' ? f : 1;
   }
+  /* where a type's wheels stand in its model: m ahead of its middle, the main ones and the nose one's (read off the file, once) */
+  const feet = {};
+  function feetOf(type) {
+    const k = M.model[type] || type;
+    if (feet[k]) return feet[k];
+    const N = T[k] && T[k].nodes,
+      out = { main: 0, nose: 0 },
+      v = new THREE.Vector3();
+    if (!N || !N.gearL || !N.noseGear) return out;
+    for (const [name, leg] of [
+      ['main', N.gearL],
+      ['nose', N.noseGear],
+    ]) {
+      let low = Infinity,
+        sum = 0,
+        n = 0;
+      for (const count of [false, true])
+        leg.traverse(o => {
+          if (!o.isMesh) return;
+          o.updateWorldMatrix(true, false);
+          const A = o.geometry.attributes.position;
+          for (let i = 0; i < A.count; i++) {
+            v.fromBufferAttribute(A, i).applyMatrix4(o.matrixWorld);
+            if (!count) low = Math.min(low, v.y);
+            else if (v.y < low + 0.03) {
+              sum += v.x;
+              n++;
+            }
+          }
+        });
+      out[name] = n ? sum / n : 0;
+    }
+    return (feet[k] = out);
+  }
+  /* how far the legs have given way tau s after the wheels took the deck, m */
+  const squat = tau =>
+    tau > 0
+      ? ((APPROACH.speed * APPROACH.slope) / TOUCH.spring) * Math.exp(-TOUCH.damp * tau) * Math.sin(TOUCH.spring * tau)
+      : 0;
+  const soft = u => {
+    u = clamp(u, 0, 1);
+    return u * u * u * (10 - 15 * u + 6 * u * u);
+  };
+  /* the wire (1 … 4, from the stern) its hook takes */
+  const wireOf = a => WIRE.first + ((a.id + a.passes) % 3);
+  /* the run-out tau s on: [how far it has run, m, how hard it is braked, 0 … 1]; len: m in all */
+  function runOut(a, tau, len) {
+    const v = APPROACH.speed,
+      e = TOUCH.ease,
+      to = ((DECK.LA.wires || [])[wireOf(a) - 1] || DECK.LA.touch) - DECK.LA.touch + M.points[a.type].hook,
+      /* (at its wire — and it stands before the rules have it stand) */
+      free = clamp(to / v, 0.05, 0.55),
+      all = 2 * (len / v - free),
+      w = clamp((tau - free) / all, 0, 1),
+      /* m/s lost, as a share, summed over the way: a force that grows, holds and lets go */
+      lost = q =>
+        q < e
+          ? (q * q * q) / (6 * e * (1 - e))
+          : ((q - e / 2) * (q - e / 2)) / (2 * (1 - e)) + (e * e) / (24 * (1 - e)),
+      sum = w > 1 - e ? w - 0.5 + lost(1 - w) : lost(w);
+    return [v * Math.min(tau, free) + v * all * (w - sum), tau < free ? 0 : clamp(Math.min(w, 1 - w) / e, 0, 1)];
+  }
   /* where the rules have an aircraft: { x, y, z, h, pitch } — on deck, on an elevator, in its bay, on the last
      of the approach; null: nowhere to be seen. t: the time it is asked for (the rules' own if none is given) */
   function where(S, a, out, t) {
@@ -606,9 +672,10 @@ const DECK3D = (() => {
       const d = Math.max(0, left) * APPROACH.speed;
       out.x = DECK.LA.touch - Math.cos(DECK.LA.h) * d;
       out.z = DECK.LA.y(out.x);
-      out.y = d * APPROACH.slope;
       out.h = DECK.LA.h;
       out.pitch = APPROACH.nose;
+      /* (it is the main wheels that come down to the deck) */
+      out.y = d * APPROACH.slope - feetOf(a.type).main * Math.sin(APPROACH.nose);
       return out;
     }
     if (!SIM.onDeck(a) && a.state !== 'lift' && a.state !== 'stroke') return null;
@@ -845,21 +912,46 @@ const DECK3D = (() => {
       const tau = now - p.away.t0,
         W = p.away,
         /* (one that had its wheels on the deck missed the wires: it runs on along the deck and off its end) */
-        low = W.y < 1.5,
+        foot = feetOf(a.type).main * Math.sin(W.nose),
+        low = W.y + foot < 1.5,
+        /* s until its wheels are on the deck */
+        hit = low ? Math.max(0, W.y + foot) / (APPROACH.speed * APPROACH.slope) : 0,
         v = APPROACH.speed,
         vy = low ? 0 : -v * APPROACH.slope,
-        wait = low ? FLY.deck : 0;
-      if (tau >= 0 && tau < FLY.for && !p.air && !SIM.onDeck(a))
-        return climb(out, W.x, W.z, W.y, DECK.LA.h, v, vy, tau, 0, wait, low ? 0.03 : W.nose, FLY.round);
+        wait = low ? FLY.deck + hit : 0;
+      if (tau >= 0 && tau < FLY.for && !p.air && !SIM.onDeck(a)) {
+        climb(out, W.x, W.z, low ? 0 : W.y, DECK.LA.h, v, vy, tau, 0, wait, low ? 0.05 : W.nose, FLY.round);
+        if (low) {
+          out.pitch = lerp(W.nose, out.pitch, soft((tau - hit) / TOUCH.nose));
+          out.legs = tau >= hit && out.y < 0.02;
+          out.y +=
+            Math.max(0, hit - tau) * APPROACH.speed * APPROACH.slope -
+            feetOf(a.type).main * Math.sin(out.pitch) -
+            squat(tau - hit);
+        }
+        return out;
+      }
       p.away = null;
     }
     if (a.state === 'rollout') {
-      /* the wire stops it: by the clock, as the rules do it */
-      const f = clamp((now - a.t0) / K.ROLL, 0, 1);
-      out.x = lerp(DECK.LA.touch, DECK.nodes.T.x, 1 - (1 - f) * (1 - f));
-      out.z = DECK.LA.y(out.x);
-      out.h = DECK.LA.h;
-      out.y = out.pitch = out.roll = 0;
+      /* the wire stops it: by the clock, from and to where the rules have it. (They look ten times a second: its wheels took the deck
+         a moment before they saw it, and what is drawn is a step late — so it may still be coming in) */
+      const LA = DECK.LA,
+        tau = now - (a.t0 >= a.eta && a.t0 - a.eta < 0.11 ? a.eta : a.t0);
+      out.h = LA.h;
+      out.roll = 0;
+      if (tau < 0) {
+        out.x = LA.touch + Math.cos(LA.h) * APPROACH.speed * tau;
+        out.pitch = APPROACH.nose;
+        out.y = -tau * APPROACH.speed * APPROACH.slope - feetOf(a.type).main * Math.sin(out.pitch);
+      } else {
+        const [gone, hard] = runOut(a, tau, (DECK.nodes.T.x - LA.touch) / Math.cos(LA.h));
+        out.x = LA.touch + Math.cos(LA.h) * gone;
+        out.pitch = APPROACH.nose * (1 - soft(tau / TOUCH.nose)) - TOUCH.dip * hard;
+        out.y = -feetOf(a.type).main * Math.sin(out.pitch) - squat(tau);
+        out.legs = true;
+      }
+      out.z = LA.y(out.x);
       p.tr.t1 = undefined;
       return out;
     }
@@ -996,8 +1088,11 @@ const DECK3D = (() => {
       /* it was coming in, and now it is neither coming nor down: it was waved off or missed the wires, and goes
          round — from where it was last seen */
       if (p.seen && p.air && !air && !p.helo && !SIM.onDeck(a))
-        p.away = { t0: now, x: p.at.x, y: p.at.y, z: p.at.z, nose: p.pitch };
+        p.away = { t0: p.when, x: p.at.x, y: p.at.y, z: p.at.z, nose: p.pitch };
       p.air = air;
+      /* (when it was last seen coming in: it goes on from there, and does not stand still for a frame) */
+      if (air) p.when = now;
+      p.at.legs = false;
       const at = shown(S, a, p);
       if (!at) {
         p.g.root.visible = p.seen = false;
@@ -1019,7 +1114,7 @@ const DECK3D = (() => {
       p.cut = overCut(at);
       if (p.cut || (a.state === 'hangar' && !xray && !inside)) p.g.root.visible = false;
       /* (its nose comes down as the wheels take the deck, not between two frames) */
-      p.pitch = seen && dt ? toward(p.pitch, at.pitch, 0.5 * dt) : at.pitch;
+      p.pitch = seen && dt && !at.legs ? toward(p.pitch, at.pitch, 0.5 * dt) : at.pitch;
       p.g.root.rotation.z = p.pitch;
       p.g.root.rotation.x = at.roll;
       if (p.helo) {
@@ -1095,7 +1190,7 @@ const DECK3D = (() => {
           puff(at.x - c * d, 0.3, z, -1 - 6 * rnd(), up, rnd() - 0.5, r, 1 + 1.4 * rnd(), STEAM);
         }
       }
-      if (a.state === 'rollout' && p.down !== a.t0) {
+      if (at.legs && a.state === 'rollout' && p.down !== a.t0) {
         /* the tires' smoke where it came down */
         p.down = a.t0;
         for (let i = 0; i < 10; i++) {
@@ -1104,6 +1199,18 @@ const DECK3D = (() => {
           TIRES.life = 1.5 + rnd();
           puff(x, 0.4, z, -5 - 4 * rnd(), 0.5 + rnd(), rnd() - 0.5, 0.7, 1.8, TIRES);
         }
+      }
+      if (at.legs || p.legs) {
+        /* its legs: the wheels stay on the deck whatever the aircraft does over them */
+        p.legs = at.legs;
+        const F = feetOf(a.type),
+          up = f => (at.legs ? clamp(-at.y - f * Math.sin(at.pitch), -0.05, 0.45) : 0);
+        for (const [k, f] of [
+          ['gearL', F.main],
+          ['gearR', F.main],
+          ['noseGear', F.nose],
+        ])
+          if (N[k]) N[k].position.y = p.rest[k].y + up(f);
       }
       for (const k of ABOARD) if (N[k]) N[k].visible = !!a.pilot;
       laden(S, a, p);
@@ -1350,7 +1457,7 @@ const DECK3D = (() => {
       p = a && planes.get(a.id);
     let held = false;
     if (p && p.seen) {
-      const n = WIRE.first + ((a.id + a.passes) % 3),
+      const n = wireOf(a),
         w = arrest[n],
         hx = p.at.x - Math.cos(p.at.h) * M.points[a.type].hook,
         hz = p.at.z - Math.sin(p.at.h) * M.points[a.type].hook;
@@ -3251,6 +3358,14 @@ const DECK3D = (() => {
     at(id) {
       const p = planes.get(id);
       return p && p.seen ? { x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h } : null;
+    },
+    /* for the tests: how high over the deck its main wheels and its nose wheel are, as they are drawn */
+    wheels(id) {
+      const p = planes.get(id),
+        N = p.g.nodes,
+        F = feetOf(p.type),
+        up = (f, k) => p.at.y + f * Math.sin(p.pitch) + N[k].position.y - p.rest[k].y;
+      return [up(F.main, 'gearL'), up(F.nose, 'noseGear')];
     },
     /* for the tests: a team's figures — where each stands and how its right leg is turned */
     walkers: key =>

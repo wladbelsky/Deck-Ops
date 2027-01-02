@@ -1806,6 +1806,64 @@ test('a ship that is lost is seen to go down; the film can be left, and the shif
   expect(errors).toEqual([]);
 });
 
+test('a landing has no jerk: from the approach to the roll, in the wires and past them', async ({ page }) => {
+  const errors = await open(page, 'noloop&view=board&gl=webgl2');
+  const seen = await page.evaluate(async () => {
+    await DECK3D.start(document.getElementById('deck3d'), { era: 'now', still: true, webgl: true });
+    document.getElementById('deck3d').hidden = false;
+    const out = {};
+    /* (the second one's hook misses the wires; the wheels are down between two steps of the rules) */
+    for (const [name, miss] of [
+      ['lands', false],
+      ['bolts', true],
+    ]) {
+      const S = SIM.create(SCENARIO.day(3, 2, 0, 'now')),
+        next = () => S.ac.filter(a => a.state === 'inbound' || a.state === 'final').sort((p, q) => p.eta - q.eta)[0],
+        step = () => {
+          if (Math.round(S.t * 10) % 5 === 0) HANDLER.play(S);
+          SIM.tick(S);
+        };
+      let a = null;
+      while (!a || a.eta - S.t > 2) {
+        step();
+        a = next();
+      }
+      a.miss = miss;
+      a.bolted = 0;
+      a.eta += 0.05;
+      const way = [];
+      for (let i = 0; i < 50; i++) {
+        step();
+        DECK3D.draw(S, { part: 1, group: [], foul: [] });
+        const at = DECK3D.at(a.id);
+        way.push([at.x, at.y, ...DECK3D.wheels(a.id)]);
+      }
+      out[name] = { way, state: a.state, T: DECK.nodes.T.x };
+    }
+    return out;
+  });
+  const { lands, bolts } = seen,
+    /* m/s along the deck */
+    speed = w => w.slice(1).map((q, i) => (q[0] - w[i][0]) * 10);
+  expect(['rollout', 'trapped']).toContain(lands.state);
+  for (const { way } of [lands, bolts]) {
+    /* no wheel goes into the deck, and the main ones stay on it once they are down */
+    for (const q of way) expect(Math.min(q[2], q[3])).toBeGreaterThan(-0.06);
+    const down = way.findIndex(q => q[2] < 0.06);
+    expect(down).toBeGreaterThan(5);
+    for (const q of way.slice(down, down + 12)) expect(Math.abs(q[2])).toBeLessThan(0.06);
+    /* the nose comes down after them */
+    expect(way[down][3]).toBeGreaterThan(0.4);
+    /* nothing stands still or leaps as they touch: what changes from one tenth of a second to the next is small */
+    const v = speed(way);
+    for (let i = 1; i < v.length; i++) expect(Math.abs(v[i] - v[i - 1])).toBeLessThan(4);
+  }
+  /* it stands where the rules have it; the other goes on as fast as it came */
+  expect(lands.way[49][0]).toBeCloseTo(lands.T, 1);
+  expect(Math.min(...speed(bolts.way))).toBeGreaterThan(51);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D deck keeps the aircraft of a shift that is over for the next one: nothing piles up', async ({ page }) => {
   const errors = await open(page, 'noloop&view=board&gl=webgl2');
   const seen = await page.evaluate(async () => {

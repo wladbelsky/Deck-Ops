@@ -151,7 +151,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=130` (`models.html` has its own: `v=48`).
+change the user will look at. Current: `v=131` (`models.html` has its own: `v=48`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -2096,9 +2096,12 @@ stands, a ship that did not turn in 3D — and said to go on: picking and orders
     paused game stands still; they step aside for an aircraft that taxis through and crouch beside a launch. No rule knows of them.
     Two of the four with low graphics (`crew` in `FINE`). **Between two launches they wait** in a row close by, off the landing area and clear
     of every place and track (`rest`; the user, 2026-12-29: they vanished after each launch); farther than 380 m from the eye nobody is drawn.
-  - **A landing**: the approach at the speed the rules' run-out begins with (`APPROACH.speed` 53 m/s: it was
-    68, and the aircraft slowed in one frame), the nose coming down as the wheels take the deck, tire smoke,
-    the run-out by the clock. **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
+  - **A landing**: the approach at 53 m/s, tire smoke, the run-out by the clock. **The wheels take the deck softly** (the user, 2027-01-02: from
+    flight to the roll it was "too abrupt"; `TOUCH`, `runOut`, `squat`, `feetOf` in `js/deck3d.js`): the main wheels come down to the deck, not the
+    model's middle; the legs give way and come back while the wheels stay on the deck (any model's `gearL`, `gearR`, `noseGear`); the nose comes
+    down in 0.75 s; it rolls as fast as it came until the hook has its wire, and the braking comes and goes softly. From and to where the rules have
+    it, in their three seconds: no rule knows of it. What lands or goes around goes on from when it was last seen, or it stands still for a frame.
+    **The wire** its hook took (`wires`, `WIRE`: the second to the fourth, by its
     id) is hidden where it lay and drawn as two runs from its ends to the hook, and runs back when the
     aircraft folds. **One that was waved off or missed the wires goes round** (`p.away`: it was seen coming
     in, and now is neither coming nor down): from where it was, low over the deck and away — one that
