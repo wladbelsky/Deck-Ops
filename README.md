@@ -1,5 +1,7 @@
 # Deck Ops
 
+[![Watch the trailer: 80 seconds, with sound](docs/pictures/trailer.jpg)](https://wladbelsky.github.io/Deck-Ops/docs/trailer.mp4)
+
 [![tests](https://github.com/wladbelsky/Deck-Ops/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/wladbelsky/Deck-Ops/actions/workflows/tests.yml)
 
 **Run the flight deck of an aircraft carrier.** Launch on time, bring every aircraft back, and keep the landing area clear while you do it.
