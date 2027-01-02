@@ -1895,7 +1895,7 @@ const GAME = (() => {
     };
     const draw = now => {
       /* (the speed test draws its own frames, and so does the film of a ship that is lost) */
-      if (LOSS.on) MUSIC.frame(G, true);
+      if (LOSS.on) (VOICE.frame(G, true), MUSIC.frame(G, true));
       if (SPEED.on || LOSS.on) return (last = now);
       /* the limit of the frame rate: a frame that comes too soon is let go by */
       const gap = PREFS.now.fps ? 1000 / PREFS.now.fps : 0;
@@ -1903,7 +1903,7 @@ const GAME = (() => {
       /* (a game that stands still and is not touched is drawn a few times a second: it is played paused for a good part, and
          a telephone got warm over the same picture. The music goes on by its own clock) */
       if (G.paused && !MENU.main && !G.school && now - touched > 2500 && now - last < REST)
-        return MUSIC.frame(G, false);
+        return (VOICE.frame(G, false), MUSIC.frame(G, false));
       due = Math.max(due + gap, now);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -1931,6 +1931,7 @@ const GAME = (() => {
         if (!G.paused && now - kept > 10000) keep();
       }
       SOUND.frame(G, !!MENU.main);
+      VOICE.frame(G, !!MENU.main);
       MUSIC.frame(G, !!MENU.main);
       /* (somebody who has paused and gone away does not need the light on) */
       if (!G.paused) busy = now;

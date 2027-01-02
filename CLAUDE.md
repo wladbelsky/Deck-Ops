@@ -81,7 +81,7 @@ Plain JavaScript, classic scripts sharing the global scope — no modules, no bu
 The board is a 2D canvas; the deck in 3D (stage 7.5, key V) is three.js, made only when it is asked for.
 
 Script order (checked by `tests/repo.spec.js`):
-`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → speed → icons → signs → raid → board → touch → map → ui → glb → herd → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → loss → deck3d → sounds → sound → music → app → lessons → voyage → menu → coach → firsts → main`
+`core → geom → types → types-60 → deck → ship-now → ship-60 → route → sim → mission → operation → surge → sandbox → scenario → school → campaign → home → handler → save → stats → daily → speed → icons → signs → raid → board → touch → map → ui → glb → herd → sea → tow → lamps → rain → crests → camo → special → paint → fleet → harbor → north → catcrew → loss → deck3d → sounds → sound → voices → voice → music → app → lessons → voyage → menu → coach → firsts → main`
 (`lib/three.min.js` before them all; `glb`, `sea`, `lamps`, `rain` and `deck3d` are in the table of the 3D side below)
 
 | File | What |
@@ -117,6 +117,7 @@ Script order (checked by `tests/repo.spec.js`):
 | `js/board.js` | `BOARD`: the deck from above and the hangar under it on a 2D canvas, and what is under the pointer |
 | `js/touch.js` | `TOUCH`: what fingers do, told as gestures (`watch(el, { tap, hold, drag, pinch })`), and what a `title` says to a finger that stays (`tips`). The mouse is not heard here; read "Fingers" below |
 | `js/sounds.js`, `js/sound.js` | the list of the recordings (written by `tools/sound/build.py`) and `SOUND`: what is heard on deck; read "The sound" below |
+| `js/voices.js`, `js/voice.js` | the list of what is spoken (written by `tools/sound/voices.py`) and `VOICE`: who says what when; `VOICE.of(S, line)` is **pure**; read "The voices" below |
 | `js/music.js` | `MUSIC`: the music (`assets/music/`); `wish(S)` is **pure**; read "The music" below |
 | `js/app.js`, `sw.js`, `manifest.webmanifest` | `APP`: the game installed from the browser and played without a network; read "The app" below |
 | `js/map.js` | `MAP.show(S, on, sel)`: the tactical map (key M), SVG, north up |
@@ -150,7 +151,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=113` (`models.html` has its own: `v=44`).
+change the user will look at. Current: `v=120` (`models.html` has its own: `v=47`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -1029,6 +1030,45 @@ begins on the **plan**, not in 3D.
 - The film of a lost ship (`LOSS`) has `lost.mp3`, as long as the film. Its other sounds: `SOUND.film`, see "The sound".
 - How the takes are made (`tools/sound/music.py` and lists of jobs on the second PC) and all the user has said of each number is in that PC's memory.
 
+## The voices (11.4, begun 2026-12-30 on the second PC, on the branch `voices`)
+- **Seven who speak**, each heard by one way: `boss` (the Air Boss, over the deck's loudspeakers: launches, fire, a collision), `paddles` (the landing
+  signal officer, by radio: landed, bolter, wave-off), `marshal` (the approach controller, by radio: on hold, emergency fuel, diverted, no tanker),
+  `bridge` (the ship's loudspeakers: into the wind and away, man overboard, no sea room), `combat` (by radio: missiles, torpedoes, urgent missions,
+  how they went, an aircraft lost), `deck` (deck control, by radio: catapult or elevator out of order, engine fault, burst tire), `pilot` (three of them, dealt
+  to the aircraft by their numbers: airborne, low on fuel, a hung weapon).
+- **Only what the player may not have noticed and has not asked for is spoken** (the user, having played with the first cut, 2027-01-02: "the bridge speaks of the turn though I have just
+  asked for it myself"): a catapult out of order and working again, aircraft that come in, the first of a group above all, a pilot who has just been launched; not landings on hold, nor landings. The bridge speaks of a turn
+  only when it turns by itself (the crews' initiative).
+  The radio's log goes on saying everything. One at a time: what is urgent goes first and breaks in, what has waited more than some
+  seconds is dropped. At 4x and 8x the alarms and what the player should know (a catapult, a fault, a bolter), but no take-offs and landings (`PASSING`). A phrase never says anything that is not in the log, in the game's own words ("The words").
+- **Put together of pieces**: what happened (`tools/sound/spoken.py`, two or three ways to say it that take turns) after an aircraft's number, and **the number out of single
+  digits** (the user), each recorded as it is said at the beginning, in the middle and at the end of a number. So any number can be spoken.
+  The digits run into each other a little (`GAP`, `tight`): with the silence around them "everybody says them with too long a pause". **Nine is "niner"**, as on a real radio: through
+  ours the user took 309 for 305.
+- Made with Ming-3.0-tts-0.5B (MIT) by `tools/sound/voices.py`: each speaker is made up from words and cloned from one phrase of the model's own; nobody's voice
+  is copied. Heard again by Whisper, a wrong one is made anew. The channel (radio, loudspeakers) is our own filter.
+- **The cast** (the user, 2027-01-02, by ear out of 46; `CHOSEN` in `voices.py`): `boss` an old captain, deep and heavy ("it is more logical that the boss is older"),
+  `paddles` a man in his thirties, `marshal` a calm woman with some noise on the line, `bridge` an old calm Briton, `deck` a chief petty officer heard badly, over
+  the engines on deck (`air`: how bad each one's radio is), `combat` a gruff officer **a little afraid** ("he speaks so calmly of missiles that fly at us"), the pilots
+  `young` (self-satisfied), `woman` (lively), `veteran` (dry). A voice is made up in the mood it has to have: a calm one pushed up and sped up, then cloned, spoke "like
+  a robot" (the user).
+- The user's taste, from Earth Fleet's five rounds: lively, not monotonous; no whispering, no panic, no shouting, not too fast. Alike in manner, but
+  other voices than that game's.
+- **In the game** (`js/voice.js`, 2027-01-02): what is spoken is read out of the radio's log (`VOICE.of(S, line)`, `LINES`: what a line looks like, who, which phrase, how much it
+  matters: 3 stops the clock and breaks in, 2 waits its turn, 1 is let go when somebody else speaks). **A new line of the radio that matters wants a line there**, a new
+  alarm above all (a test), and **who changes the words of the log looks there too**. Not in the log: a launch window that opens, an approach (`FINAL` s before the
+  ramp; `GROUP`: the first after a while is told by the controller), an attack that is over (`sees`). `asked` knows what the player did: the bridge is heard only when it turns
+  by itself. By measure somebody speaks 5 % of a calm shift at 1x and 10 % of one with everything going wrong.
+- **A mission is told by its name as it ends** ("Strike mission successful"; the user: "mission successful" alone "sounds as if the player had won"): `DID` in js/voice.js, `MISSIONS` in
+  spoken.py. A new kind of mission wants three phrases (a test).
+- **How loud** (the user of the first balance: "really much louder than everything else"): measured as loudness (BS.1770), the game lies at some -24 between two blows and -16 in its
+  loudest tenth; a voice is at -21, an alarm at -19 (`LOUD`, `vol` of `RANK`), over a deck and a music that go down under it. Understood so even under an attack (Whisper).
+- **The files** (`assets/voices/`, 2.2 MB, `SOURCES.md`; `js/voices.js`): one a speaker, its pieces one after another; `tools/sound/voices.py pack` writes both out of the
+  recordings on the second PC. The radio's hiss is a piece of its own, a loop under the whole message: in every piece one would hear where a number is put together.
+  The files have a version of their own (`V` in js/voice.js).
+- Settings: `PREFS.now.voices`. The music is lower under a voice. `tools/sound/record.js <folder> talk`: landings and an attack with voices and music, to be measured.
+- Parts, a stop after each: **1** the cast, by samples (done); **2** all the lines and digits (done); **3** in the game (done); **4** the balance (made 2027-01-02, waits for the user).
+
 ## Statistics (13.1, built 2026-12-29)
 - `deckops.stats` (`SAVE.stats`): `{ ships: { now: {…}, 60: {…} }, last: [20] }`, common to all the player's ships. A shift is counted once, as
   its end card comes (`count` in `js/main.js`), a deployment's that was given up in the middle too; lessons and shifts in which
@@ -1183,7 +1223,7 @@ to last, the next build makes everything anew.
 | Weapons | `ordnance`; 0.5 MB | 7 372 | 12 | the armory: `skid` with `handle`, `bomb1`, `bomb2`; `rack` with `aam`, `aam2`; `stand` with `tank`, `buddy` (the tanker's pod), `jammer`, `harm` — each store a part of its own, lying along x through its origin |
 | Hangar | `ordnance`, `hangar`; 2.8 MB | 34 782 | 5 | what stands about in the hangar, in the ship's own frame: `marks`, `walls`, `stores`, `works`, `truck`; clear of the bays, the lane and the elevators' doors |
 | Ship | `ship`, `ship_island`, `ship_paint`; 2.9 MB | 18 503 | 23 | 333 × 81.5 m, the deck 19.5 m above the sea; in the deck's own frame (see "The ship"): `hull`, `deck`, `island` with `radar` and `radar2`, `liftE1`…`liftE4` that slide, `jbdC1`…`jbdC4` on hinges, `shuttleC1`…`shuttleC4` that slide, `wire1`…`wire4`, `rails` (rails, ladders and nets: flat faces with a see-through picture), `names` (`number` 2 places, `ship` 10) |
-| Ship, 1960s | `steel`, `ship60`, `ship`, `ship_island`, `ship_paint`, `ship60_island`; 2.9 MB | 18 062 | 26 | 295 × 72.9 m, the deck 16.5 m above the sea, the hangar's deck 9 m under it (see "The 1960s"): today's ship's scripts with numbers of her own (`OWN`) — `hull`, `deck`, `island` with `radar` (a flat frame of bars ahead of the mast) and `radar2` (a dish on a tower), `liftE1` in the middle of the deck (a slab in a well), `liftE2` at the port edge, `liftE3` at the starboard edge ahead of the island, `jbdC1`…`jbdC3`, `shuttleC1`…`shuttleC3`, `wire1`…`wire4`, `rails`, `names` (`number` 2 places: 54; `ship` 10: HALVARD), **`gun1`…`gun6` and `crane`, which turn about an upright axis**; horns ahead of the bow catapults; an island of her time: a leaning oval funnel with a black cap (the material `stack`), a mast of three legs, two bridges, a crane behind it |
+| Ship, 1960s | `steel`, `ship60`, `ship`, `ship_island`, `ship_paint`, `ship60_island`; 2.9 MB | 18 062 | 26 | 295 × 72.9 m, the deck 16.5 m above the sea, the hangar's deck 9 m under it (see "The 1960s"): today's ship's scripts with numbers of her own (`OWN`) — `hull`, `deck`, `island` with `radar` (a flat frame of bars over the bridge) and `radar2` (a dish on a foot), `liftE1` in the middle of the deck (a slab in a well), `liftE2` at the port edge, `liftE3` at the starboard edge ahead of the island, `jbdC1`…`jbdC3`, `shuttleC1`…`shuttleC3`, `wire1`…`wire4`, `rails`, `names` (`number` 2 places: 54; `ship` 10: HALVARD), **`gun1`…`gun6` and `crane`, which turn about an upright axis**; horns ahead of the bow catapults; an island of her time: a leaning oval funnel with a black cap (the material `stack`), a mast of three legs, two bridges, a crane behind it |
 | Hangar, 1960s | `ordnance`, `hangar60`, `hangar`; 2.9 MB | 36 472 | 5 | what stands about in her hangar (x 40…222, 27 m wide, its deck at −9), in her own frame: the first hangar's parts by the same code (`ROOM`), clear of her two doors and of the place the middle elevator comes down on, which has red and yellow round it |
 | Destroyer | `escort`, `destroyer`; 0.4 MB — and from near by `near`, `steel`, `escort`, `destroyer` → `destroyer_near.glb`; 2.0 MB | 6 038 / 17 786 | 4 (5 near) + 17 places | 155 × 20 m, the first of the escorts (see "The escorts"): `hull`, `radar1`, `radar2` that turn, `names` (`number`, 2 places, on either bow; `ship`, 10, across the stern), from near by `rails`; `gun1`, `ciws1`–`2`, `cell1`–`8`, `stack1`–`2`, the lamps `mast`, `port`, `starboard`, `stern` |
 | Cruiser | `escort`, `cruiser`; 0.4 MB — near 2.1 MB | 6 950 / 19 444 | 5 (6 near) + 18 places | 173 × 21 m: a gun at either end (`gun1` forward, `gun2` aft), two fields of cells, two funnels, two masts of three legs, `radar1`…`radar3`; number 58, KELVARY |
@@ -1223,6 +1263,9 @@ to last, the next build makes everything anew.
     second uv; `wear_image`: rubber where they land, the ways the aircraft taxi — drawn from the graph's
     edges — the catapults' burns, stains where they park), said in the file as an aircraft's wear is:
     the occlusion's picture (with `texCoord` 1) and the material's `wear`.
+  - **She is closed but for what the deck lies on** (2027-01-02; a test): a boolean had left out a bent face where the side flares out — a hole under the forward
+    elevator the user saw the sea through —, so the hull is in triangles before anything is cut out of it, and `build_hull` stops at a hole. Her sides end at the deck's own height:
+    3 cm lower there was a slit, seen from astern. The ship of the 1960s is built by the same script: both files are new.
   - **Nothing lies nearly on anything** (the user saw the elevators flicker from 1 km): an elevator's body
     under its platform has no top face (it was 1 cm under the deck's layer). The showroom also moves the
     camera's near plane out with the eye for the ship (`look()`: 2 m close by, up to 80 m from afar, never
@@ -1290,6 +1333,9 @@ to last, the next build makes everything anew.
   - `tools/blender/steel.py` is painted steel for every ship, taken out of the carrier's scripts as it was
     (`plating`, `skin_images`, `skin_uv`, `rails_image`, `fence`, `ladder`, …); `word` (a word's plates in a
     plane) went to `lib.py`. The carrier builds as before (18 503 triangles; its file was not written anew).
+  - **An aerial comes round clear of its mast** (2027-01-02, the user saw the 1960s carrier's go through it; seven more ships had the same): `tripod`, `truss` and
+    `mack` take how far ahead of the pole a platform holds what turns (`low`, `high`; an aerial's reach, the pole's half and 0.2 m), `truss` no pole under an aerial on
+    its own head (`pole`). A test turns every `radar…` of every ship. Today's carrier's stands on the bridge's roof, under the mast's first platform.
   - **Places with no shape** (`point(name, at, kind)`; a node's `extras.point` is its kind), for whoever fires or
     lights her (`js/raid.js`, the lamps): `gun1`… a main gun's muzzle, `ciws1`… a close-in gun's, `cell1`… where
     missiles leave (four a field), `stack1`… where smoke leaves, and the lamps `mast`, `port`, `starboard`,
@@ -1667,8 +1713,9 @@ to last, the next build makes everything anew.
     - **Her island**: a house of three tiers on the starboard edge with the flag and navigating bridges forward
       (windows as panes), a directors' house, primary flight control looking aft over the deck, **an oval funnel
       that leans aft, its cap black (the material `stack`: a plain color, in no skin) with three pipes**, a mast
-      of three legs with platforms, a yard and a drum; `radar` is a flat frame of bars 12 m across ahead of the
-      mast, `radar2` a dish in a yoke on a tower aft; a crane with its jib laid forward stands behind the island.
+      of three legs with platforms, a yard and a drum; `radar` is a flat frame of bars 12 m across on a post over the
+      bridge, `radar2` a dish in a yoke on the roof of primary flight control: **both turn clear of all that stands** (on a bracket at the mast and beside the
+      funnel they went through them, the user saw it; a test); a crane with its jib laid forward stands behind the island.
       Along her sides: six single guns in houses on sponsons (parts of their own, see below), catwalks, the landing signal officers' platform
       (x 20) and the lens (x 96) to port, whips, anchors, openings.
     - **Her guns and her crane turn** (the user: split them off the hull; the turning itself is the game's):

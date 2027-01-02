@@ -572,12 +572,14 @@ const SOUND = (() => {
     listen(!menu && G.three && DECK3D.ready);
     const runs = !menu && !G.paused && !G.card && !G.skip && !S.over,
       all = runs && G.speed <= 2,
-      t = ctx.currentTime;
+      t = ctx.currentTime,
+      /* (the deck is lower under a voice, or nobody hears it beside an engine or a gun) */
+      under = VOICE.on ? 0.6 : 1;
     /* (what is large pushes the rest down for a moment: a limiter alone would press it flat) */
     dip = t < dip.until ? dip : { to: 1, until: 0 };
-    works.gain.setTargetAtTime(all ? vol * dip.to : 0, t, dip.to < 1 ? 0.03 : FADE);
-    heavy.gain.setTargetAtTime(all ? vol : 0, t, FADE);
-    air.gain.setTargetAtTime(vol * (runs ? dip.to : 0.35), t, dip.to < 1 ? 0.03 : FADE * 2);
+    works.gain.setTargetAtTime(all ? vol * dip.to * under : 0, t, dip.to < 1 ? 0.03 : FADE);
+    heavy.gain.setTargetAtTime(all ? vol * under : 0, t, FADE);
+    air.gain.setTargetAtTime(vol * under * (runs ? dip.to : 0.35), t, dip.to < 1 ? 0.03 : FADE * 2);
     calls.gain.setTargetAtTime(loud, t, 0.02);
     if (loud > 0) for (const k in ONCE) if (ONCE[k].call) ONCE[k].of.forEach(sound);
     /* (behind the main menu there is a film, and a card is another shift's until it is closed) */

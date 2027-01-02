@@ -862,6 +862,7 @@ const MENU = (() => {
       ]) +
       slider('Deck sounds', 'deck', PREFS.now.deck) +
       slider('Alarms, clicks', 'alarms', PREFS.now.alarms) +
+      slider('Voices', 'voices', PREFS.now.voices) +
       slider('Music', 'music', PREFS.now.music) +
       row('Hints', 'hints', PREFS.now.hints, [
         [false, 'Off'],
@@ -1176,7 +1177,10 @@ const MENU = (() => {
         e.target.nextElementSibling.value = loud(PREFS.now[k]);
       });
       $('menu').addEventListener('change', e => {
-        if (e.target.dataset.loud) return SOUND.test(e.target.dataset.loud);
+        if (e.target.dataset.loud) {
+          const k = e.target.dataset.loud;
+          return k === 'voices' ? VOICE.test() : SOUND.test(k);
+        }
         const w = e.target.dataset.write;
         if (!w) return;
         if (page === 'commission') {

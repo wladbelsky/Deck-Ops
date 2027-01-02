@@ -153,7 +153,7 @@ const SCENES = {
         const a = S.ac.find(a => a.state === 'parked');
         S.fire = { ac: a.id, t0: S.t, left: 500 };
         S.alarm++;
-        SIM.say(S, 'FIRE: spot ' + a.at, 'bad');
+        SIM.say(S, `FIRE ON DECK: ${a.modex} at ${a.at}. Move nearby aircraft away`, 'bad');
       });
       at(25, () => {
         const shot = (s, hit, sam) => ({
@@ -181,6 +181,25 @@ const SCENES = {
     },
     sec: 72,
     cam: [-120, 12, 150, 190, 0],
+  },
+  /* the voices over all the rest, music and all: landings, and then an attack */
+  talk: {
+    wait: S => S.ac.find(a => a.state === 'inbound' && a.eta - S.t < 24 && a.type !== 'e2d'),
+    music: true,
+    act: S => {
+      const shot = (s, hit, sam) => ({
+        ...{ at: S.t + s, t: S.t + s - (hit ? 0 : sam ? 4.63 : 1.56), hit, sam },
+        ...{ dx: 0, b: 0.2, what: '', name: '', id: '' },
+      });
+      setTimeout(() => {
+        S.raid = {
+          ...{ t: S.t + 16, side: 1, x: 200, told: false, i: 0 },
+          shots: [shot(16, false, true), shot(20, false, false), shot(24, true, false)],
+        };
+      }, 48000);
+    },
+    sec: 86,
+    cam: [-115, 14, 120, 120, 0],
   },
   plan: { wait: S => S.ac.find(a => a.state === 'ready' && !a.why), sec: 24, board: true },
 };
@@ -244,6 +263,7 @@ async function record(browser, name) {
         if (!G.paused) stopped = now;
         else if (now - stopped > 1300) G.paused = false;
         if (!video) SOUND.frame(G, false);
+        if (!video) VOICE.frame(G, false);
         if (!video && music) {
           MUSIC.frame(G, false);
           const l = MUSIC.last;
@@ -266,6 +286,7 @@ async function record(browser, name) {
         diary = [];
       SOUND.heed = (name, gain) =>
         diary.push(`${((performance.now() - t0) / 1000).toFixed(1)} ${name} ${gain.toFixed(2)}`);
+      const since = SOUND.ctx.currentTime;
       if (act) setTimeout(() => eval('(' + act + ')')(G.S), 1000);
       await new Promise(r => setTimeout(r, sec * 1000));
       await new Promise(r => ((rec.onstop = r), rec.stop()));
@@ -276,6 +297,9 @@ async function record(browser, name) {
       return {
         sound: btoa(s),
         once: SOUND.played,
+        said: VOICE.spoken.map(
+          s => `${(s.t - since).toFixed(1)}-${(s.end - since).toFixed(1)} ${s.who}.${s.key}${s.n || ''}`
+        ),
         diary,
         turns: music && window.__turns,
         now: SOUND.now.map(v => `${v.name} ${v.gain.toFixed(2)}`),
@@ -287,6 +311,7 @@ async function record(browser, name) {
   fs.writeFileSync(path.join(out, name + '.webm'), Buffer.from(data.sound, 'base64'));
   await page.screenshot({ path: path.join(out, name + '.png') });
   console.log(name, data.diary.join(' | '));
+  if (data.said.length) console.log(name, 'SAID', data.said.join(' | '));
   if (data.turns) console.log(name, 'one piece for another (bars):', JSON.stringify(data.turns));
   console.log(name, JSON.stringify(data.once), data.now.join(', '), JSON.stringify(data.bad));
   await page.close();

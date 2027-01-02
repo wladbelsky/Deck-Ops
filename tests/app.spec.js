@@ -58,7 +58,9 @@ test('installed, it keeps the 3D models, the sounds and some of the music as wel
   );
   expect(want.length).toBeGreaterThan(8);
   /* the sounds, and a piece or two of each kind of music */
-  want.push(...(await page.evaluate(() => [...SOUND.offline(), ...MUSIC.offline()].map(f => '/' + f))));
+  want.push(
+    ...(await page.evaluate(() => [...SOUND.offline(), ...VOICE.offline(), ...MUSIC.offline()].map(f => '/' + f)))
+  );
   for (const f of want) expect(fs.existsSync(path.join(root, f.split('?')[0])), f).toBe(true);
   await expect
     .poll(

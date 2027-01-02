@@ -301,7 +301,8 @@ const MUSIC = (() => {
       t = ctx.currentTime,
       film = LOSS.on,
       low = !film && !menu && (G.paused || G.card);
-    bus.gain.setTargetAtTime(vol * (low ? 0.6 : 1), t, 0.15);
+    /* (and lower under a voice) */
+    bus.gain.setTargetAtTime(vol * (low ? 0.6 : 1) * (VOICE.on ? 0.42 : 1), t, VOICE.on ? 0.08 : 0.3);
     lid.frequency.setTargetAtTime(low ? 1500 : 18000, t, 0.25);
     if (!vol) {
       for (const p of [...all]) end(p);

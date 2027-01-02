@@ -700,6 +700,7 @@ test('the settings hold: the text, the limit of the frame rate, the view the gam
     taps: 2,
     deck: 0.7,
     alarms: 0.7,
+    voices: 0.7,
     music: 0.6,
     tips: true,
     ask: true,

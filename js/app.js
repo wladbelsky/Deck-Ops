@@ -58,7 +58,7 @@ const APP = (() => {
   /* the 3D models, the sounds and some of the music are kept too, once it is an app */
   const models = () =>
     navigator.serviceWorker.ready.then(
-      r => r.active && r.active.postMessage({ all: [...SOUND.offline(), ...MUSIC.offline()] })
+      r => r.active && r.active.postMessage({ all: [...SOUND.offline(), ...VOICE.offline(), ...MUSIC.offline()] })
     );
   window.addEventListener('appinstalled', () => {
     ask = null;
