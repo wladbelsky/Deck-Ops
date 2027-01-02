@@ -151,7 +151,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=131` (`models.html` has its own: `v=48`).
+change the user will look at. Current: `v=132` (`models.html` has its own: `v=48`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -757,6 +757,13 @@ training are gone, skins, deeds and her name in the list of lost ships stay) and
   Continue, New shift, How to play, Settings; Esc in a shift (once nothing is chosen) or the button "Menu" →
   Resume, Start again, …, Main menu. Under `?noloop` the page opens at "New shift" with no 3D and nothing kept.
   Arrows and Enter work; an item's aircraft goes off its catapult before the item is done (0.33 s).
+- **The title comes first** (the user, 2027-01-02: a browser lets nothing be heard before the first touch, and sound that began late seemed odd):
+  the same film with the game's name in the middle; a click, a touch or any key, and the name goes to its place on the left while the deck slides
+  in from the edge, the items after it, and the picture moves over (`MENU.gate`, `REEL.clear`; classes `gate`, `come` on `#menu`). The name is the menu's own,
+  only moved (`middle`). Once as the page opens: not on the way back from a shift, nor with a shift that goes on after a reload, nor with `?view=` in
+  the address (the tests; `?title` shows it all the same). The full screen is offered after it;
+  whoever has taken it before (`PREFS.now.whole`) has it again with that touch, and is not asked. After two minutes without a touch the main page goes back to the title the
+  way it came (`LEFT` in js/main.js; only that page, and not under a question): the user wanted it, 2027-01-02. It is no Watch mode: the same film as behind the menu.
 - **Its look** (the user found the first, a bare list, "too simple": "let us add style, decorations"): a slanted
   piece of the flight deck — non-skid, tie-downs, the foul line's red and white along its edge, the hull number —
   and to the right of it the ship's own camera: a frame, LIVE, the camera's name, what the deck does now. DIN

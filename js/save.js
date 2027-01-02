@@ -269,6 +269,8 @@ const PREFS = (() => {
       taps: [2, 1],
       /* … and whether the full screen is offered whenever it is lost */
       ask: [true, false],
+      /* (the player has taken it: the touch that opens the game takes it again, without a word) */
+      whole: [false, true],
       /* a line about what happens for the first time (js/firsts.js) */
       tips: [true, false],
     },

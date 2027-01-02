@@ -949,6 +949,7 @@ const GAME = (() => {
   const enter = () =>
     document.documentElement
       .requestFullscreen({ navigationUI: 'hide' })
+      .then(() => PREFS.now.whole || PREFS.set('whole', true))
       .then(() => TOUCH.phone && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
       .catch(() => {});
   function whole() {
@@ -958,12 +959,16 @@ const GAME = (() => {
     const el = document.getElementById('offer');
     /* (the browser may say only later that it would install the game) */
     document.getElementById('offer-app').hidden = !APP.can;
-    if (NOLOOP || document.hidden) return;
+    if (NOLOOP || document.hidden || MENU.title) return;
     const on = small() && PREFS.now.ask && !refused;
     if (el.hidden === !on) return;
     el.hidden = !on;
     /* (nothing goes on behind it) */
     if (on) G.paused = true;
+  }
+  /* the touch on the title: whoever has played in the full screen before is not asked */
+  function touch() {
+    if (PREFS.now.whole && PREFS.now.ask && small()) enter();
   }
   /* it was lost, or the page is seen again */
   function lost() {
@@ -976,7 +981,7 @@ const GAME = (() => {
     'offer-yes': enter,
     'offer-app': () => APP.install(),
     'offer-no': () => (refused = true),
-    'offer-never': () => PREFS.set('ask', false),
+    'offer-never': () => (PREFS.set('ask', false), PREFS.set('whole', false)),
   };
   function closeCard(seed) {
     if (seed !== undefined) shift(seed);
@@ -1803,6 +1808,9 @@ const GAME = (() => {
         openMenu('main');
       },
       apply,
+      /* (the full screen is offered once the title has made way) */
+      entered: offer,
+      touch,
       /* Settings: whoever turns it on there wants to be asked again when it is lost */
       full(on) {
         if (on) {
@@ -1811,6 +1819,7 @@ const GAME = (() => {
           return enter();
         }
         meant = true;
+        PREFS.set('whole', false);
         return document.fullscreenElement ? document.exitFullscreen() : (meant = false);
       },
       /* what is painted has to be seen: the 3D deck is read for it, whatever the shifts are played in */
@@ -1863,6 +1872,9 @@ const GAME = (() => {
     COACH.told = TOUR.taught;
     TOUR.taught();
     openMenu(NOLOOP ? 'new' : SAVE.fresh() ? 'hello' : 'main');
+    const on = !NOLOOP && goOn();
+    /* (an address that says what is to be seen leads straight to it) */
+    if (!NOLOOP && !on && (query.has('title') || !query.has('view'))) MENU.gate();
     APP.changed = () => {
       MENU.told();
       offer();
@@ -1886,10 +1898,12 @@ const GAME = (() => {
       if (query.get('view') === '3d') view3d(true);
       return;
     }
-    if (goOn());
-    else if ((query.get('view') || PREFS.now.view) === '3d' && has3d(SAVE.at)) view3d(true, SAVE.at);
+    if (!on && (query.get('view') || PREFS.now.view) === '3d' && has3d(SAVE.at)) view3d(true, SAVE.at);
     /* ms between two pictures of it */
-    const REST = 125;
+    const REST = 125,
+      /* … and how long the main menu waits for somebody */
+      LEFT = 120000,
+      asked = () => ['offer', 'notice', 'loading'].some(id => !document.getElementById(id).hidden);
     let last = performance.now(),
       touched = last,
       busy = last,
@@ -1941,6 +1955,8 @@ const GAME = (() => {
         V.run += dt;
       }
       if (MENU.main) {
+        /* (nobody is there: the name stands over the film again) */
+        if (now - touched > LEFT && MENU.page === 'main' && !MENU.title && !asked()) MENU.gate(true);
         /* (somebody who leaves the end card at once wants to know it all the same) */
         if (G.daily) par(3);
         behind(dt);

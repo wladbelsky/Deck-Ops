@@ -264,6 +264,10 @@ const REEL = (() => {
      painted, 'port' for the others, or null for the film again; H — the ship it is of */
   let still = null,
     around = 0;
+  /* how far the picture is moved aside for the menu's panel, a share of its width; none before the title has made way */
+  const ASIDE = 0.19;
+  let free = ASIDE,
+    aside = ASIDE;
   /* what the port shows of a ship: when it changes, the scene is laid anew */
   const moor = H => (H ? H.era + H.escorts + ':' + H.wing.map(w => w.type).join() : '');
   /* some of the wing on deck, wings folded, along the edge and in the pack; the rest is below. `but`: the one that is painted, on K1:
@@ -404,6 +408,11 @@ const REEL = (() => {
       dark(false);
     },
     studio,
+    /* the whole picture is free (the title stands over it), or the menu comes in on the left: then it moves over by itself */
+    clear(on, slowly) {
+      free = on ? 0 : ASIDE;
+      if (on && !slowly) aside = 0;
+    },
     stop() {
       still = null;
       S = null;
@@ -468,7 +477,9 @@ const REEL = (() => {
         }
         DECK3D.cam(shot.az + shot.by * f, shot.el, shot.d * (1 - 0.06 * f), shot.x + shot.fx, shot.z + shot.fz);
       }
-      draw(S, { part: owed / SIM.DT, bare: true, aside: 0.19, group: [], foul: [], sel: null, hover: null });
+      aside = free + (aside - free) * Math.exp(-5 * dt);
+      if (Math.abs(aside - free) < 1e-4) aside = free;
+      draw(S, { part: owed / SIM.DT, bare: true, aside, group: [], foul: [], sel: null, hover: null });
     },
   };
 })();
@@ -494,6 +505,9 @@ const MENU = (() => {
     whose = '',
     /* the page that is seen */
     drawn = '',
+    /* the title before the menu: 'gate' while it waits for a touch, 'come' while it makes way, else '' */
+    title = '',
+    coming = 0,
     going = 0;
   /* small drawings: an aircraft from above (its nose to the right), and what the sky does */
   let plan = '';
@@ -941,7 +955,8 @@ const MENU = (() => {
           : '') +
       (page === 'main' || page === 'pause' ? '' : ' sub') +
       ' p-' +
-      page;
+      page +
+      (title && ' ' + title);
     document.body.classList.toggle('menu', root !== 'pause');
     const html = PAGES[page](),
       first = page === 'new' && api.G.daily ? '' : FIRSTS.page(page);
@@ -973,10 +988,67 @@ const MENU = (() => {
     if (page && page !== name) from.push(page);
     page = name;
     draw();
+    first();
+  }
+  /* The title: the game opens with its name over the ship, and the first touch or key brings the menu in. A browser lets nothing
+     be heard before that, so the music begins with it (the user, 2027-01-02) */
+  const COME = 1250;
+  /* `back`: nobody has touched the menu for a while, and it goes the way it came (the user, 2027-01-02) */
+  function gate(back) {
+    settle();
+    title = 'gate';
+    REEL.clear(true, back);
+    $('menu').classList.toggle('back', !!back);
+    $('gate').innerHTML =
+      `<span><em>${TOUCH.able || TOUCH.used ? 'Tap anywhere' : 'Click or press any key'}</em><i>${jet()}</i></span>`;
+    if (back) $('menu').classList.add('gate');
+    else draw();
+    middle();
+    if (back) coming = setTimeout(() => $('menu').classList.remove('back'), COME);
+    $('gate').focus({ preventScroll: true });
+  }
+  /* where the name stands then: it is the menu's own, moved and made larger, so that it ends exactly in its place */
+  function middle() {
+    const head = $('menu').querySelector('.head'),
+      mark = head.querySelector('.mark'),
+      under = head.querySelector('p');
+    /* (measured where it belongs; from there it goes, where it is to be seen going) */
+    head.style.transition = under.style.transition = 'none';
+    head.style.transform = under.style.transform = 'none';
+    const r = head.getBoundingClientRect(),
+      z = r.width / head.offsetWidth || 1,
+      k = clamp((innerWidth * 0.5) / r.width, 1, 2.6);
+    head.style.transition = under.style.transition = '';
+    head.style.transform = `translate(${(innerWidth / 2 - r.left - r.width / 2) / z}px, ${(innerHeight * 0.4 - r.top - r.height / 2) / z}px) scale(${k})`;
+    under.style.transform = `translateX(${(mark.offsetWidth - under.offsetWidth) / 2}px)`;
+  }
+  function enter() {
+    if (title !== 'gate') return;
+    title = 'come';
+    clearTimeout(coming);
+    api.touch();
+    REEL.clear(false);
+    $('menu').classList.remove('back');
+    $('menu').classList.replace('gate', 'come');
+    /* (a page that has no title of its own: it goes where it stands) */
+    if (!TOUCH.phone || page === 'main')
+      for (const e of $('menu').querySelectorAll('.head, .head p')) e.style.transform = '';
+    first();
+    coming = setTimeout(() => (settle(), api.entered()), COME);
+  }
+  function settle() {
+    clearTimeout(coming);
+    title = '';
+    REEL.clear(false);
+    $('menu').classList.remove('gate', 'come', 'back');
+    for (const e of $('menu').querySelectorAll('.head, .head p')) e.style.transform = '';
+  }
+  function first() {
     const b = $('menu-body').querySelector('.first, .go');
     if (b) b.focus({ preventScroll: true });
   }
   function close() {
+    settle();
     REEL.studio(null);
     page = null;
     from = [];
@@ -1048,6 +1120,7 @@ const MENU = (() => {
     rules: () => ((leaf = 0), open('rules')),
     school: () => open('school'),
     hello: () => api.lesson(0),
+    enter,
     home: goBack,
     settings: () => open('settings'),
     back: goBack,
@@ -1064,7 +1137,7 @@ const MENU = (() => {
     const d = b.dataset;
     if (d.do) {
       /* (what is chosen goes off its catapult first) */
-      if (api.direct || !b.querySelector('.jet')) return DO[d.do]();
+      if (api.direct || title || !b.querySelector('.jet')) return DO[d.do]();
       if (going) return;
       b.classList.add('shot');
       going = setTimeout(() => {
@@ -1139,6 +1212,14 @@ const MENU = (() => {
   }
   /* a key while a menu is open: taken by it, or not */
   function key(e) {
+    if (title === 'gate') {
+      /* (not what belongs to the browser or only goes with another key) */
+      if (e.ctrlKey || e.altKey || e.metaKey || /^(F\d+|Shift|CapsLock|Dead|Unidentified)$/.test(e.key)) return;
+      e.preventDefault();
+      return $('gate').click();
+    }
+    /* (the key that is still held down chooses nothing) */
+    if (title && e.repeat) return e.preventDefault();
     /* (a slider is moved by the keys to the left and right, and left by the others) */
     const slides = e.target.type === 'range';
     if (slides && /^Arrow(Left|Right)$/.test(e.code)) return;
@@ -1167,7 +1248,7 @@ const MENU = (() => {
     init(a) {
       api = a;
       $('menu').addEventListener('click', click);
-      window.addEventListener('resize', () => page && room());
+      window.addEventListener('resize', () => page && (room(), title === 'gate' && middle()));
       /* a slider: what goes on is louder or quieter while it is moved, and a sound says how loud it is when it is let go */
       $('menu').addEventListener('input', e => {
         const k = e.target.dataset.loud;
@@ -1196,6 +1277,11 @@ const MENU = (() => {
     /* the browser would install the game now, or no longer: Settings has a line for it */
     told: () => page === 'settings' && draw(),
     key,
+    gate,
+    /* the title is still there, or on its way */
+    get title() {
+      return title;
+    },
     get page() {
       return page;
     },

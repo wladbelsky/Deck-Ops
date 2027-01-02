@@ -2290,6 +2290,183 @@ body.menu #menu-dark.on {
   text-align: right;
 }
 
+/* ---- the title (`MENU.gate`): the name alone over the film; then the deck slides in and the name goes to its place on it ---- */
+#gate {
+  display: none;
+}
+#menu.gate #gate,
+#menu.come #gate {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(75% 70% at 50% 46%, rgba(4, 9, 13, 0.62), rgba(4, 9, 13, 0.3) 60%, rgba(4, 9, 13, 0.55));
+  font: inherit;
+  color: #e9edf0;
+  cursor: pointer;
+  transition: opacity 0.7s ease;
+}
+#menu.come #gate {
+  opacity: 0;
+}
+#gate:focus-visible {
+  outline: none;
+}
+#gate > span {
+  position: absolute;
+  top: 68%;
+  left: 50%;
+  width: 340px;
+  max-width: 80vw;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#gate em {
+  display: block;
+  font-style: normal;
+  font-size: 21px;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+  animation: gate 2.4s ease-in-out infinite;
+}
+@keyframes gate {
+  50% {
+    opacity: 0.5;
+  }
+}
+/* (a catapult, as the items of the menu are: its aircraft goes as the menu is called) */
+#gate i {
+  position: relative;
+  display: block;
+  height: 34px;
+  margin-top: 8px;
+  background: repeating-linear-gradient(90deg, rgba(233, 237, 240, 0.45) 0 14px, transparent 14px 20px) 0 100% / 100% 2px
+    no-repeat;
+}
+#gate .jet {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: 30px;
+  height: 24px;
+  color: var(--launch);
+  transition:
+    transform 0.45s cubic-bezier(0.6, 0, 1, 0.6),
+    opacity 0.1s 0.38s;
+}
+#menu.come #gate .jet {
+  opacity: 0;
+  transform: translateX(340px);
+}
+#menu:is(.gate, .come) {
+  pointer-events: none;
+}
+#menu.gate #gate {
+  pointer-events: auto;
+}
+#menu:is(.gate, .come) .side {
+  z-index: 1;
+  overflow: visible;
+}
+#menu:is(.gate, .come) .head {
+  display: block;
+  width: max-content;
+}
+#menu:is(.gate, .come) .head p {
+  width: max-content;
+}
+#menu.gate .head p {
+  color: #dbe3e9;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+}
+#menu.gate .mark {
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55));
+}
+#menu.gate > .deck {
+  transform: translateX(-115%) skewX(-9.5deg);
+}
+#menu.gate #menu-cam {
+  opacity: 0;
+}
+#menu.gate #menu-body {
+  visibility: hidden;
+}
+#menu.come > .deck,
+#menu.come .head,
+#menu.come .head p {
+  transition: transform 1s cubic-bezier(0.22, 1, 0.3, 1);
+}
+#menu.come #menu-cam {
+  transition: opacity 0.5s ease 0.7s;
+}
+/* (… and back, when nobody has come for a while) */
+#menu.back > .deck,
+#menu.back .head,
+#menu.back .head p {
+  transition: transform 1.2s cubic-bezier(0.6, 0, 0.2, 1);
+}
+#menu.back #menu-cam {
+  transition: opacity 0.4s ease;
+}
+#menu.back #menu-body {
+  opacity: 0;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s 0.4s;
+}
+#menu.back #gate {
+  animation: back 0.8s ease 0.4s backwards;
+}
+@keyframes back {
+  from {
+    opacity: 0;
+  }
+}
+#menu.come #menu-body > * {
+  animation: come 0.5s cubic-bezier(0.22, 1, 0.3, 1) 0.7s backwards;
+}
+#menu.come #menu-body > :nth-child(1) {
+  animation-delay: 0.3s;
+}
+#menu.come #menu-body > :nth-child(2) {
+  animation-delay: 0.36s;
+}
+#menu.come #menu-body > :nth-child(3) {
+  animation-delay: 0.42s;
+}
+#menu.come #menu-body > :nth-child(4) {
+  animation-delay: 0.48s;
+}
+#menu.come #menu-body > :nth-child(5) {
+  animation-delay: 0.54s;
+}
+#menu.come #menu-body > :nth-child(6) {
+  animation-delay: 0.6s;
+}
+#menu.come #menu-body > :nth-child(7) {
+  animation-delay: 0.66s;
+}
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: translateX(-50px);
+  }
+}
+/* (a page without a title on a telephone, the welcome: the name fades where it stands) */
+.phone #menu.sub:is(.gate, .come) .head {
+  display: block;
+  position: absolute;
+}
+.phone #menu.sub.come .head {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
 /* ---- the loading screen ---- */
 #loading {
   --part: 0;

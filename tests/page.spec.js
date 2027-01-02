@@ -704,6 +704,7 @@ test('the settings hold: the text, the limit of the frame rate, the view the gam
     music: 0.6,
     tips: true,
     ask: true,
+    whole: false,
   });
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--zoom'))).toBe('1.3');
   /* frames are drawn no oftener than the limit says */

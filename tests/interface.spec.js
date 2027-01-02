@@ -470,3 +470,146 @@ test.describe('on a telephone', () => {
     expect(r.color).not.toMatch(/, 0(\.\d+)?\)$/);
   });
 });
+
+/* ---- the title: the first touch brings the menu in, and the sound with it ---- */
+test.describe('the title', () => {
+  const box = page => page.evaluate(() => document.querySelector('#menu .mark').getBoundingClientRect().toJSON());
+  const state = page => page.evaluate(() => MENU.title);
+
+  test('the name stands in the middle; a click takes it to its place, and the menu works', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/index.html?view=board&title');
+    await expect(page.locator('#gate')).toContainText('Click or press any key');
+    /* (nothing of the menu can be reached yet) */
+    await expect(page.locator('#menu [data-do="settings"]')).toBeHidden();
+    const a = await box(page);
+    expect(Math.abs(a.x + a.width / 2 - 800)).toBeLessThan(3);
+    /* (it stays in the middle of another window) */
+    await page.setViewportSize({ width: 1200, height: 700 });
+    await expect.poll(async () => Math.abs((b => b.x + b.width / 2 - 600)(await box(page)))).toBeLessThan(3);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.mouse.click(1300, 200);
+    await expect.poll(() => state(page)).toBe('');
+    await expect(page.locator('#gate')).toBeHidden();
+    /* … and ends where the menu has it without a title */
+    const b = await box(page);
+    await page.click('#menu [data-do="settings"]');
+    await expect(page.locator('#menu-body h2')).toHaveText('Settings');
+    await page.goto('/index.html?view=board');
+    expect(await state(page)).toBe('');
+    const c = await box(page);
+    for (const k of ['x', 'y', 'height']) expect(Math.abs(b[k] - c[k]), k).toBeLessThan(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('any key does it too, and chooses nothing; a key for the browser does not', async ({ page }) => {
+    await page.goto('/index.html?view=board&title');
+    for (const k of ['Shift', 'Control', 'F2']) await page.keyboard.press(k);
+    expect(await state(page)).toBe('gate');
+    /* (Enter held down: the item that is offered is not taken by it) */
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect.poll(() => state(page)).toBe('');
+    expect(await page.evaluate(() => MENU.page)).toBe('main');
+    expect(await page.evaluate(() => document.activeElement.className)).toContain('first');
+  });
+
+  test('the address alone opens with it, and a way back to the menu does not', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('deckops.settings', JSON.stringify({ view: 'board' })));
+    await page.goto('/index.html');
+    expect(await state(page)).toBe('gate');
+    await page.keyboard.press('Space');
+    await expect.poll(() => state(page)).toBe('');
+    await page.evaluate(() => (MENU.close(), __t.menu('main')));
+    expect(await state(page)).toBe('');
+  });
+});
+
+test('nobody at the menu for two minutes: the title is back, and a touch brings the menu in again', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/index.html?view=board');
+  const title = () => page.evaluate(() => MENU.title);
+  await page.mouse.move(900, 400);
+  await page.clock.runFor(1000);
+  const a = await page.evaluate(() => document.querySelector('#menu .mark').getBoundingClientRect().x);
+  await page.clock.fastForward(100000);
+  await page.clock.runFor(100);
+  expect(await title()).toBe('');
+  /* (a hand on the mouse is somebody) */
+  await page.mouse.move(950, 400);
+  await page.clock.fastForward(100000);
+  await page.clock.runFor(100);
+  expect(await title()).toBe('');
+  /* another page is read for as long as one likes */
+  await page.evaluate(() => MENU.open('rules'));
+  await page.clock.fastForward(130000);
+  await page.clock.runFor(100);
+  expect(await title()).toBe('');
+  await page.evaluate(() => (MENU.close(), __t.menu('main')));
+  await page.clock.runFor(100);
+  expect(await title()).toBe('gate');
+  await page.clock.runFor(1500);
+  await expect(page.locator('#menu [data-do="settings"]')).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const r = document.querySelector('#menu .mark').getBoundingClientRect();
+        return Math.abs(r.x + r.width / 2 - 800);
+      })
+    )
+    .toBeLessThan(3);
+  await page.mouse.click(1200, 300);
+  await page.clock.runFor(1500);
+  expect(await title()).toBe('');
+  await expect(page.locator('#menu [data-do="settings"]')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(a => Math.abs(document.querySelector('#menu .mark').getBoundingClientRect().x - a), a))
+    .toBeLessThan(1);
+});
+
+test.describe('the title on a telephone', () => {
+  test.use({ viewport: { width: 873, height: 393 }, hasTouch: true, isMobile: true });
+  for (const first of [false, true])
+    test(first ? 'somebody new comes to the welcome' : 'the full screen is offered after it', async ({ page }) => {
+      await page.addInitScript(first => first && localStorage.clear(), first);
+      await page.goto('/index.html?view=board&title');
+      await expect(page.locator('#gate')).toContainText('Tap anywhere');
+      await expect(page.locator('#offer')).toBeHidden();
+      await page.touchscreen.tap(430, 200);
+      await expect(page.locator('#offer')).toBeVisible();
+      expect(await state(page)).toBe('');
+      await page.click('#offer-no');
+      await expect(page.locator('#menu-body')).toContainText(first ? 'Welcome' : 'Deployment');
+    });
+  test('whoever has played in the full screen has it with the first touch', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.asked = 0;
+      Element.prototype.requestFullscreen = async function () {
+        window.asked++;
+        Object.defineProperty(document, 'fullscreenElement', {
+          configurable: true,
+          get: () => document.documentElement,
+        });
+      };
+    });
+    await page.goto('/index.html?view=board&title');
+    await page.touchscreen.tap(430, 200);
+    await expect(page.locator('#offer')).toBeVisible();
+    expect(await page.evaluate(() => window.asked)).toBe(0);
+    await page.click('#offer-yes');
+    await expect.poll(() => page.evaluate(() => PREFS.now.whole)).toBe(true);
+    await page.goto('/index.html?view=board&title');
+    await page.touchscreen.tap(430, 200);
+    await expect.poll(() => state(page)).toBe('');
+    expect(await page.evaluate(() => window.asked)).toBe(1);
+    await expect(page.locator('#offer')).toBeHidden();
+    /* (turned off in Settings: nothing takes it by itself any more) */
+    await page.evaluate(() => (MENU.open('settings'), document.querySelector('[data-full="false"]').click()));
+    expect(await page.evaluate(() => PREFS.now.whole)).toBe(false);
+  });
+  const state = page => page.evaluate(() => MENU.title);
+});
