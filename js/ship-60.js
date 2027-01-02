@@ -9,7 +9,7 @@ DECK.add({
   sounds: { call: 'call60' },
 
   three: {
-    ship: 'assets/models/ship60.glb?v=1',
+    ship: 'assets/models/ship60.glb?v=3',
     decor: 'assets/models/hangar60.glb?v=1',
     armory: 'assets/models/ordnance60.glb?v=4',
     craft: {
@@ -147,16 +147,16 @@ DECK.add({
         ['cruiser', 'OMBRA', 21],
       ],
       far: {
-        destroyer: 'assets/models/destroyer60.glb?v=2',
-        cruiser: 'assets/models/cruiser60.glb?v=2',
-        frigate: 'assets/models/frigate60.glb?v=2',
-        supply: 'assets/models/supply60.glb?v=1',
+        destroyer: 'assets/models/destroyer60.glb?v=3',
+        cruiser: 'assets/models/cruiser60.glb?v=3',
+        frigate: 'assets/models/frigate60.glb?v=3',
+        supply: 'assets/models/supply60.glb?v=2',
       },
       near: {
-        destroyer: 'assets/models/destroyer60_near.glb?v=2',
-        cruiser: 'assets/models/cruiser60_near.glb?v=2',
-        frigate: 'assets/models/frigate60_near.glb?v=2',
-        supply: 'assets/models/supply60_near.glb?v=1',
+        destroyer: 'assets/models/destroyer60_near.glb?v=3',
+        cruiser: 'assets/models/cruiser60_near.glb?v=3',
+        frigate: 'assets/models/frigate60_near.glb?v=3',
+        supply: 'assets/models/supply60_near.glb?v=2',
       },
       arms: 18,
     },

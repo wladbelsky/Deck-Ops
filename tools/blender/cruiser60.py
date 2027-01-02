@@ -52,8 +52,8 @@ def build_houses():
         for i, t in where:
             door(m, RINGS[key], i, t, y0, y1)
     # the two of them that are funnel and mast in one
-    MASTS["fore"] = mack(m, P, 82.0, 90.5, 2.7, 13.3, 25.5, 13.0, 4.6)
-    MASTS["aft"] = mack(m, P, 62.0, 70.0, 2.6, 9.6, 21.5, 11.0, 3.4)
+    MASTS["fore"] = mack(m, P, 82.0, 90.5, 2.7, 13.3, 25.5, 13.0, 4.6, low=1.4)
+    MASTS["aft"] = mack(m, P, 62.0, 70.0, 2.6, 9.6, 21.5, 11.0, 3.4, low=2.4)
     wings(m, R, P, 105.0, 13.9, 6.3, 1.0)
     m.obj("hull.houses", sharp=30)
     roofs(R, "hull.roofs")
@@ -105,7 +105,7 @@ def build_mast():
     F, A = MASTS["fore"], MASTS["aft"]
     frame_radar("radar1", P, F["low"], 5.2, 4.8, foot=0.9, bend=0.3)
     frame_radar("radar2", P, A["low"], 7.2, 3.6, foot=0.9, bend=0.6)
-    radar("radar3", P, (103.0, 18.5, 0), 2.0, bar=True, foot=0.9)
+    radar("radar3", P, (103.0, 18.5, 0), 2.0, bar=True, foot=1.2)
     point("mast", vadd(F["top"], (0, 0.1, 0)), "lamp")
     point("port", (105.0, 14.2, -7.2), "lamp")
     point("starboard", (105.0, 14.2, 7.2), "lamp")

@@ -152,7 +152,8 @@ def frame_at(x):
             t = min(max((y - yb) / (yf - yb), 0), 1)
             w = hb * (1 - (1 - t) ** n) ** (1 / n) + max(top - hb, 0) * s1(max(FORM["shoulder"], yb), yj, y) ** 1.2
             pts.append((x, y, sgn * min(w, ye - 0.4)))
-        halves.append(pts + [(x, EDGE, sgn * ye), (x, -0.03, sgn * ye)])
+        # (up to the deck itself: 3 cm lower there was a slit all around, seen from astern)
+        halves.append(pts + [(x, EDGE, sgn * ye), (x, 0.0, sgn * ye)])
     return [(x, yb, 0.0)] + halves[0] + halves[1][::-1]
 
 
@@ -206,6 +207,13 @@ def build_hull():
             elif j < 5 or j > 17:
                 m.fm[i * n + j] = foul
     hull = m.obj("hull", sharp=32)
+    # (in triangles before anything is cut out: where the side flares out its faces are bent, and a boolean left one of them out — a hole under the
+    # forward elevator, through which the user saw the sea)
+    bm = bmesh.new()
+    bm.from_mesh(hull.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(hull.data)
+    bm.free()
     # the hangar, the pockets the elevators ride in, and a door from each into the hangar
     boolean(hull, cutter("_bay", BAY[0], BAY[1], HANGAR, HANGAR + HEAD, -BAY[2], BAY[2], mat("hangar"), mat("hangar_deck")))
     for q in LIFTS.values():
@@ -223,6 +231,10 @@ def build_hull():
     bm.from_mesh(hull.data)
     gone = [f for f in bm.faces if f.normal.z > 0.9 and all(v.co.z > -0.06 for v in f.verts)]
     bmesh.ops.delete(bm, geom=gone, context="FACES")
+    # she is open only there
+    for e in bm.edges:
+        if len(e.link_faces) < 2 and min(v.co.z for v in e.verts) < -0.06:
+            raise RuntimeError(f"a hole in the hull at {tuple(round(c, 2) for c in e.verts[0].co)}")
     bm.to_mesh(hull.data)
     bm.free()
     finish(hull.data, 32)

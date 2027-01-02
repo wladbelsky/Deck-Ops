@@ -6,8 +6,9 @@ deck, the elevators, the catapults and the baked shadows as they are made for ev
 
 The island of her time: a long low house on the place the deck keeps for it, the bridges forward in two tiers, a
 great funnel with a black cap in its after half, a mast of three legs between them with its platforms and yard,
-primary flight control as a bay that looks out over the deck. `radar` is the great flat aerial on the mast (a
-frame of bars 12 m across), `radar2` the dish that nods for height, on a tower at the island's after end.
+primary flight control as a bay that looks out over the deck. `radar` is the great flat aerial (a frame of bars
+12 m across) on a post over the bridge, `radar2` the dish that nods for height, on the roof of primary flight
+control. **Both turn clear of all that stands** (the user saw them go through the mast and the funnel: a test).
 
 Along her sides, in place of today's close-in guns and missiles: six single guns in their houses on platforms
 under the deck's edge. A crane stands on the starboard edge ahead of the island."""
@@ -85,9 +86,9 @@ def build_island():
     cx, hx = (x0 + x1) / 2, (x1 - x0) / 2
     lean = lambda y: cx - rake * (y - T1) / (top - T1)
     m.loft([oval(lean(y), IZM, hx * k, hz * k, y) for y, k in ((T1 + 1.5, 1.0), (13.0, 0.97), (top - 1.9, 0.93))])
-    # the tower the dish stands on, at the island's after end
-    A2 = (IX0 + 0.9, T1 + 6.4, IZ1 - 1.3)
-    m.loft([[(A2[0] - r, y, A2[2] - r), (A2[0] + r, y, A2[2] - r), (A2[0] + r, y, A2[2] + r), (A2[0] - r, y, A2[2] + r)] for y, r in ((T1 + 1.6, 0.9), (A2[1], 0.55))])
+    # the foot the dish stands on: on the roof of primary flight control, clear of the funnel all the way round
+    A2 = (IX0 + 1.9, T1 + 6.0, IZ0 - 0.9)
+    m.loft([[(A2[0] - r, y, A2[2] - r), (A2[0] + r, y, A2[2] - r), (A2[0] + r, y, A2[2] + r), (A2[0] - r, y, A2[2] + r)] for y, r in ((T1 + 4.1, 0.75), (A2[1], 0.5))])
     m.use(K)
     # its black cap, a rim round it, the pipes that stand in its mouth
     m.loft([oval(lean(y), IZM, hx * k, hz * k, y) for y, k in ((top - 1.9, 0.94), (top - 1.75, 0.99), (top - 0.2, 0.95), (top, 0.86))])
@@ -145,12 +146,14 @@ def build_island():
     m.ball((IX1 - 3.5, T3 + 2.9, IZM - 0.2), 0.95, 0.95, 0.95, 12)
     m.ball((x, 26.4, z + 1.2), 0.6, 0.6, 0.6, 10)
     m.use(M)
-    # the foot the great aerial turns on, on a bracket ahead of the mast; whips at the island's corners
-    A1 = (x + 2.9, 21.2, z)
-    m.box((x + 1.5, 21.0, z), 1.5, 0.12, 0.5)
-    m.tube((A1[0], 20.6, A1[2]), A1, 0.45, 0.35, 10)
+    # the post the great aerial turns on, at the forward end of the bridge's roof: a frame of 12 m has to come round
+    # ahead of the mast and its forward leg, over the dome; whips at the island's corners, the forward ones under it
+    A1 = (x + 9.3, 17.9, z)
+    m.tube((A1[0], T3 + 0.2, A1[2]), A1, 0.6, 0.35, 10)
+    for dx, dz in ((-1.5, 0.0), (0.5, 1.5), (0.5, -1.5)):
+        m.tube((A1[0] + dx, T3 + 0.2, A1[2] + dz), (A1[0] + dx * 0.2, 16.9, A1[2] + dz * 0.2), 0.1, 0.08, 6)
     for px, pz in ((IX0 + 0.5, IZ1 - 0.5), (IX1 - 0.5, IZ1 - 0.5), (IX1 - 0.6, IZ0 + 0.3)):
-        m.tube((px, T1 if px < IX0 + 9 else T3 + 0.2, pz), (px + 0.4, 23.0, pz + 0.8), 0.06, 0.025, 6)
+        m.tube((px, T1 if px < IX0 + 9 else T3 + 0.2, pz), (px + 0.4, 23.0 if px < IX0 + 9 else 17.4, pz + 0.8), 0.06, 0.025, 6)
     island = m.obj("island", ((IX0 + IX1) / 2, 0, IZM), sharp=32)
     # the great aerial: a flat frame of bars, 12 m across, leaning back a little
     m = Mesh()

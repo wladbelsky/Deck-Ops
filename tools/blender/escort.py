@@ -582,20 +582,21 @@ def hangar_doors(m, P, x, lean, y0, y1, zs, half):
                 m.plate([at(k, -1), at(k, 1), at(k + 0.02, 1), at(k + 0.02, -1)], (-0.13, 0, 0))
 
 
-def tripod(m, P, x, y0, y1, lean=1.5, spread=2.6, r=0.42, yard=4.6):
+def tripod(m, P, x, y0, y1, lean=1.5, spread=2.6, r=0.42, yard=4.6, low=1.5, high=1.5):
     """A mast of three legs — the pole and two struts abaft it — with two platforms, a yard and a pole at its
-    head. Gives where its platforms are and its head: { low, high, top }."""
+    head. Gives where its platforms are and its head: { low, high, top }. `low`, `high`: how far ahead of the pole a
+    platform holds what stands on it — an aerial that turns has to come round clear of the pole (a test)."""
     foot, head = (x, y0, 0.0), (x - lean, y1, 0.0)
     m.use(P["hull"])
     m.tube(foot, head, r, r * 0.6, n=8)
     for sg in (1, -1):
         m.tube((x - 4.2, y0, sg * spread), (x - lean * 0.8 - 0.3, lerp(y0, y1, 0.78), sg * 0.2), r * 0.6, n=6)
     out = {}
-    for name, k, hw in (("low", 0.45, 1.7), ("high", 0.8, 1.25)):
+    for name, k, hw, d in (("low", 0.45, 1.7, low), ("high", 0.8, 1.25, high)):
         c = vmix(foot, head, k)
-        m.box((c[0] + 0.9, c[1], 0), 1.8, 0.1, hw)
-        m.path([(c[0] + 2.4, c[1] - 0.1, 0), (c[0] + 0.3, c[1] - 2.2, 0)], 0.1, n=6)
-        out[name] = (c[0] + 1.5, c[1] + 0.1, 0.0)
+        m.box((c[0] + (d + 0.3) / 2, c[1], 0), (d + 2.1) / 2, 0.1, hw)
+        m.path([(c[0] + d + 0.9, c[1] - 0.1, 0), (c[0] + 0.3, c[1] - 2.2 * math.sqrt(d / 1.5), 0)], 0.1, n=6)
+        out[name] = (c[0] + d, c[1] + 0.1, 0.0)
     c = vmix(foot, head, 0.92)
     m.box(c, 0.15, 0.12, yard)
     m.tube(head, vadd(head, (0, 2.6, 0)), 0.1, 0.04, n=6)

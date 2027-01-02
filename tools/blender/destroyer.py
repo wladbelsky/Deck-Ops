@@ -123,7 +123,7 @@ def build_mast():
             light(m, P, (110.6, 15.4, sg * 5.0), sg * 40)
         whip(m, P, (37.5, 10.9, -6.6), 8.0, (-1.5, 0, -1.2))
     m.obj("hull.mast", sharp=30)
-    radar("radar1", P, (104.6, 22.45, 0), 4.4, 1.6)
+    radar("radar1", P, (104.6, 22.45, 0), 4.4, 1.6, foot=1.2)
     radar("radar2", P, (109.6, 15.4, 0), 2.2, bar=True, foot=1.1)
     point("mast", (100.2, 34.3, 0), "lamp")
     point("port", (108.5, 13.6, -9.5), "lamp")

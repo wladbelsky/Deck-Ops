@@ -98,9 +98,10 @@ def build_island():
     m.use(M)
     m.tube((IX0 + 7.2, 20.3, IZ0 + 3.2), (IX0 + 7.2, 20.6, IZ0 + 3.2), 1.0, 1.0, 12)
     m.tube((IX0 + 7.2, 20.3, IZ1 - 3.2), (IX0 + 7.2, 20.6, IZ1 - 3.2), 1.0, 1.0, 12)
-    # the feet the two aerials turn on: one on the house ahead of the mast, one on a tower at the island's aft end
-    A1, A2 = (IX1 - 4.2, 23.0, MAST[1]), (IX0 + 2.6, 27.5, IZ1 - 3.6)
-    m.tube((A1[0], 20.4, A1[2]), A1, 0.6, 0.45, 10)
+    # the feet the two aerials turn on: one on the bridge's roof, as far ahead of the mast as it takes to come round clear of it
+    # and of the platform over it (a test), one on a tower at the island's aft end
+    A1, A2 = (IX1 - 2.2, 21.4, MAST[1]), (IX0 + 2.6, 27.5, IZ1 - 3.6)
+    m.tube((A1[0], 17.6, A1[2]), A1, 0.75, 0.45, 10)
     m.loft([[(A2[0] - r, y, A2[2] - r), (A2[0] + r, y, A2[2] - r), (A2[0] + r, y, A2[2] + r), (A2[0] - r, y, A2[2] + r)] for y, r in ((17.7, 1.2), (A2[1], 0.6))])
     # a short bar that sweeps on the bridge's roof, the whips at the island's corners
     m.tube((IX1 - 0.8, 17.7, IZ0 + 2.0), (IX1 - 0.8, 18.6, IZ0 + 2.0), 0.16, 0.12, 8)

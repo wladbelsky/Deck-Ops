@@ -73,7 +73,7 @@ def build_mast():
     clear(["hull.mast", "radar"])
     P = paints()
     m = Mesh()
-    T = MASTS["main"] = tripod(m, P, 137.0, 18.9, 33.5, lean=0.8, spread=2.2, yard=4.6)
+    T = MASTS["main"] = tripod(m, P, 137.0, 18.9, 33.5, lean=0.8, spread=2.2, yard=4.6, high=2.7)
     # the pole masts with their booms: between the stations, and on the forecastle
     m.use(P["hull"])
     for x, y, hgt, reach in ((101.0, D(101), 21.0, 12.0), (155.0, D(155), 20.0, -10.0)):

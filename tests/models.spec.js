@@ -1585,6 +1585,89 @@ test('the ship of the 1960s: built on her own deck’s numbers, an elevator in t
   expect(W.shown('ship').trim()).toBe('ALBATROSS');
 });
 
+/* A face that a build left out is a hole one sees the sea through (the user saw one under the forward elevator) */
+test('the hulls of both carriers are closed, but for what the deck lies on', () => {
+  for (const name of ['ship.glb', 'ship60.glb']) {
+    const F = file(name),
+      H = F.nodes.hull,
+      edges = new Map();
+    for (const p of H.prims) {
+      const pos = F.floats(p.attributes.POSITION),
+        idx = F.whole(p.indices),
+        at = i => [0, 1, 2].map(k => Math.round((pos[i * 3 + k] + H.at[k]) * 1000)).join();
+      for (let i = 0; i < idx.length; i += 3) {
+        const c = [at(idx[i]), at(idx[i + 1]), at(idx[i + 2])];
+        if (new Set(c).size < 3) continue;
+        for (let k = 0; k < 3; k++) {
+          const e = [c[k], c[(k + 1) % 3]].sort().join(' ');
+          edges.set(e, (edges.get(e) || 0) + 1);
+        }
+      }
+    }
+    const open = [...edges].filter(([, n]) => n === 1).map(([e]) => e.split(' ').map(c => c.split(',').map(Number)));
+    expect(open.length, name).toBeGreaterThan(100);
+    /* (all of it at the deck's own height, so that there is no slit under the deck either) */
+    expect(
+      open.filter(e => e.some(c => c[1] !== 0)),
+      name
+    ).toEqual([]);
+  }
+});
+
+/* (the user saw those of the 1960s' carrier go through the mast and the funnel; seven more ships had the same) */
+test('the aerials of every ship turn clear of all that stands', () => {
+  const SHIPS = ['destroyer', 'cruiser', 'frigate', 'supply'].flatMap(n => [n, n + '60']);
+  for (const ship of ['ship', 'ship60', ...SHIPS, ...SHIPS.map(n => n + '_near')]) clear(ship);
+});
+function clear(ship) {
+  const F = file(ship + '.glb'),
+    whole = n => {
+      const at = [0, 0, 0];
+      for (; n; n = F.nodes[n.parent]) n.at.forEach((v, k) => (at[k] += v));
+      return at;
+    },
+    /* every triangle of a part that comes near the axis, as cells of 0.1 m: how far from it, how high */
+    cells = (name, c, reach, lo, hi) => {
+      const N = F.nodes[name],
+        o = whole(N),
+        out = new Set();
+      for (const p of N.prims) {
+        const pos = F.floats(p.attributes.POSITION),
+          idx = F.whole(p.indices);
+        for (let i = 0; i < idx.length; i += 3) {
+          const t = [0, 1, 2].map(j => [0, 1, 2].map(k => pos[idx[i + j] * 3 + k] + o[k] - (k === 1 ? 0 : c[k]))),
+            span = k => [Math.min(...t.map(v => v[k])), Math.max(...t.map(v => v[k]))];
+          if ([0, 2].some(k => span(k)[0] > reach || span(k)[1] < -reach) || span(1)[0] > hi || span(1)[1] < lo)
+            continue;
+          const side = Math.max(...[0, 1, 2].map(j => Math.hypot(...t[j].map((v, k) => v - t[(j + 1) % 3][k])))),
+            n = Math.ceil(side / 0.07);
+          for (let u = 0; u <= n; u++)
+            for (let v = 0; v <= n - u; v++) {
+              const q = t[0].map((w, k) => w + ((t[1][k] - w) * u + (t[2][k] - w) * v) / n),
+                r = Math.hypot(q[0], q[2]);
+              /* (the foot it turns on is round) */
+              if (r > 0.5 && r < reach && q[1] > lo && q[1] < hi)
+                out.add(Math.floor(r * 10) + ' ' + Math.floor(q[1] * 10));
+            }
+        }
+      }
+      return out;
+    };
+  const aerials = Object.keys(F.nodes).filter(n => /^radar\d?$/.test(n));
+  expect(aerials.length, ship).toBeGreaterThan(1);
+  for (const name of aerials) {
+    const c = whole(F.nodes[name]),
+      own = cells(name, c, 9, c[1] - 1, c[1] + 9),
+      far = Math.max(...[...own].map(k => Number(k.split(' ')[0]))) / 10 + 0.1;
+    expect(own.size).toBeGreaterThan(5);
+    for (const still of Object.keys(F.nodes).filter(n => F.nodes[n].prims.length && !aerials.includes(n)))
+      expect(
+        [...cells(still, c, far, c[1] - 1, c[1] + 9)].filter(k => own.has(k)),
+        `${ship}: ${name} and ${still}`
+      ).toEqual([]);
+  }
+}
+
 test('the escorts: the water on y = 0, aerials that turn, the places they fire from and are lit at', () => {
   /* a ship → her length, her number and name, how many main guns, close-in guns, missile cells and funnels she
      says. Each is two files: as she is seen from afar, and (`_near`) as she is seen lying in port */

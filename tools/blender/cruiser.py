@@ -90,8 +90,8 @@ def build_mast():
     clear(["hull.mast", "radar"])
     P = paints()
     m = Mesh()
-    T = MASTS["fore"] = tripod(m, P, 120.0, 20.2, 36.0)
-    A = MASTS["aft"] = tripod(m, P, 59.0, 11.9, 27.0, lean=1.2, spread=2.3, yard=3.6)
+    T = MASTS["fore"] = tripod(m, P, 120.0, 20.2, 36.0, low=3.0)
+    A = MASTS["aft"] = tripod(m, P, 59.0, 11.9, 27.0, lean=1.2, spread=2.3, yard=3.6, low=2.5)
     dome(m, P, T["high"], 0.6, 0.15)
     dome(m, P, A["high"], 0.5, 0.15)
     for sg in (1, -1):

@@ -87,9 +87,9 @@ def build_mast():
     clear(["hull.mast", "radar"])
     P = paints()
     m = Mesh()
-    T = MASTS["main"] = truss(m, P, 94.0, 11.6, 30.0, a=1.9, b=0.6, lean=1.2, yard=4.4)
+    T = MASTS["main"] = truss(m, P, 94.0, 11.6, 30.0, a=1.9, b=0.6, lean=1.2, yard=4.4, high=3.3)
     # the after mast: a short tower ahead of the second funnel for the great aerial
-    A = MASTS["aft"] = truss(m, P, 73.0, 10.1, 21.5, a=1.5, b=0.8, lean=0.0, bays=3, yard=2.6)
+    A = MASTS["aft"] = truss(m, P, 73.0, 10.1, 21.5, a=1.5, b=0.8, lean=0.0, bays=3, yard=2.6, pole=False)
     if NEAR:
         for sg in (1, -1):
             whip(m, P, (105.0, 14.3, sg * 2.8), 7.0, (1.0, 0, sg * 0.8))

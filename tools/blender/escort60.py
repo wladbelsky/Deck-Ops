@@ -15,9 +15,10 @@ def ports(m, P, ring, i, k, step=2.4, r=0.24):
         m.tube(vadd(c, vmul(n, -0.05)), vadd(c, vmul(n, 0.04)), r, n=8)
 
 
-def truss(m, P, x, y0, y1, a=2.2, b=0.7, lean=0.8, bays=5, yard=4.2):
+def truss(m, P, x, y0, y1, a=2.2, b=0.7, lean=0.8, bays=5, yard=4.2, low=2.2, high=2.2, pole=True):
     """A mast of four legs, braced, leaning aft by `lean`; two platforms ahead of it, a yard, a pole at its head.
-    Gives { low, high, top }, as `tripod` does."""
+    Gives { low, high, top }, as `tripod` does, and asks as it does how far ahead a platform holds its aerial. `pole`: not
+    under an aerial that turns on the mast's own head."""
     r = 0.17
     at = lambda k, sx, sz: (x - lean * k + sx * lerp(a, b, k), lerp(y0, y1, k), sz * lerp(a * 0.9, b, k))
     m.use(P["hull"])
@@ -33,11 +34,11 @@ def truss(m, P, x, y0, y1, a=2.2, b=0.7, lean=0.8, bays=5, yard=4.2):
             if NEAR:
                 m.path([at(k0, *(q if (i + j) % 2 else p)), at(k1, *(p if (i + j) % 2 else q))], 0.07, n=4)
     out = {}
-    for name, k, hw in (("low", 0.56, 1.6), ("high", 0.99, 1.2)):
+    for name, k, hw, d in (("low", 0.56, 1.6, low), ("high", 0.99, 1.2, high)):
         c = (x - lean * k, lerp(y0, y1, k), 0.0)
-        m.box((c[0] + 1.1, c[1], 0), 2.3, 0.1, hw)
-        m.path([(c[0] + 3.0, c[1] - 0.1, 0), (c[0] + 0.7, c[1] - 1.9, 0)], 0.1, n=5)
-        out[name] = (c[0] + 2.2, c[1] + 0.1, 0.0)
+        m.box((c[0] + d / 2, c[1], 0), (d + 2.4) / 2, 0.1, hw)
+        m.path([(c[0] + d + 0.8, c[1] - 0.1, 0), (c[0] + 0.7, c[1] - 1.9 * math.sqrt(d / 2.2), 0)], 0.1, n=5)
+        out[name] = (c[0] + d, c[1] + 0.1, 0.0)
     k = 0.8
     c = (x - lean * k, lerp(y0, y1, k), 0.0)
     m.box((c[0] - 0.6, c[1], 0), 0.13, 0.11, yard)
@@ -49,7 +50,8 @@ def truss(m, P, x, y0, y1, a=2.2, b=0.7, lean=0.8, bays=5, yard=4.2):
                 m.tube((c[0] - 0.6, c[1] + 0.1, sg * yard * q), (c[0] - 0.6, c[1] + 0.75, sg * yard * q), 0.1, n=5)
             m.use(P["hull"])
     h = (x - lean - 0.6, y1, 0.0)
-    m.tube(h, vadd(h, (0, 4.6, 0)), 0.12, 0.05, n=6)
+    if pole:
+        m.tube(h, vadd(h, (0, 4.6, 0)), 0.12, 0.05, n=6)
     out["top"] = vadd(h, (0, 4.7, 0))
     return out
 
@@ -223,9 +225,10 @@ def frame_radar(name, P, at, w, h, foot=0.8, bend=0.5):
     return q.obj(name, at, (0, 1, 0), sharp=30)
 
 
-def mack(m, P, x0, x1, w, y0, y1, pole, yard=4.0):
+def mack(m, P, x0, x1, w, y0, y1, pole, yard=4.0, low=0.3):
     """A funnel and a mast in one: a tall tapering house whose smoke leaves at the back of its head, with a pole and
-    its yard ahead of it. Gives { smoke, low, top }: a platform for an aerial, and the pole's head."""
+    its yard ahead of it. Gives { smoke, low, top }: a platform for an aerial (`low`: how far ahead of the house's
+    head, so that it turns clear of the pole), and the pole's head."""
     m.use(P["hull"])
     ring = house(m, x0, x1, w, y0, y1, fore=1.0, aft=0.8, side=w * 0.38, c=0.6)
     top = ring(1)
@@ -236,8 +239,8 @@ def mack(m, P, x0, x1, w, y0, y1, pole, yard=4.0):
     louver(m, ring, 0, 0.12, 0.3)
     louver(m, ring, 4, 0.12, 0.3)
     m.use(P["hull"])
-    m.box((b - 0.4, y1 + 0.1, 0), 2.0, 0.12, 1.6)
-    m.path([(b + 1.5, y1, 0), (b - 0.2, y1 - 2.0, 0)], 0.12, n=5)
+    m.box((b + (low - 1.1) / 2, y1 + 0.1, 0), (low + 3.7) / 2, 0.12, 1.6)
+    m.path([(b + low + 1.2, y1, 0), (b - 0.2, y1 - 2.0 - 0.5 * (low - 0.3), 0)], 0.12, n=5)
     p = (b - 1.9, y1, 0.0)
     m.tube(p, vadd(p, (0, pole, 0)), 0.3, 0.14, n=8)
     for k, q in ((0.55, yard), (0.82, yard * 0.6)):
@@ -247,4 +250,4 @@ def mack(m, P, x0, x1, w, y0, y1, pole, yard=4.0):
             m.path([vadd(c, (0, -1.4, 0)), vadd(c, (0, 0, sg * q * 0.7))], 0.07, n=4)
             if NEAR:
                 m.tube(vadd(c, (0, 0.1, sg * q * 0.85)), vadd(c, (0, 0.7, sg * q * 0.85)), 0.1, n=5)
-    return {"smoke": (a + 0.3, y1 + 1.3, 0.0), "low": (b + 0.3, y1 + 0.2, 0.0), "top": vadd(p, (0, pole + 0.1, 0))}
+    return {"smoke": (a + 0.3, y1 + 1.3, 0.0), "low": (b + low, y1 + 0.2, 0.0), "top": vadd(p, (0, pole + 0.1, 0))}

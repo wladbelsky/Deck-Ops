@@ -84,7 +84,7 @@ def build_mast():
     clear(["hull.mast", "radar"])
     P = paints()
     m = Mesh()
-    T = MASTS["main"] = truss(m, P, 69.0, 10.1, 26.5, a=1.7, b=0.55, lean=0.9, yard=4.0)
+    T = MASTS["main"] = truss(m, P, 69.0, 10.1, 26.5, a=1.7, b=0.55, lean=0.9, yard=4.0, low=3.3)
     # a short pole on the hangar with its aerials
     m.use(P["hull"])
     m.tube((44.0, 9.8, 0), (43.8, 16.5, 0), 0.22, 0.1, n=8)
