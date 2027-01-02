@@ -555,6 +555,30 @@ const RAID = (() => {
     const all = FLEET.company.filter(c => c.cells.length);
     return all.length ? all[i % all.length] : null;
   }
+  /* Nobody fires over the carrier or into her (the user saw it in the trailer, 2027-01-02: "the friendly destroyer hits the carrier"): is the
+     way of a round from p to the missile q, and on for as far as it flies, clear of her by KEEP m? Seen from above: a missile on its last
+     kilometer is as low as she is */
+  const KEEP = 60;
+  function free(p, q) {
+    const [dx, dz] = lead(p, q),
+      k = Math.max(1, (TR.v * TR.life) / (Math.hypot(dx, dz) || 1));
+    let from = 0,
+      to = 1;
+    for (const [at, d, lo, hi] of [
+      [p[0], dx * k, -KEEP, DECK.BOW + KEEP],
+      [p[2], dz * k, DECK.edge(-1, DECK.BOW / 2) - KEEP, DECK.edge(1, DECK.BOW / 2) + KEEP],
+    ]) {
+      if (Math.abs(d) < 1e-6) {
+        if (at < lo || at > hi) return true;
+        continue;
+      }
+      const a = (lo - at) / d,
+        b = (hi - at) / d;
+      from = Math.max(from, Math.min(a, b));
+      to = Math.min(to, Math.max(a, b));
+    }
+    return from > to;
+  }
   /* The escorts' guns: the close-in ones of whoever the missile passes near by, and now and then a round of a main gun */
   function escorts(q, now, dt, T) {
     const all = FLEET.company
@@ -564,7 +588,7 @@ const RAID = (() => {
     for (const [d, c] of all) {
       if (d < 1300)
         for (const p of c.ciws) {
-          if (!p.on) continue;
+          if (!p.on || !free(p, q)) continue;
           for (let n = 24 * dt + T.rnd(); n >= 1 && rounds.length < TR.max; n--) rounds.push(tracer(p, q, dt, T));
           WHITE.life = 0.07;
           T.puff(p[0], p[1], p[2], 0, 0, 0, 1.6 + T.rnd(), 0, WHITE);
@@ -572,7 +596,7 @@ const RAID = (() => {
         }
       if (d < 4000)
         for (const p of c.guns) {
-          if (!p.on || T.rnd() > dt / 1.6) continue;
+          if (!p.on || T.rnd() > dt / 1.6 || !free(p, q)) continue;
           WHITE.life = 0.14;
           T.puff(p[0], p[1], p[2], 0, 0, 0, 4, 9, WHITE);
           SOOT.life = 3;
@@ -591,12 +615,15 @@ const RAID = (() => {
         }
     }
   }
-  /* a round that leaves p for where the missile q will be */
+  /* from p to where the missile q will be when a round is there: m along x and z */
+  function lead(p, q) {
+    const t = Math.hypot(q.x - p[0], q.z - p[2]) / (TR.v + 270);
+    return [q.x + Math.cos(q.h) * 270 * t - p[0], q.z + Math.sin(q.h) * 270 * t - p[2]];
+  }
+  /* a round that leaves p for there */
   function tracer(p, q, dt, T) {
-    const t = Math.hypot(q.x - p[0], q.z - p[2]) / (TR.v + 270),
-      ax = q.x + Math.cos(q.h) * 270 * t - p[0],
+    const [ax, az] = lead(p, q),
       ay = q.y - p[1],
-      az = q.z + Math.sin(q.h) * 270 * t - p[2],
       d = Math.hypot(ax, ay, az) || 1,
       w = 0.012;
     return {
@@ -704,6 +731,8 @@ const RAID = (() => {
     guns: () => battery().guns,
     /* m from the ship at which its guns open up */
     open: TR.open,
+    /* may an escort's gun at p fire at the missile q? (js/sound.js asks the same) */
+    free,
     sink: y => (level = y),
     make,
     draw,

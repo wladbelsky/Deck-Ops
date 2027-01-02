@@ -403,11 +403,15 @@ const SOUND = (() => {
       }
     });
     /* the guns of the side it comes from, for as long as there is a missile near enough (the user), and still in the moment
-       there is none; those of the escorts it passes, as js/raid.js has them; and now and then a round of a main gun */
+       there is none; those of the escorts it passes, as js/raid.js has them (none over the carrier); and now and then a round of a main gun */
     const open = RAID.open || 1500,
       mine = near && near.d < open ? RAID.guns().filter(g => g[2] * R.side > 0) : [],
       theirs =
-        near && ear.on ? FLEET.company.filter(q => q.ciws.length && Math.hypot(q.x - near.x, q.z - near.z) < 1300) : [];
+        near && ear.on
+          ? FLEET.company.filter(
+              q => q.ciws.some(p => RAID.free(p, near)) && Math.hypot(q.x - near.x, q.z - near.z) < 1300
+            )
+          : [];
     cease(key => (key[0] === 'g' ? mine.length : theirs.some(q => key === 'e' + q.i)));
     if (!near) return;
     for (const [x, y, z] of mine.slice(0, 2)) {
@@ -417,7 +421,7 @@ const SOUND = (() => {
         next[key] = ctx.currentTime + 1.7 + Math.random() * 1.2;
     }
     for (const q of theirs.slice(0, 2)) burst('e' + q.i, { x: q.x, y: -8, z: q.z }, 1.3);
-    const by = ear.on ? FLEET.company.filter(c => c.guns.length) : [];
+    const by = ear.on ? FLEET.company.filter(c => c.guns.some(p => RAID.free(p, near))) : [];
     if (by.length && ctx.currentTime > salvo) {
       const c = by[Math.floor(Math.random() * by.length)];
       once('round', { x: c.x, y: -8, z: c.z }, 0);

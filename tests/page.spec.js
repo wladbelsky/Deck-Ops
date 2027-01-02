@@ -1120,6 +1120,60 @@ test('an attack on the ship in 3D: tracers, a missile, a fire where it hit, and 
   expect(errors).toEqual([]);
 });
 
+test('no escort fires over the carrier: a round goes clear of her for as far as it flies, and there is fire enough left', async ({
+  page,
+}) => {
+  const errors = await open(page, 'noloop&seed=1&hard=0&view=board&missions=1');
+  const got = await page.evaluate(() => {
+    const S = __t.G.S,
+      out = { was: 0, is: 0, through: 0, before: 0 };
+    for (let n = 1; n <= 30; n++) {
+      S.missions.rs = n * 977;
+      S.raid = null;
+      MISSION.raid(S, S.t + 5, 1 + (n % 3));
+      const all = MISSION.fleet(S, 0);
+      for (let t = S.t; t < S.raid.shots[0].at; t += 0.5) {
+        const q = MISSION.missile(S.raid, 0, t);
+        for (const c of q ? all : []) {
+          const p = [c.x - 60, -8, c.z],
+            way = Math.hypot(c.x - q.x, c.z - q.z);
+          if (way > 1300) continue;
+          /* where its rounds go, step by step: over her deck? */
+          const s = way / 1220,
+            x = q.x + Math.cos(q.h) * 270 * s - p[0],
+            z = q.z + Math.sin(q.h) * 270 * s - p[2],
+            l = Math.hypot(x, z);
+          let over = false;
+          for (let m = 0; m < 1400; m += 5) {
+            const at = [p[0] + (x / l) * m, p[2] + (z / l) * m];
+            over =
+              over || (at[0] > 0 && at[0] < DECK.BOW && at[1] > DECK.edge(-1, at[0]) && at[1] < DECK.edge(1, at[0]));
+          }
+          const free = RAID.free(p, q);
+          out.was++;
+          out.is += free;
+          out.before += over;
+          out.through += over && free;
+        }
+      }
+    }
+    /* straight away from her, straight at her, and along her side at a distance */
+    const at = (x, z, h) => ({ x, z, h, y: -14 });
+    out.one = [
+      RAID.free([166, -8, 700], at(166, 1500, -Math.PI / 2)),
+      RAID.free([166, -8, 700], at(166, -900, Math.PI / 2)),
+      RAID.free([166, -8, 1200], at(166, 600, -Math.PI / 2)),
+      RAID.free([-400, -8, 600], at(500, 600, Math.PI)),
+    ];
+    return out;
+  });
+  expect(got.one).toEqual([true, false, false, true]);
+  expect(got.before).toBeGreaterThan(20);
+  expect(got.through).toBe(0);
+  expect(got.is).toBeGreaterThan(got.was * 0.4);
+  expect(errors).toEqual([]);
+});
+
 test('paused, nothing moves in 3D: the sea stands still, and goes on with the game', async ({ page }) => {
   test.setTimeout(2 * 60 * 1000);
   await page.setViewportSize({ width: 700, height: 450 });

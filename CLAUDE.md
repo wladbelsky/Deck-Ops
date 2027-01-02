@@ -151,7 +151,7 @@ Up to `handler` all are **pure** (no DOM, no clock, no `Math.random`, no `Date` 
 orders to `SIM`.
 
 **Cache-buster**: every `<script>` and `<link>` in `index.html` carries `?v=N`; bump them all together with every
-change the user will look at. Current: `v=124` (`models.html` has its own: `v=48`).
+change the user will look at. Current: `v=130` (`models.html` has its own: `v=48`).
 
 **Comments** go on a line of their own or at a line's end — never in the middle of a line before code. Do not rewrite
 files with PowerShell's `Get-Content`/`Set-Content` (it breaks UTF-8): use Python or the edit tools.
@@ -603,7 +603,9 @@ The user: "make the ships and eras modular, so that more can easily be added lat
   with smoke, smaller explosions after it. At night it lights the ship (points), has a glare (`T.glow`) and shines on the
   water (`shine`: a disc of light, as the sea takes no lamp's light).
 - **A missile leaves with fire and smoke** (the user, 2026-12-29; `fired`, `flare` in `js/raid.js`): a second of flame out of the box or the
-  escort's cell, a white cloud that hangs there some seconds, light on the hull at night. The guns open up at `RAID.open` (2400 m, as soon
+  escort's cell, a white cloud that hangs there some seconds, light on the hull at night. **No escort fires over the carrier** (the user saw it in the trailer, 2027-01-02; three
+  bursts in ten went through her with two escorts): `RAID.free(p, q)`, a gun at p and the missile q, seen from above, 60 m clear of her outline for as far as a round flies;
+  js/sound.js asks the same. The guns open up at `RAID.open` (2400 m, as soon
   as a missile is seen; at 1500 they began only when it had been met already); `js/sound.js` reads the same number.
 - **A paused game stands still** (the user, the same day): the sea, radars, people and rain go by the game's clock; only
   the camera moves. A hit on the ship does not pause (it did, and nobody saw the explosion); the warning before it does.
